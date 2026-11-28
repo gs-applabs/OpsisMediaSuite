@@ -207,7 +207,7 @@ test('local flyout has scoped sender, finite auto-dismiss and no polling or medi
 
 
 test('flyout progress and variable commands are bounded and tied to current playback target',()=>{
- const P=require('../flyout-policy'),state={owner:'audio',title:'Track'};
+ const P=require('../flyout-policy'),state={owner:'audio',title:'Track',id:1};
  const good={...state,duration:100,position:25,volume:60,muted:false};
  assert.deepEqual(P.progress(good,state),{duration:100,position:25,volume:60,muted:false});
  for(const bad of [{...good,owner:'video'},{...good,title:'Other'},{...good,position:101},{...good,volume:Infinity},{...good,duration:604801},{...good,muted:'false'}])assert.equal(P.progress(bad,state),null);
@@ -223,11 +223,27 @@ test('preset startup and backup reject invalid shape before renderer applies EQ'
  assert.equal(B.sanitize({'waveframe.userPresets':JSON.stringify([{...p,bands:[1]}])}),null);
 });
 test('all flyout transport commands require the displayed target except dismiss',()=>{
- const P=require('../flyout-policy'),state={owner:'audio',title:'A'};
+ const P=require('../flyout-policy'),state={owner:'audio',title:'A',id:1};
  for(const action of ['prev','next','playpause','stop','mute']){
   assert.equal(P.command(action,state),null);
   assert.equal(P.command({...state,action},state).action,action);
   assert.equal(P.command({...state,action,title:'B'},state),null);
  }
  assert.deepEqual(P.command('dismiss',state),{action:'dismiss'});
+});
+test('a command or progress for an earlier item with the same title never reaches the current item',()=>{
+ const P=require('../flyout-policy'),G=require('../renderer/feature-guide'),identity=G.createMediaIdentity();
+ const first={name:'01 Intro'},second={name:'01 Intro'};
+ const a={owner:'audio',title:first.name,id:identity(first)},b={owner:'audio',title:second.name,id:identity(second)};
+ assert.notEqual(a.id,b.id);assert.equal(identity(first),a.id);
+ assert.notEqual(identity('C:/one/clip.mp4'),identity('C:/two/clip.mp4'));assert.equal(identity(undefined),0);
+ for(const action of ['prev','next','playpause','stop','mute'])assert.equal(P.command({...a,action},b),null);
+ for(const action of ['seek','volume'])assert.equal(P.command({...a,action,value:50},b),null);
+ assert.equal(P.progress({...a,duration:10,position:1,volume:50,muted:false},b),null);
+ for(const id of [undefined,'2',-1,1.5])assert.equal(P.command({...b,id,action:'mute'},{...b,id}),null);
+ // every hop of the route carries the identity
+ const app=read('renderer/app.js');
+ assert.match(app,/updateNowPlaying\?\.\(\{title,playing,owner,id\}\)/);assert.match(app,/target\.id!==media\.id/);
+ assert.match(read('flyout-main.js'),/title:cmd\.title,id:cmd\.id/);assert.match(read('renderer/flyout.js'),/owner:state\.owner,id:state\.id/);
+ assert.match(read('main.js'),/flyoutState\.id===id/);assert.match(read('renderer/videoplayer.js'),/source:current\(\)/);
 });

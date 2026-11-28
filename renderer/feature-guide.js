@@ -72,5 +72,15 @@ function mediaOwner(video,audio){
  const a=audio||{};
  return video&&typeof video.title==='string'&&video.title&&!a.playing&&!a.active?{...video,owner:'video'}:{...a,owner:'audio',title:a.title||'',playing:a.playing===true};
 }
-const api={mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+// A stable number per media item: two items that share a title are still different playback targets.
+function createMediaIdentity(){
+ const objects=new WeakMap(),names=new Map();let last=0;
+ return key=>{
+  if(key===null||key===undefined||key==='')return 0;
+  const store=typeof key==='object'?objects:names;
+  if(!store.has(key))store.set(key,++last);
+  return store.get(key);
+ };
+}
+const api={createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1390,10 +1390,12 @@ function updateTrackNameUi() {
   syncMiniBar();
   syncMediaSession();
 }
+const mediaIdentity=OpsisFeatureGuide.createMediaIdentity();
 function currentOsMedia(){
   const item=playlist[currentTrackIndex],video=window.WaveframeVideoPlayer?.mediaState?.();
   const audio={title:item?.name||'',artist:item?.artist||'',album:item?.album||'',picture:item?.picture||'',playing:!!(engine.activeEl&&!engine.activeEl.paused&&!engine.activeEl.ended),active:!!(engine.micStream||engine.testOsc)};
-  return OpsisFeatureGuide.mediaOwner(video,audio);
+  const media=OpsisFeatureGuide.mediaOwner(video,audio);
+  return {...media,id:mediaIdentity(media.owner==='video'?media.source:item)};
 }
 let lastSessionMetadata='';
 function syncMediaSession() {
@@ -1422,16 +1424,16 @@ function syncFlyoutProgress(){
  const duration=Number.isFinite(p.duration)&&p.duration>0&&p.duration<=604800?Math.ceil(p.duration):0;
  const position=duration&&Number.isFinite(p.position)?Math.min(duration,Math.max(0,Math.floor(p.position))):0;
  const volume=Number.isFinite(p.volume)?Math.max(0,Math.min(100,Math.round(p.volume))):0;
- const data={owner:media.owner,title:media.title.slice(0,300),duration,position,volume,muted:p.muted===true};
+ const data={owner:media.owner,id:media.id,title:media.title.slice(0,300),duration,position,volume,muted:p.muted===true};
  const sig=JSON.stringify(data);if(sig===lastFlyoutProgress)return;
  lastFlyoutProgress=sig;window.waveframe.updateFlyoutProgress(data);
 }
 window.waveframe.onFlyoutVisible(visible=>{flyoutVisible=visible===true;lastFlyoutProgress='';if(flyoutVisible)syncFlyoutProgress();});
 let lastNowPlaying='';
 function syncOsNowPlaying() {
-  const {title,playing,owner}=currentOsMedia();
-  const state=JSON.stringify([title,playing,owner]);
-  if(state!==lastNowPlaying){lastNowPlaying=state;window.waveframe?.updateNowPlaying?.({title,playing,owner});}
+  const {title,playing,owner,id}=currentOsMedia();
+  const state=JSON.stringify([title,playing,owner,id]);
+  if(state!==lastNowPlaying){lastNowPlaying=state;window.waveframe?.updateNowPlaying?.({title,playing,owner,id});}
   syncFlyoutProgress();
 }
 function audioVisualActive(){return !!(engine.testOsc||engine.micStream||engine.slots.some(s=>!s.el.paused&&!s.el.ended));}
@@ -1491,7 +1493,7 @@ function syncPlayButton() {
 }
 function routeMediaCommand(action,value,target){
   const media=currentOsMedia();
-  if(target&&(target.owner!==media.owner||target.title!==media.title.slice(0,300)))return;
+  if(target&&(target.owner!==media.owner||target.id!==media.id||target.title!==media.title.slice(0,300)))return;
   if(media.owner==='video'){
     window.WaveframeVideoPlayer?.mediaCommand?.(action,value);
     return;
@@ -1500,7 +1502,8 @@ function routeMediaCommand(action,value,target){
     if(action==='play'&&!engine.activeEl.paused)return;
     if(currentTrackIndex===-1&&playlist.length)playTrackAt(0);
     else (action==='play'?engine.play():engine.togglePlay()).then(syncPlayButton).catch(()=>{});
-  }else if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000&&Number.isFinite(engine.activeEl.duration)&&engine.activeEl.duration>0)engine.seekTo(value/1000);
+  // While a track change is loading, the active element still holds the previous item: never seek it.
+  }else if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000&&engine.slots[engine.activeSlot].item===playlist[currentTrackIndex]&&Number.isFinite(engine.activeEl.duration)&&engine.activeEl.duration>0)engine.seekTo(value/1000);
   else if(action==='volume'&&Number.isInteger(value)&&value>=0&&value<=100){els.volume.value=String(value);els.volume.dispatchEvent(new Event('input'));}
   else if(action==='mute')els.btnMute.click();
   else if(action==='pause'){engine.pauseActive();syncPlayButton();}

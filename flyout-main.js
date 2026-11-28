@@ -15,7 +15,7 @@ function attachFlyout(owner,getState){
   if(!live()||!ready||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||owner.isDestroyed())return;
   const cmd=validateCommand(action,getState());if(!cmd)return;
   if(cmd.action==='dismiss'){close();return;}
-  owner.webContents.send('media-key',cmd.action,cmd.value,cmd.owner?{owner:cmd.owner,title:cmd.title}:null);
+  owner.webContents.send('media-key',cmd.action,cmd.value,cmd.owner?{owner:cmd.owner,title:cmd.title,id:cmd.id}:null);
   if(!manual)arm();
  }
  function arm(){stopTimer();if(!manual)timer=setTimeout(close,6500);}

@@ -14,7 +14,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();
 window.mediaFlyout.onState(state=>{
  document.documentElement.lang=state.lang;
  document.documentElement.dataset.theme=state.theme;
- target=state.title?{title:state.title,owner:state.owner}:null;
+ target=state.title?{title:state.title,owner:state.owner,id:state.id}:null;
  const identity=JSON.stringify(target);
  if(identity!==previousTarget){editing.clear();previousTarget=identity;}
  const p=state.progress;

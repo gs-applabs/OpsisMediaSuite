@@ -429,7 +429,7 @@ function createWindow() {
   // Local flyout is lazy, shares the existing media-key route, and has no
   // desktop watcher. Restore opt-in using the previous branch's setting key.
   let flyout=null,flyoutAuto=false,flyoutTitle='',flyoutLang='el';
-  let flyoutState={title:'',playing:false,owner:'audio',progress:null};
+  let flyoutState={title:'',playing:false,owner:'audio',id:0,progress:null};
   let flyoutLabels={audio:'Music',video:'Video',empty:'No track loaded',prev:'Previous',next:'Next',play:'Play',pause:'Pause',stop:'Stop',close:'Close',seek:'Seek',volume:'Volume',mute:'Mute',unmute:'Unmute'};
   function openFlyout(manual){
     if(!flyout)flyout=require('./flyout-main').attachFlyout(win,()=>({...flyoutState,theme:currentTheme,lang:flyoutLang,labels:flyoutLabels}));
@@ -477,9 +477,10 @@ function createWindow() {
     const playing = payload.playing === true;
     const title = typeof payload.title === 'string' ? payload.title.slice(0, 300) : '';
     const owner=payload.owner==='video'?'video':'audio';
-    const progress=flyoutState.title===title&&flyoutState.owner===owner?flyoutState.progress:null;
-    flyoutState={title,playing,owner,progress};
-    const identity=title?owner+':'+title:'';
+    const id=Number.isSafeInteger(payload.id)&&payload.id>=0?payload.id:0;
+    const progress=flyoutState.title===title&&flyoutState.owner===owner&&flyoutState.id===id?flyoutState.progress:null;
+    flyoutState={title,playing,owner,id,progress};
+    const identity=title?owner+':'+id+':'+title:'';
     if(flyoutAuto&&playing&&identity&&identity!==flyoutTitle)void openFlyout(false);
     if(playing||!title)flyoutTitle=identity;
     flyout?.send();

@@ -553,7 +553,7 @@
   // A parked/closed video never takes media keys away from music.
   function mediaState(){
     if(!built||!current()||parked||(!handoff&&!(session&&playbackEngine)))return null;
-    return {title:VP.titleOf(current()),playing:handoff?handoff.status?.playing===true:!video.paused&&!video.ended,ready:handoff?!!handoff.status:!!video.readyState};
+    return {title:VP.titleOf(current()),source:current(),playing:handoff?handoff.status?.playing===true:!video.paused&&!video.ended,ready:handoff?!!handoff.status:!!video.readyState};
   }
   let osMediaSignature='';
   function publishMediaState(){
