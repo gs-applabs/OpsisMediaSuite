@@ -784,3 +784,7 @@ Optional compressor/reverb/exciter heavy processors created only for selected we
 ## 20B.14 — Selective tone and width
 Independent live EQ bank / bass / presence / stereo-width branches, created only for non-neutral web-route settings and released after 180 ms transition (immediate on suspended context). Retain stereo downmix and safety limiter; offline and video DSP unchanged. Whole ten-band bank active if any EQ band nonzero. Six real renderer assertions added; latest Windows CI pending, no measured saving claimed.
 
+
+### R10.4 — Video audio playback acceptance
+- Audited current 3.0 branch: existing source replacement prevents stale Web Audio routing on non-CORS URLs; no duplicate implementation. Unified Chromium volume/mute for slider, keyboard, middle-click and transport; unmute at zero restores the last positive level. Arrow Up from muted state resumes at 5%. Existing native engine commands unchanged.
+- Real Electron self-test now requires unmuted advancing playback and positive Chromium decoded audio bytes for generated VP8/Vorbis WebM and H.264/AAC MP4 sine fixtures; verifies zero/unmute restoration and ordinary mute cycle. Decoder evidence is not proof of actual speaker/Windows endpoint output, native output, or hardware audibility. New CI pending; do not mark physical audio gate complete.

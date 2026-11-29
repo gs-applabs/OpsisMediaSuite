@@ -553,6 +553,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-media-self-'));
     const js = (code) => win.webContents.executeJavaScript(code);
     const until = async (code, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await js(code)) return true; await new Promise((r) => setTimeout(r, 150)); } return false; };
+    // Chromium exposes an audio decoder byte counter: require actual playback
+    // progress AND decoded audio, not only dimensions or a declared track.
+    // This does not certify the physical Windows endpoint or speaker output.
+    const decodedAudio = async (label) => {
+      const expression = "(()=>{const v=document.getElementById('vpVideo');return !v.paused&&!v.muted&&v.volume>0&&v.currentTime>.1&&Number(v.webkitAudioDecodedByteCount)>0})()";
+      const ok = await until(expression, 3500);
+      const detail = await js("(()=>{const v=document.getElementById('vpVideo');return JSON.stringify({time:v.currentTime,paused:v.paused,muted:v.muted,volume:v.volume,audioDecodedBytes:v.webkitAudioDecodedByteCount??null})})()");
+      check(label + ' actual unmuted playback with decoded audio bytes', ok, detail);
+    };
     try {
       /* video player */
       const ff = await resolveFfmpegPath();
@@ -569,6 +578,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
           const ok = await until("(() => { const v = document.getElementById('vpVideo'); return v && v.readyState >= 2 && v.videoWidth === 320; })()", 15000);
           const info = await js("(() => { const v = document.getElementById('vpVideo'); return JSON.stringify({ w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration * 10) / 10, err: v.error && v.error.code, media: document.getElementById('vpFrame').classList.contains('has-media'), tracks: v.textTracks.length }); })()");
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
+          if(ok){
+            await decodedAudio('VP8/Vorbis WebM');
+            check('video volume zero then unmute restores previous 37 percent',await js("(()=>{const v=document.getElementById('vpVideo'),s=document.getElementById('vpVolume'),m=document.getElementById('vpMute');const set=n=>{s.value=String(n);s.dispatchEvent(new Event('input'))};set(37);set(0);const zero=v.muted&&v.volume===0;m.click();const restored=!v.muted&&Math.abs(v.volume-.37)<.001&&s.value==='37';set(100);return zero&&restored})()"));
+            check('video mute twice preserves nonzero volume',await js("(()=>{const v=document.getElementById('vpVideo'),m=document.getElementById('vpMute');m.click();const muted=v.muted;m.click();return muted&&!v.muted&&v.volume===1})()"));
+          }
           const hasCues = await until("(() => {const v=document.getElementById('vpVideo');return Array.from(v.textTracks).some(tr=>tr.mode==='showing' && tr.cues && tr.cues.length===1);})()",6000);
           await js("(() => { const v=document.getElementById('vpVideo'); v.pause(); if(Number.isFinite(v.duration)) v.currentTime=0.8; return 1; })()");
           const subOk = await until("(() => { const v=document.getElementById('vpVideo'); return !v.seeking && Math.abs(v.currentTime-0.8)<0.2 && Array.from(v.textTracks).some(tr=>tr.mode==='showing' && Array.from(tr.activeCues || []).some(c=>c.text==='Καλημέρα')); })()",6000);
@@ -696,6 +710,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
             check('H.264/AAC MP4 playback',mp4Ok,await js("(() => {const v=document.getElementById('vpVideo');return JSON.stringify({w:v.videoWidth,error:v.error?.code,message:v.error?.message,mp4:v.canPlayType('video/mp4'),ready:v.readyState});})()"));
             check('no stale subtitle track after source change',await js("document.getElementById('vpVideo').textTracks.length===0"),'new media');
             if(mp4Ok){
+              await decodedAudio('H.264/AAC MP4');
               check('OS media route owns loaded video',await until("currentOsMedia().owner==='video'",3000));
               await js("routeMediaCommand('pause');1");
               check('OS media pause targets video',await until("document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'",3000));

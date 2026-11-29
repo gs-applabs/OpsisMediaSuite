@@ -13,6 +13,7 @@
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
   let session = null, playbackEngine = null,fxClosing=null,parked=null;
+  let lastAudibleVolume = 1;
   let ab = { stage: 'off', a: 0, b: 0 }, pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }, stopAfter = false;
   let generation = 0, subRevision = 0, resumePath = null, eventController = null, activeTicket = null, nativeSubtitleTrack = null;
   let video, list = [], idx = -1, subSrc = [], subSel = -1, subDelay = 0, subScale = 1, subFps=0, saveTimer = 0, built = false, fx = null;
@@ -605,6 +606,28 @@
   function aria() {
     iconLabels(); $('vpFramePrev').setAttribute('aria-label', t('vp.framePrev')); $('vpFramePrev').title = t('vp.framePrev'); $('vpFrameNext').setAttribute('aria-label', t('vp.frameNext')); $('vpFrameNext').title = t('vp.frameNext'); }
 
+  // One volume path for slider, keyboard, middle-click and remote transport.
+  function setVideoVolume(value) {
+    if (!Number.isFinite(value)) return;
+    if (video.volume > 0) lastAudibleVolume = video.volume;
+    const next = Math.max(0, Math.min(1, value));
+    video.volume = next;
+    video.muted = next === 0;
+    if (next > 0) lastAudibleVolume = next;
+    $('vpVolume').value = String(Math.round(next * 100));
+    syncTransport();
+  }
+  function toggleVideoMute() {
+    if (video.muted || video.volume === 0) {
+      setVideoVolume(video.volume > 0 ? video.volume : lastAudibleVolume);
+    } else {
+      lastAudibleVolume = video.volume;
+      video.muted = true;
+      $('vpVolume').value = '0';
+      syncTransport();
+    }
+  }
+
   function bindVideoEvents() {
     eventController = new AbortController();
     const on = (name, handler) => video.addEventListener(name, handler, { signal: eventController.signal });
@@ -613,7 +636,7 @@
     for (const ev of ['play', 'pause', 'ended', 'emptied']) on(ev,()=>{syncTransport();syncResumeTimer();syncVideoFxActivity();});
     on('click', () => { if(parked){playAt(idx);return;}if (video.paused) void resumeChromium(); else video.pause(); });
     on('dblclick', () => $('vpFull').click());
-    on('auxclick', e=>{if(e.button!==1||!current()||parked||handoff)return;e.preventDefault();video.muted=!video.muted;});
+    on('auxclick', e=>{if(e.button!==1||!current()||parked||handoff)return;e.preventDefault();toggleVideoMute();});
     on('error', () => {say(t('vp.cantPlay'));if(playbackEngine)scheduleStreamRetry();});
     on('ended', onEnded);
     on('timeupdate', () => { if (ab.stage === 'loop' && video.currentTime >= ab.b) video.currentTime = ab.a; });
@@ -691,8 +714,8 @@
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
     $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){stopNative();playbackEngine=null;return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
-    $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('mute');return;} video.muted = !video.muted; syncTransport(); });
-    $('vpVolume').addEventListener('input', () => { if(handoff)return; video.volume = Number($('vpVolume').value) / 100; video.muted = video.volume === 0; syncTransport(); });
+    $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('mute');return;} toggleVideoMute(); });
+    $('vpVolume').addEventListener('input', () => { if(handoff)return; setVideoVolume(Number($('vpVolume').value) / 100); });
 
     $('vpVolume').addEventListener('change',()=>{if(handoff)nativeCommand('volume',Number($('vpVolume').value));});
     $('vpSeek').addEventListener('input', () => { seeking = true;if(handoff)return; seekTo(Number($('vpSeek').value) / 1000 * video.duration); });
@@ -1079,9 +1102,9 @@
       else if (k === 'ArrowLeft') seekTo(video.currentTime - (e.shiftKey ? 30 : 5));
       else if (k === 'Home' && current() && !parked) seekTo(0);
       else if (k === 'End' && current() && !parked && Number.isFinite(video.duration)) seekTo(Math.max(0,video.duration-0.1));
-      else if (k === 'ArrowUp') video.volume = Math.min(1, video.volume + 0.05);
-      else if (k === 'ArrowDown') video.volume = Math.max(0, video.volume - 0.05);
-      else if (k === 'm' || k === 'M') video.muted = !video.muted;
+      else if (k === 'ArrowUp') setVideoVolume(Math.min(1, (video.muted ? 0 : video.volume) + 0.05));
+      else if (k === 'ArrowDown') setVideoVolume(Math.max(0, (video.muted ? 0 : video.volume) - 0.05));
+      else if (k === 'm' || k === 'M') toggleVideoMute();
       else if (k === 'f' || k === 'F') $('vpFull').click();
       else if (k === 'n' || k === 'N') next(1);
       else if (k === 'p' || k === 'P') next(-1);
