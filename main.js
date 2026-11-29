@@ -223,7 +223,7 @@ function createWindow() {
     y: savedState?.y,
     resizable: true,
     maximizable: true,
-    fullscreenable: false,
+    fullscreenable: true,
     minWidth: WINDOW_WIDTH,
     minHeight: WINDOW_HEIGHT,
     frame: false,
@@ -242,8 +242,12 @@ function createWindow() {
   // Hardening + stability: the app only ever shows its own local pages.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
-  // Only the microphone input (getUserMedia) is a legitimate permission here; everything else is denied.
-  win.webContents.session.setPermissionRequestHandler((wc, permission, cb, details) => cb(wc === win.webContents && permission === 'media' && details.isMainFrame === true && Array.isArray(details.mediaTypes) && details.mediaTypes.length === 1 && details.mediaTypes[0] === 'audio'));
+  // Only the trusted main renderer may request fullscreen or microphone input.
+  // Never grant remote subframes, other windows, cameras or other permissions.
+  win.webContents.session.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const owner=wc===win.webContents&&details.isMainFrame===true;
+    cb(owner&&(permission==='fullscreen'||(permission==='media'&&Array.isArray(details.mediaTypes)&&details.mediaTypes.length===1&&details.mediaTypes[0]==='audio')));
+  });
   // A crashed/killed renderer (GPU driver reset, out of memory on low-RAM PCs) used to leave a blank window until restart.
   win.webContents.on('render-process-gone', (_e, details) => {
     if (details.reason === 'clean-exit' || win.isDestroyed()) return;

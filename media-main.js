@@ -580,6 +580,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
           if(ok){
             await decodedAudio('VP8/Vorbis WebM');
+            // Test real button handlers on a loaded decoded video, not the
+            // mere existence of controls. Pause to preserve the short fixture.
+            await js("document.getElementById('vpVideo').pause();1");
+            check('video picture controls update actual rendered style and reset',await js("(()=>{const v=document.getElementById('vpVideo'),b=document.getElementById('vpBright'),c=document.getElementById('vpContrast'),s=document.getElementById('vpSat');for(const [e,n] of [[b,120],[c,110],[s,90]]){e.value=String(n);e.dispatchEvent(new Event('input'))}const filter=getComputedStyle(v).filter;document.getElementById('vpRot').click();const rotated=v.style.transform.includes('rotate(90deg)');document.getElementById('vpFlipH').click();const flipped=v.style.transform.includes('scaleX(-1)');document.getElementById('vpPicReset').click();return filter.includes('brightness(1.2)')&&filter.includes('contrast(1.1)')&&filter.includes('saturate(0.9)')&&rotated&&flipped&&getComputedStyle(v).filter==='none'&&b.value==='100'})()"));
+            check('video speed control updates actual media rate',await js("(()=>{const v=document.getElementById('vpVideo'),s=document.getElementById('vpSpeed');s.value='1.5';s.dispatchEvent(new Event('change'));const ok=v.playbackRate===1.5;s.value='1';s.dispatchEvent(new Event('change'));return ok&&v.playbackRate===1})()"));
+            // Explicit userGesture flag is required for Chromium fullscreen.
+            // Verify both the real DOM state and window state, then exit.
+            await win.webContents.executeJavaScript("document.getElementById('vpFull').click();1",true);
+            const full=await until("document.fullscreenElement===document.getElementById('vpStage')",3500);
+            check('video fullscreen button enters actual HTML fullscreen',full);
+            if(full){
+              await win.webContents.executeJavaScript("document.getElementById('vpFull').click();1",true);
+              check('video fullscreen button exits actual HTML fullscreen',await until("document.fullscreenElement===null",3500));
+            }
             check('video volume zero then unmute restores previous 37 percent',await js("(()=>{const v=document.getElementById('vpVideo'),s=document.getElementById('vpVolume'),m=document.getElementById('vpMute');const set=n=>{s.value=String(n);s.dispatchEvent(new Event('input'))};set(37);set(0);const zero=v.muted&&v.volume===0;m.click();const restored=!v.muted&&Math.abs(v.volume-.37)<.001&&s.value==='37';set(100);return zero&&restored})()"));
             check('video mute twice preserves nonzero volume',await js("(()=>{const v=document.getElementById('vpVideo'),m=document.getElementById('vpMute');m.click();const muted=v.muted;m.click();return muted&&!v.muted&&v.volume===1})()"));
           }
