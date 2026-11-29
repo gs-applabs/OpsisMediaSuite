@@ -432,7 +432,7 @@ function createWindow() {
   let flyoutState={title:'',playing:false,owner:'audio',id:0,progress:null};
   let flyoutLabels={audio:'Music',video:'Video',empty:'No track loaded',prev:'Previous',next:'Next',play:'Play',pause:'Pause',stop:'Stop',close:'Close',seek:'Seek',volume:'Volume',mute:'Mute',unmute:'Unmute'};
   function openFlyout(manual){
-    if(!flyout)flyout=require('./flyout-main').attachFlyout(win,()=>({...flyoutState,theme:currentTheme,lang:flyoutLang,labels:flyoutLabels}));
+    if(!flyout)flyout=require('./flyout-main').attachFlyout(win,()=>({...flyoutState,theme:currentTheme,lang:flyoutLang,labels:flyoutLabels}),()=>{flyoutState.progress=null;});
     return flyout.open(manual);
   }
   ipcMain.handle('flyout:open',event=>fromMain(event)?openFlyout(true):false);

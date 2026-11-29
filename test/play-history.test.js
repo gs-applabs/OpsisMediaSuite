@@ -36,3 +36,13 @@ test('stored history round-trips and damaged data is refused, also by the settin
   assert.equal(B.sanitize({'waveframe.playHistory':bad}),null,bad);
  }
 });
+
+
+test('future or invalid timestamps cannot appear in recent collection',()=>{
+ const h=new Map();H.record(h,'future',NOW+DAY);H.record(h,'today',NOW);
+ assert.equal(H.matches(h,'future','recent',NOW),false);
+ assert.equal(H.matches(h,'today','recent',NOW),true);
+ assert.equal(H.matches(h,'today','recent',NaN),false);
+ assert.equal(H.matches(h,'today','recent',NOW+30*DAY),true);
+ assert.equal(H.matches(h,'today','recent',NOW+30*DAY+1),false);
+});

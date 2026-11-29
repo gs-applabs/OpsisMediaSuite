@@ -263,3 +263,24 @@ test('official blue icon stays exact; in-app mark uses identical geometry with l
  assert.ok(read('installer/make-wizard-art.js').includes('#12b5d8'));
  assert.ok(read('installer/OpsisMediaSuite.iss').includes('SetupIconFile=..\\icon.ico'));
 });
+
+test('flyout late range events cannot seek or change volume of a different playback item',()=>{
+ const vm=require('node:vm'),controls=new Map(),commands=[];
+ class Control{
+  constructor(){this.handlers={};this.value='0';this.disabled=false;}
+  addEventListener(event,fn){(this.handlers[event]??=[]).push(fn);}
+  setAttribute(){}
+  dispatch(event,extra={}){for(const fn of this.handlers[event]||[])fn(extra);}
+ }
+ const get=id=>{if(!controls.has(id))controls.set(id,new Control());return controls.get(id);};
+ let receive;
+ const document={getElementById:get,documentElement:{dataset:{}},addEventListener(){}};
+ vm.runInNewContext(read('renderer/flyout.js'),{document,window:{mediaFlyout:{onState:fn=>{receive=fn;},command:cmd=>commands.push(cmd)}}});
+ const labels=Object.fromEntries(['audio','video','empty','seek','volume','mute','unmute','prev','next','pause','play','stop','close'].map(k=>[k,k]));
+ const state=id=>({id,owner:'audio',title:'Same title',lang:'en',theme:'dark',labels,playing:true,progress:{position:2,duration:20,volume:50,muted:false}});
+ receive(state(1));get('seek').dispatch('pointerdown');receive(state(2));get('seek').value='800';get('seek').dispatch('pointerup');get('seek').dispatch('change');
+ assert.equal(commands.length,0);
+ get('volume').dispatch('keydown',{key:'ArrowRight'});receive(state(3));get('volume').value='72';get('volume').dispatch('change');assert.equal(commands.length,0);
+ get('volume').dispatch('pointerdown');get('volume').value='33';get('volume').dispatch('change');assert.equal(commands.length,1);assert.equal(commands[0].id,3);assert.equal(commands[0].value,33);
+ get('seek').dispatch('pointerdown');get('seek').dispatch('pointercancel');get('seek').dispatch('change');assert.equal(commands.length,1);
+});

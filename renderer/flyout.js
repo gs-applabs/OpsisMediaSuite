@@ -1,12 +1,22 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let target=null,previousTarget='',editing=new Set();
+let target=null,previousTarget='',editing=new Set(),gestures=new Map();
+const identityOf=value=>JSON.stringify(value);
 for(const id of ['seek','volume']){
- $(id).addEventListener('pointerdown',()=>editing.add(id));
- for(const event of ['pointerup','pointercancel','blur'])$(id).addEventListener(event,()=>editing.delete(id));
+ const control=$(id);
+ const begin=()=>{gestures.set(id,target);editing.add(id);};
+ control.addEventListener('pointerdown',begin);
+ control.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key)&&!e.repeat)begin();});
+ for(const event of ['pointerup','keyup'])control.addEventListener(event,()=>editing.delete(id));
+ for(const event of ['pointercancel','blur'])control.addEventListener(event,()=>{editing.delete(id);if(gestures.has(id))gestures.set(id,null);});
+ control.addEventListener('change',()=>{
+   editing.delete(id);
+   const started=gestures.has(id)?gestures.get(id):target;
+   gestures.delete(id);
+   if(target&&started&&identityOf(started)===identityOf(target)&&!control.disabled)window.mediaFlyout.command({...started,action:id,value:Number(control.value)});
+ });
 }
 const clock=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-for(const id of ['seek','volume'])$(id).addEventListener('change',()=>{editing.delete(id);if(target)window.mediaFlyout.command({...target,action:id,value:Number($(id).value)});});
 $('mute').addEventListener('click',()=>{if(target)window.mediaFlyout.command({...target,action:'mute'});});
 $('dismiss').addEventListener('click',()=>window.mediaFlyout.command('dismiss'));
 for(const id of ['prev','playpause','next','stop'])$(id).addEventListener('click',()=>{if(target)window.mediaFlyout.command({...target,action:id});});

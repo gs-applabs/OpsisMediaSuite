@@ -1397,14 +1397,16 @@ function currentOsMedia(){
   const media=OpsisFeatureGuide.mediaOwner(video,audio);
   return {...media,id:mediaIdentity(media.owner==='video'?media.source:item)};
 }
-let lastSessionMetadata='';
+let lastSessionMetadata=null;
 function syncMediaSession() {
   // One OS media session; route actions to the active media owner.
   if (!('mediaSession' in navigator)) return;
   const state=currentOsMedia(),session=navigator.mediaSession;
-  const {title,artist='',album='',picture=''}=state;
-  const signature=JSON.stringify([title,artist,album,picture]);
-  if(signature!==lastSessionMetadata){
+  const {title,artist='',album=''}=state;
+  const picture=typeof state.picture==='string'?state.picture:'';
+  // Compare values directly: do not serialize large artwork data URLs on transport updates.
+  const signature=[title,artist,album,picture];
+  if(!lastSessionMetadata||signature.some((value,i)=>value!==lastSessionMetadata[i])){
     const type=picture.startsWith('data:image/jpeg;')?'image/jpeg':picture.startsWith('data:image/png;')?'image/png':'';
     session.metadata=title?new MediaMetadata({title,artist,album,artwork:type?[{src:picture,type}]:[]}):null;
     lastSessionMetadata=signature;

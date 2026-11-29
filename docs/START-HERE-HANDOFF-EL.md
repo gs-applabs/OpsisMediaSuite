@@ -170,3 +170,9 @@ docs/MPP-MIGRATION-LEDGER.md, WAVEFRAME_ROADMAP.md, CHANGELOG.md, docs/OPSIS-UI6
 
 ## Approved branding restoration
 Restore exact assets from Claude commit 230164db59a52484ab43b47d4f8cbe219791a60e, after the owner changed the previous decision in 55eba93. The supplied SVG/PNG/ICO Git blob SHA values match that historical commit. See docs/OPSIS-INTRO-ICON-HANDOFF-EL.md; preserve existing intro R5 files pending OPSIS regeneration. New CI/build required; no rewriting frozen RC or historic screenshots.
+
+### R9 — Branding, playback gesture and history follow-up (29/11/2026)
+- Actual general CI failure on b39892a (46291295893, job 141435276856): approved SVG SHA-256 changes solely from LF to CRLF on Windows (actual 5286ae86... matches exact CRLF transformation of 74ec5933...). Added narrow .gitattributes to pin LF for both product SVG variants and protect binary media from text normalization. Hash assertions remain strict. Purple in-app and blue external geometry unchanged. New verification pending.
+- Flyout: seek/volume gestures capture the item identity at start and reject late events after item switch, including same-title tracks; cancellation/blur invalidates captured gesture; close clears cached progress and prevents sending to destroyed owner contents. Added VM renderer event regression; physical input acceptance remains open. OS media session avoids JSON serialization of full artwork during transport updates.
+- Recent music collection excludes future timestamps and invalid clock values; inclusive 30-day boundary verified by regression. Existing history collection, WMA, undo, lyrics, straighten, true peak, high contrast and M3U8 are preserved.
+- Intro R6 bytes and poster verified and delivered as local integration ZIP, still not transferred to GitHub. Existing R5 test remains strict; no fake binary replacement. Remaining full scope in master and PENDING-3.1, all open acceptance gates unchanged.

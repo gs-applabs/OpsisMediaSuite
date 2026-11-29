@@ -40,7 +40,7 @@ function matches(history,key,view,now){
  const e=history.get(key);
  if(view==='never')return !e;
  if(!e)return false;
- return view==='most'?e[0]>=MOST_PLAYS:now-e[1]<=RECENT_MS;
+ return view==='most'?e[0]>=MOST_PLAYS:Number.isSafeInteger(now)&&now>=e[1]&&now-e[1]<=RECENT_MS;
 }
 const api={MAX_ENTRIES,VIEWS,valid,parse,serialize,record,listened,matches};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisPlayHistory=api;
