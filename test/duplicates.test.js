@@ -9,6 +9,10 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\
 const list = (dir, ext) => fs.readdirSync(path.join(root, dir)).filter(f => f.endsWith(ext)).map(f => (dir === '.' ? f : `${dir}/${f}`));
 const repeated = values => [...new Set(values.filter((v, i) => values.indexOf(v) !== i))];
 
+test('installer builds keep the application icon and name on the executable', () => {
+  for (const file of list('test', '.js').filter(f => /build-.*\.js$/.test(f)).concat('package.json')) assert.doesNotMatch(read(file), /signAndEditExecutable\s*["']?\s*:\s*false/, file);
+});
+
 test('every IPC channel is registered once', () => {
   const channels = list('.', '.js').flatMap(file => [...read(file).matchAll(/ipcMain\.(handle|handleOnce)\(\s*'([^']+)'/g)].map(m => m[2]));
   assert.ok(channels.length > 20);

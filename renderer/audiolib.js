@@ -41,6 +41,30 @@
    * For multichannel inputs the legacy weighting is retained until an explicit
    * channel layout is supplied; this is not layout-aware 5.1/7.1 metering.
    */
+  // True peak (inter-sample peak) in dBTP: 4x oversampling with a windowed sinc, evaluated only around loud samples.
+  const TP_TAPS = 12;
+  const TP_PHASES = [0.25, 0.5, 0.75].map((f) => Array.from({ length: TP_TAPS * 2 }, (_, i) => {
+    const x = i - TP_TAPS + 1 - f;
+    return Math.sin(Math.PI * x) / (Math.PI * x) * (0.5 + 0.5 * Math.cos(Math.PI * x / TP_TAPS));
+  }));
+  function truePeakDb(channels) {
+    let peak = 0;
+    for (const data of channels) for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > peak) peak = v; }
+    if (!peak) return -Infinity;
+    const threshold = peak * 0.7; // overshoot between two quieter samples cannot realistically exceed the sample peak
+    for (const data of channels) {
+      for (let i = 0; i + 1 < data.length; i++) {
+        if (Math.abs(data[i]) < threshold && Math.abs(data[i + 1]) < threshold) continue;
+        for (const phase of TP_PHASES) {
+          let sum = 0;
+          for (let k = 0; k < phase.length; k++) { const j = i + k - TP_TAPS + 1; if (j >= 0 && j < data.length) sum += data[j] * phase[k]; }
+          const v = Math.abs(sum); if (v > peak) peak = v;
+        }
+      }
+    }
+    return 20 * Math.log10(peak);
+  }
+
   function integratedLufs(channels, sampleRate) {
     if(!Array.isArray(channels)||!channels.length||channels.length>32||
        !Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>192000)return -Infinity;
@@ -179,5 +203,5 @@
     return {eq,bass,presence,balance,active:eq.some(x=>x!==0)||bass!==0||presence!==0||balance!==0};
   }
   function routeBypass(mode,defaultIsFxSound) { return mode==='external'||(mode==='auto'&&defaultIsFxSound===true); }
-  return { videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  return { truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });

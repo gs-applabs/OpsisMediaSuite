@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased (after 3.0.0)
+- Fix: candidate and 3.0.0 CI builds produced an executable with the default Electron icon, name and version; the installer test now checks the product name.
+- New application icon (play mark with sound arcs, blue): app, installer pictures, title bar and welcome window. The old waveform-bars mark looked like another product.
+- WMA tags: missing title, artist, album, genre, year, composer, writer and album artist are added with a backup; protected, signed or unusual files are refused (no WMA cover writing).
+- Music playlist: export to a new M3U8 file; view lyrics embedded in the current file.
+- Loudness info also shows the true peak (dBTP, 4x oversampling, on the decoded 44.1 kHz signal).
+- Photos: straighten slider (-15 to +15 degrees) with automatic trim, in preview and export.
+- Windows high contrast: control borders and selected states stay visible.
 - Undo tag change: the last tag or cover write of the session returns from its backup, only while the file and the backup are unchanged; backups are kept. Unit tests including a byte-for-byte real MP3 round trip.
 - Playlist history collections: recent (30 days), most played (3+), never played; a listen counts after ten seconds or half of a short track; stored only on this computer, included in the settings backup, cleared with one button. Unit tests and two real renderer checks.
 

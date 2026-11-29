@@ -13,7 +13,8 @@ if(!process.env.OPSIS_ISCC)throw Error('Inno Setup 7 compiler required');
 (async()=>{
  await build({targets:Platform.WINDOWS.createTarget('dir',Arch.x64),publish:'never',
  config:{...pkg.build,extraMetadata:{version},directories:{...pkg.build.directories,output:'release'},
- extraResources:[{from,to:'native-player',filter:['**/*']}],win:{...pkg.build.win,signAndEditExecutable:false}}});
+ extraResources:[{from,to:'native-player',filter:['**/*']}]}});
+ // The executable must keep our icon and product name (nothing is signed: no certificate is configured).
  const output=path.resolve('release-installer-ci',version);fs.mkdirSync(output,{recursive:true});
  execFileSync(process.env.OPSIS_ISCC,['/Qp','/DMyAppVersion='+version,'/DMyBinaryVersion='+binaryVersion,'/O'+output,'/FOpsisMediaSuite-CI-'+version,path.resolve('installer/OpsisMediaSuite.iss')],{stdio:'inherit'});
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1580,6 +1580,16 @@ async function boundedLoudnessBytes(item){
     const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}return bytes.buffer;
   }finally{clearTimeout(timer);if(reader)await reader.cancel().catch(()=>{});}
 }
+// Ten seconds at a time with a pause between blocks, so the interface keeps responding during long tracks.
+async function measureTruePeak(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), block = 441000, margin = 16;
+  let peak = -Infinity;
+  for (let from = 0; from < buffer.length; from += block) {
+    peak = Math.max(peak, WaveframeAudio.truePeakDb(channels.map((d) => d.subarray(Math.max(0, from - margin), Math.min(d.length, from + block + margin)))));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return peak;
+}
 async function analyzeLoudness(item) {
   if (typeof item.normGain === 'number') return item.normGain;
   try {
@@ -1590,6 +1600,7 @@ async function analyzeLoudness(item) {
     const buffer = await analysisCtx.decodeAudioData(arrayBuf);
     const m = measureLoudness(buffer);
     item.normGain = m.gain; item.lufs = m.lufs; item.normGainDb = m.gainDb;delete item.normStatus;
+    item.truePeak = await measureTruePeak(buffer);
   } catch {
     item.normGain = 1;item.normStatus='unavailable';
   }
@@ -1627,7 +1638,8 @@ function showLoudnessInfo(item) {
   if(item?.normStatus){el.textContent=(document.documentElement.lang==='el'?'Η ανάλυση LUFS δεν εκτελέστηκε (τοπικά αρχεία έως 32 MiB / 10 λεπτά ή μη διαθέσιμη ανάλυση).':'LUFS analysis skipped (local files up to 32 MiB / 10 minutes, or analysis unavailable).');return;}
   if (!item || !Number.isFinite(item.lufs)) { el.textContent = t('enhance.loudnessNone'); return; }
   const sign = item.normGainDb > 0 ? '+' : '';
-  el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1));
+  el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1))
+    + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '');
 }
 function goNext() {
   if (playlist.length === 0) return;
@@ -1973,6 +1985,21 @@ playlistFolder.addEventListener('click',async()=>{
   await showAlertDialog('Music library / Βιβλιοθήκη',added+' added / προστέθηκαν · '+duplicates+' duplicates skipped / διπλότυπα παραλείφθηκαν'+(result.truncated?' · Scan limit reached / Όριο σάρωσης':'')+(result.skipped?' · '+result.skipped+' inaccessible/skipped entries':''));
  }catch{await showAlertDialog('Music library','Import failed / Αποτυχία εισαγωγής');}
  finally{playlistFolder.disabled=false;playlistFolderCancel.hidden=true;playlistFolderCancel.disabled=false;}
+});
+// Export reuses the video tab's M3U writer: local paths and web addresses only, never overwrites.
+document.getElementById('playlistExport').addEventListener('click',async()=>{
+ const items=playlist.map(item=>item.path||(/^https?:/i.test(item.url||'')?item.url:null)).filter(Boolean);
+ if(!items.length){await showAlertDialog('M3U8','Nothing to export / Δεν υπάρχει κάτι για εξαγωγή');return;}
+ const result=await window.waveframe.vpExportM3u(items).catch(()=>null);
+ if(result?.canceled)return;
+ const skipped=playlist.length-items.length;
+ await showAlertDialog('M3U8',result?.ok?items.length+' exported / εξήχθησαν'+(skipped?' · '+skipped+' without a path skipped / χωρίς διαδρομή παραλείφθηκαν':''):result?.code==='exists'?'The file already exists / Το αρχείο υπάρχει ήδη':'Export failed / Αποτυχία εξαγωγής');
+});
+document.getElementById('playlistLyrics').addEventListener('click',async()=>{
+ const item=playlist[currentTrackIndex];
+ if(!item?.path){await showAlertDialog('Lyrics / Στίχοι','Select a local track first / Επιλέξτε πρώτα τοπικό κομμάτι');return;}
+ const result=await window.waveframe.readLyrics(item.path).catch(()=>null);
+ await showAlertDialog('Lyrics / Στίχοι — '+item.name,result?.lyrics||(result&&!result.error?'No embedded lyrics in this file / Το αρχείο δεν έχει ενσωματωμένους στίχους':'The file could not be read / Το αρχείο δεν διαβάστηκε'));
 });
 const playlistGroupField=document.getElementById('playlistGroupField'),playlistGroupValue=document.getElementById('playlistGroupValue');
 let musicGroupSignature='';
@@ -3234,6 +3261,9 @@ window.__selfTest = async function () {
       const names=()=>[...els.playlist.querySelectorAll('.playlist-track-name')].map(n=>n.textContent).join();
       playlistGroupValue.value='recent';renderPlaylist(false);const recent=names();
       playlistGroupValue.value='never';renderPlaylist(false);const never=names();
+      const noLyrics=await window.waveframe.readLyrics('relative.mp3');
+      check('lyrics route refuses a relative path',!!noLyrics.error,JSON.stringify(noLyrics));
+      check('playlist export and lyrics buttons exist',!!document.getElementById('playlistExport')&&!!document.getElementById('playlistLyrics'));
       check('tag undo is off until something was written',document.getElementById('metadataUndo').disabled);
       const nothing=await window.waveframe.undoMetadata();
       check('tag undo reaches the main process and reports an empty list',/Nothing to undo/.test(nothing.error||''),nothing.error);
@@ -3377,6 +3407,7 @@ window.__selfTest = async function () {
     const buf = ctx.createBuffer(2, fs * 6, fs);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.pow(10, -23 / 20) * Math.sin(2 * Math.PI * 997 * i / fs); }
     const m = measureLoudness(buf);
+    check('block-wise true peak equals the whole-buffer value', Math.abs((await measureTruePeak(buf)) - WaveframeAudio.truePeakDb(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)))) < 0.05);
     check('measureLoudness on an AudioBuffer', Math.abs(m.lufs + 23) < 0.15 && Math.abs(m.gainDb - 5) < 0.15, `${m.lufs.toFixed(2)} LUFS, gain ${m.gainDb.toFixed(2)} dB`);
     // sleep timer cycle
     setSleepStep(1); check('sleep timer arms (15 min)', SLEEP_STEPS[sleepStep] === 15 && !!sleepTick && document.getElementById('btnSleep').classList.contains('active'));

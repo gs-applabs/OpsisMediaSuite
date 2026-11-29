@@ -576,7 +576,7 @@ function createWindow() {
     metadataBusy=true;metadataCancelled=false;
     try{
       const tags=require('./music-tags');
-      const formats=mode==='fingerprint'?['mp3','flac']:['mp3','flac','wav','m4a','ogg','opus'];
+      const formats=mode==='fingerprint'?['mp3','flac']:mode==='cover'?['mp3','flac','wav','m4a','ogg','opus']:['mp3','flac','wav','m4a','ogg','opus','wma'];
       const picked=await dialog.showOpenDialog(win,{title:'Select '+formats.join(' / ').toUpperCase()+' files',properties:mode==='auto'?['openFile','multiSelections']:['openFile'],filters:[{name:formats.join(' / ').toUpperCase(),extensions:formats}]});
       if(picked.canceled||metadataCancelled||win.isDestroyed())return {cancelled:true};
       if(picked.filePaths.length>50)return {error:'Maximum 50 files per batch'};
@@ -667,6 +667,20 @@ function createWindow() {
   ipcMain.handle('music:cancel-folder',e=>{
     if(win.isDestroyed()||!fromMain(e)||!musicFolderJob)return false;
     musicFolderJob.cancelled=true;return true;
+  });
+  let lyricsBusy=false;
+  ipcMain.handle('metadata:lyrics',async(event,filePath)=>{
+    if(lyricsBusy||!fromMain(event)||typeof filePath!=='string'||!path.isAbsolute(filePath))return {error:'busy or denied'};
+    lyricsBusy=true;
+    try{
+      const file=localPath(filePath);
+      if(!file||!AUDIO_FILE_EXTENSIONS.includes(path.extname(file).toLowerCase())||fs.statSync(file).size>512*1024*1024)return {error:'unsupported'};
+      const mm=await import('music-metadata');
+      if(!fromMain(event)||localPath(file)!==file)return {error:'busy or denied'};
+      const meta=await mm.parseFile(file,{duration:false,skipCovers:true});
+      return {lyrics:require('./music-tags').lyricsText(meta.common)};
+    }catch{return {error:'unreadable'};}
+    finally{lyricsBusy=false;}
   });
   let metadataReadBusy=false;
   ipcMain.handle('metadata:read', async (event, filePath) => {

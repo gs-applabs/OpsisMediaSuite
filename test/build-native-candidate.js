@@ -8,5 +8,5 @@ const from=path.resolve('native-player/publish');
 if(!fs.existsSync(path.join(from,'Opsis.NativePlayer.exe')))throw Error('missing native publish');
 build({targets:Platform.WINDOWS.createTarget('dir',Arch.x64),publish:'never',
  config:{...pkg.build,directories:{...pkg.build.directories,output:'release-native-candidate'},
- extraResources:[{from,to:'native-player',filter:['**/*']}],win:{...pkg.build.win,signAndEditExecutable:false}}})
+ extraResources:[{from,to:'native-player',filter:['**/*']}]}})
 .catch(e=>{console.error(e);process.exitCode=1;});

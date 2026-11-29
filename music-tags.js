@@ -243,7 +243,7 @@ async function readMp4(h,stat,values,common,cover){
 async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,stagedOutput=false}={}){
  const cover=inputCover?validateCover(inputCover):null;if(inputCover&&!cover)throw Error('invalid cover');
  const checkCancelled=()=>{if(cancelled())throw Object.assign(Error('cancelled'),{code:'cancelled'});};checkCancelled();
- const ext=path.extname(file).toLowerCase();if(!path.isAbsolute(file)||!['.mp3','.flac','.wav','.m4a','.ogg','.opus'].includes(ext)||/^(\\\\|\/\/)/.test(file))throw Error('unsupported local audio format');
+ const ext=path.extname(file).toLowerCase();if(!path.isAbsolute(file)||!['.mp3','.flac','.wav','.m4a','.ogg','.opus','.wma'].includes(ext)||/^(\\\\|\/\/)/.test(file))throw Error('unsupported local audio format');
  const {localPath}=require('./local-media-policy');
  const canonical=localPath(file);if(!canonical||path.extname(canonical).toLowerCase()!==ext)throw Error('unsafe local path');
  // resolveLocal inspects every component and rejects symlinks/UNC/ADS.
@@ -254,7 +254,7 @@ async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,s
  const mm=await import('music-metadata');const meta=await mm.parseFile(file,{duration:false,skipCovers:!cover});
  if(ext==='.mp3'&&!/layer 3/i.test(meta.format.codec||''))throw Error('not verified MP3');if(ext==='.flac'&&!/FLAC/i.test(meta.format.codec||'')&&meta.format.container!=='FLAC')throw Error('not verified FLAC');
  const h=await fs.open(file,'r');let header,body,skip,patch;
- try{if(ext==='.flac'){({skip,patch}=await readFlac(h,stat,values,meta.common,cover));}else if(ext==='.wav'){({skip,patch}=await readWave(h,stat,values,meta.common,cover));}else if(ext==='.ogg'||ext==='.opus'){({skip,patch}=await readOgg(h,stat,ext,values,meta.common,cover));}else if(ext==='.m4a'){({skip,patch}=await readMp4(h,stat,values,meta.common,cover));}else{header=Buffer.alloc(10);await h.read(header,0,10,0);const has=header.subarray(0,3).toString()==='ID3';const size=has?syncRead(header.subarray(6)):0;if(size>maxTag||size+10>stat.size)throw Error('tag too large');body=Buffer.alloc(size);if(size&&(await h.read(body,0,size,10)).bytesRead!==size)throw Error('truncated tag');skip=has?10+size:0;patch=patchTag(header,body,values,meta.common,cover);}}finally{await h.close();}
+ try{if(ext==='.wma'){({skip,patch}=await require('./music-asf').readAsf(h,stat,clean(values),meta.common,maxTag));}else if(ext==='.flac'){({skip,patch}=await readFlac(h,stat,values,meta.common,cover));}else if(ext==='.wav'){({skip,patch}=await readWave(h,stat,values,meta.common,cover));}else if(ext==='.ogg'||ext==='.opus'){({skip,patch}=await readOgg(h,stat,ext,values,meta.common,cover));}else if(ext==='.m4a'){({skip,patch}=await readMp4(h,stat,values,meta.common,cover));}else{header=Buffer.alloc(10);await h.read(header,0,10,0);const has=header.subarray(0,3).toString()==='ID3';const size=has?syncRead(header.subarray(6)):0;if(size>maxTag||size+10>stat.size)throw Error('tag too large');body=Buffer.alloc(size);if(size&&(await h.read(body,0,size,10)).bytesRead!==size)throw Error('truncated tag');skip=has?10+size:0;patch=patchTag(header,body,values,meta.common,cover);}}finally{await h.close();}
  if(!patch)return {status:'skipped'};
  const tmp=path.join(path.dirname(file),'.opsis-'+randomUUID()+ext);
  const backup=file+'.opsis-'+randomUUID()+'.bak';
@@ -264,7 +264,7 @@ async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,s
   await pipeline(Readable.from(bytes()),F.createWriteStream(tmp,{flags:'wx',mode:stat.mode}));
   const copiedHash=createHash('sha256');for await(const chunk of F.createReadStream(tmp,{start:patch.bytes.length,end:patch.bytes.length+copyEnd-skip}))copiedHash.update(chunk);
   if(originalHash.digest('hex')!==copiedHash.digest('hex'))throw Error('audio byte verification failed');
-  if(patch.suffix){const out=await fs.stat(tmp);if(out.size!==(patch.expectedSize??stat.size+patch.suffix.length))throw Error('metadata output size mismatch');}
+  if(patch.suffix||patch.expectedSize){const out=await fs.stat(tmp);if(out.size!==(patch.expectedSize??stat.size+patch.suffix.length))throw Error('metadata output size mismatch');}
   const check=await mm.parseFile(tmp,{duration:false,skipCovers:!patch.coverApplied});
   if(patch.coverApplied&&!check.common.picture?.some(p=>Buffer.from(p.data).equals(cover.data)))throw Error('cover verification failed');
   for(const [k,v] of Object.entries(patch.applied))if(Array.isArray(check.common[k])?!check.common[k].includes(v):String(check.common[k])!==v)throw Error('tag verification failed: '+k);
@@ -276,4 +276,9 @@ async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,s
   return {status:'updated',...(stagedOutput?{}:{backup}),applied:patch.applied,coverApplied:patch.coverApplied};
  }finally{await fs.unlink(tmp).catch(()=>{});}
 }
-module.exports={readLocalCover,infer,clean,readTrackText,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+// Embedded lyrics as bounded plain text (read only, nothing is fetched).
+function lyricsText(common){
+ const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
+ return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
+}
+module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

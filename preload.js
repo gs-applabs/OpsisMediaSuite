@@ -118,6 +118,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   onMetadataProgress: cb => ipcRenderer.on('metadata:progress',(_e,p)=>cb(p)),
   completeMetadata: (mode,values) => ipcRenderer.invoke('metadata:complete',mode,values),
   readMetadata: (filePath) => ipcRenderer.invoke('metadata:read', filePath),
+  readLyrics: (filePath) => ipcRenderer.invoke('metadata:lyrics', filePath),
   importMusicFolder: () => ipcRenderer.invoke('music:import-folder'),
   cancelMusicFolder: () => ipcRenderer.invoke('music:cancel-folder'),
   setThumbbarIcons: (icons) => ipcRenderer.send('thumbbar:icons', icons),

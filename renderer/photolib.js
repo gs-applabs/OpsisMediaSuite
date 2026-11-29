@@ -9,10 +9,10 @@
   const RANGE = {
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15],
   };
   function defaults() {
-    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -111,9 +111,35 @@
     const x=Math.min(w-1,Math.round(c.x*w)),y=Math.min(h-1,Math.round(c.y*h));
     return {x,y,width:Math.max(1,Math.min(w-x,Math.round(c.w*w))),height:Math.max(1,Math.min(h-y,Math.round(c.h*h)))};
   }
+  // Small rotation (positive = clockwise), keeping the largest same-shape rectangle without blank corners.
+  function straightenSize(w, h, degrees) {
+    if (!degrees) return { width: w, height: h };
+    const a = Math.abs(degrees) * Math.PI / 180;
+    const scale = 1 / (Math.cos(a) + Math.sin(a) * Math.max(w / h, h / w));
+    return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)) };
+  }
+  function straighten(img, degrees) {
+    if (!degrees) return img;
+    const { data, width: w, height: h } = img;
+    const a = degrees * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const { width: nw, height: nh } = straightenSize(w, h, degrees);
+    const out = new Uint8ClampedArray(nw * nh * 4);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      const dx = x + 0.5 - nw / 2, dy = y + 0.5 - nh / 2;
+      const sx = Math.min(w - 1, Math.max(0, cos * dx + sin * dy + w / 2 - 0.5)), sy = Math.min(h - 1, Math.max(0, -sin * dx + cos * dy + h / 2 - 0.5));
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = sx - x0, fy = sy - y0;
+      const d = (y * nw + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        const top = data[(y0 * w + x0) * 4 + c] * (1 - fx) + data[(y0 * w + x1) * 4 + c] * fx;
+        const bottom = data[(y1 * w + x0) * 4 + c] * (1 - fx) + data[(y1 * w + x1) * 4 + c] * fx;
+        out[d + c] = top * (1 - fy) + bottom * fy;
+      }
+    }
+    return { data: out, width: nw, height: nh };
+  }
   function geometry(img, params) {
     const p = clampParams(params);
-    if (!p.crop && !p.flipH && !p.flipV && !p.rotate) return img;
+    if (!p.crop && !p.flipH && !p.flipV && !p.rotate && !p.straighten) return img;
     let { data, width: w, height: h } = img;
     if (p.crop) {
       const {x:cx,y:cy,width:cw,height:ch}=cropBounds(w,h,p.crop);
@@ -121,6 +147,7 @@
       for (let y = 0; y < ch; y++) o.set(data.subarray(((cy + y) * w + cx) * 4, ((cy + y) * w + cx + cw) * 4), y * cw * 4);
       data = o; w = cw; h = ch;
     }
+    if (p.straighten) ({ data, width: w, height: h } = straighten({ data, width: w, height: h }, p.straighten));
     if(!p.rotate&&!p.flipH&&!p.flipV)return {data,width:w,height:h};
     const nw = p.rotate === 90 || p.rotate === 270 ? h : w, nh = p.rotate === 90 || p.rotate === 270 ? w : h;
     const out = new Uint8ClampedArray(nw * nh * 4);
@@ -258,7 +285,7 @@
   }
   function outputSize(w, h, params) {
     const p = clampParams(params);
-    const {width:cw,height:ch}=cropBounds(w,h,p.crop);
+    const bounds=cropBounds(w,h,p.crop),{width:cw,height:ch}=straightenSize(bounds.width,bounds.height,p.straighten);
     return p.rotate === 90 || p.rotate === 270 ? { width: ch, height: cw } : { width: cw, height: ch };
   }
   function resizeOutput(w,h,maxEdge=0) {

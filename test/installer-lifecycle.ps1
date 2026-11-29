@@ -12,6 +12,8 @@ function Run-Setup([string]$version){
   foreach($file in @('Opsis Media Suite.exe','resources/app.asar','resources/native-player/Opsis.NativePlayer.exe','resources/app.asar.unpacked/subtitle-sync-worker.js')){
     if(!(Test-Path (Join-Path $root $file))){throw "missing installed resource: $file"}
   }
+  $info=(Get-Item (Join-Path $root 'Opsis Media Suite.exe')).VersionInfo
+  if($info.ProductName -ne 'Opsis Media Suite'){throw "installed executable is branded '$($info.ProductName)'"}
   $env:OPSIS_ASAR=(Join-Path $root 'resources/app.asar')
   $env:OPSIS_EXPECTED_VERSION=$version
   node -e "const a=require('@electron/asar');const p=JSON.parse(a.extractFile(process.env.OPSIS_ASAR,'package.json'));if(p.version!==process.env.OPSIS_EXPECTED_VERSION)throw Error('installed version '+p.version);const entries=a.listPackage(process.env.OPSIS_ASAR).map(x=>x.replaceAll('\\','/'));if(entries.some(x=>x.includes('/dsp-dev/')||x.endsWith('/index-dsp-dev.html')))throw Error('experimental assets installed');console.log('PASS installed version '+p.version)"

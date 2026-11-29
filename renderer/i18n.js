@@ -2,6 +2,7 @@
 
 const I18N = {
   el: {
+    'ph.straighten': "Ευθυγράμμιση (°)",
     'vp.onlineSubs': "Λήψη υποτίτλων",
     'vp.saveSynced': "Αποθήκευση δίπλα στο βίντεο",
     'vp.saveSrt': "Συγχρονισμένο SRT",
@@ -568,6 +569,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.straighten': "Straighten (°)",
     'vp.onlineSubs': "Online subtitles",
     'vp.saveSynced': "Save synced beside video",
     'vp.saveSrt': "Save synced SRT",
@@ -1133,6 +1135,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.straighten': "Redresser (°)",
     'vp.onlineSubs': "Sous-titres en ligne",
     'vp.saveSynced': "Enregistrer près de la vidéo",
     'vp.saveSrt': "Enregistrer SRT synchronisé",
@@ -1620,6 +1623,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.straighten': "Ausrichten (°)",
     'vp.onlineSubs': "Online-Untertitel",
     'vp.saveSynced': "Synchron neben Video speichern",
     'vp.saveSrt': "Synchronisierte SRT speichern",
@@ -2107,6 +2111,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.straighten': "Enderezar (°)",
     'vp.onlineSubs': "Subtítulos en línea",
     'vp.saveSynced': "Guardar junto al vídeo",
     'vp.saveSrt': "Guardar SRT sincronizado",
@@ -2594,6 +2599,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.straighten': "Raddrizza (°)",
     'vp.onlineSubs': "Sottotitoli online",
     'vp.saveSynced': "Salva accanto al video",
     'vp.saveSrt': "Salva SRT sincronizzato",
@@ -3081,6 +3087,7 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.straighten': "Endireitar (°)",
     'vp.onlineSubs': "Legendas online",
     'vp.saveSynced': "Guardar junto ao vídeo",
     'vp.saveSrt': "Guardar SRT sincronizado",
@@ -3568,6 +3575,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.straighten': "Выравнивание (°)",
     'vp.onlineSubs': "Субтитры онлайн",
     'vp.saveSynced': "Сохранить рядом с видео",
     'vp.saveSrt': "Сохранить синхронный SRT",
@@ -4055,6 +4063,7 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.straighten': "Düzleştir (°)",
     'vp.onlineSubs': "Çevrimiçi altyazılar",
     'vp.saveSynced': "Videonun yanına kaydet",
     'vp.saveSrt': "Eşzamanlı SRT kaydet",
@@ -4542,6 +4551,7 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.straighten': "Prostowanie (°)",
     'vp.onlineSubs': "Napisy online",
     'vp.saveSynced': "Zapisz obok filmu",
     'vp.saveSrt': "Zapisz zsynchronizowany SRT",
@@ -5029,6 +5039,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.straighten': "Rechtzetten (°)",
     'vp.onlineSubs': "Online ondertitels",
     'vp.saveSynced': "Opslaan naast video",
     'vp.saveSrt': "Gesynchroniseerde SRT opslaan",
@@ -5512,6 +5523,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.straighten': "Räta upp (°)",
     'vp.onlineSubs': "Undertexter online",
     'vp.saveSynced': "Spara bredvid videon",
     'vp.saveSrt': "Spara synkad SRT",
@@ -5995,6 +6007,7 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.straighten': "Ret op (°)",
     'vp.onlineSubs': "Undertekster online",
     'vp.saveSynced': "Gem ved siden af videoen",
     'vp.saveSrt': "Gem synkroniseret SRT",
@@ -6478,6 +6491,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.straighten': "Rett opp (°)",
     'vp.onlineSubs': "Undertekster på nett",
     'vp.saveSynced': "Lagre ved siden av videoen",
     'vp.saveSrt': "Lagre synkronisert SRT",
@@ -6961,6 +6975,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.straighten': "Suorista (°)",
     'vp.onlineSubs': "Verkkotekstitykset",
     'vp.saveSynced': "Tallenna videon viereen",
     'vp.saveSrt': "Tallenna synkronoitu SRT",
@@ -7444,6 +7459,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.straighten': "Narovnat (°)",
     'vp.onlineSubs': "Titulky online",
     'vp.saveSynced': "Uložit vedle videa",
     'vp.saveSrt': "Uložit synchronizované SRT",
@@ -7927,6 +7943,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.straighten': "Vyrovnať (°)",
     'vp.onlineSubs': "Titulky online",
     'vp.saveSynced': "Uložiť vedľa videa",
     'vp.saveSrt': "Uložiť synchronizované SRT",
@@ -8410,6 +8427,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.straighten': "Kiegyenesítés (°)",
     'vp.onlineSubs': "Online feliratok",
     'vp.saveSynced': "Mentés a videó mellé",
     'vp.saveSrt': "Szinkronizált SRT mentése",
@@ -8893,6 +8911,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.straighten': "Îndreptare (°)",
     'vp.onlineSubs': "Subtitrări online",
     'vp.saveSynced': "Salvează lângă video",
     'vp.saveSrt': "Salvează SRT sincronizat",
@@ -9376,6 +9395,7 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.straighten': "Вирівнювання (°)",
     'vp.onlineSubs': "Субтитри онлайн",
     'vp.saveSynced': "Зберегти поруч із відео",
     'vp.saveSrt': "Зберегти синхронний SRT",
