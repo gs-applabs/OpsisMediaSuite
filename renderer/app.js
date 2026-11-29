@@ -1783,8 +1783,8 @@ window.waveframe.onMetadataProgress(p=>{if(metadataUiBusy&&Number.isInteger(p.do
 async function completeMusicTags(mode){
   if(metadataUiBusy)return;
   metadataUiBusy=true;
-  const buttons=['metadataAuto','metadataManual','metadataOnline','metadataFingerprint','metadataCover'].map(id=>document.getElementById(id));
-  buttons.forEach(b=>b.disabled=true);
+  const buttons=metadataButtons();
+  buttons.forEach(b=>b.disabled=true);metadataUndo.disabled=true;
   try{
   const values={};
   if(mode==='manual'){
@@ -1796,18 +1796,27 @@ async function completeMusicTags(mode){
   }
   metadataProgress.textContent='';
   metadataCancel.hidden=false;metadataCancel.disabled=false;
-    const result=await window.waveframe.completeMetadata(mode,values);
+    const result=await (mode==='undo'?window.waveframe.undoMetadata():window.waveframe.completeMetadata(mode,values));
+    if(Number.isInteger(result.undo))undoBatches=result.undo;
     if(result.cancelled)return;
     if(result.error){await showAlertDialog('Metadata',result.error);return;}
     const rows=result.rows||[];
-    for(const row of rows.filter(r=>r.status==='updated')){
+    for(const row of rows.filter(r=>r.status==='updated'||r.status==='restored')){
       const key=OpsisFeatureGuide.musicPathKey(row.file);
-      if(key)for(const item of playlist.filter(x=>OpsisFeatureGuide.musicPathKey(x.path)===key))await enrichTrackMetadata(item,true);
+      if(key)for(const item of playlist.filter(x=>OpsisFeatureGuide.musicPathKey(x.path)===key)){
+        // an undone cover must disappear too
+        if(row.status==='restored'){musicArtCache.delete(item);noArtwork.delete(item);}
+        await enrichTrackMetadata(item,true);
+      }
     }
     await showAlertDialog('Metadata',rows.map(r=>r.file+' — '+r.status+(r.error?': '+r.error:'')+(r.backup?' | Backup: '+r.backup:'')).join('\n'));
   }catch(err){await showAlertDialog('Metadata',String(err.message||err));}
-  finally{metadataUiBusy=false;metadataCancel.hidden=true;buttons.forEach(b=>b.disabled=false);}
+  finally{metadataUiBusy=false;metadataCancel.hidden=true;buttons.forEach(b=>b.disabled=false);metadataUndo.disabled=!undoBatches;}
 }
+const metadataUndo=document.getElementById('metadataUndo');
+let undoBatches=0;
+function metadataButtons(){return ['metadataAuto','metadataManual','metadataOnline','metadataFingerprint','metadataCover'].map(id=>document.getElementById(id));}
+metadataUndo.addEventListener('click',()=>completeMusicTags('undo'));
 document.getElementById('metadataAuto').addEventListener('click',()=>completeMusicTags('auto'));
 document.getElementById('metadataManual').addEventListener('click',()=>completeMusicTags('manual'));
 document.getElementById('metadataOnline').addEventListener('click',()=>completeMusicTags('online'));
@@ -3225,6 +3234,9 @@ window.__selfTest = async function () {
       const names=()=>[...els.playlist.querySelectorAll('.playlist-track-name')].map(n=>n.textContent).join();
       playlistGroupValue.value='recent';renderPlaylist(false);const recent=names();
       playlistGroupValue.value='never';renderPlaylist(false);const never=names();
+      check('tag undo is off until something was written',document.getElementById('metadataUndo').disabled);
+      const nothing=await window.waveframe.undoMetadata();
+      check('tag undo reaches the main process and reports an empty list',/Nothing to undo/.test(nothing.error||''),nothing.error);
       check('history collections filter the real playlist',recent==='history-a'&&never==='history-b'&&!playlistHistoryClear.hidden,recent+'|'+never);
       playlistHistoryClear.click();playlistGroupValue.value='never';renderPlaylist(false);
       check('clear history empties the stored history',playHistory.size===0&&localStorage.getItem('waveframe.playHistory')===null&&names()==='history-a,history-b');

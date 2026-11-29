@@ -114,6 +114,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   importSettings: () => ipcRenderer.invoke('settings:import'),
   onMediaKey: (cb) => ipcRenderer.on('media-key', (_event, action,value,target) => cb(action,value,target)),
   cancelMetadata: () => ipcRenderer.invoke('metadata:cancel'),
+  undoMetadata: () => ipcRenderer.invoke('metadata:undo'),
   onMetadataProgress: cb => ipcRenderer.on('metadata:progress',(_e,p)=>cb(p)),
   completeMetadata: (mode,values) => ipcRenderer.invoke('metadata:complete',mode,values),
   readMetadata: (filePath) => ipcRenderer.invoke('metadata:read', filePath),
