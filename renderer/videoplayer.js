@@ -166,7 +166,7 @@
         const force=s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(!seeking&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(!volumeGesture&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       nativePoll=setTimeout(poll,1000);
     };
@@ -204,7 +204,7 @@
   function nativeCommand(name,value){
     const marker=handoff;if(!marker?.session)return;
     const queue=marker.commands,last=queue[queue.length-1];
-    if(last?.name===name&&['seek','volume','rate','subtitle-sync'].includes(name))last.value=value;
+    if(last?.name===name&&['seek','volume','audio-level','rate','subtitle-sync'].includes(name))last.value=value;
     else if(queue.length<8)queue.push({name,value});
     else{say('Native command queue full');return false;}
     drainNativeCommands(marker);return true;
@@ -599,7 +599,7 @@
     if (!seeking) $('vpSeek').value = finite ? String(Math.round(c / d * 1000)) : '0';
     window.syncFlyoutProgress?.();
   }
-  let seeking = false;
+  let seeking = false,volumeGesture=false;
   function seekTo(value) { if (Number.isFinite(value) && Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Math.max(0, Math.min(video.duration, value)); }
   function iconLabels() {
     for (const [id, key] of [['vpPrev', 'vp.prev'], ['vpNext', 'vp.next'], ['vpStop', 'vp.stop'], ['vpSnap', 'vp.snapshot'], ['vpFull', 'vp.fullscreen']]) { const b = $(id); b.title = t(key); b.setAttribute('aria-label', t(key)); }
@@ -758,10 +758,13 @@
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
     $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){stopNative();playbackEngine=null;return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
-    $('vpMute').addEventListener('click', () => { if(handoff){if(handoff.status?.volume===0){nativeCommand('volume',Math.max(1,Math.round(lastAudibleVolume*100)));if(handoff.status?.muted===true)nativeCommand('mute');}else nativeCommand('mute');return;} toggleVideoMute(); });
-    $('vpVolume').addEventListener('input', () => { if(handoff)return; setVideoVolume(Number($('vpVolume').value) / 100); });
+    $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('audio-toggle',Math.max(1,Math.round(lastAudibleVolume*100)));return;} toggleVideoMute(); });
+    const volumeSlider=$('vpVolume');
+    volumeSlider.addEventListener('pointerdown',()=>{volumeGesture=true;});
+    for(const ev of ['pointerup','pointercancel','lostpointercapture','blur'])volumeSlider.addEventListener(ev,()=>{volumeGesture=false;});
+    volumeSlider.addEventListener('input', () => { if(handoff)return; setVideoVolume(Number(volumeSlider.value) / 100); });
 
-    $('vpVolume').addEventListener('change',()=>{if(handoff){const value=Number($('vpVolume').value);if(value>0)lastAudibleVolume=value/100;nativeCommand('volume',value);if(value>0&&handoff.status?.muted===true)nativeCommand('mute');}});
+    $('vpVolume').addEventListener('change',()=>{if(handoff){const value=Number($('vpVolume').value);if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}});
     $('vpSeek').addEventListener('input', () => { seeking = true;if(handoff)return; seekTo(Number($('vpSeek').value) / 1000 * video.duration); });
     $('vpSeek').addEventListener('change', () => { if(handoff)nativeCommand('seek',Math.round(Number($('vpSeek').value)/1000*(handoff.status?.durationMs||0)));seeking = false; });
 
@@ -1154,7 +1157,7 @@
       const k = e.key; let used = true;
       if(handoff){
         const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
-        if(command){nativeCommand(command.name,command.value);e.preventDefault();}
+        if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;
       }
       if (k === ' ') { if(parked){playAt(idx);}else if (video.paused) void resumeChromium(); else video.pause(); }

@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -33,6 +33,14 @@ internal static class NativeCommands
                 case "mute":player.Mute=!player.Mute;return true;
                 case "seek":if(c.Value<0||c.Value>360000000||!player.IsSeekable||player.Length<=0)return false;player.Time=(long)Math.Min(c.Value,player.Length);return true;
                 case "volume":if(c.Value<0||c.Value>100)return false;player.Volume=(int)c.Value;return true;
+                case "audio-level":
+                    if(!ValidAudio(c.Value,0))return false;
+                    player.Volume=(int)c.Value;player.Mute=c.Value==0;return true;
+                case "audio-toggle":
+                    if(!ValidAudio(c.Value,1)||player.Volume<0)return false;
+                    if(player.Volume==0){player.Volume=(int)c.Value;player.Mute=false;}
+                    else player.Mute=!player.Mute;
+                    return true;
                 case "rate":return c.Value>=.5&&c.Value<=4&&player.SetRate((float)c.Value)==0;
                 // LibVLC expects microseconds. The renderer sends an absolute
                 // offset in milliseconds relative to the already-exported SRT.
@@ -54,5 +62,6 @@ internal static class NativeCommands
             }
         }catch{return false;}
     }
+    internal static bool ValidAudio(double value,int min)=>double.IsFinite(value)&&value>=min&&value<=100&&value==Math.Truncate(value);
     internal static void Ack(Command c,bool ok){Console.WriteLine(JsonSerializer.Serialize(new{@event="ack",id=c.Id,ok}));Console.Out.Flush();}
 }

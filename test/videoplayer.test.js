@@ -761,3 +761,12 @@ test('native initial audio state is bounded and zero is silent',()=>{
  assert.deepEqual(normalizeInitialAudio({volume:0,muted:false}),{volume:0,muted:true});
  for(const value of [{volume:-1,muted:false},{volume:101,muted:false},{volume:1.5,muted:false},{volume:50,muted:0},[],true])assert.equal(normalizeInitialAudio(value),null);
 });
+
+
+test('native video audio actions use bounded integer values and cannot omit the payload',()=>{
+ const {normalizeCommand}=require('../native-host');
+ assert.deepEqual(normalizeCommand('audio-level',0),{name:'audio-level',value:0});
+ assert.deepEqual(normalizeCommand('audio-toggle',37),{name:'audio-toggle',value:37});
+ for(const name of ['audio-level','audio-toggle'])for(const x of [undefined,NaN,Infinity,-1,101,12.5,'37'])assert.equal(normalizeCommand(name,x),null);
+ assert.equal(normalizeCommand('audio-toggle',0),null);
+});

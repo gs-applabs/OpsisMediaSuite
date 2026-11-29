@@ -110,8 +110,14 @@ internal static class Program
         bool accepted=pause!=null&&seek!=null&&invalid!=null&&NativeCommands.Apply(pause,player,media)&&NativeCommands.Apply(seek,player,media)&&!NativeCommands.Apply(invalid,player,media);
         clock.Restart();while(clock.ElapsedMilliseconds<2500&&Math.Abs(player.Time-1500)>300)Thread.Sleep(50);
         bool position=Math.Abs(player.Time-1500)<=300;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time}));
-        player.Stop();return accepted&&position?0:5;
+        bool audioVerified=NativeCommands.Apply(new NativeCommands.Command(4,"audio-level",37),player,media)&&player.Volume==37&&!player.Mute
+            &&NativeCommands.Apply(new NativeCommands.Command(5,"audio-level",0),player,media)&&player.Volume==0&&player.Mute
+            &&NativeCommands.Apply(new NativeCommands.Command(6,"audio-toggle",37),player,media)&&player.Volume==37&&!player.Mute
+            &&NativeCommands.Apply(new NativeCommands.Command(7,"audio-toggle",37),player,media)&&player.Mute
+            &&NativeCommands.Apply(new NativeCommands.Command(8,"audio-level",62),player,media)&&player.Volume==62&&!player.Mute
+            &&!NativeCommands.Apply(new NativeCommands.Command(9,"audio-level",101),player,media);
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioVerified}));
+        player.Stop();return accepted&&position&&audioVerified?0:5;
     }
     private static int SelfTestSubtitle(MediaPlayer player,Media media,string subtitle){
         if(!player.Play(media))return 3;
@@ -240,7 +246,7 @@ internal static class Program
                 status.Text=player.AddSlave(MediaSlaveType.Subtitle,new Uri(pick.FileName).AbsoluteUri,true)?"Subtitle added":"Subtitle failed";});
             Button("Sub −0.5s",()=>player.SetSpuDelay(Math.Max(-3600000000L,player.SpuDelay-500000)));
             Button("Sub +0.5s",()=>player.SetSpuDelay(Math.Min(3600000000L,player.SpuDelay+500000)));
-            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){player.Volume=volume.Value;player.Mute=volume.Value==0;}};transport.Controls.Add(volume);Button("Mute",()=>{player.Mute=!player.Mute;});transport.Controls.Add(status);
+            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){player.Volume=volume.Value;player.Mute=volume.Value==0;}};transport.Controls.Add(volume);Button("Mute",()=>NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",75),player,media));transport.Controls.Add(status);
             KeyPreview=true;KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape&&FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;e.Handled=true;}};
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.Controls.Add(video,0,0);layout.Controls.Add(seek,0,1);layout.Controls.Add(transport,0,2);
             if(viewport==null)Controls.Add(layout);

@@ -38,9 +38,10 @@ function createLineFramer(onLine,max=1024){
 }
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute'].includes(name))return {name};
- if(!['seek','volume','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
- const bounds={seek:[0,360000000],volume:[0,100],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
+ if(!['seek','volume','audio-level','audio-toggle','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
+ const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
  if(value<bounds[0]||value>bounds[1])return null;
+ if(['audio-level','audio-toggle'].includes(name)&&!Number.isInteger(value))return null;
  return {name,value:name==='rate'?value:Math.round(value)};
 }
 function normalizeInitialAudio(value){

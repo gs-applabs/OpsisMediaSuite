@@ -195,6 +195,10 @@ internal static class DirectShowHost
                 case "rate":return c.Value>=.5&&c.Value<=4&&g.Seeking.SetRate(c.Value)>=0;
                 case "volume":return c.Value>=0&&c.Value<=100&&g.SetAudio((int)Math.Round(c.Value),g.AudioMuted==true);
                 case "mute":return g.ToggleMute();
+                case "audio-level":return NativeCommands.ValidAudio(c.Value,0)&&g.SetAudio((int)c.Value,c.Value==0);
+                case "audio-toggle":
+                    if(!NativeCommands.ValidAudio(c.Value,1)||!g.AudioVolume.HasValue)return false;
+                    return g.AudioVolume.Value==0?g.SetAudio((int)c.Value,false):g.ToggleMute();
                 default:return false;
             }
         }catch{return false;}

@@ -67,6 +67,13 @@ internal static class MediaFoundationPlayback
                     return Method<PutTime>(7)(player,ref type,ref v)>=0;
                 case "volume":return value>=0&&value<=100&&Method<PutFloat>(20)(player,(float)value/100)>=0;
                 case "mute":var muted=Muted;return muted.HasValue&&Method<PutInt>(24)(player,muted.Value?0:1)>=0;
+                case "audio-level":
+                    if(!NativeCommands.ValidAudio(value,0))return false;
+                    return Method<PutFloat>(20)(player,(float)value/100)>=0&&Method<PutInt>(24)(player,value==0?1:0)>=0;
+                case "audio-toggle":
+                    if(!NativeCommands.ValidAudio(value,1)||!Volume.HasValue||!Muted.HasValue)return false;
+                    if(Volume.Value==0)return Method<PutFloat>(20)(player,(float)value/100)>=0&&Method<PutInt>(24)(player,0)>=0;
+                    return Method<PutInt>(24)(player,Muted.Value?0:1)>=0;
                 case "rate":return value>=.5&&value<=4&&Method<PutFloat>(10)(player,(float)value)>=0;
                 default:return false;
             }
