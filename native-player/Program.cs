@@ -110,13 +110,27 @@ internal static class Program
         bool accepted=pause!=null&&seek!=null&&invalid!=null&&NativeCommands.Apply(pause,player,media)&&NativeCommands.Apply(seek,player,media)&&!NativeCommands.Apply(invalid,player,media);
         clock.Restart();while(clock.ElapsedMilliseconds<2500&&Math.Abs(player.Time-1500)>300)Thread.Sleep(50);
         bool position=Math.Abs(player.Time-1500)<=300;
-        bool audioVerified=NativeCommands.Apply(new NativeCommands.Command(4,"audio-level",37),player,media)&&player.Volume==37&&!player.Mute
-            &&NativeCommands.Apply(new NativeCommands.Command(5,"audio-level",0),player,media)&&player.Volume==0&&player.Mute
-            &&NativeCommands.Apply(new NativeCommands.Command(6,"audio-toggle",37),player,media)&&player.Volume==37&&!player.Mute
-            &&NativeCommands.Apply(new NativeCommands.Command(7,"audio-toggle",37),player,media)&&player.Mute
-            &&NativeCommands.Apply(new NativeCommands.Command(8,"audio-level",62),player,media)&&player.Volume==62&&!player.Mute
-            &&!NativeCommands.Apply(new NativeCommands.Command(9,"audio-level",101),player,media);
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioVerified}));
+        // LibVLC audio output can initialize asynchronously. Inspect every
+        // actual setter/readback, not a short-circuited boolean expression.
+        // Keep the strict gate even if the CI dummy output cannot report volume.
+        var audioChecks=new List<object>();
+        bool AudioCheck(int id,string name,int value,int expectedVolume,bool expectedMute){
+            bool applied=NativeCommands.Apply(new NativeCommands.Command(id,name,value),player,media);
+            var wait=Stopwatch.StartNew();
+            while(applied&&wait.ElapsedMilliseconds<1500&&(player.Volume!=expectedVolume||player.Mute!=expectedMute))Thread.Sleep(30);
+            int actualVolume=player.Volume;bool actualMute=player.Mute;
+            bool ok=applied&&actualVolume==expectedVolume&&actualMute==expectedMute;
+            audioChecks.Add(new {name,value,applied,expectedVolume,expectedMute,actualVolume,actualMute,ok});
+            return ok;
+        }
+        bool a1=AudioCheck(4,"audio-level",37,37,false);
+        bool a2=AudioCheck(5,"audio-level",0,0,true);
+        bool a3=AudioCheck(6,"audio-toggle",37,37,false);
+        bool a4=AudioCheck(7,"audio-toggle",37,37,true);
+        bool a5=AudioCheck(8,"audio-level",62,62,false);
+        bool rejected=!NativeCommands.Apply(new NativeCommands.Command(9,"audio-level",101),player,media);
+        bool audioVerified=a1&&a2&&a3&&a4&&a5&&rejected;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioVerified,audioChecks,invalidRejected=rejected}));
         player.Stop();return accepted&&position&&audioVerified?0:5;
     }
     private static int SelfTestSubtitle(MediaPlayer player,Media media,string subtitle){
