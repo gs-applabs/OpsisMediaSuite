@@ -955,3 +955,7 @@ body.mini-mode #bgCanvas { display: none; }
 .vp-setting-group[open] > summary { margin-bottom:12px; }
 .vp-cards { align-items:start; }
 .vp-settings:not([open]) > .vp-cards,.vp-setting-group:not([open]) > .vp-setting-body { display:none !important; }
+
+.vp-audio-notice:not([hidden]) { display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px; }
+.vp-audio-notice[hidden],.vp-audio-notice button[hidden] { display:none !important; }
+.vp-audio-notice span { flex:1 1 200px;overflow-wrap:anywhere; }

@@ -770,3 +770,13 @@ test('native video audio actions use bounded integer values and cannot omit the 
  for(const name of ['audio-level','audio-toggle'])for(const x of [undefined,NaN,Infinity,-1,101,12.5,'37'])assert.equal(normalizeCommand(name,x),null);
  assert.equal(normalizeCommand('audio-toggle',0),null);
 });
+
+
+test('audio decode diagnosis distinguishes silence, unsupported stream and failed probe',()=>{
+ assert.equal(V.audioDecodeState(128,{audio:[]}), 'decoded');
+ assert.equal(V.audioDecodeState(0,{video:{codec:'h264'},audio:[]}), 'no-stream');
+ assert.equal(V.audioDecodeState(0,{video:{codec:'h264'},audio:[{codec:'ac3'}]}), 'missing-decode');
+ assert.equal(V.audioDecodeState(0,{audio:[]}), 'unknown');
+ assert.equal(V.audioDecodeState(0,null), 'unknown');
+ assert.equal(V.audioDecodeState(undefined,{audio:[{}]}), 'unknown');
+});

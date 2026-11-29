@@ -755,6 +755,29 @@ function init({ getMainWin, resolveFfmpegPath }) {
               check('OS media play resumes video',await until("!document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'",3000));
               await js("WaveframeVideoPlayer.parkForAudio();1");
               check('parked video releases OS media ownership',await until("currentOsMedia().owner==='audio'",3000));
+              // Real silent and AC-3 files: absence of decoded bytes is not
+              // equivalent to absence of an audio stream. Never auto-switch here.
+              const silent=path.join(dir,'video-no-audio.mp4'),ac3=path.join(dir,'video-ac3.mp4');
+              const make=async(args)=>new Promise(res=>require('child_process').execFile(ff,args,{timeout:60000},err=>res(!err)));
+              const silentBuilt=await make(['-hide_banner','-v','error','-y','-i',mp4,'-map','0:v:0','-c:v','copy','-an',silent]);
+              const ac3Built=await make(['-hide_banner','-v','error','-y','-i',mp4,'-map','0:v:0','-map','0:a:0','-c:v','copy','-c:a','ac3',ac3]);
+              check('silent and AC-3 video fixtures generated',silentBuilt&&ac3Built);
+              if(silentBuilt){
+                remember(allowedFile(silent,PLAY_EXTS));
+                await js("document.getElementById('vpNativeFallback').checked=false;WaveframeVideoPlayer.open("+JSON.stringify(silent)+");1");
+                check('real silent file correctly reports no audio stream',await until("document.getElementById('vpAudioNotice').dataset.state==='no-stream'",12000));
+              }
+              if(ac3Built){
+                remember(allowedFile(ac3,PLAY_EXTS));
+                const info=await require('./conv-video').probeVideo(ff,ac3);
+                check('real AC-3 fixture has identified audio stream',Array.isArray(info?.audio)&&info.audio.some(a=>a.codec==='ac3'));
+                await js("WaveframeVideoPlayer.open("+JSON.stringify(ac3)+");1");
+                const result=await until("(()=>{const v=document.getElementById('vpVideo'),n=document.getElementById('vpAudioNotice');return Number(v.webkitAudioDecodedByteCount)>0||n.dataset.state==='missing-decode'||!!v.error})()",15000);
+                const detail=await js("(()=>{const v=document.getElementById('vpVideo');return JSON.stringify({decoded:v.webkitAudioDecodedByteCount,warning:document.getElementById('vpAudioNotice').dataset.state,error:v.error?.code})})()");
+                check('AC-3 path either decodes, reports missing decode or explicit playback error',result,detail);
+                await js("WaveframeVideoPlayer.open("+JSON.stringify(mp4)+");1");
+                check('audio warning clears on next supported source',await until("document.getElementById('vpAudioNotice').hidden&&Number(document.getElementById('vpVideo').webkitAudioDecodedByteCount)>0",15000));
+              }
             }
           }
         }

@@ -631,24 +631,28 @@
     }
   }
 
-  // A decoded picture does not imply a supported audio codec. Diagnose once
-  // per actual source, only during unmuted playback; no resident timer.
+  // One bounded local probe per playback generation; keep a dedicated
+  // warning separate from transient transport/subtitle status.
+  function showAudioNotice(state,info=null){
+    const notice=$('vpAudioNotice'),button=$('vpAudioTryNative');
+    notice.dataset.state=state;
+    notice.hidden=!['missing-decode','no-stream','unknown'].includes(state);
+    const codecs=Array.isArray(info?.audio)?info.audio.map(a=>String(a.codec||'?')).slice(0,8).join(', '):'';
+    $('vpAudioNoticeText').textContent=state==='missing-decode'?'Δεν αποκωδικοποιείται ήχος ('+codecs+'). / No decoded audio.':state==='no-stream'?'Το αρχείο δεν περιέχει ροή ήχου. / No audio stream in file.':state==='unknown'?'Δεν επιβεβαιώθηκε αποκωδικοποίηση ήχου. / Audio decode not confirmed.':'';
+    button.hidden=state!=='missing-decode'||!current()||VP.isUrl(current())||$('vpNative').hidden||!!handoff;
+  }
   async function checkVideoAudio() {
-    const g=generation,el=video,p=current();
-    if(!p||handoff||parked||el.paused||el.muted||el.volume===0||el.currentTime<2||
-       typeof el.webkitAudioDecodedByteCount!=='number'||el.webkitAudioDecodedByteCount>0||audioProbeEpoch===g)return;
+    const g=generation,el=video,p=current(),decoded=el.webkitAudioDecodedByteCount;
+    if(!p||handoff||parked)return;
+    if(Number.isFinite(decoded)&&decoded>0){if(!$('vpAudioNotice').hidden)showAudioNotice('decoded');return;}
+    if(el.paused||el.muted||el.volume===0||el.currentTime<2||decoded!==0||audioProbeEpoch===g)return;
     audioProbeEpoch=g;
     const info=VP.isUrl(p)?null:await api.vidProbe(p).catch(()=>null);
-    if(g!==generation||el!==video||handoff||parked||el.paused||el.muted||el.webkitAudioDecodedByteCount>0)return;
-    if(Array.isArray(info?.audio)&&info.audio.length){
-      const codecs=info.audio.map(a=>String(a.codec||'?')).slice(0,8).join(', ');
-      say('Δεν αποκωδικοποιείται ήχος ('+codecs+'). Δοκιμάστε LibVLC από τις ρυθμίσεις. / No decoded audio; try LibVLC.');
-      if($('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
-    }else if(Array.isArray(info?.audio)&&!info.audio.length){
-      say('Το αρχείο δεν περιέχει ροή ήχου. / No audio stream in file.');
-    }else{
-      say('Δεν ανιχνεύθηκαν αποκωδικοποιημένα δεδομένα ήχου. Ελέγξτε codec και έξοδο Windows. / No decoded audio detected.');
-    }
+    if(g!==generation||el!==video||handoff||parked)return;
+    if(el.paused||el.muted||el.volume===0){audioProbeEpoch=-1;return;}
+    const state=VP.audioDecodeState(el.webkitAudioDecodedByteCount,info);
+    showAudioNotice(state,info);
+    if(state==='missing-decode'&&$('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
   }
   async function toggleVideoFullscreen() {
     const stage=$('vpStage');
@@ -670,6 +674,7 @@
       else if(control.hasAttribute('data-native-title')){control.title=control.getAttribute('data-native-title');control.removeAttribute('data-native-title');}
     }
     notice.hidden=!native;
+    if(native)$('vpAudioTryNative').hidden=true;
     if(native)notice.textContent='Native: '+(handoff.engine||'…')+' — οι ανενεργές ρυθμίσεις εικόνας/ήχου λειτουργούν μόνο στον ενσωματωμένο player. / Disabled controls require Chromium.';
   }
   function bindVideoEvents() {
@@ -696,6 +701,7 @@
   }
   function replaceVideo() {
     const old = video, volume = old.volume, muted = old.muted;
+    showAudioNotice('idle');volumeGesture=false;
     if (eventController) eventController.abort();
     old.pause(); old.removeAttribute('src'); old.load(); $('vpFrame').classList.remove('has-media');
     if (fx) { releaseVideoFxBranch(fx);const closing=fx.ctx.close().catch(()=>{});fxClosing=closing;closing.finally(()=>{if(fxClosing===closing)fxClosing=null;});fx=null; }
@@ -799,6 +805,14 @@
       if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'));}
       else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
       if(p&&!VP.isUrl(p)){const info=await api.vidProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
+      const endpoints=await api.audioEndpoints().catch(()=>null);if(g!==generation||el!==video)return;
+      if(endpoints&&Array.isArray(endpoints.rows)){
+        const active=endpoints.rows.filter(row=>row.state===1);
+        lines.push('Windows active audio outputs / Ενεργές έξοδοι: '+active.length);
+        for(const row of active.slice(0,8))lines.push(row.name+(row.multimedia?' — default multimedia':''));
+        if(endpoints.rolesKnown?.[1]&&!active.some(row=>row.multimedia))lines.push('No active default multimedia endpoint / Δεν βρέθηκε ενεργή προεπιλεγμένη έξοδος.');
+        if(endpoints.partial)lines.push('Partial endpoint inventory / Μερική ανίχνευση.');
+      }else lines.push('Windows audio endpoint inventory unavailable / Μη διαθέσιμη ανίχνευση εξόδων.');
       lines.push('Η αποκωδικοποίηση δεν πιστοποιεί την έξοδο στα ηχεία. / Decoder status does not certify speakers.');
       await showAlertDialog('Έλεγχος ήχου / Audio status',lines.join('\n'));
     });
@@ -1077,6 +1091,7 @@
     $('vpDirectShow').addEventListener('click',()=>nativeHandoff('directshow',current(),generation));
     $('vpMediaFoundation').addEventListener('click',()=>nativeHandoff('media-foundation',current(),generation));
     $('vpNative').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation));
+    $('vpAudioTryNative').addEventListener('click',async()=>{const p=current(),g=generation;if(!p||VP.isUrl(p)||handoff)return;const ok=await nativeHandoff('libvlc',p,g);if(ok&&g===generation)showAudioNotice('native');});
     $('vpNativeEmbed').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation,true));
     $('vpNativeStop').addEventListener('click',async()=>{
       const old=handoff;if(!old)return;const p=old.p,g=generation,index=idx,position=Number(old.status?.positionMs||0)/1000;
