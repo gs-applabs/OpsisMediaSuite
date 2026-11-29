@@ -1,7 +1,7 @@
 # Changelog
 
 ## 3.0.0
-- Restore the owner-approved blue play/sound-arcs application icon from 230164db (exact original SVG, PNG, ICO and wizard art). Use the same SVG in the title bar, welcome and family showcase; preserve the executable branding fix. Existing R5 introduction video/poster need replacement by OPSIS; do not claim regenerated media.
+- Restore the owner-approved blue play/sound-arcs application icon from 230164db (exact original SVG, PNG, ICO and wizard art). Use identical geometry in the title bar, welcome and family showcase with the legacy indigo/violet gradient; preserve the executable branding fix. Existing R5 introduction video/poster need replacement by OPSIS; do not claim regenerated media.
 - Setup offers the Media Suite introduction (Spectrum V2 Footer R5, 15 s) as an optional, skippable step after installing: Esc, skip, mute, reduced-motion still, 22 s limit, no network, never in silent installs. The video is played unchanged; its captions are Greek in every installer language.
 - Fix: candidate and 3.0.0 CI builds produced an executable with the default Electron icon, name and version; the installer test now checks the product name.
 - WMA tags: missing title, artist, album, genre, year, composer, writer and album artist are added with a backup; protected, signed or unusual files are refused (no WMA cover writing).
