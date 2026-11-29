@@ -81,8 +81,22 @@ test('real RIFF WAV append preserves every original chunk and adds verified ID3'
  const r=await complete(file,{title:'Ελληνικός τίτλος',album:'Do not overwrite'},{cover:{data}});assert.equal(r.status,'updated');
  const after=await fs.readFile(file);assert.deepEqual(await fs.readFile(r.backup),before);assert.deepEqual(after.subarray(8,before.length),before.subarray(8));assert.equal(after.readUInt32LE(4),after.length-8);assert.equal(after.toString('ascii',before.length,before.length+4),'id3 ');
  const m=await (await import('music-metadata')).parseFile(file);assert.equal(m.common.title,'Ελληνικός τίτλος');assert.equal(m.common.album,'Keep me');assert.deepEqual(Buffer.from(m.common.picture[0].data),data);
- await assert.rejects(complete(file,{artist:'new'}),/existing ID3/);
- assert.deepEqual(await fs.readFile(file),after);
+ const second=await complete(file,{artist:'Νέος καλλιτέχνης',title:'Do not overwrite'});
+ assert.equal(second.status,'updated');
+ const extended=await fs.readFile(file);
+ assert.deepEqual(await fs.readFile(second.backup),after);
+ assert.deepEqual(extended.subarray(8,before.length),before.subarray(8));
+ assert.equal(extended.readUInt32LE(4),extended.length-8);
+ const meta=await (await import('music-metadata')).parseFile(file);
+ assert.equal(meta.common.artist,'Νέος καλλιτέχνης');assert.equal(meta.common.title,'Ελληνικός τίτλος');assert.equal(meta.common.album,'Keep me');assert.deepEqual(Buffer.from(meta.common.picture[0].data),data);
+ assert.equal((await complete(file,{artist:'Other'})).status,'skipped');
+ assert.deepEqual(await fs.readFile(file),extended);
+ // A nonterminal existing ID3 is still refused, with all bytes unchanged.
+ const junk=Buffer.alloc(10);junk.write('JUNK');junk.writeUInt32LE(2,4);
+ const unsupported=Buffer.concat([extended,junk]);unsupported.writeUInt32LE(unsupported.length-8,4);
+ await fs.writeFile(file,unsupported);
+ await assert.rejects(complete(file,{genre:'New'}),/existing ID3/);
+ assert.deepEqual(await fs.readFile(file),unsupported);
 });
 
 

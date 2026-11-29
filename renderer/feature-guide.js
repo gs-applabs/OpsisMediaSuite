@@ -9,6 +9,7 @@ entries.push(['converter','vidOnlineAnalyze','Αναγνώριση online πολ
 entries.push(["converter","vidOnlineDownload","Λήψη άμεσου αρχείου HTTPS","Direct HTTPS media download","Μόνο επιτρεπόμενο άμεσο αρχείο, επιλογή φακέλου και επιβεβαίωση. Δεν ξεκινά αυτόματα μετατροπή.","Authorized direct file only; confirm and choose a folder. Conversion does not auto-start."],["converter","vidYoutubePreview","Προεπισκόπηση YouTube","YouTube metadata preview","Δημόσια στοιχεία και λίστες με προσωρινό API key· όχι λήψη ήχου/βίντεο.","Public metadata and playlists with a temporary API key; no media extraction."],["converter","vidSpotifyPreview","Προεπισκόπηση Spotify","Spotify metadata preview","Προσωρινό access token, πρόσβαση ανά δικαιώματα· όχι λήψη προστατευμένου ήχου.","Temporary access token and permitted access; no protected audio download."],["converter","vidOtherPreview","Προεπισκόπηση Vimeo, Dailymotion, SoundCloud","Vimeo, Dailymotion, SoundCloud preview","Δημόσια μεταδεδομένα· συλλογές SoundCloud μόνο ως σύνοψη.","Public metadata; SoundCloud collections are summary only."],["converter","vidYoutubeMatch","Αντιστοίχιση τοπικού αρχείου","Match a local file","Αντιστοίχισε επιλεγμένο στοιχείο με αρχείο που επιτρέπεται να χρησιμοποιήσεις.","Match one selected item to a local file you are authorized to use."],["converter","vidYoutubeQueue","Εισαγωγή επιλεγμένων στην ουρά","Queue selected matched files","Εισάγει μόνο αντιστοιχισμένα αρχεία στη σειρά της λίστας, χωρίς αυτόματη μετατροπή.","Queue matched files in playlist order, without starting conversion."],["converter","vidYoutubeCancel","Ακύρωση online προεπισκόπησης","Cancel online preview","Ακυρώνει την ανάκτηση μεταδεδομένων, όχι ανεξάρτητες μετατροπές.","Cancel metadata retrieval, not independent conversion jobs."]);
 entries.push(['photo','phKeepDate','Διατήρηση ημερομηνίας λήψης EXIF','Keep EXIF capture date','Προαιρετικά μόνο ημερομηνία λήψης από JPEG/PNG/WebP σε εξαγωγή JPEG/PNG/WebP, χωρίς GPS ή άλλα tags. Στο drag-and-drop αναζητείται μόνο στο πρώτο MiB.','Opt in to retain only capture date from JPEG/PNG/WebP in JPEG/PNG/WebP exports, not GPS or other tags. Drag-and-drop checks only the first MiB.']);
 entries.push(['player','playlistGroupField','Ομαδοποίηση μουσικής','Music collections','Φίλτρο καλλιτέχνη, άλμπουμ, είδους ή ιστορικού (πρόσφατα, συχνά, όσα δεν έχουν παιχτεί) χωρίς αλλαγή σειράς αναπαραγωγής. Το ιστορικό μένει μόνο σε αυτόν τον υπολογιστή και καθαρίζεται με ένα κουμπί.','Filter by artist, album, genre or history (recent, most played, never played) without changing playback order. The history stays on this computer and one button clears it.'],['photo','phZoom','Μεγέθυνση φωτογραφίας','Photo preview zoom','Μεγέθυνση και μετακίνηση μόνο της προεπισκόπησης· η εξαγωγή δεν επηρεάζεται.','Zoom and pan the preview only; export is unchanged.']);
+entries.push(['player','playlistSaveView','Αποθηκευμένα φίλτρα μουσικής','Saved music views','Αποθήκευσε επώνυμο φίλτρο αναζήτησης, συλλογής ή διπλοτύπων· επανυπολογίζεται χωρίς αλλαγή της σειράς αναπαραγωγής.','Save a named search, collection or duplicate filter; recalculated without changing playback order.']);
 entries.push(['player','metadataUndo','Αναίρεση αλλαγής tags','Undo tag change','Επαναφέρει την τελευταία εγγραφή tags ή εξωφύλλου αυτής της συνεδρίας από το αντίγραφο ασφαλείας, μόνο αν το αρχείο δεν άλλαξε στο μεταξύ. Τα αντίγραφα διατηρούνται.','Restores the last tag or cover write of this session from its backup, only if the file has not changed since. Backups are kept.']);
 entries.push(['player','playlistExport','Εξαγωγή λίστας μουσικής','Export music playlist','Αποθηκεύει τις διαδρομές και διευθύνσεις της λίστας ως M3U8 σε νέο αρχείο· δεν αντικαθιστά υπάρχον.','Saves the playlist paths and addresses as a new M3U8 file; never overwrites.']);
 entries.push(['player','playlistLyrics','Ενσωματωμένοι στίχοι','Embedded lyrics','Δείχνει τους στίχους που υπάρχουν ήδη μέσα στο τρέχον αρχείο· τίποτα δεν κατεβαίνει.','Shows lyrics already stored inside the current file; nothing is downloaded.']);
@@ -68,6 +69,31 @@ function musicGroups(items,field){
  for(const item of items){const key=musicGroupKey(item,field);if(groups.has(key)){groups.get(key).count++;continue;}if(groups.size>=1000)continue;groups.set(key,{key,label:key==='unknown'?'':item[field].trim().slice(0,512),count:1});}
  return [...groups.values()].sort((a,b)=>a.key==='unknown'?1:b.key==='unknown'?-1:a.label.localeCompare(b.label));
 }
+// Saved views contain only bounded filter rules, never tracks or filesystem grants.
+const MAX_MUSIC_VIEWS=24;
+function validMusicViews(rows){
+ if(!Array.isArray(rows)||rows.length>MAX_MUSIC_VIEWS)return false;
+ const seen=new Set();
+ return rows.every(row=>{
+  if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==5)return false;
+  const {name,query,field,group,duplicates}=row;
+  if(typeof name!=='string'||!name.trim()||name!==name.trim()||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||typeof query!=='string'||query.length>160||/[\u0000-\u001f\u007f]/.test(query)||!['','artist','album','genre','history'].includes(field)||typeof group!=='string'||typeof duplicates!=='boolean')return false;
+  if(field==='history'?group&&!['recent','most','never'].includes(group):field?group&&group!=='unknown'&&(!group.startsWith('g:')||group.length>514||group.length<3):group!=='')return false;
+  if(!query.trim()&&!group&&!duplicates)return false;
+  const key=name.toLocaleLowerCase().normalize('NFC');if(seen.has(key))return false;seen.add(key);return true;
+ });
+}
+function musicViewMatches(row,item,duplicateKeys,history,now){
+ if(!row||!trackMatches(item,row.query))return false;
+ const key=musicPathKey(item?.path);
+ if(row.duplicates&&!duplicateKeys?.has(key))return false;
+ if(!row.group)return true;
+ if(row.field==='history'){
+  const H=typeof module!=='undefined'&&module.exports?require('./play-history'):root.OpsisPlayHistory;
+  return H.matches(history,key,row.group,now);
+ }
+ return musicGroupKey(item,row.field)===row.group;
+}
 function duplicateMusicPaths(items){const seen=new Set(),duplicates=new Set();for(const item of items){const key=musicPathKey(item?.path);if(!key)continue;if(seen.has(key))duplicates.add(key);seen.add(key);}return duplicates;}
 // Prefer actual live audio over video in a transient handover; paused video
 // remains the owner until parked/closed. No tab-based switching or polling.
@@ -85,5 +111,5 @@ function createMediaIdentity(){
   return store.get(key);
  };
 }
-const api={createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+const api={MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

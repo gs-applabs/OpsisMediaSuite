@@ -2007,21 +2007,55 @@ const playlistGroupField=document.getElementById('playlistGroupField'),playlistG
 let musicGroupSignature='';
 const playHistory=OpsisPlayHistory.parse(localStorage.getItem('waveframe.playHistory'));
 const playlistHistoryClear=document.getElementById('playlistHistoryClear');
+const MUSIC_VIEWS_KEY='waveframe.musicViews';
+const playlistSaveView=document.getElementById('playlistSaveView'),playlistDeleteView=document.getElementById('playlistDeleteView');
+let musicViews=[];
+try{const rows=JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY));if(OpsisFeatureGuide.validMusicViews(rows))musicViews=rows;}catch{}
+function persistMusicViews(next){
+ if(!WaveframeBackup.canPersist(MUSIC_VIEWS_KEY)||!OpsisFeatureGuide.validMusicViews(next))return false;
+ try{localStorage.setItem(MUSIC_VIEWS_KEY,JSON.stringify(next));musicViews=next;return true;}catch{return false;}
+}
+function savedGroups(){
+ const now=Date.now(),duplicates=musicViews.some(v=>v.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+ return musicViews.map(v=>({key:v.name,label:v.name,count:playlist.filter(item=>OpsisFeatureGuide.musicViewMatches(v,item,duplicates,playHistory,now)).length}));
+}
+function saveCurrentView(name,filter){
+ const row={name:name.trim(),...filter};
+ if(!persistMusicViews([...musicViews,row]))return false;
+ playlistSearch.value='';playlistDuplicates.checked=false;
+ playlistGroupField.value='saved';playlistGroupValue.value='';renderPlaylist(false);
+ playlistGroupValue.value=row.name;renderPlaylist(false);return true;
+}
+playlistSaveView.addEventListener('click',async()=>{
+ if(playlistGroupField.value==='saved')return;
+ const filter={query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked};
+ if(!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog('Saved views / Φίλτρα','Choose a filter first / Επιλέξτε πρώτα φίλτρο');return;}
+ const name=await showInputDialog('Όνομα φίλτρου / View name');
+ if(typeof name!=='string'||!name.trim())return;
+ if(!saveCurrentView(name,filter))await showAlertDialog('Saved views / Φίλτρα','Invalid, duplicate name or limit reached / Μη έγκυρο ή διπλό όνομα ή όριο');
+});
+playlistDeleteView.addEventListener('click',async()=>{
+ const name=playlistGroupField.value==='saved'?playlistGroupValue.value:'';
+ if(!name||!await showConfirmDialog('Saved views / Φίλτρα','Delete view only (not files)? / Διαγραφή μόνο φίλτρου (όχι αρχείων);'))return;
+ if(persistMusicViews(musicViews.filter(v=>v.name!==name))){playlistGroupValue.value='';renderPlaylist(false);}
+ else await showAlertDialog('Saved views / Φίλτρα','Could not save / Αποτυχία αποθήκευσης');
+});
 const HISTORY_LABELS={recent:'Πρόσφατα, 30 ημέρες / Recent, 30 days',most:'Συχνά, 3+ φορές / Most played, 3+',never:'Δεν έχουν παιχτεί / Never played'};
 function historyGroups(){
  const now=Date.now();
  return OpsisPlayHistory.VIEWS.map(view=>({key:view,label:HISTORY_LABELS[view],count:playlist.filter(item=>OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),view,now)).length}));
 }
 function notePlay(item){
- if(!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
- try{localStorage.setItem('waveframe.playHistory',OpsisPlayHistory.serialize(playHistory));}catch{}
- if(playlistGroupField.value==='history')renderPlaylist(false);
+ if(!WaveframeBackup.canPersist('waveframe.playHistory')||!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
+ OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.playHistory',OpsisPlayHistory.serialize(playHistory));
+ if(['history','saved'].includes(playlistGroupField.value))renderPlaylist(false);
 }
 playlistHistoryClear.addEventListener('click',()=>{
- playHistory.clear();localStorage.removeItem('waveframe.playHistory');renderPlaylist(false);
+ if(!WaveframeBackup.canPersist('waveframe.playHistory'))return;
+ try{localStorage.removeItem('waveframe.playHistory');playHistory.clear();renderPlaylist(false);}catch{}
 });
 function refreshMusicGroups(){
- const field=playlistGroupField.value,groups=field==='history'?historyGroups():OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
+ const field=playlistGroupField.value,groups=field==='saved'?savedGroups():field==='history'?historyGroups():OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
  playlistHistoryClear.hidden=field!=='history';
  const signature=JSON.stringify([field,groups]);
  if(signature!==musicGroupSignature){
@@ -2031,6 +2065,7 @@ function refreshMusicGroups(){
   if(groups.some(g=>g.key===selected))playlistGroupValue.value=selected;
  }
  playlistGroupValue.disabled=!field;
+ playlistSaveView.hidden=field==='saved';playlistDeleteView.hidden=field!=='saved'||!playlistGroupValue.value;
 }
 playlistGroupField.addEventListener('change',()=>{playlistGroupValue.value='';renderPlaylist(false);});
 playlistGroupValue.addEventListener('change',()=>renderPlaylist(false));
@@ -2042,10 +2077,12 @@ function renderPlaylist(persist=true) {
   els.playlist.innerHTML = '';
   refreshMusicGroups();
   const query=playlistSearch.value,groupField=playlistGroupField.value,groupKey=playlistGroupValue.value;let visible=0;
-  const duplicates=playlistDuplicates.checked?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+  const savedView=groupField==='saved'?musicViews.find(v=>v.name===groupKey):null,now=Date.now();
+  const duplicateKeys=(playlistDuplicates.checked||savedView?.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+  const duplicates=playlistDuplicates.checked?duplicateKeys:null;
   els.playlistEmptyHint.style.display = playlist.length ? 'none' : 'block';
   playlist.forEach((item, idx) => {
-    const inGroup=!groupKey||(groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,Date.now()):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
+    const inGroup=!groupKey||(savedView?OpsisFeatureGuide.musicViewMatches(savedView,item,duplicateKeys,playHistory,now):groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,now):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
     if(!OpsisFeatureGuide.trackMatches(item,query)||!inGroup||(duplicates&&!duplicates.has(OpsisFeatureGuide.musicPathKey(item.path))))return;
     visible++;
     const li = document.createElement('li');
@@ -3272,6 +3309,13 @@ window.__selfTest = async function () {
       check('history collections filter the real playlist',recent==='history-a'&&never==='history-b'&&!playlistHistoryClear.hidden,recent+'|'+never);
       playlistHistoryClear.click();playlistGroupValue.value='never';renderPlaylist(false);
       check('clear history empties the stored history',playHistory.size===0&&localStorage.getItem('waveframe.playHistory')===null&&names()==='history-a,history-b');
+      const priorViews=musicViews,priorStored=localStorage.getItem(MUSIC_VIEWS_KEY);
+      const oldSearch=playlistSearch.value,oldDuplicates=playlistDuplicates.checked;
+      musicViews=[];playlistGroupField.value='';playlistGroupValue.value='';playlistSearch.value='history-a';playlistDuplicates.checked=false;
+      check('save music view persists rule and filters real playlist',saveCurrentView('Selftest view',{query:'history-a',field:'',group:'',duplicates:false})&&names()==='history-a'&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY))[0].query==='history-a');
+      check('saved music view follows matching items without changing playback order',playlist.map(v=>v.name).join()==='history-a,history-b'&&playlistGroupField.value==='saved');
+      musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
+      playlistSearch.value=oldSearch;playlistDuplicates.checked=oldDuplicates;
       playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);
     }
     const seen=[];let failTail=true;

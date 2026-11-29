@@ -17,7 +17,7 @@
 
 ## Ανοιχτά, γίνονται με κώδικα
 - Branding: επαναφέρθηκε το αυθεντικό μπλε εικονίδιο play με δύο ηχητικά κύματα από 230164db. Εκκρεμεί νέα παραγωγή του intro/poster από το OPSIS και ανανέωση πραγματικών screenshots/demo με νέο build. Παλαιά snapshots μένουν ιστορικά, όχι ως αποδεικτικά νέας εμφάνισης.
-- Μουσική: ευρύτερες διατάξεις του writer (υπάρχον ID3 σε WAV, M4A με moov στην αρχή), επεξεργασία υπαρχόντων tags με προεπισκόπηση, αποθηκευμένες έξυπνες λίστες.
+- Μουσική: ευρύτερες διατάξεις του writer (μη τελικό ID3 σε WAV, M4A με moov στην αρχή), επεξεργασία υπαρχόντων tags με προεπισκόπηση. Αποθηκευμένα φίλτρα και τελικό ID3 WAV: νέος κώδικας R10, πιστοποίηση εκκρεμεί.
 - Βίντεο: ακρίβεια καρέ, ισοτιμία native και Chromium, πληροφορίες ταινίας/σειράς με συγκατάθεση.
 - Υπότιτλοι: bitmap (PGS/VobSub), διγλωσσία, RAR5 ισοτιμία.
 - Φωτογραφία: καμπύλες/HSL, κείμενο και υδατογράφημα, μαζική εξαγωγή, εκτύπωση.
@@ -52,3 +52,8 @@
 - Flyout: seek/volume gestures capture the item identity at start and reject late events after item switch, including same-title tracks; cancellation/blur invalidates captured gesture; close clears cached progress and prevents sending to destroyed owner contents. Added VM renderer event regression; physical input acceptance remains open. OS media session avoids JSON serialization of full artwork during transport updates.
 - Recent music collection excludes future timestamps and invalid clock values; inclusive 30-day boundary verified by regression. Existing history collection, WMA, undo, lyrics, straighten, true peak, high contrast and M3U8 are preserved.
 - Intro R6 bytes and poster verified and delivered as local integration ZIP, still not transferred to GitHub. Existing R5 test remains strict; no fake binary replacement. Remaining full scope in master and PENDING-3.1, all open acceptance gates unchanged.
+
+### R10 — GIGA PASS (29/11/2026)
+- WAV completion: extend a single conventional terminal ID3v2.3/v2.4 chunk (including one written by Media Suite), preserve all preceding RIFF chunks and existing frames/cover, verify new metadata, keep original backup, reject nonterminal/duplicate/malformed ID3. Real WAV fixture now exercises repeated writes, skip and rejection. Broader WAV layout and faststart M4A remain open.
+- Saved music views: 24 named bounded rules over search, artist/album/genre/history and duplicate-path filter; dynamic matching, no playlist reordering, no filesystem grants, explicit save/delete, backup/reload validation and guard, feature finder, pure tests and renderer functional assertions. History write/clear respects restored backup lock. Translation beyond existing bilingual convention and independent per-control evidence remain open.
+- Intro R6 local replacement package is ready but binary transfer remains blocked; no hash test weakened. All 16 roadmap groups and hardware/live-provider gates remain open. R9 CI was still running when this pass started. New exact-SHA certification pending.

@@ -135,28 +135,36 @@ async function readFlac(h,stat,values,common,cover){
  }
  return {skip,patch:patchFlac(blocks,values,common,cover)};
 }
-// Conservative RIFF/WAVE extension: append ID3, preserving existing chunks.
+// RIFF/WAVE: append ID3 or extend the one conventional terminal ID3 chunk.
+// Keep every preceding chunk byte-identical; refuse ambiguous/mid-file layouts.
 async function readWave(h,stat,values,common,cover){
  const header=Buffer.alloc(12);
  if((await h.read(header,0,12,0)).bytesRead!==12||header.toString('ascii',0,4)!=='RIFF'||header.toString('ascii',8,12)!=='WAVE'||header.readUInt32LE(4)!==stat.size-8)throw Error('unsupported WAV container');
- let at=12,fmt=0,data=0,count=0;
+ let at=12,fmt=0,data=0,count=0,existing=null;
  while(at<stat.size){
   if(++count>4096||at+8>stat.size)throw Error('invalid WAV chunk layout');
   const chunk=Buffer.alloc(8);if((await h.read(chunk,0,8,at)).bytesRead!==8)throw Error('truncated WAV chunk');
   const id=chunk.toString('ascii',0,4),n=chunk.readUInt32LE(4),end=at+8+n+(n&1);
   if(end>stat.size)throw Error('truncated WAV chunk');
-  if(id.toLowerCase()==='id3 ')throw Error('WAV with existing ID3 is not supported for writing');
+  if(id.toLowerCase()==='id3 '){
+   if(existing||end!==stat.size||n<10||n>maxTag+10)throw Error('unsupported WAV existing ID3 layout');
+   const raw=Buffer.alloc(n);
+   if((await h.read(raw,0,n,at+8)).bytesRead!==n||raw.toString('ascii',0,3)!=='ID3'||syncRead(raw.subarray(6,10))!==n-10)throw Error('invalid WAV existing ID3');
+   existing={at,id,raw};
+  }
   if(id==='fmt '){if(n<16)throw Error('invalid WAV format');fmt++;}
   if(id==='data'){if(!n)throw Error('empty WAV data');data++;}
   at=end;
  }
  if(at!==stat.size||fmt!==1||data!==1)throw Error('unsupported WAV chunk layout');
- const tag=patchTag(Buffer.alloc(10),Buffer.alloc(0),values,common,cover);
+ const tag=existing?patchTag(existing.raw.subarray(0,10),existing.raw.subarray(10),values,common,cover):patchTag(Buffer.alloc(10),Buffer.alloc(0),values,common,cover);
  if(!tag)return {skip:12,patch:null};
- const chunk=Buffer.alloc(8);chunk.write('id3 ');chunk.writeUInt32LE(tag.bytes.length,4);
+ const chunk=Buffer.alloc(8);chunk.write(existing?.id||'id3 ');chunk.writeUInt32LE(tag.bytes.length,4);
  const suffix=Buffer.concat([chunk,tag.bytes,Buffer.alloc(tag.bytes.length&1)]);
- header.writeUInt32LE(stat.size-8+suffix.length,4);
- return {skip:12,patch:{...tag,bytes:header,suffix}};
+ const prefixEnd=existing?.at??stat.size,expectedSize=prefixEnd+suffix.length;
+ if(expectedSize-8>0xffffffff)throw Error('WAV size overflow');
+ header.writeUInt32LE(expectedSize-8,4);
+ return {skip:12,patch:{...tag,bytes:header,suffix,copyEnd:prefixEnd-1,expectedSize}};
 }
 // Ogg: rewrite only the existing comment page, with the original page
 // sequence/granule and remaining packet laces intact. No audio repagination.

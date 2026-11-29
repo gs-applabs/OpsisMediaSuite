@@ -5,7 +5,7 @@ test('all guide destinations exist in actual markup',()=>{const html=fs.readFile
 test('Greek accent-insensitive and English cross-language search',()=>{assert.ok(guide.list('el','υποτιτλοι').some(x=>x.target==='vpSubTrack'));assert.ok(guide.list('de','metadata').some(x=>x.target==='metadataAuto'));assert.equal(guide.list('en','not-a-feature-123').length,0);});
 test('experimental capability includes prerequisites',()=>{const r=guide.list('en').find(x=>x.target==='metadataFingerprint');assert.match(r.description,/AcoustID key/);assert.match(r.title,/experimental/);});
 
-test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,132);const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
+test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,133);const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
 test('reuse translated tab names for search',()=>{assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).every(x=>x.tab==='video'));assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).length>0);});
 
 test('all 20 languages have explicit finder UI labels',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);assert.ok(Object.values(u).every(x=>typeof x==='string'&&x.length>0));if(lang!=='en')assert.notEqual(u.title,guide.ui('en').title);}});
@@ -81,4 +81,21 @@ test('OS media ownership uses actual playback and parked/closed video state, not
  assert.equal(f(video,{...audio,active:true}).owner,'audio');
  assert.equal(f(null,audio).title,'Song');
  assert.equal(f(null,{}).playing,false);
+});
+
+test('saved music filters are bounded, validated in backups and combine search, history and duplicates',()=>{
+ const H=require('../renderer/play-history'),B=require('../renderer/backup'),history=new Map(),now=123456;
+ const rule={name:'Rock',query:'alpha',field:'genre',group:'g:rock',duplicates:true};
+ const rows=[{name:'Alpha',genre:'Rock',path:'C:/a.mp3'},{name:'Alpha',genre:'Rock',path:'C:/a.mp3'},{name:'Alpha',genre:'Jazz',path:'C:/b.mp3'}];
+ const dup=guide.duplicateMusicPaths(rows);
+ assert.equal(guide.validMusicViews([rule]),true);
+ assert.deepEqual(rows.filter(v=>guide.musicViewMatches(rule,v,dup,history,now)),rows.slice(0,2));
+ assert.equal(guide.validMusicViews([rule,{...rule,name:'rock'}]),false);
+ assert.equal(guide.validMusicViews([{...rule,field:'saved'}]),false);
+ assert.equal(guide.validMusicViews([{...rule,query:'',group:'',duplicates:false}]),false);
+ assert.equal(guide.validMusicViews(Array.from({length:25},(_,i)=>({...rule,name:String(i)}))),false);
+ H.record(history,guide.musicPathKey(rows[0].path),now);
+ assert.equal(guide.musicViewMatches({...rule,field:'history',group:'recent'},rows[0],dup,history,now),true);
+ assert.ok(B.sanitize({'waveframe.musicViews':JSON.stringify([rule])}));
+ assert.equal(B.sanitize({'waveframe.musicViews':JSON.stringify([{...rule,name:' '}])}),null);
 });

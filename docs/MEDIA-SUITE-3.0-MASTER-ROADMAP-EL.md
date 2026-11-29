@@ -11,6 +11,12 @@ R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην π
 - Recent music collection excludes future timestamps and invalid clock values; inclusive 30-day boundary verified by regression. Existing history collection, WMA, undo, lyrics, straighten, true peak, high contrast and M3U8 are preserved.
 - Intro R6 bytes and poster verified and delivered as local integration ZIP, still not transferred to GitHub. Existing R5 test remains strict; no fake binary replacement. Remaining full scope in master and PENDING-3.1, all open acceptance gates unchanged.
 
+
+### R10 — GIGA PASS (29/11/2026)
+- WAV completion: extend a single conventional terminal ID3v2.3/v2.4 chunk (including one written by Media Suite), preserve all preceding RIFF chunks and existing frames/cover, verify new metadata, keep original backup, reject nonterminal/duplicate/malformed ID3. Real WAV fixture now exercises repeated writes, skip and rejection. Broader WAV layout and faststart M4A remain open.
+- Saved music views: 24 named bounded rules over search, artist/album/genre/history and duplicate-path filter; dynamic matching, no playlist reordering, no filesystem grants, explicit save/delete, backup/reload validation and guard, feature finder, pure tests and renderer functional assertions. History write/clear respects restored backup lock. Translation beyond existing bilingual convention and independent per-control evidence remain open.
+- Intro R6 local replacement package is ready but binary transfer remains blocked; no hash test weakened. All 16 roadmap groups and hardware/live-provider gates remain open. R9 CI was still running when this pass started. New exact-SHA certification pending.
+
 ## R6 — ΟΛΕΣ οι εκκρεμότητες, από τις εύκολες στις δύσκολες (δεσμευτική οδηγία χρήστη)
 
 **«Εκκρεμότητες» = το σύνολο, χωρίς εξαιρέσεις:** σφάλματα, διορθώσεις, βελτιώσεις, ημιτελείς ενσωματώσεις, διπλότυπα/αλληλοκαλύψεις, νέες δυνατότητες, παλιές απαιτήσεις, UI/μεταφράσεις/Help, tests, ασφάλεια, απόδοση, συμβατότητα, builds/installer/παραδοτέα, blocked και optional/deferred scope. Σε κάθε ερώτηση για εκκρεμότητες παρουσιάζεται όλο το μητρώο κατά κατηγορία και κατάσταση, όχι μόνο το τρέχον pass. Οι R5-AUDIT, R4, P0–P9 και παραρτήματα παραμένουν αναλυτικές απαιτήσεις· κανένα στοιχείο δεν διαγράφεται χωρίς τεκμηριωμένο κλείσιμο. Οι παρακάτω ομάδες είναι ενιαίος δείκτης προς αυτά, όχι δεύτερη ουρά με διπλά tasks.
