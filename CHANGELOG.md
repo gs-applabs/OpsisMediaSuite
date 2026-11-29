@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased (after 3.0.0)
+- Playlist history collections: recent (30 days), most played (3+), never played; a listen counts after ten seconds or half of a short track; stored only on this computer, included in the settings backup, cleared with one button. Unit tests and two real renderer checks.
+
 ## 3.0.0
 - First 3.0 release: music library and tag tools, video, subtitle and native playback work, photo tools, online metadata previews, the local media flyout, on-demand activation of audio processing, and the 3.0 changes listed in the entries below.
 - Since the release candidate: the flyout identifies the playing item itself and not only its title; strict release trace scan with exact approvals; duplicate provider sanitiser and photo listener removed.

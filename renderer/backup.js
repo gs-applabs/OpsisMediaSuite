@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playlist', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'playlist', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat',
@@ -36,6 +36,7 @@ const WaveframeBackup = (() => {
     'waveframe.playlist': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.name === 'string' &&
       (typeof item.path === 'string' || typeof item.url === 'string')),
+    'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
     'waveframe.video.bookmarks': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.path === 'string' && Number.isFinite(item.ms)),

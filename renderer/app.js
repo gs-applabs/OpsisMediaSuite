@@ -1517,7 +1517,14 @@ if ('mediaSession' in navigator) {
     try{navigator.mediaSession.setActionHandler(name,()=>routeMediaCommand(action));}catch{}
   }
 }
+// One history entry per loaded item, only after it was really listened to.
+const countedPlays=new WeakMap();
 engine.slots.forEach((s) => {
+  s.el.addEventListener('emptied',()=>countedPlays.delete(s));
+  s.el.addEventListener('timeupdate',()=>{
+    if(s!==engine.slots[engine.activeSlot]||!s.item||s.el.paused||countedPlays.get(s)===s.item||!OpsisPlayHistory.listened(s.el.currentTime,s.el.duration))return;
+    countedPlays.set(s,s.item);notePlay(s.item);
+  });
   s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('play', syncPlayButton);
   s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
@@ -1960,8 +1967,24 @@ playlistFolder.addEventListener('click',async()=>{
 });
 const playlistGroupField=document.getElementById('playlistGroupField'),playlistGroupValue=document.getElementById('playlistGroupValue');
 let musicGroupSignature='';
+const playHistory=OpsisPlayHistory.parse(localStorage.getItem('waveframe.playHistory'));
+const playlistHistoryClear=document.getElementById('playlistHistoryClear');
+const HISTORY_LABELS={recent:'Πρόσφατα, 30 ημέρες / Recent, 30 days',most:'Συχνά, 3+ φορές / Most played, 3+',never:'Δεν έχουν παιχτεί / Never played'};
+function historyGroups(){
+ const now=Date.now();
+ return OpsisPlayHistory.VIEWS.map(view=>({key:view,label:HISTORY_LABELS[view],count:playlist.filter(item=>OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),view,now)).length}));
+}
+function notePlay(item){
+ if(!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
+ try{localStorage.setItem('waveframe.playHistory',OpsisPlayHistory.serialize(playHistory));}catch{}
+ if(playlistGroupField.value==='history')renderPlaylist(false);
+}
+playlistHistoryClear.addEventListener('click',()=>{
+ playHistory.clear();localStorage.removeItem('waveframe.playHistory');renderPlaylist(false);
+});
 function refreshMusicGroups(){
- const field=playlistGroupField.value,groups=OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
+ const field=playlistGroupField.value,groups=field==='history'?historyGroups():OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
+ playlistHistoryClear.hidden=field!=='history';
  const signature=JSON.stringify([field,groups]);
  if(signature!==musicGroupSignature){
   musicGroupSignature=signature;playlistGroupValue.replaceChildren();
@@ -1984,7 +2007,8 @@ function renderPlaylist(persist=true) {
   const duplicates=playlistDuplicates.checked?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
   els.playlistEmptyHint.style.display = playlist.length ? 'none' : 'block';
   playlist.forEach((item, idx) => {
-    if(!OpsisFeatureGuide.trackMatches(item,query)||(groupKey&&OpsisFeatureGuide.musicGroupKey(item,groupField)!==groupKey)||(duplicates&&!duplicates.has(OpsisFeatureGuide.musicPathKey(item.path))))return;
+    const inGroup=!groupKey||(groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,Date.now()):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
+    if(!OpsisFeatureGuide.trackMatches(item,query)||!inGroup||(duplicates&&!duplicates.has(OpsisFeatureGuide.musicPathKey(item.path))))return;
     visible++;
     const li = document.createElement('li');
     li.className = idx === currentTrackIndex ? 'active' : '';
@@ -3193,6 +3217,19 @@ window.__selfTest = async function () {
   const check = (name, ok, extra) => out.push({ name, ok: !!ok, extra: extra === undefined ? '' : String(extra) });
   try {
     check('cold renderer does not initialize live audio',engine.ctx===null&&!engine.analyser);
+    {
+      const saved=playlist,field=playlistGroupField.value;
+      playlist=[{name:'history-a',path:'C:\\opsis-history\\a.mp3'},{name:'history-b',path:'C:\\opsis-history\\b.mp3'}];
+      playHistory.clear();notePlay(playlist[0]);
+      playlistGroupField.value='history';playlistGroupValue.value='';renderPlaylist(false);
+      const names=()=>[...els.playlist.querySelectorAll('.playlist-track-name')].map(n=>n.textContent).join();
+      playlistGroupValue.value='recent';renderPlaylist(false);const recent=names();
+      playlistGroupValue.value='never';renderPlaylist(false);const never=names();
+      check('history collections filter the real playlist',recent==='history-a'&&never==='history-b'&&!playlistHistoryClear.hidden,recent+'|'+never);
+      playlistHistoryClear.click();playlistGroupValue.value='never';renderPlaylist(false);
+      check('clear history empties the stored history',playHistory.size===0&&localStorage.getItem('waveframe.playHistory')===null&&names()==='history-a,history-b');
+      playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);
+    }
     const seen=[];let failTail=true;
     const loader=createLazyLoader(async name=>{seen.push(name);if(name==='tail'&&failTail){failTail=false;throw Error('fixture');}});
     const first=loader('fixture',['base','tail']);
