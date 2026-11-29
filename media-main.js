@@ -832,6 +832,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('photo curve undo restores hue-only pixels',await until(colorPixel+"==="+JSON.stringify(hueColor),3000));
       const colorWorker=await js("(async()=>{const r=await WaveframePhotoUi.processExport({width:1,height:1,data:new Uint8ClampedArray([255,0,0,111])},{hue:120},0);return Array.from(r.data).join(',')})()");
       check('photo export worker applies same hue transformation and preserves alpha',colorWorker==='0,255,0,111',colorWorker);
+      await js("document.getElementById('phReset').click();document.querySelector('#phHslControls summary').click();1");
+      await until(colorPixel+"==="+JSON.stringify(neutralColor),3000);
+      await js("(()=>{const s=document.getElementById('phHslHue');s.value='120';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));return 1})()");
+      check('selective HSL red hue changes real preview pixels',await until(colorPixel+"!=="+JSON.stringify(neutralColor),3000));
+      const selectiveColor=await js(colorPixel);
+      await js("(()=>{const s=document.getElementById('phHslBand');s.value='Blue';s.dispatchEvent(new Event('change'));return 1})()");
+      check('selective HSL band switch keeps independent adjustment',await js("document.getElementById('phHslHue').value==='0'")&&await js(colorPixel)===selectiveColor);
+      await js("document.getElementById('phUndo').click();1");
+      check('selective HSL undo restores real preview',await until(colorPixel+"==="+JSON.stringify(neutralColor),3000));
+      const selectiveWorker=await js("(async()=>{const r=await WaveframePhotoUi.processExport({width:2,height:1,data:new Uint8ClampedArray([255,0,0,111,0,0,255,255])},{hslRedHue:120},0);return Array.from(r.data).join(',')})()");
+      check('selective HSL export changes red only and preserves alpha',selectiveWorker==='0,255,0,111,0,0,255,255',selectiveWorker);
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalCancel').click();1");
       check('photo close cancellation retains open image',await js("document.getElementById('phDrop').classList.contains('has-media')"));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");

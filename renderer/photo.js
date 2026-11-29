@@ -44,6 +44,14 @@
       input.addEventListener('dblclick', () => { input.value = String(P.defaults()[key]); input.dispatchEvent(new Event('input')); checkpoint(); });
       row.append(label, input, out); box.append(row);
     }
+    $('phHslBand').addEventListener('change',syncHsl);
+    for(const axis of P.HSL_AXES){
+      const control=$('phHsl'+axis);
+      const change=()=>{params['hsl'+$('phHslBand').value+axis]=Number(control.value);control.nextElementSibling.textContent=control.value;schedule();};
+      control.addEventListener('input',change);
+      control.addEventListener('change',checkpoint);
+      control.addEventListener('dblclick',()=>{control.value='0';change();checkpoint();});
+    }
     for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?'Ελεύθερη / Free':k; $('phCrop').append(o); }
     $('phOpen').addEventListener('click', async () => {
       if(opening||busy||picking)return;
@@ -113,7 +121,12 @@
     $('phClipping').textContent='';$('phDimensions').textContent='';$('phSave').title='';info('');
   }
   function syncCrop(){ $('phCropX').value=String(params.anchorX??50);$('phCropY').value=String(params.anchorY??50);$('phCropX').disabled=$('phCropY').disabled=cropKey==='none';$('phFreeW').value=String(params.freeW??100);$('phFreeH').value=String(params.freeH??100);$('phFreeCrop').hidden=cropKey!=='free';$('phFreeW').disabled=$('phFreeH').disabled=cropKey!=='free'; }
+  function syncHsl(){
+    const band=$('phHslBand').value;
+    for(const axis of P.HSL_AXES){const control=$('phHsl'+axis);control.value=String(params['hsl'+band+axis]??0);control.nextElementSibling.textContent=control.value;}
+  }
   function syncSliders() {
+    syncHsl();
     for (const [key] of SLIDERS) {
       const i = $(`ph_${key}`); i.value = String(params[key]);
       const o = i.nextElementSibling; o.textContent = key === 'exposure' || key === 'gamma' ? Number(params[key]).toFixed(2) : String(params[key]);

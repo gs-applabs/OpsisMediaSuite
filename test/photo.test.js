@@ -293,3 +293,19 @@ test('three interior curve points preserve endpoints and monotonicity at extreme
  const out=P.process(flat(128),{curveMidtones:50});assert.ok(mean(out)>128);
  assert.equal(P.applyLook({...P.defaults(),hue:40,curveMidtones:10},'neutral').hue,0);
 });
+
+test('selective HSL edits only the chosen colour range and retains alpha and source',()=>{
+ const source={width:4,height:1,data:new Uint8ClampedArray([255,0,0,111,0,255,0,255,0,0,255,70,100,100,100,255])};
+ const before=source.data.slice(),out=P.process(source,{hslRedHue:120,hslBlueSat:-100});
+ assert.deepEqual([...out.data],[0,255,0,111,0,255,0,255,128,128,128,70,100,100,100,255]);
+ assert.deepEqual(source.data,before);
+ assert.deepEqual(P.process(source,{hslRedLight:100}).data.subarray(0,4),Uint8ClampedArray.of(255,255,255,111));
+ assert.deepEqual(P.process(source,{hslRedLight:-100}).data.subarray(0,4),Uint8ClampedArray.of(0,0,0,111));
+ assert.equal(P.clampParams({hslBlueHue:999}).hslBlueHue,180);
+ assert.equal(P.applyLook({...P.defaults(),hslRedHue:120},'neutral').hslRedHue,0);
+});
+test('selective HSL interpolates smoothly across the red-yellow boundary',()=>{
+ const source={width:3,height:1,data:new Uint8ClampedArray([255,126,0,255,255,127,0,255,255,128,0,255])};
+ const out=P.process(source,{hslRedHue:60});
+ for(let i=4;i<out.data.length;i+=4)for(let k=0;k<3;k++)assert.ok(Math.abs(out.data[i+k]-out.data[i-4+k])<5);
+});

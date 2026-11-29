@@ -6,13 +6,18 @@
   else root.WaveframePhoto = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const LIMITS = { maxPixels: 80e6, previewEdge: 1400, maxFileBytes: 200 * 1024 * 1024, exportWorkBytes: 768 * 1024 * 1024, maxExportEdge: 16384 };
+  const HSL_BANDS=Object.freeze(['Red','Yellow','Green','Cyan','Blue','Magenta']);
+  const HSL_AXES=Object.freeze(['Hue','Sat','Light']);
+  const HSL_RANGE=Object.fromEntries(HSL_BANDS.flatMap(b=>HSL_AXES.map(a=>['hsl'+b+a,a==='Hue'?[-180,180]:[-100,100]])));
+  const HSL_ZERO=Object.fromEntries(Object.keys(HSL_RANGE).map(k=>[k,0]));
   const RANGE = {
+    ...HSL_RANGE,
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
     black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100],
   };
   function defaults() {
-    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -76,6 +81,32 @@
     return data;
   }
 
+  // Selective HSL: six neighbouring hue centres with smooth interpolation.
+  // Compute weights from the colour entering this stage (after global hue).
+  // Gray pixels stay gray; alpha and the original source are never touched.
+  function selectiveHsl(data,p){
+    const adjustments=HSL_BANDS.map(b=>[p['hsl'+b+'Hue']/60,p['hsl'+b+'Sat']/100,p['hsl'+b+'Light']/100]);
+    if(!adjustments.some(row=>row.some(Boolean)))return data;
+    for(let i=0;i<data.length;i+=4){
+      const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255,hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
+      if(!d)continue;
+      let h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+      h=(h+6)%6;
+      const j=Math.floor(h),f=h-j,w=f*f*(3-2*f),a=adjustments[j],z=adjustments[(j+1)%6];
+      const dh=a[0]+(z[0]-a[0])*w,ds=a[1]+(z[1]-a[1])*w,dl=a[2]+(z[2]-a[2])*w;
+      if(!dh&&!ds&&!dl)continue;
+      let l=(hi+lo)/2,s=d/(1-Math.abs(2*l-1));
+      s=Math.max(0,Math.min(1,s+ds*(ds>0?1-s:s)));
+      l=Math.max(0,Math.min(1,l+dl*(dl>0?1-l:l)));
+      h=((h+dh)%6+6)%6;
+      const chroma=(1-Math.abs(2*l-1))*s,x=chroma*(1-Math.abs(h%2-1)),m=l-chroma/2;
+      let rr=0,gg=0,bb=0;
+      if(h<1){rr=chroma;gg=x;}else if(h<2){rr=x;gg=chroma;}else if(h<3){gg=chroma;bb=x;}else if(h<4){gg=x;bb=chroma;}else if(h<5){rr=x;bb=chroma;}else{rr=chroma;bb=x;}
+      data[i]=(rr+m)*255;data[i+1]=(gg+m)*255;data[i+2]=(bb+m)*255;
+    }
+    return data;
+  }
+
   // Colour: white balance (warm/cool, green/magenta), then saturation around the pixel's luma.
   function applyColor(data, params) {
     const p = clampParams(params), lut = toneLut(p);
@@ -91,7 +122,7 @@
       }
       data[i] = r < 0 ? 0 : r > 255 ? 255 : r; data[i + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg; data[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b; // Uint8ClampedArray rounds
     }
-    return rotateHue(data,p.hue);
+    return selectiveHsl(rotateHue(data,p.hue),p);
   }
 
   // Edge-preserving 3x3 smoothing: neighbours count less the more their colour differs (so edges and texture survive, flat noise is averaged).
@@ -240,7 +271,7 @@
     if (cur.data === img.data) cur = { data: new Uint8ClampedArray(img.data), width: img.width, height: img.height };
     cur = denoise(cur, p.denoise);
     const base=defaults();
-    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights'].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
+    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
     return sharpen(creative(clarity(cur,p.clarity),p),p.sharpen);
   }
 
@@ -395,5 +426,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

@@ -3312,8 +3312,13 @@ window.__selfTest = async function () {
       const priorViews=musicViews,priorStored=localStorage.getItem(MUSIC_VIEWS_KEY);
       const oldSearch=playlistSearch.value,oldDuplicates=playlistDuplicates.checked;
       musicViews=[];playlistGroupField.value='';playlistGroupValue.value='';playlistSearch.value='history-a';playlistDuplicates.checked=false;
-      check('save music view persists rule and filters real playlist',saveCurrentView('Selftest view',{query:'history-a',field:'',group:'',duplicates:false})&&names()==='history-a'&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY))[0].query==='history-a');
+      playlistSaveView.click();inputModalField.value='Selftest view';inputModalOk.click();await Promise.resolve();await Promise.resolve();
+      check('save music view button persists rule and filters real playlist',names()==='history-a'&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY)||'[]')[0]?.query==='history-a');
       check('saved music view follows matching items without changing playback order',playlist.map(v=>v.name).join()==='history-a,history-b'&&playlistGroupField.value==='saved');
+      playlistDeleteView.click();inputModalCancel.click();await Promise.resolve();await Promise.resolve();
+      check('saved music view deletion cancellation retains filter',musicViews.length===1&&names()==='history-a');
+      playlistDeleteView.click();inputModalOk.click();await Promise.resolve();await Promise.resolve();
+      check('delete saved music view button removes only filter',musicViews.length===0&&names()==='history-a,history-b'&&playlist.length===2&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY)||'[]').length===0);
       musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
       playlistSearch.value=oldSearch;playlistDuplicates.checked=oldDuplicates;
       playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);

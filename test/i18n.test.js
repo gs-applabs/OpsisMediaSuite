@@ -79,3 +79,5 @@ test('subtitle and live DSP labels are available in all supported languages',()=
 });
 
  test('saved music views are localized in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["player.savedViews","player.saveView","player.deleteView","player.viewName","player.viewChoose","player.viewInvalid","player.viewDeleteConfirm","player.viewSaveFailed"])assert.ok(I18N[lang][key],lang+':'+key);});
+
+ test('selective HSL labels exist in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["ph.selectiveHsl","ph.hslColor","ph.yellow","ph.cyan","ph.magenta","ph.hslLightness"])assert.ok(I18N[lang][key],lang+':'+key);});
