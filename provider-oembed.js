@@ -23,7 +23,7 @@ function identify(value){
 function requestJson(url,signal){
  return JSONTransport.requestJson(url,{origins:['https://vimeo.com','https://www.dailymotion.com','https://soundcloud.com'],maxBytes:MAX_BYTES,signal,statusError:code=>code===429?'rate-limit':code===401||code===403?'access-denied':code===404?'not-found':'provider-response'});
 }
-const clean=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500):'';
+const {clean}=JSONTransport;
 async function preview(value,{signal,transport=requestJson}={}){
  const source=identify(value);if(!source)throw Error('unsupported-source');
  const url=new URL(endpoints[source.provider]);url.searchParams.set('url',source.link);url.searchParams.set('format','json');

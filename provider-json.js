@@ -30,4 +30,6 @@ async function requestJson(url,{origins,maxBytes,headers={},signal,statusError,l
  });
  return readJson(response,{maxBytes,statusError,signal:combined});
 }
-module.exports={requestJson,readJson};
+// Provider text shown in the app: control characters out, bounded length.
+const clean=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500):'';
+module.exports={requestJson,readJson,clean};

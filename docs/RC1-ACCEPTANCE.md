@@ -45,3 +45,10 @@ Base source 7ac8b2129b5c2efba52f0dde68121a247aba0a90: all nine existing workflow
 - `test/trace-scan.js` replaces the inline workflow step. A match passes only through an exact entry of `test/trace-approvals.json` (file, pattern, and SHA-256 or the exact matched strings). All 16 matches of the 51b9da1 portable zip were checked against the official packages named in each entry. Personal identifiers (patterns 2-4) cannot be approved.
 - A new .NET runtime patch, LibVLCSharp or Electron version changes hashes or strings and fails the scan until it is reviewed again.
 - Not covered: files compressed inside the Inno Setup installer (the portable zip comes from the same win-unpacked folder). Not yet run in CI.
+
+## Duplicate audit (2026-11-29)
+- Checked: identical named function bodies, repeated IPC registrations, repeated keys per language, repeated HTML ids/scripts/styles, repeated CSS rules, identical files, repeated click/change listeners. `test/duplicates.test.js` keeps the IPC, HTML and language checks.
+- Fixed: the provider text sanitiser existed in three adapters (now `provider-json.clean`); the photo format selector had two change listeners (now one).
+- Intentional: the splash window wires its buttons once per mode; LICENSE has a copy under `licenses/`; icon copy under `docs/img/`. Four screenshots under `docs/img/` are two identical pairs.
+- Not covered: anonymous/arrow functions and similar-but-not-identical logic. The overlap register OV-01–25 in the master roadmap stays authoritative for open items.
+- Branches: `master` merged into the candidate. `codex/opsis-media-flyout`, `codex/flyout-test-download` and `build/opsis-2.4.2-review-installer` (Windows desktop helper, OV-01/02) are NOT merged: they diverge from the current player and need a feature-by-feature comparison.

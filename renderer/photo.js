@@ -67,8 +67,7 @@
     const down = () => { comparing = true; schedule(); }, up = () => { comparing = false; schedule(); };
     cmp.addEventListener('pointerdown', down); cmp.addEventListener('pointerup', up); cmp.addEventListener('pointerleave', up); cmp.addEventListener('pointercancel',up);cmp.addEventListener('blur',up);window.addEventListener('blur',up);
     cmp.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(); }); cmp.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
-    $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg'; });
-    $('phFormat').addEventListener('change',syncCaptureDate);
+    $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg';syncCaptureDate(); });
     const canvas=$('phCanvas');
     $('phZoom').addEventListener('input',()=>{view.scale=Number($('phZoom').value)/100;updateViewport();});
     $('phZoomReset').addEventListener('click',resetViewport);

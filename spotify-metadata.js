@@ -21,7 +21,7 @@ function requestUrl(source,offset){
 function requestJson(url,token,signal){
  return JSONTransport.requestJson(url,{origins:['https://api.spotify.com'],maxBytes:MAX_BYTES,headers:{authorization:'Bearer '+token},signal,statusError:code=>({401:'token-expired',403:'access-denied',404:'not-found',429:'rate-limit'})[code]||'api-error'});
 }
-const clean=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500):'';
+const {clean}=JSONTransport;
 function row(track,position){
  if(!track||track.type!=='track'||track.is_local||!ID.test(track.id||''))return null;
  return {id:track.id,title:clean(track.name),channel:Array.isArray(track.artists)?track.artists.slice(0,20).map(a=>clean(a?.name)).join(', ').slice(0,500):'',album:clean(track.album?.name),durationMs:Number.isSafeInteger(track.duration_ms)&&track.duration_ms>=0?track.duration_ms:null,position,link:'https://open.spotify.com/track/'+track.id};

@@ -22,7 +22,7 @@ function requestUrl(source,page){
 function requestJson(url,key,signal){
  return JSONTransport.requestJson(url,{origins:['https://www.googleapis.com'],maxBytes:MAX_BYTES,headers:{'x-goog-api-key':key},signal,statusError:code=>code===403?'api-denied':code===429?'rate-limit':'api-error'});
 }
-const clean=x=>typeof x==='string'?x.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500):'';
+const {clean}=JSONTransport;
 async function preview(value,key,{signal,transport=requestJson}={}){
  const source=identify(value);
  if(!source||typeof key!=='string'||!/^[A-Za-z0-9_-]{20,128}$/.test(key))throw Error('invalid-source-or-key');
