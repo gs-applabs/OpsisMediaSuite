@@ -752,3 +752,12 @@ test('native keyboard commands use existing bounded command contract',()=>{
  assert.equal(V.nativeShortcut('End',{durationMs:0}),null);
  assert.equal(V.nativeShortcut('f',status),null);
 });
+
+
+test('native initial audio state is bounded and zero is silent',()=>{
+ const {normalizeInitialAudio}=require('../native-host');
+ assert.deepEqual(normalizeInitialAudio(null),{volume:75,muted:false});
+ assert.deepEqual(normalizeInitialAudio({volume:37,muted:true}),{volume:37,muted:true});
+ assert.deepEqual(normalizeInitialAudio({volume:0,muted:false}),{volume:0,muted:true});
+ for(const value of [{volume:-1,muted:false},{volume:101,muted:false},{volume:1.5,muted:false},{volume:50,muted:0},[],true])assert.equal(normalizeInitialAudio(value),null);
+});

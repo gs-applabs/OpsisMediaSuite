@@ -24,6 +24,11 @@ internal static class Program
     {
         if(args.Length==1&&args[0]=="--audio-endpoints")return AudioEndpointInventory.Run();
         if(args.Length==1&&args[0]=="--embed-selftest"){ApplicationConfiguration.Initialize();return EmbeddedViewport.SelfTest();}
+        int initialVolume=75;bool initialMuted=false;
+        if(args.Length>=5&&args[^3]=="--initial-audio"){
+            if((args[0]!="--open"&&args[0]!="--embed")||!int.TryParse(args[^2],out initialVolume)||initialVolume<0||initialVolume>100||(args[^1]!="0"&&args[^1]!="1"))return 2;
+            initialMuted=args[^1]=="1"||initialVolume==0;args=args[..^3];
+        }
         string decoder="auto";
         if(args.Length>=4&&args[^2]=="--decode-mode"){
             if(args[0]!="--open"&&args[0]!="--embed"&&args[0]!="--selftest")return 2;
@@ -69,7 +74,7 @@ internal static class Program
             if(args[0]=="--selftest-pipe")return SelfTestPipe(player,media);
             if (selftest) return SelfTest(player, media);
             ApplicationConfiguration.Initialize();
-            using var form = new PlayerWindow(player, media, Path.GetFileName(args[1]),resume,sidecar,viewport);
+            using var form = new PlayerWindow(player, media, Path.GetFileName(args[1]),resume,sidecar,viewport,initialVolume,initialMuted);
             Application.Run(form);
             return 0;
         } catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name); HostEvent("error",0,0); return 1; }
@@ -204,6 +209,7 @@ internal static class Program
         private readonly TrackBar seek = new() { Dock = DockStyle.Fill, Minimum=0, Maximum=1000, TickStyle=TickStyle.None };
         private readonly Label time = new() { AutoSize=true, Text="0:00 / 0:00" };
         private readonly Label status = new() { AutoSize=true, Text="LibVLC • Native playback" };
+        private readonly TrackBar volume = new() { Minimum=0,Maximum=100,Value=75,TickStyle=TickStyle.None,Width=100 };
         private readonly ComboBox audio = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=170 };
         private readonly ComboBox subtitle = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=170 };
         private readonly System.Windows.Forms.Timer timer = new() { Interval=250 };
@@ -212,7 +218,7 @@ internal static class Program
         private readonly string? sidecar;
         private long lastReport;
         private readonly EmbeddedViewport? viewport;
-        public PlayerWindow(MediaPlayer player, Media media, string title,long resume,string? sidecar,EmbeddedViewport? viewport)
+        public PlayerWindow(MediaPlayer player, Media media, string title,long resume,string? sidecar,EmbeddedViewport? viewport,int initialVolume,bool initialMuted)
         {
             this.player=player; this.media=media;this.resume=resume;this.sidecar=sidecar;this.viewport=viewport; Text="OPSIS Native Player — "+title;
             Width=1050;Height=690;MinimumSize=new Size(650,420);
@@ -234,7 +240,7 @@ internal static class Program
                 status.Text=player.AddSlave(MediaSlaveType.Subtitle,new Uri(pick.FileName).AbsoluteUri,true)?"Subtitle added":"Subtitle failed";});
             Button("Sub −0.5s",()=>player.SetSpuDelay(Math.Max(-3600000000L,player.SpuDelay-500000)));
             Button("Sub +0.5s",()=>player.SetSpuDelay(Math.Min(3600000000L,player.SpuDelay+500000)));
-            var volume=new TrackBar{Minimum=0,Maximum=100,Value=75,TickStyle=TickStyle.None,Width=100};volume.ValueChanged+=(_,_)=>player.Volume=volume.Value;transport.Controls.Add(volume);transport.Controls.Add(status);
+            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){player.Volume=volume.Value;player.Mute=volume.Value==0;}};transport.Controls.Add(volume);Button("Mute",()=>{player.Mute=!player.Mute;});transport.Controls.Add(status);
             KeyPreview=true;KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape&&FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;e.Handled=true;}};
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.Controls.Add(video,0,0);layout.Controls.Add(seek,0,1);layout.Controls.Add(transport,0,2);
             if(viewport==null)Controls.Add(layout);
@@ -244,7 +250,7 @@ internal static class Program
             seek.MouseDown+=(_,_)=>seeking=true;seek.MouseUp+=(_,_)=>{seeking=false;if(player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             seek.Scroll+=(_,_)=>{if(!seeking&&player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             timer.Tick+=(_,_)=>RefreshState();
-            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;player.Volume=75;if(!player.Play(media))status.Text="Playback failed";timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
+            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;player.Volume=initialVolume;player.Mute=initialMuted;if(!player.Play(media))status.Text="Playback failed";timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
             FormClosing+=(_,_)=>{if(closing)return;closing=true;viewport?.Hide();timer.Stop();HostEvent("closed",player.Time,player.Length);player.Stop();};
         }
         private void ReadCommands(){
@@ -274,7 +280,7 @@ internal static class Program
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);
             status.Text="LibVLC • "+player.State;
             updating=true;
-            try { Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
+            try { if(player.Volume>=0&&player.Volume<=100)volume.Value=player.Volume; Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
             finally {updating=false;}
         }
         private static void Fill(ComboBox box,TrackItem[] next,int selected)

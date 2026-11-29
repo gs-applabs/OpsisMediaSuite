@@ -65,7 +65,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   onConvProgress: (cb) => ipcRenderer.on('conv:progress', (event, data) => cb(data)),
   onOpenVideo: (cb) => ipcRenderer.on('open-video', (event, filePath) => cb(filePath)),
   vpNativeStatus: () => ipcRenderer.invoke('vp:native-status'),
-  vpNativeOpen: (p,engine,positionMs,subtitleText,embedded,decode) => ipcRenderer.invoke('vp:native-open', p,engine,positionMs,subtitleText,embedded,decode),
+  vpNativeOpen: (p,engine,positionMs,subtitleText,embedded,decode,initialAudio) => ipcRenderer.invoke('vp:native-open', p,engine,positionMs,subtitleText,embedded,decode,initialAudio),
   vpGpuDiagnostics:()=>ipcRenderer.invoke('vp:gpu-diagnostics'),
   vpResourceDiagnostics:()=>ipcRenderer.invoke('vp:resource-diagnostics'),
   vpNativeViewport:(session,rect)=>ipcRenderer.invoke('vp:native-viewport',session,rect),

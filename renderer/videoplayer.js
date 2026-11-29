@@ -143,7 +143,8 @@
     }
     // Native hosts may produce sound before the ready event reaches Electron.
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
-    const r=await api.vpNativeOpen(p,engine,resume,text||null,embedded,decode).catch(()=>null);
+    const initialAudio={volume:Math.round(video.volume*100),muted:video.muted};
+    const r=await api.vpNativeOpen(p,engine,resume,text||null,embedded,decode,initialAudio).catch(()=>null);
     if(handoff!==marker||g!==generation)return false;
     if(!r?.ok){
       // A failed native open can still have a dying child. No Chromium
@@ -165,7 +166,7 @@
         const force=s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(!seeking&&Number.isFinite(s.volume))$('vpVolume').value=String(s.volume);}
+      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(!seeking&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       nativePoll=setTimeout(poll,1000);
     };
@@ -233,6 +234,7 @@
     if(!handoff)return nativeStopping||(nativeStopUnconfirmed?requestNativeStop(generation):true);
     const old=handoff;
     if(old.status?.durationMs>0)checkpoint(old.p,old.status.positionMs,old.status.durationMs,true);
+    if(Number.isFinite(old.status?.volume)){video.volume=Math.max(0,Math.min(1,old.status.volume/100));if(video.volume>0)lastAudibleVolume=video.volume;video.muted=old.status.muted===true||video.volume===0;}
     handoff=null;clearTimeout(nativePoll);nativePoll=null;playbackEngine=null;$('vpNativeStop').hidden=true;syncBackendControls();
     publishMediaState();
     return requestNativeStop(generation);
@@ -515,7 +517,7 @@
     const n = VP.nextIndex($('vpRepeat').value, idx, list.length);
     if (n === idx && n >= 0) { video.currentTime = 0; void resumeChromium(); } else if (n >= 0) playAt(n);
   }
-  function stepFrame(d) { if (!Number.isFinite(video.duration)) return; video.pause(); seekTo(video.currentTime + d / 25); }
+  function stepFrame(d) { if (!Number.isFinite(video.duration)) {say('Frame stepping unavailable / Μη διαθέσιμο καρέ');return;} video.pause(); seekTo(video.currentTime + d / 25); }
   function toggleAB() {
     ab = VP.abStep(ab, video.currentTime);
     if (ab.stage === 'a') say(fmt(t('vp.abA'), { time: VP.clock(ab.a * 1000) }));
@@ -756,10 +758,10 @@
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
     $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){stopNative();playbackEngine=null;return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
-    $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('mute');return;} toggleVideoMute(); });
+    $('vpMute').addEventListener('click', () => { if(handoff){if(handoff.status?.volume===0){nativeCommand('volume',Math.max(1,Math.round(lastAudibleVolume*100)));if(handoff.status?.muted===true)nativeCommand('mute');}else nativeCommand('mute');return;} toggleVideoMute(); });
     $('vpVolume').addEventListener('input', () => { if(handoff)return; setVideoVolume(Number($('vpVolume').value) / 100); });
 
-    $('vpVolume').addEventListener('change',()=>{if(handoff)nativeCommand('volume',Number($('vpVolume').value));});
+    $('vpVolume').addEventListener('change',()=>{if(handoff){const value=Number($('vpVolume').value);if(value>0)lastAudibleVolume=value/100;nativeCommand('volume',value);if(value>0&&handoff.status?.muted===true)nativeCommand('mute');}});
     $('vpSeek').addEventListener('input', () => { seeking = true;if(handoff)return; seekTo(Number($('vpSeek').value) / 1000 * video.duration); });
     $('vpSeek').addEventListener('change', () => { if(handoff)nativeCommand('seek',Math.round(Number($('vpSeek').value)/1000*(handoff.status?.durationMs||0)));seeking = false; });
 
@@ -954,7 +956,7 @@
     $('vpSubAnchorA').addEventListener('click',()=>{syncAnchor=marker();$('vpSubAnchorStatus').textContent=syncAnchor?'A: '+syncAnchor.subtitle.toFixed(2)+' → '+syncAnchor.video.toFixed(2)+' s':'Select a cue first';});
     $('vpSubAnchorB').addEventListener('click',()=>{const r=VP.twoPointSync(syncAnchor,marker());if(!r){$('vpSubAnchorStatus').textContent='Select two ordered cues at least 2s apart';return;}subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAnchorStatus').textContent='Scale '+r.scale.toFixed(6)+' · '+subDelay.toFixed(3)+' s';});
     $('vpSubAutoSync').addEventListener('click',async()=>{
-      const s=subSrc[subSel],p=current();if(!s||!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc'))return;
+      const s=subSrc[subSel],p=current();if(!s||!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc')){say('Choose a local video and subtitle / Επιλέξτε τοπικό βίντεο και υπότιτλο');return;}
       const g=generation,rev=subRevision,selected=subSel,sourceFps=subFps,original=VP.subtitleToVtt(s.text,s.ext,0,1,subFps);
       clearSuggestion();$('vpSubAutoSync').disabled=true;$('vpSubAutoCancel').disabled=false;$('vpSubAutoStatus').textContent='Analyzing local audio (up to 30 min of media)…';
       try{
@@ -1073,7 +1075,13 @@
     $('vpMediaFoundation').addEventListener('click',()=>nativeHandoff('media-foundation',current(),generation));
     $('vpNative').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation));
     $('vpNativeEmbed').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation,true));
-    $('vpNativeStop').addEventListener('click',stopNative);
+    $('vpNativeStop').addEventListener('click',async()=>{
+      const old=handoff;if(!old)return;const p=old.p,g=generation,index=idx,position=Number(old.status?.positionMs||0)/1000;
+      const ok=await stopNative();if(!ok||g!==generation||current()!==p)return;
+      // Preserve source identity and subtitle edits while moving back to the
+      // embedded player. No native/Chromium overlap before stop ACK.
+      parked={path:p,seconds:position,fx:false};await playAt(index);
+    });
     const decoderPref=get('waveframe.video.nativeDecoder','auto');
     $('vpNativeDecode').value=['auto','d3d11va','dxva2','none'].includes(decoderPref)?decoderPref:'auto';
     $('vpNativeDecode').addEventListener('change',()=>{put('waveframe.video.nativeDecoder',$('vpNativeDecode').value);say('Decoder preference applies to next LibVLC session / Ισχύει στην επόμενη αναπαραγωγή');});

@@ -43,6 +43,11 @@ function normalizeCommand(name,value){
  if(value<bounds[0]||value>bounds[1])return null;
  return {name,value:name==='rate'?value:Math.round(value)};
 }
+function normalizeInitialAudio(value){
+ if(value===null||value===undefined)return {volume:75,muted:false};
+ if(typeof value!=='object'||Array.isArray(value)||!Number.isInteger(value.volume)||value.volume<0||value.volume>100||typeof value.muted!=='boolean')return null;
+ return {volume:value.volume,muted:value.muted||value.volume===0};
+}
 function normalizeViewport(rect){
  if(rect===null)return 0;
  if(!rect||typeof rect!=='object')return null;
@@ -88,7 +93,8 @@ function createNativeHost({app,extensions,authorize}){
     catch{resolve(null);}
   });
  }
- async function open(value,engine='libvlc',positionMs=0,subtitleText=null,embedding=null,decode='auto'){
+ async function open(value,engine='libvlc',positionMs=0,subtitleText=null,embedding=null,decode='auto',initialAudio=null){
+  const audio=normalizeInitialAudio(initialAudio);if(!audio)return {ok:false,code:'bad-audio-state'};
   if(!['libvlc','directshow','media-foundation'].includes(engine))return {ok:false,code:'bad-engine'};
   if(!available())return {ok:false,code:'native-not-built'};
   if(!decoderMode(decode)||(engine!=='libvlc'&&decode!=='auto'))return {ok:false,code:'bad-decoder-mode'};
@@ -112,7 +118,7 @@ function createNativeHost({app,extensions,authorize}){
    return await new Promise(resolve=>{
     let proc,settled=false,timer;
     const finish=r=>{if(settled)return;settled=true;clearTimeout(timer);resolve(r);};
-    try{proc=spawn(exe,[engine==='directshow'?'--directshow':engine==='media-foundation'?'--mf-play':embedding?'--embed':'--open',valid,String(pos),...(sidecar?[sidecar]:[]),...(embedding?[embedding.handle,String(embedding.pid)]:[]),...(engine==='libvlc'?['--decode-mode',decode]:[])],{cwd:path.dirname(exe),shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']});child=proc;}
+    try{proc=spawn(exe,[engine==='directshow'?'--directshow':engine==='media-foundation'?'--mf-play':embedding?'--embed':'--open',valid,String(pos),...(sidecar?[sidecar]:[]),...(embedding?[embedding.handle,String(embedding.pid)]:[]),...(engine==='libvlc'?['--decode-mode',decode,'--initial-audio',String(audio.volume),audio.muted?'1':'0']:[])],{cwd:path.dirname(exe),shell:false,windowsHide:true,stdio:['pipe','pipe','ignore']});child=proc;}
     catch(_){cleanup();state={...state,phase:'error'};finish({ok:false,code:'launch-failed'});return;}
     timer=setTimeout(()=>{if(child===proc){state={...state,phase:'error'};try{proc.kill();}catch{}}finish({ok:false,code:'native-timeout'});},120000);
     proc.stdin?.on('error',()=>{if(child===proc)finishCommand({ok:false,code:'pipe-error'});});
@@ -178,4 +184,4 @@ function createNativeHost({app,extensions,authorize}){
  if(typeof app.on==='function')app.on('before-quit',stop);
  return {available,status,open,stop,command,replaceSubtitle,updateViewport,audioEndpoints,busy:()=>!!child||opening};
 }
-module.exports={createNativeHost,parseHostEvent,prepareSubtitle,normalizeCommand,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};
+module.exports={createNativeHost,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};
