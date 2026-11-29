@@ -101,10 +101,8 @@
     const svg = document.createElementNS(svgNs, 'svg');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#fff');
     svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round');
-    ['M4.5 5.5v13l10-6.5z', 'M16.5 9.2a4 4 0 0 1 0 5.6', 'M19 6.8a7.6 7.6 0 0 1 0 10.4'].forEach((d, i) => {
-      const p = document.createElementNS(svgNs, 'path'); p.setAttribute('d', d);
-      if (i === 0) p.setAttribute('fill', '#fff'); else { p.setAttribute('class', 'bar'); p.style.animationDelay = `${i * 0.12}s`; }
-      svg.appendChild(p);
+    ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'].forEach((d, i) => {
+      const p = document.createElementNS(svgNs, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'bar'); p.style.animationDelay = `${i * 0.08}s`; svg.appendChild(p);
     });
     return svg;
   }

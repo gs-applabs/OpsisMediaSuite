@@ -3,7 +3,6 @@
 ## Unreleased (after 3.0.0)
 - Setup offers the Media Suite introduction (Spectrum V2 Footer R4, 15 s) as an optional, skippable step after installing: Esc, skip, mute, reduced-motion still, 22 s limit, no network, never in silent installs. The video is played unchanged; its captions are Greek in every installer language.
 - Fix: candidate and 3.0.0 CI builds produced an executable with the default Electron icon, name and version; the installer test now checks the product name.
-- New application icon (play mark with sound arcs, blue): app, installer pictures, title bar and welcome window. The old waveform-bars mark looked like another product.
 - WMA tags: missing title, artist, album, genre, year, composer, writer and album artist are added with a backup; protected, signed or unusual files are refused (no WMA cover writing).
 - Music playlist: export to a new M3U8 file; view lyrics embedded in the current file.
 - Loudness info also shows the true peak (dBTP, 4x oversampling, on the decoded 44.1 kHz signal).
