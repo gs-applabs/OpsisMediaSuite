@@ -790,8 +790,12 @@ function forwardJumpListAction(argv) {
   }
 }
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock();
-if (!gotSingleInstanceLock) {
+// Setup may start the exe just to play the introduction: nothing else of the app is initialised then.
+const introLanguage = require('./intro-main').requested(process.argv);
+const gotSingleInstanceLock = !introLanguage && app.requestSingleInstanceLock();
+if (introLanguage) {
+  require('./intro-main').play(require('electron'), introLanguage);
+} else if (!gotSingleInstanceLock) {
   app.quit();
 } else {
   app.on('second-instance', (event, argv) => {

@@ -1,0 +1,39 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const I=require('../intro-main');
+const root=path.join(__dirname,'..');
+const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
+
+test('the bundled video is the approved master, byte for byte',()=>{
+ const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/intro.webm'))).digest('hex');
+ assert.equal(hash,'398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6');
+ for(const f of ['index.html','intro.css','intro.js','poster-clean.png','caption-plate.png'])assert.ok(fs.statSync(path.join(root,'renderer/intro',f)).size>0,f);
+});
+test('only the explicit setup flag starts the intro; unknown languages play in English',()=>{
+ assert.equal(I.requested(['app.exe']),null);
+ assert.equal(I.requested(['app.exe','C:\\music\\--installer-intro.mp3']),null);
+ assert.equal(I.requested(['app.exe',I.FLAG,'greek']),'greek');
+ assert.equal(I.requested(['app.exe',I.FLAG,'finnish']),'english');
+ assert.equal(I.requested(['app.exe',I.FLAG]),'english');
+});
+test('the player is skippable, bounded, honours reduced motion and cannot reach the network',()=>{
+ const js=read('renderer/intro/intro.js'),html=read('renderer/intro/index.html'),main=read('intro-main.js');
+ assert.match(html,/default-src 'none'/);assert.match(html,/connect-src 'none'/);assert.doesNotMatch(html,/style="/);
+ assert.match(js,/e\.key==='Escape'/);assert.match(js,/prefers-reduced-motion/);assert.match(js,/window\.close\(\)/);
+ assert.ok(I.WATCHDOG_MS<=22000);
+ assert.match(main,/cancel:!details\.url\.startsWith\(allowed\)/);assert.match(main,/sandbox:true/);
+ // the caption of another product is never shown
+ assert.doesNotMatch(js,/Desktop Customization|Desktop-Anpassung|Personnalisation du bureau/);
+});
+test('setup offers it after install only, never in silent installs, without waiting for it',()=>{
+ const iss=read('installer/OpsisMediaSuite.iss');
+ const run=iss.split('\n').filter(l=>l.includes('--installer-intro'));
+ assert.equal(run.length,1);
+ for(const flag of ['postinstall','skipifsilent','runasoriginaluser','nowait'])assert.match(run[0],new RegExp('\\b'+flag+'\\b'));
+ const languages=[...iss.matchAll(/^Name: "(\w+)"; MessagesFile/gm)].map(m=>m[1]);
+ assert.ok(languages.length>=4&&languages.includes('greek')&&languages.includes('english'));
+ for(const l of languages)assert.match(iss,new RegExp('^'+l+'\\.IntroTask=.+$','m'),l);
+ assert.match(read('main.js'),/require\('\.\/intro-main'\)/);
+});

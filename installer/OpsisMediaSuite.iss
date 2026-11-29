@@ -65,6 +65,10 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"; LicenseFile: "..\
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"; LicenseFile: "..\build\license_de.txt"
 
 [CustomMessages]
+greek.IntroTask=Αναπαραγωγή της εισαγωγής OPSIS (15 δευτερόλεπτα)
+english.IntroTask=Play the OPSIS introduction (15 seconds)
+french.IntroTask=Lire l'introduction OPSIS (15 secondes)
+german.IntroTask=OPSIS-Einführung abspielen (15 Sekunden)
 greek.AssocTask=Προσθήκη του Opsis Media Suite στο «Άνοιγμα με» για αρχεία ήχου
 english.AssocTask=Add Opsis Media Suite to the "Open with" list for audio files
 french.AssocTask=Ajouter Opsis Media Suite à la liste « Ouvrir avec » des fichiers audio
@@ -117,6 +121,8 @@ Root: HKA; Subkey: "Software\Classes\.opus\OpenWithProgids"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "OpsisMediaSuite.Audio"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
 
 [Run]
+; Optional, skippable introduction. Not waited for, never in silent installs.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Description: "{cm:IntroTask}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
