@@ -1,3 +1,51 @@
+<p align="center"><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media.svg" width="100%" alt="OPSIS Media Suite — Listen. Watch. Create."/></p>
+
+<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Latest published release" src="https://img.shields.io/github/v/release/gs-applabs/OpsisMediaSuite?label=release"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/releases"><img alt="All release asset downloads, not unique users" src="https://img.shields.io/github/downloads/gs-applabs/OpsisMediaSuite/total?label=asset%20downloads"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml/badge.svg"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml"><img alt="Screenshot workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml/badge.svg"/></a></p>
+
+<p align="center"><a href="docs/GS-APP-LABS-FAQ.md">FAQ / Συχνές ερωτήσεις</a> · <a href="https://github.com/gs-applabs/OpsisMediaSuite/issues/new/choose">Feedback / Προτάσεις</a></p>
+
+<p align="center"><strong>A media workspace with real-time audio enhancement, playback and conversion.</strong><br/>Ήχος και βίντεο σε ένα ενιαίο περιβάλλον.</p>
+
+<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Download latest published release" src="https://img.shields.io/badge/DOWNLOAD-LATEST%20RELEASE-087EA4?style=for-the-badge"/></a> <a href="docs/SHOWCASE.md"><img alt="Explore screenshots" src="https://img.shields.io/badge/EXPLORE-SCREENSHOTS-334155?style=for-the-badge"/></a></p>
+
+<p align="center"><a href="#at-a-glance--με-μια-ματιά">Overview / Επισκόπηση</a> · <a href="#full-documentation--αναλυτική-τεκμηρίωση">Full documentation / Τεκμηρίωση</a> · <a href="https://github.com/gs-applabs/OpsisMediaSuite/issues">Support / Υποστήριξη</a> · <a href="https://github.com/gs-applabs">GS App Labs</a></p>
+
+## Visual showcase / Οπτική παρουσίαση
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/demo-audio-enhancement.png" alt="demo audio enhancement" width="100%"/></a><br/><sub>demo audio enhancement</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/1-light-video.png" alt="light · video" width="100%"/></a><br/><sub>light · video</sub></td>
+</tr>
+</table>
+
+**[Explore 34 screenshots / Εξερεύνηση στιγμιοτύπων](docs/SHOWCASE.md)** · [Original capture index](docs/product-snapshots/README.md) · [Media kit](https://github.com/gs-applabs/gs-applabs/tree/main/assets/showcase)
+
+<sub>Actual UI previews from development commit `65170072f69e`; may differ from the latest published installer. / Πραγματικές εικόνες συγκεκριμένου build ανάπτυξης, ενδέχεται να διαφέρουν από τη δημοσιευμένη έκδοση.</sub>
+
+## At a glance / Με μια ματιά
+
+| | What you can do / Τι μπορείς να κάνεις |
+|---|---|
+| **Listen / Ακρόαση** | Equalizer, loudness normalization and sound effects / Ισοσταθμιστής και εφέ |
+| **Watch / Προβολή** | Video playback and media playlists / Αναπαραγωγή και λίστες |
+| **Create / Δημιουργία** | Audio and video conversion, visualizers / Μετατροπές και οπτικοποιήσεις |
+
+### Get started / Ξεκίνημα
+
+For the newest installer always use [latest published release](https://github.com/gs-applabs/OpsisMediaSuite/releases/latest). Version-specific links below are retained as reference. / Για τη νεότερη έκδοση χρησιμοποίησε τον σύνδεσμο τελευταίας δημοσιευμένης έκδοσης.
+
+- **Installer:** [OpsisMediaSuite-Setup-2.4.2.exe](https://github.com/gs-applabs/OpsisMediaSuite/releases/download/v2.4.2/OpsisMediaSuite-Setup-2.4.2.exe) · [SHA-256](https://github.com/gs-applabs/OpsisMediaSuite/releases/download/v2.4.2/OpsisMediaSuite-Setup-2.4.2.exe.sha256)
+- **Requirements / Απαιτήσεις:** Windows 10/11 · Electron / Web Audio.
+- **What's new / Νέα έκδοση:** Optional OPSIS plugin bridge 1.0.0, compatible with OPSIS 2.8. / Προαιρετική διασύνδεση με OPSIS 2.8.
+- **Known limits / Όρια:** Supported formats and streams depend on the player; the plugin is a launcher, not a now-playing bridge. / Η υποστήριξη μορφών εξαρτάται από τον player.
+
+See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releases/tag/v2.4.2) for verification details. Review installation prompts and compare the checksum before running the installer. / Δείτε τις σημειώσεις έκδοσης και επαληθεύστε το SHA-256 πριν από την εγκατάσταση.
+
+---
+
+## Full documentation / Αναλυτική τεκμηρίωση
+
 <p align="center"><img src="docs/img/icon.png" alt="Opsis Media Suite" width="96" /></p>
 
 # Opsis Media Suite
@@ -153,3 +201,9 @@ npm run dist        # produces a portable build + NSIS installer (Windows x64) i
 *Opsis Media Suite is distributed under the **MIT License** (see [LICENSE](LICENSE)). The full texts of the third-party licenses (Electron/Chromium, music-metadata, adm-zip: MIT; FFmpeg: LGPL v3, which incorporates the GPL v3 by reference) are in the [licenses](licenses) folder and in Help → License.*
 
 **Το λογισμικό παρέχεται "ΩΣ ΕΧΕΙ", χωρίς καμία εγγύηση. / Provided "AS IS", without warranty of any kind.**
+
+
+## Real interaction video / Βίντεο πραγματικής λειτουργίας
+
+[30-second real UI capture and recorded actions](docs/live-demo/README.md)
+
