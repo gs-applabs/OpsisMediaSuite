@@ -11,7 +11,7 @@ source_repo="${2:-https://github.com/gs-applabs/OpsisMediaSuite.git}"
 mkdir -p -- "$(dirname -- "$dest")"
 parent="$(cd -- "$(dirname -- "$dest")" && pwd)"
 dest="$parent/$(basename -- "$dest")"
-[[ ! -L "$dest" ]] || { echo 'Refusing symlink output' >&2; exit 1; }
+[[ ! -L "$dest" && ( ! -e "$dest" || -f "$dest" ) ]] || { echo 'Refusing non-regular output' >&2; exit 1; }
 tmp="$(mktemp -d "$parent/.opsis-media-backup.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 mirror="$tmp/repo.git"
