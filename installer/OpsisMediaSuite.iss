@@ -8,10 +8,10 @@
 #endif
 
 #ifndef MyAppVersion
-  #define MyAppVersion "3.0.0-rc.1"
+  #define MyAppVersion "3.0.0"
 #endif
 #ifndef MyBinaryVersion
-  #define MyBinaryVersion "3.0.0.1"
+  #define MyBinaryVersion "3.0.0.100"
 #endif
 #define MyAppName "Opsis Media Suite"
 #define MyAppExeName "Opsis Media Suite.exe"

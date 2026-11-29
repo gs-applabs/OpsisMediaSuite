@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.0
+- First 3.0 release: music library and tag tools, video, subtitle and native playback work, photo tools, online metadata previews, the local media flyout, on-demand activation of audio processing, and the 3.0 changes listed in the entries below.
+- Since the release candidate: the flyout identifies the playing item itself and not only its title; strict release trace scan with exact approvals; duplicate provider sanitiser and photo listener removed.
+- **Known limits / Γνωστά όρια:** unsigned installer; no tests on physical audio, GPU or monitor hardware, on Windows 10 or with live provider accounts; no 8-hour mixed soak; no per-control acceptance evidence (docs/RC1-CONTROL-AUDIT.csv). The Windows desktop helper branches and the open roadmap groups are not part of this release.
+
 ## 3.0.0-rc.1 — Release candidate (test only)
 - Freeze the 7ac8b212 development baseline (9/9 successful GitHub workflows) and expose the actual prerelease version throughout the application via package metadata. Existing product identity and plugin 1.0.0.0 retained.
 - Includes local audio/video desktop controls, demand-driven core, bounded photo EXIF export, safer media text and playlist reads, library and metadata controls, subtitle and codec tests, provider and conversion work documented in the master roadmap.

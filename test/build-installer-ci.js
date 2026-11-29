@@ -6,7 +6,7 @@ const {build,Platform,Arch}=require('electron-builder');
 const pkg=require('../package.json');
 const version=process.argv[2];
 if(!['2.4.2','3.0.0'].includes(version)&&!(version===pkg.version&&/^3\.0\.0-rc\.[1-9][0-9]{0,3}$/.test(version)))throw Error('fixture/candidate version');
-const binaryVersion=version.includes('-rc.')?'3.0.0.'+version.split('.').pop():version+'.0';
+const binaryVersion=version.includes('-rc.')?'3.0.0.'+version.split('.').pop():version+(version==='3.0.0'?'.100':'.0');
 const from=path.resolve('native-player/publish');
 if(!fs.existsSync(path.join(from,'Opsis.NativePlayer.exe')))throw Error('missing native publish');
 if(!process.env.OPSIS_ISCC)throw Error('Inno Setup 7 compiler required');
