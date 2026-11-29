@@ -8,8 +8,8 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 
 test('the bundled video is the approved master, byte for byte',()=>{
  const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/intro.webm'))).digest('hex');
- assert.equal(hash,'398e8564ff27401011067a1f29bffa9c7ce134e6d30caf4b62ff2fd5f970daa6');
- for(const f of ['index.html','intro.css','intro.js','poster-clean.png','caption-plate.png'])assert.ok(fs.statSync(path.join(root,'renderer/intro',f)).size>0,f);
+ assert.equal(hash,'7886333d9e082a97c2cfcaec6d9273f8a9901f126e1a1b5659b23d3480656670');
+ for(const f of ['index.html','intro.css','intro.js','poster.png'])assert.ok(fs.statSync(path.join(root,'renderer/intro',f)).size>0,f);
 });
 test('only the explicit setup flag starts the intro; unknown languages play in English',()=>{
  assert.equal(I.requested(['app.exe']),null);
@@ -24,8 +24,8 @@ test('the player is skippable, bounded, honours reduced motion and cannot reach 
  assert.match(js,/e\.key==='Escape'/);assert.match(js,/prefers-reduced-motion/);assert.match(js,/window\.close\(\)/);
  assert.ok(I.WATCHDOG_MS<=22000);
  assert.match(main,/cancel:!details\.url\.startsWith\(allowed\)/);assert.match(main,/sandbox:true/);
- // the caption of another product is never shown
- assert.doesNotMatch(js,/Desktop Customization|Desktop-Anpassung|Personnalisation du bureau/);
+ // the approved video is shown as it is, with nothing drawn over it
+ assert.doesNotMatch(html+js,/plate|caption\.textContent/);
 });
 test('setup offers it after install only, never in silent installs, without waiting for it',()=>{
  const iss=read('installer/OpsisMediaSuite.iss');
