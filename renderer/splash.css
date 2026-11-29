@@ -178,9 +178,9 @@ body.ready .card { opacity: 1; }
 
 .hero { display: flex; align-items: center; gap: 16px; padding: 18px 22px; position: relative;
   background: linear-gradient(135deg, color-mix(in srgb, var(--accent-2) 38%, var(--panel-solid)), var(--panel-solid) 70%); border-bottom: 1px solid var(--panel-border); }
-.logo { width: 54px; height: 54px; flex: none; border-radius: 16px; display: flex; align-items: center; justify-content: center;
-  background: linear-gradient(to bottom right, var(--accent-2), var(--accent-3)); box-shadow: 0 6px 24px color-mix(in srgb, var(--accent-2) 55%, transparent); }
-.logo svg { width: 30px; height: 30px; }
+.logo { width: 54px; height: 54px; flex: none; border-radius: 11.8125px; display: flex; align-items: center; justify-content: center;
+  background: transparent; box-shadow: 0 6px 24px rgba(18,181,216,0.28); }
+.logo .product-mark { width: 100%; height: 100%; display: block; object-fit: contain; }
 .logo .bar { transform-origin: center; transform-box: fill-box; animation: bar 1.2s ease-in-out infinite; }
 .logo .b1 { animation-delay: 0s; } .logo .b2 { animation-delay: .1s; } .logo .b3 { animation-delay: .2s; }
 .logo .b4 { animation-delay: .3s; } .logo .b5 { animation-delay: .15s; } .logo .b6 { animation-delay: .25s; }

@@ -43,8 +43,8 @@ SetupIconFile=..\icon.ico
 ; Opsis Media Suite artwork instead of the default Inno disk-and-box (two sizes each for high-DPI)
 WizardImageFile=images\wizard-164x314.bmp,images\wizard-246x471.bmp
 WizardImageFileDynamicDark=images\dark-wizard-164x314.bmp,images\dark-wizard-246x471.bmp
-WizardImageBackColor=#3b2f9e
-WizardImageBackColorDynamicDark=#15123a
+WizardImageBackColor=#14508f
+WizardImageBackColorDynamicDark=#0b1f3f
 WizardSmallImageFile=images\small-55x55.png,images\small-110x110.png
 WizardSmallImageFileDynamicDark=images\small-55x55.png,images\small-110x110.png
 OutputDir=output

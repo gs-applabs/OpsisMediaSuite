@@ -96,16 +96,6 @@
   }
 
   /* ---------- family showcase ---------- */
-  const svgNs = 'http://www.w3.org/2000/svg';
-  function barsIcon() {
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#fff');
-    svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round');
-    ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'].forEach((d, i) => {
-      const p = document.createElementNS(svgNs, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'bar'); p.style.animationDelay = `${i * 0.08}s`; svg.appendChild(p);
-    });
-    return svg;
-  }
   function hueOf(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
   const cards = new Map();
 
@@ -157,7 +147,7 @@
       const el = document.createElement('article'); el.className = 'app-card' + (a.self ? ' self' : '');
       const top = document.createElement('div'); top.className = 'app-top';
       const icon = document.createElement('div'); icon.className = 'app-icon';
-      if (a.self) { icon.style.background = 'linear-gradient(135deg, var(--accent-2), var(--accent-3))'; icon.appendChild(barsIcon()); }
+      if (a.self) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = '../icon.svg'; im.draggable = false; icon.appendChild(im); }
       else if (a.hasIcon) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = `appicons/${a.id}.png`; icon.appendChild(im); }
       else { const h = hueOf(a.name); icon.style.background = `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 40%))`; icon.textContent = a.name.replace(/^Opsis\s+/, '').charAt(0).toUpperCase(); }
       const names = document.createElement('div');

@@ -247,3 +247,17 @@ test('a command or progress for an earlier item with the same title never reache
  assert.match(read('flyout-main.js'),/title:cmd\.title,id:cmd\.id/);assert.match(read('renderer/flyout.js'),/owner:state\.owner,id:state\.id/);
  assert.match(read('main.js'),/flyoutState\.id===id/);assert.match(read('renderer/videoplayer.js'),/source:current\(\)/);
 });
+
+
+test('approved blue application icon is identical to Claude original and used by every live brand surface',()=>{
+ const crypto=require('node:crypto');
+ const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'..',p))).digest('hex');
+ assert.equal(digest('icon.svg'),'74ec593360d1dc1ad82303481bf80d887605ce1ccc4f6face4d953ca50ff1dbb');
+ assert.equal(digest('icon.png'),'f0942ca652ffb135f793fca6f0eb476427ff61c1f5f76ceb49319c0406bc407a');
+ assert.equal(digest('icon.ico'),'1d7e0639bc33b8c5cc45fc62825571fb694c115fc20cd62c0747c03a3ca7ada7');
+ assert.equal(digest('docs/img/icon.png'),digest('icon.png'));
+ assert.ok(JSON.parse(read('package.json')).build.files.includes('icon.svg'));
+ for(const f of ['renderer/index.html','renderer/splash.html','renderer/splash.js']){assert.ok(read(f).includes('../icon.svg'));assert.ok(!read(f).includes('M2 10v3'));}
+ assert.ok(read('installer/make-wizard-art.js').includes('#12b5d8'));
+ assert.ok(read('installer/OpsisMediaSuite.iss').includes('SetupIconFile=..\\icon.ico'));
+});

@@ -203,24 +203,13 @@ body { display: flex; flex-direction: column; }
 .titlebar-controls { align-self: flex-start; margin-top: 10px; }
 
 .brand-icon {
-  width: 34px; height: 34px;
-  border-radius: 11px;
-  background: linear-gradient(to bottom right, var(--accent-2), var(--accent-3));
+  width: 34px; height: 34px; flex: none;
+  border-radius: 7.4375px;
+  background: transparent;
   display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 4px 14px rgba(99,102,241,0.4);
+  box-shadow: 0 4px 14px rgba(18,181,216,0.28);
 }
-.brand-icon svg { width: 19px; height: 19px; }
-.brand-icon .bar { transform-origin: center; animation: barPulse 1.2s ease-in-out infinite; }
-.brand-icon .b1 { animation-delay: 0s; }
-.brand-icon .b2 { animation-delay: 0.1s; }
-.brand-icon .b3 { animation-delay: 0.2s; }
-.brand-icon .b4 { animation-delay: 0.3s; }
-.brand-icon .b5 { animation-delay: 0.15s; }
-.brand-icon .b6 { animation-delay: 0.25s; }
-@keyframes barPulse {
-  0%, 100% { transform: scaleY(0.55); opacity: 0.75; }
-  50% { transform: scaleY(1); opacity: 1; }
-}
+.brand-icon .product-mark { width: 100%; height: 100%; display: block; object-fit: contain; }
 
 .brand-text { display: flex; align-items: baseline; gap: 6px; }
 .brand-name { font-size: 13.5px; font-weight: 700; }

@@ -70,6 +70,7 @@
       "subtitle-sync-worker.js",
       "suite-apps.json",
       "icon.ico",
+      "icon.svg",
       "renderer/**/*",
       "!renderer/index-dsp-dev.html",
       "!renderer/dsp-dev/**/*",
