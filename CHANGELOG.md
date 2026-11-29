@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (after 3.0.0)
+## 3.0.0
 - Setup offers the Media Suite introduction (Spectrum V2 Footer R5, 15 s) as an optional, skippable step after installing: Esc, skip, mute, reduced-motion still, 22 s limit, no network, never in silent installs. The video is played unchanged; its captions are Greek in every installer language.
 - Fix: candidate and 3.0.0 CI builds produced an executable with the default Electron icon, name and version; the installer test now checks the product name.
 - WMA tags: missing title, artist, album, genre, year, composer, writer and album artist are added with a backup; protected, signed or unusual files are refused (no WMA cover writing).
@@ -10,8 +10,6 @@
 - Windows high contrast: control borders and selected states stay visible.
 - Undo tag change: the last tag or cover write of the session returns from its backup, only while the file and the backup are unchanged; backups are kept. Unit tests including a byte-for-byte real MP3 round trip.
 - Playlist history collections: recent (30 days), most played (3+), never played; a listen counts after ten seconds or half of a short track; stored only on this computer, included in the settings backup, cleared with one button. Unit tests and two real renderer checks.
-
-## 3.0.0
 - First 3.0 release: music library and tag tools, video, subtitle and native playback work, photo tools, online metadata previews, the local media flyout, on-demand activation of audio processing, and the 3.0 changes listed in the entries below.
 - Since the release candidate: the flyout identifies the playing item itself and not only its title; strict release trace scan with exact approvals; duplicate provider sanitiser and photo listener removed.
 - **Known limits / Γνωστά όρια:** unsigned installer; no tests on physical audio, GPU or monitor hardware, on Windows 10 or with live provider accounts; no 8-hour mixed soak; no per-control acceptance evidence (docs/RC1-CONTROL-AUDIT.csv). The Windows desktop helper branches and the open roadmap groups are not part of this release.
