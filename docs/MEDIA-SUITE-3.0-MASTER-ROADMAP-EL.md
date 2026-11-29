@@ -17,6 +17,10 @@ R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην π
 - Saved music views: 24 named bounded rules over search, artist/album/genre/history and duplicate-path filter; dynamic matching, no playlist reordering, no filesystem grants, explicit save/delete, backup/reload validation and guard, feature finder, pure tests and renderer functional assertions. History write/clear respects restored backup lock. Translation beyond existing bilingual convention and independent per-control evidence remain open.
 - Intro R6 local replacement package is ready but binary transfer remains blocked; no hash test weakened. All 16 roadmap groups and hardware/live-provider gates remain open. R9 CI was still running when this pass started. New exact-SHA certification pending.
 
+
+### R10.1 — Photo colour and tonal curves
+- Global hue rotation ±180° preserving HSL lightness/saturation at that stage and exact alpha; three bounded monotone tonal curve points (shadow, midpoint, highlight). Uses existing shared preview/export worker pipeline, existing undo/redo/reset/look and no extra service. All four labels in 20 locales; pure pixel/monotonicity fixtures plus actual renderer slider/undo and export worker checks. Advanced per-colour HSL, free-form curves, text/watermark, batch and print remain open. No claims of Windows CI success until exact SHA evidence.
+
 ## R6 — ΟΛΕΣ οι εκκρεμότητες, από τις εύκολες στις δύσκολες (δεσμευτική οδηγία χρήστη)
 
 **«Εκκρεμότητες» = το σύνολο, χωρίς εξαιρέσεις:** σφάλματα, διορθώσεις, βελτιώσεις, ημιτελείς ενσωματώσεις, διπλότυπα/αλληλοκαλύψεις, νέες δυνατότητες, παλιές απαιτήσεις, UI/μεταφράσεις/Help, tests, ασφάλεια, απόδοση, συμβατότητα, builds/installer/παραδοτέα, blocked και optional/deferred scope. Σε κάθε ερώτηση για εκκρεμότητες παρουσιάζεται όλο το μητρώο κατά κατηγορία και κατάσταση, όχι μόνο το τρέχον pass. Οι R5-AUDIT, R4, P0–P9 και παραρτήματα παραμένουν αναλυτικές απαιτήσεις· κανένα στοιχείο δεν διαγράφεται χωρίς τεκμηριωμένο κλείσιμο. Οι παρακάτω ομάδες είναι ενιαίος δείκτης προς αυτά, όχι δεύτερη ουρά με διπλά tasks.

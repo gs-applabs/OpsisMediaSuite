@@ -9,10 +9,10 @@
   const RANGE = {
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100],
   };
   function defaults() {
-    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -35,6 +35,11 @@
   // One 256-entry curve for the tonal controls: levels -> gamma -> exposure -> shadows/highlights -> contrast (S-curve around the middle).
   function toneLut(p) {
     const lut = new Uint8ClampedArray(256), gain = Math.pow(2, p.exposure), c = p.contrast / 100;
+    // Three bounded interior curve points. Adjacent knots remain strictly
+    // ordered even at opposite extremes; black/white endpoints are fixed.
+    const delta=n=>Math.max(-100,Math.min(100,Number(n)||0))*.0012;
+    const points=[0,.25+delta(p.curveShadows),.5+delta(p.curveMidtones),.75+delta(p.curveHighlights),1];
+    const shaped=!!(p.curveShadows||p.curveMidtones||p.curveHighlights);
     for (let i = 0; i < 256; i++) {
       let v = Math.min(1, Math.max(0, (i - p.black) / (p.white - p.black)));
       v = Math.pow(v, 1 / p.gamma);
@@ -44,9 +49,31 @@
       v = Math.min(1, Math.max(0, v));
       if (c > 0) v = v < 0.5 ? 0.5 * Math.pow(2 * v, 1 + c * 1.2) : 1 - 0.5 * Math.pow(2 * (1 - v), 1 + c * 1.2);
       else if (c < 0) v = 0.5 + (v - 0.5) * (1 + c * 0.6);
+      if(shaped){
+        const x=Math.min(1,Math.max(0,v))*4,j=Math.min(3,Math.floor(x)),f=x-j;
+        v=points[j]+(points[j+1]-points[j])*f;
+      }
       lut[i] = Math.round(Math.min(1, Math.max(0, v)) * 255);
     }
     return lut;
+  }
+
+  // Rotate hue on the RGB hexcone, keeping the original max/min (and thus
+  // HSL lightness/saturation) unchanged. Grayscale and alpha stay unchanged.
+  function rotateHue(data,degrees){
+    if(!degrees)return data;
+    const shift=degrees/60;
+    for(let i=0;i<data.length;i+=4){
+      const r=data[i],g=data[i+1],b=data[i+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
+      if(!d)continue;
+      let h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+      h=((h+shift)%6+6)%6;
+      const x=d*(1-Math.abs(h%2-1));
+      let rr=0,gg=0,bb=0;
+      if(h<1){rr=d;gg=x;}else if(h<2){rr=x;gg=d;}else if(h<3){gg=d;bb=x;}else if(h<4){gg=x;bb=d;}else if(h<5){rr=x;bb=d;}else{rr=d;bb=x;}
+      data[i]=rr+lo;data[i+1]=gg+lo;data[i+2]=bb+lo;
+    }
+    return data;
   }
 
   // Colour: white balance (warm/cool, green/magenta), then saturation around the pixel's luma.
@@ -64,7 +91,7 @@
       }
       data[i] = r < 0 ? 0 : r > 255 ? 255 : r; data[i + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg; data[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b; // Uint8ClampedArray rounds
     }
-    return data;
+    return rotateHue(data,p.hue);
   }
 
   // Edge-preserving 3x3 smoothing: neighbours count less the more their colour differs (so edges and texture survive, flat noise is averaged).
@@ -212,7 +239,8 @@
     let cur = geometry(img, p);
     if (cur.data === img.data) cur = { data: new Uint8ClampedArray(img.data), width: img.width, height: img.height };
     cur = denoise(cur, p.denoise);
-    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue'].some(k=>p[k]!==defaults()[k]))applyColor(cur.data,p);
+    const base=defaults();
+    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights'].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
     return sharpen(creative(clarity(cur,p.clarity),p),p.sharpen);
   }
 

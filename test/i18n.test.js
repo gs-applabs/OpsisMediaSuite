@@ -66,7 +66,7 @@ test('every key referenced by the code exists in the Greek reference', () => {
 
 
 test('new photo and codec controls have translated labels in all 20 languages',()=>{
- const keys=["ph.look","ph.lookNeutral","ph.lookPortrait","ph.lookLandscape","ph.lookMono","ph.lookVintage","ph.lookDocument","ph.strength","ph.applyLook","ph.undo","ph.redo","ph.histogram","ph.luma","ph.matte","ph.maxEdge","ph.original","ph.nearBlack","ph.nearSaturation","vp.codecManager","vp.gpuDiagnostics","vp.resourceDiagnostics","vp.decoder","vp.decoderAuto","vp.decoderSoftware","vp.closeNative","vp.inventoryUnavailable"];
+ const keys=["ph.hue","ph.curveShadows","ph.curveMidtones","ph.curveHighlights","ph.look","ph.lookNeutral","ph.lookPortrait","ph.lookLandscape","ph.lookMono","ph.lookVintage","ph.lookDocument","ph.strength","ph.applyLook","ph.undo","ph.redo","ph.histogram","ph.luma","ph.matte","ph.maxEdge","ph.original","ph.nearBlack","ph.nearSaturation","vp.codecManager","vp.gpuDiagnostics","vp.resourceDiagnostics","vp.decoder","vp.decoderAuto","vp.decoderSoftware","vp.closeNative","vp.inventoryUnavailable"];
  for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  for(const id of ['phUndo','phRedo','phLookApply','vpCodecs','vpGpuDiagnostics','vpResourceDiagnostics','vpNativeStop'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-i18n="'));

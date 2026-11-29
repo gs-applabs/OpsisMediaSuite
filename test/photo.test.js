@@ -272,3 +272,24 @@ test('static WebP date export retains the bounded encoder ICC profile and its fe
  const bad=Buffer.from(source);bad.write('oops',30+8+36);assert.equal(M.attachCaptureDate(bad,'webp',date),bad);
  const mismatch=Buffer.from(source);mismatch[20]=0x10;assert.equal(M.attachCaptureDate(mismatch,'webp',date),mismatch);
 });
+
+test('hue rotation preserves HSL saturation, lightness, alpha and original pixels',()=>{
+ const source={width:3,height:1,data:new Uint8ClampedArray([255,0,0,111,40,120,40,255,90,90,90,0])};
+ const before=source.data.slice();
+ const out=P.process(source,{hue:120});
+ assert.deepEqual([...out.data],[0,255,0,111,40,40,120,255,90,90,90,0]);
+ assert.deepEqual(source.data,before);
+ assert.equal(P.clampParams({hue:999}).hue,180);
+ assert.equal(P.clampParams({hue:NaN}).hue,0);
+ const inverse=P.process(out,{hue:-120});assert.deepEqual(inverse.data,before);
+});
+test('three interior curve points preserve endpoints and monotonicity at extremes',()=>{
+ const neutral=P.toneLut(P.defaults());
+ assert.equal(neutral[64],64);assert.equal(neutral[128],128);assert.equal(neutral[192],192);
+ const curve=P.toneLut({...P.defaults(),curveShadows:100,curveMidtones:-100,curveHighlights:100});
+ assert.equal(curve[0],0);assert.equal(curve[255],255);
+ assert.ok(curve[64]>neutral[64]);assert.ok(curve[128]<neutral[128]);assert.ok(curve[192]>neutral[192]);
+ for(let i=1;i<curve.length;i++)assert.ok(curve[i]>=curve[i-1]);
+ const out=P.process(flat(128),{curveMidtones:50});assert.ok(mean(out)>128);
+ assert.equal(P.applyLook({...P.defaults(),hue:40,curveMidtones:10},'neutral').hue,0);
+});
