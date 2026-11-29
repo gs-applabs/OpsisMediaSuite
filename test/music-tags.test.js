@@ -121,12 +121,29 @@ test('real Ogg Vorbis, Opus and M4A metadata preserves audio bytes and original 
   assert.equal((await complete(file,{title:'Other'},{cover:{data:cover}})).status,'skipped');
  }
 });
-test('M4A faststart layout is rejected without modifying source',async(t)=>{
+test('M4A faststart metadata preserves absolute media offsets, decoded audio and original backup',async(t)=>{
  const {execFileSync}=require('node:child_process'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
  try{execFileSync('ffmpeg',['-version'],{stdio:'ignore'});}catch{if(process.env.CI)throw Error('CI requires ffmpeg');t.skip();return;}
  const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'opsis-faststart-')));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const file=path.join(dir,'fast.m4a');execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','sine=duration=1','-c:a','aac','-movflags','+faststart',file]);
- const before=await fs.readFile(file);await assert.rejects(require('../music-tags').complete(file,{title:'new'}),/moov-last/);assert.deepEqual(await fs.readFile(file),before);
+ const before=await fs.readFile(file),complete=require('../music-tags').complete;
+ const pcm=()=>execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-i',file,'-map','0:a:0','-f','s16le','pipe:1']);
+ const decoded=pcm();
+ const boxes=b=>{const out=[];for(let at=0;at<b.length;){const n=b.readUInt32BE(at);assert.ok(n>=8&&at+n<=b.length);out.push({at,n,type:b.toString('ascii',at+4,at+8)});at+=n;}return out;};
+ const old=boxes(before),moov=old.find(x=>x.type==='moov'),mdat=old.find(x=>x.type==='mdat');assert.ok(moov.at<mdat.at);
+ const result=await complete(file,{title:'Νέος τίτλος'});assert.equal(result.status,'updated');
+ const after=await fs.readFile(file),next=boxes(after);
+ assert.deepEqual(await fs.readFile(result.backup),before);
+ assert.deepEqual(next.find(x=>x.type==='mdat'),mdat);
+ assert.deepEqual(after.subarray(mdat.at,mdat.at+mdat.n),before.subarray(mdat.at,mdat.at+mdat.n));
+ assert.ok(next.some(x=>x.type==='free'&&x.at===moov.at&&x.n===moov.n));
+ assert.equal(next.at(-1).type,'moov');assert.deepEqual(pcm(),decoded);
+ const mm=await import('music-metadata');assert.equal((await mm.parseFile(file)).common.title,'Νέος τίτλος');
+ const again=await complete(file,{artist:'Artist'});assert.equal(again.status,'updated');assert.deepEqual(pcm(),decoded);
+ assert.equal((await complete(file,{title:'Other'})).status,'skipped');
+ const duplicate=Buffer.concat([before,before.subarray(moov.at,moov.at+moov.n)]);
+ await fs.writeFile(file,duplicate);
+ await assert.rejects(complete(file,{genre:'New'}));assert.deepEqual(await fs.readFile(file),duplicate);
 });
 
 

@@ -77,3 +77,5 @@ test('subtitle and live DSP labels are available in all supported languages',()=
  const keys=["vp.onlineSubs","vp.saveSynced","vp.saveSrt","vp.saveVtt","vp.provider","vp.bothApis","vp.downloadDisplay","vp.importDownloaded","vp.checkPlaylist","vp.searchSeason","vp.reviewEpisode","vp.listMkv","vp.extractSrt","vp.suggestSync","vp.editCue","enhance.voicePresence","enhance.dspNative","enhance.dspExternal","enhance.dspAuto","enhance.dspBypass","enhance.audioDevices"];
  for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
 });
+
+ test('saved music views are localized in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["player.savedViews","player.saveView","player.deleteView","player.viewName","player.viewChoose","player.viewInvalid","player.viewDeleteConfirm","player.viewSaveFailed"])assert.ok(I18N[lang][key],lang+':'+key);});

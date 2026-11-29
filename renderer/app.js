@@ -2029,16 +2029,16 @@ function saveCurrentView(name,filter){
 playlistSaveView.addEventListener('click',async()=>{
  if(playlistGroupField.value==='saved')return;
  const filter={query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked};
- if(!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog('Saved views / Φίλτρα','Choose a filter first / Επιλέξτε πρώτα φίλτρο');return;}
- const name=await showInputDialog('Όνομα φίλτρου / View name');
+ if(!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog(t('player.savedViews'),t('player.viewChoose'));return;}
+ const name=await showInputDialog(t('player.viewName'));
  if(typeof name!=='string'||!name.trim())return;
- if(!saveCurrentView(name,filter))await showAlertDialog('Saved views / Φίλτρα','Invalid, duplicate name or limit reached / Μη έγκυρο ή διπλό όνομα ή όριο');
+ if(!saveCurrentView(name,filter))await showAlertDialog(t('player.savedViews'),t('player.viewInvalid'));
 });
 playlistDeleteView.addEventListener('click',async()=>{
  const name=playlistGroupField.value==='saved'?playlistGroupValue.value:'';
- if(!name||!await showConfirmDialog('Saved views / Φίλτρα','Delete view only (not files)? / Διαγραφή μόνο φίλτρου (όχι αρχείων);'))return;
+ if(!name||!await showConfirmDialog(t('player.savedViews'),t('player.viewDeleteConfirm')))return;
  if(persistMusicViews(musicViews.filter(v=>v.name!==name))){playlistGroupValue.value='';renderPlaylist(false);}
- else await showAlertDialog('Saved views / Φίλτρα','Could not save / Αποτυχία αποθήκευσης');
+ else await showAlertDialog(t('player.savedViews'),t('player.viewSaveFailed'));
 });
 const HISTORY_LABELS={recent:'Πρόσφατα, 30 ημέρες / Recent, 30 days',most:'Συχνά, 3+ φορές / Most played, 3+',never:'Δεν έχουν παιχτεί / Never played'};
 function historyGroups(){

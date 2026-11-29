@@ -184,3 +184,7 @@ Restore exact assets from Claude commit 230164db59a52484ab43b47d4f8cbe219791a60e
 
 ### R10.1 — Photo colour and tonal curves
 - Global hue rotation ±180° preserving HSL lightness/saturation at that stage and exact alpha; three bounded monotone tonal curve points (shadow, midpoint, highlight). Uses existing shared preview/export worker pipeline, existing undo/redo/reset/look and no extra service. All four labels in 20 locales; pure pixel/monotonicity fixtures plus actual renderer slider/undo and export worker checks. Advanced per-colour HSL, free-form curves, text/watermark, batch and print remain open. No claims of Windows CI success until exact SHA evidence.
+
+### R10.2 — M4A and saved-view localisation
+- Conventional nonfragmented early-moov M4A now supports missing-tag completion: replace original moov extent with same-size free atom, append modified moov, keep all media offsets unchanged, preserve backup. Deliberate trade-off: output becomes moov-last (not fast-start); fragmented, duplicate moov, oversized prefix and ambiguous layouts remain rejected. Real FFmpeg fixture checks decoded PCM equality, mdat offset and bytes, backup, repeat write, skipped existing tags and duplicate refusal. New Windows evidence pending.
+- Saved music view controls and dialogs translated into all 20 locales, same persisted rule engine; added translation check. Other older bilingual controls remain open. R10.1 had 8/11 successful and three running when pass started. Intro R6 binary still not transferred. All 16 groups remain open where not proven.

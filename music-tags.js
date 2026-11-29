@@ -205,8 +205,9 @@ async function readOgg(h,stat,ext,values,common,cover){
  if(page.end>=stat.size)throw Error('Ogg audio pages missing');
  return {skip:page.end,patch:{bytes:Buffer.concat([first.bytes,replacement]),applied,coverApplied}};
 }
-// M4A: only conventional nonfragmented, moov-last iTunes metadata layout.
-// All original bytes preceding moov (including mdat) remain at the same offsets.
+// M4A: conventional nonfragmented iTunes metadata. Keep absolute mdat offsets.
+// For early moov, replace its old extent with a free atom and append the new moov.
+// This deliberately changes fast-start layout to moov-last without rewriting stco/co64.
 function atoms(b,start=0){
  const out=[];for(let at=start;at<b.length;){if(at+8>b.length||out.length>=4096)throw Error('invalid MP4 atoms');const n=b.readUInt32BE(at);if(n<8||at+n>b.length)throw Error('unsupported MP4 atom size');out.push({type:b.toString('latin1',at+4,at+8),raw:b.subarray(at,at+n),body:b.subarray(at+8,at+n)});at+=n;}return out;
 }
@@ -230,23 +231,34 @@ function patchMp4(moov,values,common,cover){
  return {bytes:Buffer.alloc(0),suffix,applied,coverApplied};
 }
 async function readMp4(h,stat,values,common,cover){
- let at=0,mdat=0,count=0;
+ let at=0,mdat=null,moov=null,count=0;
  while(at<stat.size){
   if(++count>4096||at+8>stat.size)throw Error('invalid MP4 layout');
   const b=Buffer.alloc(8);if((await h.read(b,0,8,at)).bytesRead!==8)throw Error('truncated MP4 atom');
   const n=b.readUInt32BE(0),type=b.toString('ascii',4,8);if(n<8||at+n>stat.size)throw Error('unsupported MP4 atom');
-  if(at===0&&type!=='ftyp')throw Error('invalid MP4 signature');
-  if(type==='mdat')mdat++;
-  if(type==='moov'){
-   if(mdat!==1||at+n!==stat.size||n>maxTag)throw Error('only nonfragmented moov-last M4A supported');
-   const b=Buffer.alloc(n);if((await h.read(b,0,n,at)).bytesRead!==n)throw Error('truncated MP4 moov');
-   const patch=patchMp4(b,values,common,cover);if(patch){patch.copyEnd=at-1;patch.expectedSize=at+patch.suffix.length;}
-   return {skip:0,patch};
-  }
-  if(!['ftyp','mdat','free','skip','wide'].includes(type))throw Error('unsupported MP4 top-level atom');
+  if(at===0&&type!=='ftyp'||at!==0&&type==='ftyp')throw Error('invalid MP4 signature');
+  if(!['ftyp','mdat','moov','free','skip','wide'].includes(type))throw Error('unsupported MP4 top-level atom');
+  if(type==='mdat'){if(mdat||n===8)throw Error('unsupported MP4 media layout');mdat={at,n};}
+  if(type==='moov'){if(moov||n>maxTag)throw Error('unsupported MP4 moov layout');moov={at,n};}
   at+=n;
  }
- throw Error('missing MP4 moov');
+ if(!moov||!mdat)throw Error('missing MP4 moov or mdat');
+ const old=Buffer.alloc(moov.n);
+ if((await h.read(old,0,old.length,moov.at)).bytesRead!==old.length)throw Error('truncated MP4 moov');
+ const patch=patchMp4(old,values,common,cover);
+ if(!patch)return {skip:0,patch:null};
+ if(moov.at+moov.n===stat.size&&mdat.at<moov.at){
+  patch.copyEnd=moov.at-1;patch.expectedSize=moov.at+patch.suffix.length;
+  return {skip:0,patch};
+ }
+ // Support early moov only when its prefix and replacement extent fit the
+ // existing metadata memory cap. All bytes after it are streamed unchanged.
+ if(moov.at>=mdat.at||moov.at+moov.n>maxTag)throw Error('unsupported nonterminal MP4 moov layout');
+ const prefix=Buffer.alloc(moov.at+moov.n);
+ if((await h.read(prefix,0,moov.at,0)).bytesRead!==moov.at)throw Error('truncated MP4 prefix');
+ prefix.writeUInt32BE(moov.n,moov.at);prefix.write('free',moov.at+4,4,'ascii');
+ patch.bytes=prefix;patch.expectedSize=stat.size+patch.suffix.length;
+ return {skip:prefix.length,patch};
 }
 async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,stagedOutput=false}={}){
  const cover=inputCover?validateCover(inputCover):null;if(inputCover&&!cover)throw Error('invalid cover');
