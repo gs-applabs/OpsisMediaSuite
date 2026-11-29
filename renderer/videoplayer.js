@@ -454,7 +454,7 @@
     else if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
   async function toggleFx() {
-    if (!current() || !video.getAttribute('src')) return;
+    if (!current() || !video.getAttribute('src')) {say('Ανοίξτε πρώτα ένα βίντεο / Open a video first');return;}
     const btn = $('vpFx'), on = btn.getAttribute('aria-pressed') !== 'true';
     if (on && VP.isUrl(current())) { say(t('vp.fxLocalOnly')); return; }
     if (!fx) {
@@ -470,6 +470,7 @@
     }
     btn.setAttribute('aria-pressed',String(on));btn.classList.toggle('active',on);
     refreshFx();syncVideoFxActivity();
+    say(on?(fx?.gate?.target==='web'?'Video EQ active / Ενεργός ισοσταθμιστής':'Video EQ selected; neutral or external route / Ουδέτερη ή εξωτερική επεξεργασία'):'Video EQ bypass / Παράκαμψη ισοσταθμιστή');
   }
 
   /* ---------------- saved playlists, recent ---------------- */
@@ -658,6 +659,8 @@
   const chromiumOnlyControls=['vpBright','vpContrast','vpSat','vpRot','vpFlipH','vpFlipV','vpPicReset','vpCopyFrame','vpViewMode','vpZoom','vpPip','vpFx','vpFramePrev','vpFrameNext','vpAB','vpABExport','vpSnap'];
   function syncBackendControls(){
     const native=!!handoff,notice=$('vpBackendNotice');
+    const unsupportedSub=['vpSubSize','vpSubColor'];
+    for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?'Chromium subtitle style only / Μόνο ενσωματωμένοι υπότιτλοι Chromium':'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
       control.disabled=native;
@@ -785,6 +788,15 @@
     });
     $('vpSpeed').addEventListener('change', () => { if(handoff){nativeCommand('rate',Number($('vpSpeed').value)||1);return;} video.playbackRate = Number($('vpSpeed').value) || 1; put(K.speed, video.playbackRate); });
     $('vpFx').addEventListener('click', toggleFx);
+    $('vpAudioStatus').addEventListener('click',async()=>{
+      const p=current(),g=generation,el=video;
+      const lines=['Backend / Μηχανισμός: '+(playbackEngine||'—')];
+      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'));}
+      else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
+      if(p&&!VP.isUrl(p)){const info=await api.vidProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
+      lines.push('Η αποκωδικοποίηση δεν πιστοποιεί την έξοδο στα ηχεία. / Decoder status does not certify speakers.');
+      await showAlertDialog('Έλεγχος ήχου / Audio status',lines.join('\n'));
+    });
     $('vpFull').addEventListener('click', toggleVideoFullscreen);
     document.addEventListener('fullscreenchange',()=>{const active=document.fullscreenElement===$('vpStage');$('vpFull').setAttribute('aria-pressed',String(active));$('vpFull').classList.toggle('active',active);applyPicture();});
     $('vpSubTrack').addEventListener('change', () => { clearAnchors();++subRevision; subSel = Number($('vpSubTrack').value); rebuildTrack(); });

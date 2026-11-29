@@ -169,7 +169,7 @@ function loadWindowState() {
   } catch { return null; }
 }
 function saveWindowState(win) {
-  if (win.isDestroyed() || win.isMinimized() || win.isMaximized()) return;
+  if (win.isDestroyed() || win.isMinimized() || win.isMaximized() || win.isFullScreen()) return;
   try {
     const next=JSON.stringify(win.getBounds());
     if(next===lastWindowState)return;

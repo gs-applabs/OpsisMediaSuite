@@ -943,3 +943,15 @@ body.mini-mode #bgCanvas { display: none; }
   .switch.active::after { background: Highlight; }
   button:focus-visible, input:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 3px solid Highlight; }
 }
+
+/* Video settings: native disclosure semantics; hiding never destroys controls. */
+.vp-settings > summary,.vp-setting-group > summary { display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;list-style:none;min-height:36px; }
+.vp-settings > summary::-webkit-details-marker,.vp-setting-group > summary::-webkit-details-marker { display:none; }
+.vp-settings > summary::after,.vp-setting-group > summary::after { content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:5px;flex-shrink:0; }
+.vp-settings[open] > summary::after,.vp-setting-group[open] > summary::after { transform:rotate(45deg); }
+.vp-settings > summary { padding:8px 14px;border:1px solid var(--panel-border);border-radius:10px;font-weight:600; }
+.vp-settings[open] > summary { margin-bottom:12px; }
+.vp-setting-group > summary h3 { margin:0; }
+.vp-setting-group[open] > summary { margin-bottom:12px; }
+.vp-cards { align-items:start; }
+.vp-settings:not([open]) > .vp-cards,.vp-setting-group:not([open]) > .vp-setting-body { display:none !important; }

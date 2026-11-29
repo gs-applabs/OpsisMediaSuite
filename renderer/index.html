@@ -274,9 +274,10 @@
               <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
             </div>
             <p class="hint" id="vpBackendNotice" role="status" hidden></p>
-            <div class="vp-cards">
-              <section class="panel vp-card" aria-labelledby="vpGPlay">
-                <h3 id="vpGPlay" data-i18n="vp.groupPlayback">Αναπαραγωγή</h3>
+            <details id="vpSettings" class="vp-settings" open>
+              <summary><span data-i18n="tab.settings">Ρυθμίσεις</span></summary>
+              <div class="vp-cards">
+              <details class="panel vp-card vp-setting-group" aria-labelledby="vpGPlay" open><summary><h3 id="vpGPlay" data-i18n="vp.groupPlayback">Αναπαραγωγή</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.speed">Ταχύτητα</span>
                     <select id="vpSpeed"></select></label>
@@ -296,9 +297,8 @@
                   <button class="small-btn" id="vpFrameNext">|▸</button>
                   <button class="small-btn" id="vpAB" data-i18n="vp.abLoop">Επανάληψη A-B</button><button class="small-btn" id="vpABExport">A–B to converter / A–B στη μετατροπή</button><button class="small-btn" id="vpSleepVideo">Video sleep / Χρονοδιακόπτης</button><button class="small-btn" id="vpChapters">MKV chapters / Κεφάλαια</button><select id="vpChapterSelect" aria-label="Chapter / Κεφάλαιο" hidden></select><button class="small-btn" id="vpGoTime">Go to time / Μετάβαση σε χρόνο</button><button class="small-btn" id="vpPlaybackStats">Playback stats / Στατιστικά</button>
                 </div>
-              </section>
-              <section class="panel vp-card" aria-labelledby="vpGPic">
-                <h3 id="vpGPic" data-i18n="vp.picture">Εικόνα</h3>
+              </div></details>
+              <details class="panel vp-card vp-setting-group" aria-labelledby="vpGPic" open><summary><h3 id="vpGPic" data-i18n="vp.picture">Εικόνα</h3></summary><div class="vp-setting-body">
                 <div class="vp-field"><label for="vpBright" data-i18n="vp.brightness">Φωτεινότητα</label><input type="range" id="vpBright" min="50" max="150" step="1" value="100" /></div>
                 <div class="vp-field"><label for="vpContrast" data-i18n="ph.contrast">Αντίθεση</label><input type="range" id="vpContrast" min="50" max="150" step="1" value="100" /></div>
                 <div class="vp-field"><label for="vpSat" data-i18n="ph.saturation">Κορεσμός</label><input type="range" id="vpSat" min="0" max="200" step="1" value="100" /></div>
@@ -309,16 +309,14 @@
                   <button class="small-btn" id="vpPicReset" data-i18n="ph.reset">Επαναφορά</button><button class="small-btn" id="vpCopyFrame">Copy frame / Αντιγραφή καρέ</button>
                 </div><div class="vp-bar vp-row"><label>View / Προβολή <select id="vpViewMode"><option value="contain">Fit / Προσαρμογή</option><option value="cover">Crop / Περικοπή</option><option value="fill">Stretch / Τέντωμα</option></select></label><label>Zoom <input id="vpZoom" type="range" min="100" max="200" value="100" step="5"></label><button class="small-btn" id="vpPip">Picture-in-Picture</button>
                 </div>
-              </section>
-              <section class="panel vp-card" aria-labelledby="vpGSound">
-                <h3 id="vpGSound" data-i18n="vp.groupSound">Ήχος</h3>
+              </div></details>
+              <details class="panel vp-card vp-setting-group" aria-labelledby="vpGSound" open><summary><h3 id="vpGSound" data-i18n="vp.groupSound">Ήχος</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
-                  <button class="small-btn" id="vpFx" aria-pressed="false" data-i18n="vp.fx">Ισοσταθμιστής ήχου</button>
+                  <button class="small-btn" id="vpFx" aria-pressed="false" data-i18n="vp.fx">Ισοσταθμιστής ήχου</button><button class="small-btn" id="vpAudioStatus">Έλεγχος ήχου / Audio status</button>
                 </div>
                 <p class="hint" data-i18n="vp.fxHint">Εφαρμόζει τον ισοσταθμιστή της καρτέλας Ενισχυτής Ήχου στον ήχο του βίντεο (τοπικά αρχεία).</p>
-              </section>
-              <section class="panel vp-card" aria-labelledby="vpGSub">
-                <h3 id="vpGSub" data-i18n="vp.subtitles">Υπότιτλοι</h3>
+              </div></details>
+              <details class="panel vp-card vp-setting-group" aria-labelledby="vpGSub" open><summary><h3 id="vpGSub" data-i18n="vp.subtitles">Υπότιτλοι</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.subtitles">Υπότιτλοι</span>
                     <select id="vpSubTrack"></select></label><label>Preferred / Προτίμηση <select id="vpSubPreferredLanguage" aria-label="Preferred subtitle language"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
@@ -373,9 +371,8 @@
                   <label class="vp-inline"><span data-i18n="vp.subColor">Χρώμα</span>
                     <input type="color" id="vpSubColor" value="#ffffff" /></label>
                 </div>
-              </section>
-              <section class="panel vp-card vp-card-wide" aria-labelledby="vpGAdv">
-                <h3 id="vpGAdv" data-i18n="vp.groupAdvanced">Προχωρημένα</h3>
+              </div></details>
+              <details class="panel vp-card vp-card-wide vp-setting-group" aria-labelledby="vpGAdv" open><summary><h3 id="vpGAdv" data-i18n="vp.groupAdvanced">Προχωρημένα</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
                   <button class="small-btn" id="vpInfo" data-i18n="vp.info">Πληροφορίες αρχείου</button>
                   <button class="small-btn" id="vpCodecs" data-i18n="vp.codecManager">Διαχείριση codecs</button><button class="small-btn" id="vpGpuDiagnostics" data-i18n="vp.gpuDiagnostics">Διαγνωστικά GPU</button><button class="small-btn" id="vpResourceDiagnostics" data-i18n="vp.resourceDiagnostics">Διαγνωστικά CPU / RAM</button>
@@ -387,8 +384,9 @@
                   <label id="vpNativeFallbackLabel" hidden><input type="checkbox" id="vpNativeFallback"> LibVLC fallback (separate window)</label>
                 </div>
                 <p class="hint" data-i18n="vp.shortcuts">Πλήκτρα: διάστημα = αναπαραγωγή/παύση, ←/→ = ±5 s (Shift ±30 s), ↑/↓ = ένταση, M = σίγαση, F = πλήρης οθόνη, N/P = επόμενο/προηγούμενο, B = σελιδοδείκτης, L = επανάληψη A-B, S = στιγμιότυπο, . και , = καρέ-καρέ.</p>
-              </section>
-            </div>
+              </div></details>
+              </div>
+            </details>
           </div>
           <div class="panel vp-side">
             <h2 data-i18n="vp.playlist">Λίστα αναπαραγωγής</h2>
