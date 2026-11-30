@@ -279,6 +279,8 @@ body { display: flex; flex-direction: column; }
 .mixed-queue-panel summary { cursor:pointer; }
 .mixed-queue-panel .vp-list { max-height:220px; overflow:auto; margin:4px 0; padding:0; }
 .mixed-queue-panel .vp-name { text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mixed-queue-panel .vp-x { flex:0 0 auto; }
+.mixed-queue-panel .vp-x:disabled { opacity:.4; cursor:default; }
 .media-mode-nav .media-open-btn { margin-inline-start:auto; align-self:center; }
 .media-mode-nav .tab-btn { flex-direction:row; gap:7px; padding:7px 13px; font-size:12px; }
 .media-mode-nav .tab-btn svg { width:18px; height:18px; }

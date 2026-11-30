@@ -1415,6 +1415,8 @@
   window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
     queueSnapshot:()=>({items:list.slice(),selected:idx}),
+    reorderQueue(indices){const result=VP.queuePermutation(list,idx,indices);if(!result)return false;list=result.items;idx=result.selected;renderList();return true;},
+    removeQueueIndex(i){if(!Number.isInteger(i)||i<0||i>=list.length)return false;removeAt(i);return true;},
     playQueueIndex(i,audioState=null){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i,false,false,audioState);return true;},
     show() { build(); },
     open(p) { build(); addPaths([p], true); },

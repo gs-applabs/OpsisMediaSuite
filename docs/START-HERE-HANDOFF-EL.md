@@ -34,6 +34,9 @@ Frozen 98d4a10, lifecycle job 141807806320 success; actual initial/upgrade pause
 ## R14.3 — canonical mixed queue
 R14.1 installed lifecycle/security PASS. P1 v2 canonical ordered sources in one value, old mirrors after success, backup/legacy migration, lazy video projection, visible storage failure, epoch invalidation. Still need actual CI, stable occurrence IDs, complete common editor/stage and probe. No release.
 
+## R14.4 — common editable queue
+Common move/drag/keyboard, sort, remove, M3U export, existing adapter cleanup and occurrence permutation, dormant video edit without decoder load. 20 locales, guide and tests. R14.3 packaged/K-Lite PASS; R14.4 new CI pending. P1 stage/probe/stable persistent IDs and specialist parity remain.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

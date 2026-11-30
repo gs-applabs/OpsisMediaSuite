@@ -1933,6 +1933,43 @@ function persistMixedQueue(rows){
   }catch{status.textContent='Η λίστα δεν αποθηκεύτηκε. Το προηγούμενο αντίγραφο διατηρήθηκε. / Queue not saved; previous copy retained.';return false;}
 }
 function currentMixedRows(){return WaveframeVp.mixedRows(mixedKinds,playlist,videoSources());}
+let mixedRenderRevision=0;
+function reorderMixedQueue(mode,from,to){
+  if(!mixedReady||mixedBatch)return false;
+  const rows=currentMixedRows(),next=WaveframeVp.mixedReorder(rows,mode,from,to);
+  if(!next)return false;
+  const audioOrder=next.filter(r=>r.kind==='audio').map(r=>r.index),videoOrder=next.filter(r=>r.kind==='video').map(r=>r.index);
+  const oldVideo=videoSources(),videoChange=videoOrder.some((v,i)=>v!==i);
+  // A cross-kind move needs no video module. Reordering two dormant video
+  // occurrences updates the canonical projection, not a decoder.
+  if(videoChange&&!WaveframeVp.queuePermutation(oldVideo,-1,videoOrder))return false;
+  ++mixedEpoch;mixedBatch=true;
+  try{
+    if(engine.pendingTransition)engine.cancelCrossfade(true);
+    const audio=WaveframeVp.queuePermutation(playlist,currentTrackIndex,audioOrder);
+    if(!audio)return false;
+    if(videoChange){
+      if(window.WaveframeVideoPlayer){if(!window.WaveframeVideoPlayer.reorderQueue(videoOrder))return false;}
+      else mixedBoot={...mixedBoot,video:videoOrder.map(i=>oldVideo[i])};
+    }
+    playlist=audio.items;currentTrackIndex=audio.selected;mixedKinds=next.map(r=>r.kind);
+    renderPlaylist(false);
+    return true;
+  }finally{mixedBatch=false;syncMixedQueue();}
+}
+async function removeMixedOccurrence(row,revision){
+  if(revision!==mixedRenderRevision)return false;
+  if(row.kind==='audio')return playlist[row.index]===row.source&&removeMusicOccurrence(row.index);
+  const epoch=++mixedEpoch;
+  if(!window.WaveframeVideoPlayer){
+    // No decoder load just to edit a stored queue.
+    const sources=videoSources();
+    if(sources[row.index]!==row.source)return false;
+    mixedRemove('video',row.index);sources.splice(row.index,1);mixedBoot={...mixedBoot,video:sources};syncMixedQueue();return true;
+  }
+  if(epoch!==mixedEpoch||videoSources()[row.index]!==row.source)return false;
+  return window.WaveframeVideoPlayer.removeQueueIndex(row.index);
+}
 function syncMixedQueue(){
   if(!mixedReady||mixedBatch)return;
   const rows=currentMixedRows();mixedKinds=rows.map(r=>r.kind);
@@ -1940,15 +1977,26 @@ function syncMixedQueue(){
   const panel=document.getElementById('mixedQueuePanel'),ul=document.getElementById('mixedQueueRows');
   document.getElementById('mixedQueueCount').textContent='('+rows.length+')';syncCommonTransport();
   if(!panel.open){ul.replaceChildren();return;}
-  ul.replaceChildren();
+  ul.replaceChildren();const revision=++mixedRenderRevision;
   const owner=currentOsMedia().owner,selected=window.WaveframeVideoPlayer?.queueSnapshot()?.selected;
-  for(const row of rows){
+  let dragFrom=-1;
+  for(const [position,row] of rows.entries()){
     const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='vp-name';
     const title=row.kind==='audio'?row.source.name:WaveframeVp.titleOf(row.source);
     b.textContent=(row.kind==='audio'?'♫ ':'▶ ')+title;
-    b.addEventListener('click',()=>void playMixedRow(row,true));
+    b.addEventListener('click',()=>{if(revision===mixedRenderRevision)void playMixedRow(row,true);});
+    const move=to=>{if(revision!==mixedRenderRevision||!reorderMixedQueue('move',position,to))return;ul.children[to]?.querySelector('.vp-name')?.focus();};
+    b.draggable=true;b.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
+    b.addEventListener('dragstart',e=>{dragFrom=position;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','opsis-mixed-row');});
+    b.addEventListener('dragend',()=>{dragFrom=-1;});
+    li.addEventListener('dragover',e=>{if(dragFrom>=0){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+    li.addEventListener('drop',e=>{if(dragFrom<0)return;e.preventDefault();e.stopPropagation();const from=dragFrom;dragFrom=-1;if(revision===mixedRenderRevision)reorderMixedQueue('move',from,position);});
+    b.addEventListener('keydown',e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation();move(position+(e.key==='ArrowUp'?-1:1));});
+    const up=document.createElement('button'),down=document.createElement('button'),remove=document.createElement('button');
+    for(const [button,symbol,label,fn] of [[up,'↑','vp.moveUp',()=>move(position-1)],[down,'↓','vp.moveDown',()=>move(position+1)],[remove,'✕','vp.remove',()=>void removeMixedOccurrence(row,revision)]]){button.type='button';button.className='vp-x';button.textContent=symbol;button.setAttribute('aria-label',t(label));button.title=t(label);button.addEventListener('click',fn);}
+    up.disabled=position===0;down.disabled=position===rows.length-1;
     if((row.kind==='audio'&&owner==='audio'&&row.index===currentTrackIndex)||(row.kind==='video'&&owner==='video'&&row.index===selected))li.classList.add('current');
-    li.append(b);ul.append(li);
+    li.append(b,up,down,remove);ul.append(li);
   }
 }
 function initMixedQueue(){
@@ -2011,6 +2059,15 @@ function advanceMixed(kind,index,d,mode='off'){
 function mixedRemove(kind,index){++mixedEpoch;if(mixedReady)mixedKinds=WaveframeVp.removeMixedSlot(mixedKinds,kind,index);}
 function mixedReset(kind){++mixedEpoch;if(mixedReady)mixedKinds=mixedKinds.filter(k=>k!==kind);}
 document.getElementById('mixedQueuePanel').addEventListener('toggle',syncMixedQueue);
+document.getElementById('mixedQueueSort').addEventListener('click',()=>reorderMixedQueue('title'));
+document.getElementById('mixedQueueExport').addEventListener('click',async()=>{
+  const rows=currentMixedRows(),items=rows.map(r=>r.kind==='video'?r.source:r.source.path||r.source.url).filter(p=>typeof p==='string'&&WaveframeVp.playable(p));
+  if(!items.length)return;
+  if(!await showConfirmDialog('M3U8',t('vp.mixedExportConsent')))return;
+  const result=await window.waveframe.vpExportM3u(items).catch(()=>null);
+  if(!result?.canceled)await showAlertDialog('M3U8',result?.ok?items.length+' / '+rows.length+' — OK':t('player.loadErrorMsg'));
+});
+document.addEventListener('waveframe:language-changed',()=>{if(mixedReady&&document.getElementById('mixedQueuePanel').open)syncMixedQueue();});
 window.addEventListener('waveframe:video-queue',syncMixedQueue);
 for(const [id,d] of [['mixedQueuePrev',-1],['mixedQueueNext',1]])document.getElementById(id).addEventListener('click',()=>{
   const media=currentOsMedia(),kind=media.owner==='video'?'video':'audio',index=kind==='video'?window.WaveframeVideoPlayer?.queueSnapshot()?.selected:currentTrackIndex;
@@ -2359,6 +2416,28 @@ const playlistDuplicates=document.getElementById('playlistDuplicates');
 playlistDuplicates.addEventListener('change',()=>renderPlaylist(false));
 playlistSearch.addEventListener('input',()=>renderPlaylist(false));
 document.getElementById('playlistSearchClear').addEventListener('click',()=>{playlistSearch.value='';renderPlaylist(false);playlistSearch.focus();});
+function removeMusicOccurrence(idx){
+  if(!Number.isInteger(idx)||idx<0||idx>=playlist.length)return false;
+      const removed=playlist[idx];
+      // A pending crossfade may still reference the removed item. Cancel its
+      // callback before changing indices; keep the actual active slot's item.
+      const wasSelected=playlist[currentTrackIndex]===removed;
+      const isLoaded=engine.slots.some(slot=>slot.item===removed);
+      if(isLoaded&&engine.pendingTransition)engine.cancelCrossfade(true);
+      const activeItem=engine.slots[engine.activeSlot].item;
+      if(activeItem===removed)engine.pauseActive();
+      mixedRemove('audio',idx);playlist.splice(idx, 1);
+      musicArtCache.delete(removed);metadataReads.delete(removed);noArtwork.delete(removed);metadataQueue.remove(removed);metadataScanRevision++;
+      if(activeItem===removed)currentTrackIndex=-1;
+      else if(activeItem&&playlist.includes(activeItem))currentTrackIndex=playlist.indexOf(activeItem);
+      else if(wasSelected)currentTrackIndex=-1;
+      else if(idx<currentTrackIndex)currentTrackIndex--;
+      // Release a removed file even if a paused crossfade slot still holds it.
+      for(const slot of engine.slots)if(slot.item===removed)engine.releaseSlotMedia(slot);
+      updateTrackNameUi();syncPlayButton();
+      renderPlaylist();
+  return true;
+}
 function renderPlaylist(persist=true) {
   els.playlist.innerHTML = '';
   refreshMusicGroups();
@@ -2385,24 +2464,7 @@ function renderPlaylist(persist=true) {
     rm.textContent = '✕';
     rm.addEventListener('click', (e) => {
       e.stopPropagation();
-      const removed=playlist[idx];
-      // A pending crossfade may still reference the removed item. Cancel its
-      // callback before changing indices; keep the actual active slot's item.
-      const wasSelected=playlist[currentTrackIndex]===removed;
-      const isLoaded=engine.slots.some(slot=>slot.item===removed);
-      if(isLoaded&&engine.pendingTransition)engine.cancelCrossfade(true);
-      const activeItem=engine.slots[engine.activeSlot].item;
-      if(activeItem===removed)engine.pauseActive();
-      mixedRemove('audio',idx);playlist.splice(idx, 1);
-      musicArtCache.delete(removed);metadataReads.delete(removed);noArtwork.delete(removed);metadataQueue.remove(removed);metadataScanRevision++;
-      if(activeItem===removed)currentTrackIndex=-1;
-      else if(activeItem&&playlist.includes(activeItem))currentTrackIndex=playlist.indexOf(activeItem);
-      else if(wasSelected)currentTrackIndex=-1;
-      else if(idx<currentTrackIndex)currentTrackIndex--;
-      // Release a removed file even if a paused crossfade slot still holds it.
-      for(const slot of engine.slots)if(slot.item===removed)engine.releaseSlotMedia(slot);
-      updateTrackNameUi();syncPlayButton();
-      renderPlaylist();
+      removeMusicOccurrence(idx);
     });
     li.appendChild(rm);
     els.playlist.appendChild(li);

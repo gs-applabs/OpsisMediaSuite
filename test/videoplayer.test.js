@@ -1042,3 +1042,14 @@ test('canonical mixed snapshot round trips order and repeated occurrences withou
  assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',path:'C:/x.mp3:ads'}}],'off'),null);
  assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',url:'javascript:alert(1)'}}],'off'),null);
 });
+
+
+test('mixed editor reorders exact occurrences and validates adapter permutations',()=>{
+ const a={name:'same'},b={name:'same'},video=['C:/x.mp4','C:/x.mp4'];
+ const rows=V.mixedRows(['audio','video','audio','video'],[a,b],video);
+ const moved=V.mixedReorder(rows,'move',2,0);assert.equal(moved[0].source,b);assert.equal(moved[1].source,a);
+ const order=moved.filter(r=>r.kind==='audio').map(r=>r.index);const p=V.queuePermutation([a,b],0,order);assert.equal(p.items[0],b);assert.equal(p.selected,1);
+ assert.equal(V.queuePermutation(video,0,[0,0]),null);assert.equal(V.queuePermutation(video,0,[1,2]),null);
+ assert.equal(V.queuePermutation(video,0,[1,0]).selected,1);
+ assert.equal(V.mixedReorder(rows,'move',-1,0),null);assert.equal(rows[0].source,a);
+});
