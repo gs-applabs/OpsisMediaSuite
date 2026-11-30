@@ -124,7 +124,7 @@ internal static class Program
         if(!player.IsPlaying||!player.IsSeekable)return 4;
         clock.Restart();while(clock.ElapsedMilliseconds<2000&&player.AudioTrackDescription.Count(t=>t.Id>=0)<2)Thread.Sleep(30);
         ReportPlayer("ready",player,media);
-        // Same protocol parser/actions as the window. Parent owns 30s watchdog.
+        // Same protocol parser/actions as the window. Parent owns 45s watchdog.
         for(int i=0;i<16;i++){
             var cmd=NativeCommands.Read(Console.In);if(cmd==null)break;
             bool ok=NativeCommands.Apply(cmd,player,media);
@@ -144,12 +144,22 @@ internal static class Program
         int endSignal=0;
         player.EndReached+=(_,_)=>Interlocked.Exchange(ref endSignal,1);
         int Fail(string stage){Console.Error.WriteLine(JsonSerializer.Serialize(new{stage,state=player.State.ToString(),positionMs=player.Time,durationMs=player.Length,endSignal=Volatile.Read(ref endSignal)}));return 5;}
-        if(!NativeCommands.Apply(new NativeCommands.Command(12,"play",0),player,media))return Fail("resume");
-        clock.Restart();while(clock.ElapsedMilliseconds<8000&&Volatile.Read(ref endSignal)==0&&player.State!=VLCState.Ended)Thread.Sleep(30);
+        // Track selection is asynchronous and can rebuild the decoder while
+        // paused. Establish an observed paused/seekable state before the EOF
+        // leg rather than assuming the last ACK implies transport settled.
+        if(!NativeCommands.Apply(new NativeCommands.Command(12,"pause",0),player,media))return Fail("eof-pause-command");
+        clock.Restart();while(clock.ElapsedMilliseconds<3000&&(player.State!=VLCState.Paused||!player.IsSeekable))Thread.Sleep(30);
+        if(player.State!=VLCState.Paused||!player.IsSeekable)return Fail("eof-pause-state");
+        if(!NativeCommands.Apply(new NativeCommands.Command(13,"seek",1000),player,media))return Fail("eof-seek-command");
+        clock.Restart();while(clock.ElapsedMilliseconds<3000&&Math.Abs(player.Time-1000)>300)Thread.Sleep(30);
+        if(Math.Abs(player.Time-1000)>300)return Fail("eof-seek-readback");
+        Interlocked.Exchange(ref endSignal,0);
+        if(!NativeCommands.Apply(new NativeCommands.Command(14,"play",0),player,media))return Fail("resume");
+        clock.Restart();while(clock.ElapsedMilliseconds<10000&&Volatile.Read(ref endSignal)==0&&player.State!=VLCState.Ended)Thread.Sleep(30);
         if(Volatile.Read(ref endSignal)==0&&player.State!=VLCState.Ended)return Fail("eof");
         // Preserve the actual completion signal even if the state changes.
         HostEvent("position",player.Time,player.Length,playing:false,ended:true);
-        if(!NativeCommands.Apply(new NativeCommands.Command(13,"play",0),player,media))return Fail("replay-command");
+        if(!NativeCommands.Apply(new NativeCommands.Command(15,"play",0),player,media))return Fail("replay-command");
         clock.Restart();while(clock.ElapsedMilliseconds<4000&&(!player.IsPlaying||player.Time<100))Thread.Sleep(30);
         if(!player.IsPlaying||player.State==VLCState.Ended||player.Time<100)return Fail("replay-progress");
         ReportPlayer("position",player,media);
@@ -494,7 +504,7 @@ internal static class Program
             }
             var transport=new FlowLayoutPanel { Dock=DockStyle.Fill, AutoScroll=true, WrapContents=true };
             Button Button(string label, Action action) { var b=new Button{Text=label,AutoSize=true}; b.Click+=(_,_)=>action(); transport.Controls.Add(b);return b; }
-            Button("Play / Pause",()=>{if(player.IsPlaying)player.SetPause(true);else if(player.State==VLCState.Paused)player.SetPause(false);else player.Play(media);});
+            Button("Play / Pause",()=>NativeCommands.Apply(new NativeCommands.Command(1,"toggle",0),player,media));
             Button("Stop",()=>player.Stop()); Button("Next frame",()=>NativeCommands.Apply(new NativeCommands.Command(1,"frame-next",0),player,media)); Button("−10 s",()=>SeekRelative(-10000));Button("+10 s",()=>SeekRelative(10000));
             transport.Controls.Add(time);
             var rate=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=75};foreach(var r in new float[]{.5f,.75f,1f,1.25f,1.5f,2f})rate.Items.Add(r);rate.SelectedItem=1f;rate.SelectedIndexChanged+=(_,_)=>{if(rate.SelectedItem is float r)player.SetRate(r);};transport.Controls.Add(rate);

@@ -65,6 +65,17 @@ jobs:
           $env:OPSIS_NATIVE_TEST_EXE=(Resolve-Path 'release-native-candidate/win-unpacked/resources/native-player/Opsis.NativePlayer.exe').Path
           node test/native-pipe-fixture.js
           if ($LASTEXITCODE) {throw 'packaged native pipe test failed'}
+      - name: Run packaged native pipe with embedded Greek subtitle
+        shell: pwsh
+        run: |
+          Set-Content -Encoding utf8 -Path fixture.srt -Value @('1','00:00:00,200 --> 00:00:04,000','Καλημέρα')
+          ffmpeg -hide_banner -v error -y -i fixture.mkv -i fixture.srt -map 0:v -map 0:a -map 1:s -c:v copy -c:a copy -c:s srt fixture-sub.mkv
+          if ($LASTEXITCODE) {throw 'subtitle fixture failed'}
+          $env:OPSIS_NATIVE_TEST_EXE=(Resolve-Path 'release-native-candidate/win-unpacked/resources/native-player/Opsis.NativePlayer.exe').Path
+          $env:OPSIS_NATIVE_PIPE_FIXTURE='fixture-sub.mkv'
+          $env:OPSIS_NATIVE_PIPE_EVIDENCE='pipe-sub-result.json'
+          node test/native-pipe-fixture.js
+          if ($LASTEXITCODE) {throw 'packaged native subtitle pipe test failed'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,3 +85,4 @@ jobs:
             native-notice-inventory.txt
             packaged-test.log
             pipe-result.json
+            pipe-sub-result.json

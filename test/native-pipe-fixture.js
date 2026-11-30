@@ -2,7 +2,10 @@
 const {spawn}=require('node:child_process'),path=require('node:path'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {normalizeCommand,parseHostEvent}=require('../native-host');
 const directshow=process.env.OPSIS_PIPE_ENGINE==='directshow';
-const child=spawn(path.resolve(process.env.OPSIS_NATIVE_TEST_EXE||'native-player/publish/Opsis.NativePlayer.exe'),[directshow?'--directshow-pipe':'--selftest-pipe',path.resolve(directshow?'fixture.wav':'fixture.mkv')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+const exe=path.resolve(process.env.OPSIS_NATIVE_TEST_EXE||'native-player/publish/Opsis.NativePlayer.exe');
+const fixture=path.resolve(process.env.OPSIS_NATIVE_PIPE_FIXTURE||(directshow?'fixture.wav':'fixture.mkv'));
+// Same working directory as the production native host; fixture path is absolute.
+const child=spawn(exe,[directshow?'--directshow-pipe':'--selftest-pipe',fixture],{cwd:path.dirname(exe),stdio:['pipe','pipe','pipe'],windowsHide:true});
 const events=[],errors=[];let buffer='',notify=()=>{};
 child.stdout.setEncoding('utf8');child.stdout.on('data',s=>{buffer+=s;let i;while((i=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,i).trim();buffer=buffer.slice(i+1);try{const e=JSON.parse(line);events.push(e);notify();}catch{}}});
 child.stderr.on('data',b=>{if(errors.length<64)errors.push(String(b).slice(0,1024));});
@@ -15,7 +18,7 @@ async function send(id,name,value,expected=true){
  assert.ok(cmd);child.stdin.write(JSON.stringify({id,...cmd})+'\n');
  const ack=await waitFor(e=>e.event==='ack'&&e.id===id);assert.equal(ack.ok,expected,JSON.stringify(ack));
 }
-const watchdog=setTimeout(()=>child.kill(),29000);
+const watchdog=setTimeout(()=>child.kill(),44000);
 (async()=>{
  const ready=await waitFor(e=>e.event==='ready');assert.ok(parseHostEvent(JSON.stringify(ready)).durationMs>=(directshow?2500:4000));
  await send(1,'pause');await send(2,'seek',1500);
@@ -36,7 +39,7 @@ const watchdog=setTimeout(()=>child.kill(),29000);
    await send(11,'audio-track',initial.audioTrack);
    assert.ok(await waitFor(e=>e.event==='position'&&e.audioTrack===initial.audioTrack&&events.indexOf(e)>events.findIndex(x=>x.event==='ack'&&x.id===11)));
  }
- child.stdin.end();assert.equal(await exited,0);
+ child.stdin.end();const code=await exited;assert.equal(code,0,'Native pipe process exit '+code+'; '+JSON.stringify({fixture:path.basename(fixture),errors,lastEvents:events.slice(-5)}));
  {const end=events.findIndex(e=>e.event==='position'&&parseHostEvent(JSON.stringify(e)).ended===true);assert.ok(end>=0,'Real native EOF was not reported');assert.ok(events.slice(0,end).some(e=>e.event==='position'&&e.ended===false&&e.playing===false),'Paused must not be reported as EOF');assert.ok(events.slice(end+1).some(e=>e.event==='position'&&e.ended===false&&e.playing===true),'Replay after actual EOF was not reported');}
  console.log('Native redirected pipe acknowledgments and seek verified; actual EOF and replay verified');
-})().catch(e=>{console.error(e);process.exitCode=1;child.kill();}).finally(()=>{clearTimeout(watchdog);fs.writeFileSync(directshow?'directshow-pipe-result.json':'pipe-result.json',JSON.stringify({events,errors},null,2));});
+})().catch(e=>{console.error(e);console.error(JSON.stringify({fixture:path.basename(fixture),errors,lastEvents:events.slice(-5)}));process.exitCode=1;child.kill();}).finally(()=>{clearTimeout(watchdog);fs.writeFileSync(process.env.OPSIS_NATIVE_PIPE_EVIDENCE||(directshow?'directshow-pipe-result.json':'pipe-result.json'),JSON.stringify({fixture:path.basename(fixture),events,errors},null,2));});
