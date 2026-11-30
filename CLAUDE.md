@@ -1,5 +1,8 @@
 # CLAUDE.md — Waveframe Architecture & Development Guidelines
 
+## CURRENT R13 — unified player (30 November 2026)
+Read R13 at the top of docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md first. One playback destination for music and video, automatic media-appropriate stage using existing visualization, one logical session owner/queue/transport and capability-specific adapters. Five primary tabs. Preserve both legacy view IDs as transitional compatibility until actual parity, migrate safely and remove duplication only after evidence. No autoplay from navigation; no new permanent service; independent jobs continue. U0–U6 supersedes R6 ordering only; all requirements and acceptance gates retained. R13.0 is navigation only, not a fully unified player.
+
 ## CURRENT RC1 RULES — supersede obsolete instructions below
 Start at docs/CLAUDE-CODE-RC1-HANDOFF-EL.md, docs/RC1-FUNCTIONAL-ACCEPTANCE.md, docs/RC1-CONTROL-AUDIT.csv, docs/RC1-ACCEPTANCE.md and master roadmap. Product is Opsis Media Suite 3.0.0-rc.1; Inno Setup only (NSIS legacy migration only), plugin 1.0.0.0. Never use global taskkill or blind clicks; target only owned isolated test process. All features must be tested for actual effects, not button existence. Keep all pending groups and evidence on exact SHA. Historical rules below may be obsolete where they conflict.
 

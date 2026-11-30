@@ -121,3 +121,13 @@ test('single global finder lives in the titlebar, settings scope stays in settin
  assert.equal((html.match(/id="featureGuideQuery"/g)||[]).length,1);assert.doesNotMatch(html,/id="featureGuideQuick"/);
  const settings=html.slice(html.indexOf('id="tab-settings"'));assert.match(settings,/id="featureGuidePanel"[\s\S]*id="featureGuideGroup"/);assert.doesNotMatch(settings,/id="featureGuideQuery"/);
 });
+
+
+test('one top-level playback entry preserves unique music and video internal destinations',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const rail=html.match(/<nav class="tab-rail">[\s\S]*?<\/nav>/)[0],modes=html.match(/<nav id="mediaModeNav"[\s\S]*?<\/nav>/)[0];
+ assert.equal((rail.match(/<button\b/g)||[]).length,5);
+ assert.ok(rail.includes('id="mediaNav"')&&!rail.includes('data-tab="player"')&&!rail.includes('data-tab="video"'));
+ for(const mode of ['player','video']){assert.ok(modes.includes('data-tab="'+mode+'"'));assert.equal(html.split('data-tab="'+mode+'"').length,2);}
+ assert.equal(html.split('id="visualizer"').length,2);
+});

@@ -984,7 +984,7 @@ test('sidecar reuse does not report success after approval is revoked',async()=>
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'opsis-sidecar-revoke-'));
  try{
   const video=path.join(dir,'Episode.mkv');await fs.writeFile(video,'fixture');
-  const req={video,subtitle:{ext:'srt',text:'1\\n00:00:01,000 --> 00:00:02,000\\nΚαλημέρα'},language:'el',extensions:new Set(['mkv']),approved:()=>true};
+  const req={video,subtitle:{ext:'srt',text:'1\n00:00:01,000 --> 00:00:02,000\nΚαλημέρα'},language:'el',extensions:new Set(['mkv']),approved:()=>true};
   const first=await saveBesideVideo(req);assert.equal(first.ok,true);
   let calls=0;
   const result=await saveBesideVideo({...req,approved:()=>++calls<=2});
@@ -1000,7 +1000,7 @@ test('subtitle audit discards stale evidence and isolates malformed or failed pr
  try{
   const videos=['A','B','C','D','E'].map(n=>path.join(dir,n+'.mkv'));
   for(const p of videos)await fs.writeFile(p,'fixture');
-  await fs.writeFile(path.join(dir,'A.el.srt'),'1\\n00:00:01,000 --> 00:00:02,000\\nΚαλημέρα σας, σήμερα θα πάμε όλοι μαζί στην όμορφη πόλη.');
+  await fs.writeFile(path.join(dir,'A.el.srt'),'1\n00:00:01,000 --> 00:00:02,000\nΚαλημέρα σας, σήμερα θα πάμε όλοι μαζί στην όμορφη πόλη.');
   const revoked=new Set();
   const out=await auditSubtitles({videos,extensions:new Set(['mkv']),approved:p=>!revoked.has(path.basename(p)),decode:b=>{revoked.add('A.mkv');return b.toString('utf8');},embeddedProbe:p=>{
    switch(path.basename(p)){case 'B.mkv':revoked.add('B.mkv');return Promise.resolve([{language:'el'}]);case 'C.mkv':throw Error('probe');case 'D.mkv':return Promise.resolve([null]);default:return Promise.resolve([{language:'el'}]);}

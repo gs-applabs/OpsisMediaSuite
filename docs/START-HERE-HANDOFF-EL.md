@@ -1,6 +1,9 @@
 # START HERE — OPSIS Media Suite 3.0.0
 28 Νοεμβρίου 2026 • R6-01.3 / 03.2 — ΔΙΟΡΘΩΣΗ ΕΞΑΓΩΓΗΣ ΚΑΙ BACKUP
 
+## ΠΡΩΤΗ ΠΡΟΤΕΡΑΙΟΤΗΤΑ R13 — Unified Media Player (30/11/2026)
+Διάβασε πρώτα την ενότητα R13 στην αρχή του MASTER ROADMAP: νέα σειρά U0–U6 υπερισχύει της R6 μόνο στην προτεραιότητα. Πέντε κύριες καρτέλες, ένας player με αυτόματη μουσική/visualizations ή video, κοινό transport και μικτή queue, υπάρχοντες adapters, migration/rollback, lazy lifecycle. R13.0 αλλάζει πραγματικά μόνο την πλοήγηση και διορθώνει δύο fixtures· επόμενα U1 κοινό stage/transport/owner/queue και πραγματικές δοκιμές. Μην θεωρήσεις ότι οι δύο engines έχουν ήδη ενοποιηθεί. Όλες οι ομάδες 01–16 και OV-01–25 διατηρούνται. Φυσικός ήχος BLOCKED στο GitHub runner, όχι λόγος παύσης άλλης ανάπτυξης.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

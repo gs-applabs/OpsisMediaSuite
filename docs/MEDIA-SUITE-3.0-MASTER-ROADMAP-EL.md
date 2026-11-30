@@ -5,6 +5,35 @@
 R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην πύλη ελέγχου, χωρίς να επανεκκινούν υλοποιημένες εργασίες. Το παρόν αρχείο είναι το μοναδικό ενεργό σχέδιο προτεραιοτήτων. Το παλαιό σχέδιο και το ιστορικό παραμένουν στο τέλος ως αρχείο αναφοράς, όχι ως δεύτερη ουρά υλοποίησης.
 
 
+
+## R13 — Unified Media Player: νέα δεσμευτική αρχιτεκτονική και σειρά προτεραιοτήτων (30/11/2026)
+
+Ρητή απαίτηση χρήστη: ένας player για μουσική και βίντεο. Στη μουσική εμφανίζονται τα υπάρχοντα audio-reactive visualizations ή προαιρετικά εξώφυλλο, στο βίντεο πραγματική εικόνα. Αυτή η σειρά υπερισχύει της R6 ως προς προτεραιότητες, **όχι ως προς scope ή κριτήρια αποδοχής**. Όλες οι 16 ομάδες και OV-01–25 διατηρούνται· κανένα feature δεν θεωρείται ολοκληρωμένο μόνο επειδή αλλάζει θέση. Ενιαίο μητρώο εδώ, όχι δεύτερο backlog.
+
+### Σχεδιασμός εφαρμογής
+- Πέντε βασικές καρτέλες: Αναπαραγωγή, Ενισχυτής Ήχου, Μετατροπές, Φωτογραφίες, Ρυθμίσεις. Διατήρηση titlebar search δίπλα στο light/dark, ρυθμίσεις αναζήτησης στο δικό τους πλαίσιο, OpsisUI6 και μωβ εσωτερικό/μπλε εξωτερικό branding.
+- Αναπαραγωγή: ένα stage που αλλάζει αυτόματα μεταξύ πραγματικού video surface και του υφιστάμενου canvas/album art με βάση τον ενεργό τύπο media, όχι την προέκταση αποκλειστικά (αμφίσημα containers/URL επιβεβαιώνονται με εγκεκριμένο bounded probe, όχι αυτόματη δικτυακή αίτηση). Μία κοινή γραμμή transport, ένταση/mute, seek, next/previous, repeat/shuffle, sleep, fullscreen/mini όπου υποστηρίζεται. Μία μικτή playlist με είδη, φίλτρα μουσική/βίντεο/όλα, υπάρχοντα tags/bookmarks/subtitles ως ειδικές ενέργειες. Κοινός picker/drop/Open With/URL, διατήρηση intentional repeated items και path permissions. Ειδικά controls ανά πραγματικές δυνατότητες engine, όχι ανενεργά κουμπιά χωρίς εξήγηση.
+- Ένας λογικός ιδιοκτήτης live session, όχι ένας αναγκαστικός decoder: υπάρχων music engine (Web Audio, analyser, crossfade) και Chromium/LibVLC/DirectShow/MF adapters πίσω από κοινό contract. Επέκταση του playback-core.js και των ήδη υπαρχόντων ownership/epoch/stop ACK μηχανισμών, όχι τρίτος player. Native video δεν ενεργοποιεί visualizer/audio capture. Music visualizer ενεργό μόνο σε ορατή μουσική με επιλεγμένο mode, pause/idle/hidden σταματούν frames. Crossfade δύο ελεγχόμενες music slots μόνο κατά μετάβαση, όχι ταυτόχρονος video player. Καμία νέα μόνιμη υπηρεσία. Ανεξάρτητες μετατροπές/φωτογραφίες συνεχίζονται.
+- Μία πηγή truth για playlist, transport, metadata και OS media session/flyout, κοινή πολιτική DSP (native/web/external bypass). Διατήρηση παλαιών ρυθμίσεων και migration με versioned atomic backup/rollback. Μη διαγράψεις παλιές λίστες, tags, resume, bookmarks, υποτίτλους, dirty edits ή presets. Όχι αυτόματη εκκίνηση με navigation. Πρώτα parity + πραγματικές δοκιμές, μετά αφαίρεση παλιών controls/owners.
+
+### Νέα σειρά (οι αριθμοί R6 παραμένουν σταθεροί)
+| Προτεραιότητα | Παραδοτέο | Ομάδες |
+|---|---|---|
+| U0 άμεσα | Διόρθωση πραγματικού General CI, καταγραφή native endpoint BLOCKED, απογραφή πραγματικών owners/branches και κλείσιμο ανά feature με evidence | 01–03, 14 |
+| U1 κορμός | Ενιαία πλοήγηση, stage, κοινό transport/volume/queue, shared owner/adapters και ασφαλής migration. Music visualization/video switch με πραγματική λειτουργία | 02, 03, 06, 07, 09, 11–13 |
+| U2 player parity | Ολοκλήρωση music library/tags, video codecs/controls, subtitle engine, DSP και κοινών settings. Αξιοποίηση υπαρχόντων ώριμων APIs, έπειτα κατάργηση διπλοτύπων μετά από parity | 06–09, 11–13 |
+| U3 ανεξάρτητες εργασίες | Ολοκλήρωση ημιτελών converter/metadata, Photo Studio, ασφαλών providers και υπόλοιπων features. Μη μπλοκάρεις σε hardware ή credentials | 04, 05, 10 |
+| U4 οικοσύστημα/UX | Ενοποίηση PR1/4/5 όπου απαιτείται, Crawler/Spectrum/DeskStrip ownership, help/20 locales, control audit, intro R6 και installer assets | 02, 11, 12, 15 |
+| U5 frozen candidate | Πλήρης same-SHA πιστοποίηση, lifecycle, security/licenses/SBOM, resource soak, Windows hardware prerelease και authentic migration. Όχι συνεχές churn ή ψευδές PASS | 01, 13–15 |
+| U6 conditional | Όλο το P9/16 διατηρείται με ξεχωριστή feasibility, χωρίς να καθυστερεί αδικαιολόγητα core release | 16 |
+
+U0 και κρίσιμα θέματα ασφάλειας προηγούνται πάντα. U3/U4 μπορούν να προχωρούν παράλληλα με μη διαθέσιμα εξωτερικά U2 gates, όχι με ανταγωνιστικές αλλαγές στον ίδιο owner. Κάθε pass κλείνει συγκεκριμένες απαιτήσεις ανά feature (missing/partial/implemented/tested/blocked/optional), όχι γενική δήλωση ότι όλες οι ομάδες παραμένουν ανοιχτές. Ολοκλήρωσε υποσυστήματα πριν ανοίξεις νέα scope.
+
+### R13.0 — πραγματική πρώτη φάση, όχι πλήρης unified player
+- Ενεργό base cc154a2. Επιβεβαιώθηκαν ξεχωριστά tab-player/tab-video, music canvas και analyser στο app.js, video PlaybackSession στο playback-core.js/videoplayer.js, υφιστάμενο waveframe:video-intent/video-playing και parkForAudio. Αυτά είναι οι owners προς ενοποίηση. Δεν δημιουργήθηκε δεύτερος decoder ή visualizer.
+- Πέντε βασικές καρτέλες στην πραγματική markup: το ενιαίο κουμπί Αναπαραγωγή ανοίγει την τελευταία εσωτερική προβολή Μουσική/Βίντεο. Διατηρούνται προσωρινά τα δύο παλιά pane IDs και data-tab routes για lazy loading, finder, shortcuts, installed tests και συμβατότητα. Η επιλογή προβολής δεν ξεκινά αναπαραγωγή. Οι εσωτερικές επιλογές κρύβονται σε άλλες καρτέλες. Νέο music label σε 20 locales. Δεν έχουν ενωθεί ακόμη stage, transport, queue, DSP owner, persisted state ή automatic mixed-media switching· αυτά είναι U1 επόμενα βήματα, όχι πιστοποιημένο αποτέλεσμα.
+- Διορθώθηκαν τα δύο R12.29 SRT fixtures που είχαν literal backslash-n αντί πραγματικών newline escapes· General CI run 46393065245 test 449 failed στο αρχικό save. Δεν χαλαρώθηκε assertion ή production validation. Native run 46393065373 failed μόνο λόγω no-active-render-endpoint· παραμένει BLOCKED. Προστέθηκαν static navigation test και πραγματικές renderer assertions, απαιτείται νέο exact-SHA CI. Δεν εκτελέστηκε τοπικό Windows build, δεν έγινε release.
+
 ## Υποχρεωτικός κανόνας R12.26 — Reuse first / έτοιμες δοκιμασμένες λύσεις (30/11/2026)
 
 Οδηγία χρήστη: όπου υπάρχει κατάλληλη έτοιμη λύση από άλλη εφαρμογή ή βιβλιοθήκη, αξιοποίησέ την για ταχύτερη πραγματική υλοποίηση. Ισχύει για ΟΛΕΣ τις ομάδες 01–16, όχι μόνο για video. Δεν αποτελεί δεύτερο roadmap.

@@ -1027,10 +1027,23 @@ document.getElementById('miniBarNext').addEventListener('click', goNext);
 els.btnOpenHelp.addEventListener('click', () => window.waveframe.openHelp());
 
 /* ---- tabs ---- */
+const mediaNav=document.getElementById('mediaNav'),mediaModeNav=document.getElementById('mediaModeNav');
+let lastMediaMode='player';
+// Presentation only: a navigation click does not start or switch playback.
+function syncMediaNavigation(tab){
+  const media=tab==='player'||tab==='video';
+  if(media)lastMediaMode=tab;
+  mediaNav.classList.toggle('active',media);
+  mediaNav.setAttribute('aria-pressed',String(media));
+  mediaModeNav.hidden=!media;
+  for(const mode of mediaModeNav.querySelectorAll('.tab-btn'))mode.setAttribute('aria-pressed',String(media&&mode.dataset.tab===tab));
+}
+mediaNav.addEventListener('click',()=>showTab(lastMediaMode));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+    syncMediaNavigation(btn.dataset.tab);
     if (btn.dataset.tab === 'player') resizeCanvas();
     if (btn.dataset.tab === 'converter') loadConverter().catch(e=>reportTabLoad('converter',e));
     if (btn.dataset.tab === 'video') loadVideoPlayer().catch(e=>reportTabLoad('video',e));
@@ -3552,6 +3565,15 @@ window.__selfTest = async function () {
     check('adjustable reverb/exciter mix controls update DSP state',engine.state.reverbAmount===35&&engine.state.exciterAmount===60&&document.getElementById('fx_reverbValue').textContent==='35%');
     engine.setEffectAmount('reverb',100);engine.setEffectAmount('exciter',100);
     engine.setPresence(0);engine.setBalance(0);syncProfessionalFx();
+    // Real renderer: one top-level playback destination, two transitional views.
+    showTab('player');
+    const modes=document.getElementById('mediaModeNav'),nav=document.getElementById('mediaNav');
+    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===5&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
+    showTab('video');await loadVideoPlayer();
+    check('video mode uses existing player without autoplay',!modes.hidden&&document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing&&modes.querySelector('[data-tab="video"]').getAttribute('aria-pressed')==='true');
+    showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
+    nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
+    showTab('player');check('music mode uses existing visualizer',document.getElementById('tab-player').classList.contains('active')&&modes.querySelector('[data-tab="player"]').getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#visualizer').length===1);
     // Real renderer: navigate through the finder without triggering file dialogs or changes.
     showTab('player');
     const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup'),popover=document.getElementById('featureGuidePopover'),search=document.getElementById('featureGuideSearch');
