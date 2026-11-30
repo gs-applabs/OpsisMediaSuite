@@ -73,6 +73,11 @@
       </button>
       <button class="small-btn media-open-btn" id="vpOpen" type="button" data-i18n="vp.openFiles">Άνοιγμα αρχείων</button>
       </nav>
+      <details id="mixedQueuePanel" class="mixed-queue-panel">
+        <summary>Λίστα μουσικής και βίντεο / Music and video queue <span id="mixedQueueCount"></span></summary>
+        <div class="vp-bar"><button type="button" class="small-btn" id="mixedQueuePrev" data-i18n="vp.prev">Προηγούμενο</button><button type="button" class="small-btn" id="mixedQueueNext" data-i18n="vp.next">Επόμενο</button><button type="button" class="small-btn" id="mixedQueuePlay">▶ / ⏸</button></div>
+        <ol id="mixedQueueRows" class="vp-list"></ol>
+      </details>
 
       <!-- PLAYER TAB -->
       <section id="tab-player" class="tab-pane active">

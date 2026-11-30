@@ -293,6 +293,31 @@
     return {first,audio,video};
   }
 
+  // Type slots reference the two existing source stores by occurrence index.
+  // They never deduplicate paths, nor duplicate source data or grant access.
+  function mixedOrder(order,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},out=[];
+    for(const kind of Array.isArray(order)?order:[]){
+      if((kind==='audio'||kind==='video')&&left[kind]>0){out.push(kind);left[kind]--;}
+    }
+    for(const kind of ['audio','video'])for(let i=0;i<left[kind];i++)out.push(kind);
+    return out;
+  }
+  function mixedRows(order,audio,video){
+    const lists={audio,video},index={audio:0,video:0};
+    return mixedOrder(order,audio.length,video.length).map(kind=>{const i=index[kind]++;return {kind,index:i,source:lists[kind][i]};});
+  }
+  function removeMixedSlot(order,kind,index){
+    let n=0;return order.filter(k=>k!==kind||n++!==index);
+  }
+  function mixedBatchOrder(paths,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},order=[];
+    for(const p of Array.isArray(paths)?paths.slice(0,LIMITS.playlist):[]){
+      if(!playable(p)||isUrl(p))continue;
+      const k=kindOf(p);if(left[k]>0){order.push(k);left[k]--;}
+    }
+    return order;
+  }
   // What plays after the current item. mode: off | list | file | shuffle. rnd: a number in [0,1) (injected for tests).
   function nextIndex(mode, idx, len, rnd) {
     if (len <= 0) return -1;
@@ -423,5 +448,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

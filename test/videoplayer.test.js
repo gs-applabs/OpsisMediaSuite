@@ -1019,3 +1019,15 @@ test('unified local selection preserves first eligible type, repeats, and per-qu
  assert.equal(V.localSelection(Array(2500).fill(a)).audio.length,V.LIMITS.playlist);
  assert.deepEqual(M.VIDEO_EXTS,V.VIDEO);assert.deepEqual(M.AUDIO_EXTS,V.AUDIO);
 });
+
+
+test('mixed order migrates old queues without deduplication and preserves interleaved admissions',()=>{
+ const a=['a','a','c'],v=['b','b'];
+ assert.deepEqual(V.mixedRows([],a,v).map(r=>r.source),['a','a','c','b','b']);
+ const order=['audio','video','audio','video','audio'];
+ assert.deepEqual(V.mixedRows(order,a,v).map(r=>r.source),['a','b','a','b','c']);
+ assert.deepEqual(V.removeMixedSlot(order,'audio',1),['audio','video','video','audio']);
+ assert.deepEqual(V.mixedRows(V.removeMixedSlot(order,'audio',1),['a','c'],v).map(r=>r.source),['a','b','b','c']);
+ assert.deepEqual(V.mixedBatchOrder(['C:/a.mp3','C:/b.mp4','C:/c.wav','C:/d.mkv'],2,1),['audio','video','audio']);
+ assert.deepEqual(V.mixedOrder(['video','invalid','video','audio'],2,1),['video','audio','audio']);
+});

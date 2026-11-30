@@ -22,6 +22,9 @@
 ## R14.1 — P0 installed native regression
 R14 General/packaged/DSP/Worklet/K-Lite/RAR/plugin/subtitles PASS, installer lifecycle FAIL (141792670519: pause/seek actual host). Fix LibVLC early ready and initial resume ordering, initial validated status, strict additional installed tests. Exact-SHA CI pending; do not mark fixed/certified until retest. P1 mixed queue remains next after P0.
 
+## R14.2 — P1 mixed queue transition
+R14.1 PR3 frozen while installed run 46406992930 continues. Separate P1 feature branch, common type-slot order and queue UI, cross-type next/prev/EOF via existing adapters, preserved old keys. Not full canonical queue/atomic migration or common main transport/stage/stream probe. Read R14.2 roadmap; exact SHA tests pending.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

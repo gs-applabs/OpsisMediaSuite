@@ -596,6 +596,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           check('shared local entry accepts the real WebM fixture',await js(`openSelectedMedia([${JSON.stringify(file)}])`)===true);
           const ok = await until("(() => { const v = document.getElementById('vpVideo'); return v && v.readyState >= 2 && v.videoWidth === 320; })()", 15000);
           check('shared local entry activates the actual video surface',ok&&await js("document.getElementById('tab-video').classList.contains('active')&&document.querySelectorAll('#vpOpen').length===1"));
+          check('common queue includes actual admitted WebM occurrence',await js("currentMixedRows().some(r=>r.kind==='video'&&r.source==="+JSON.stringify(file)+")"));
           const info = await js("(() => { const v = document.getElementById('vpVideo'); return JSON.stringify({ w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration * 10) / 10, err: v.error && v.error.code, media: document.getElementById('vpFrame').classList.contains('has-media'), tracks: v.textTracks.length }); })()");
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
           if(ok){

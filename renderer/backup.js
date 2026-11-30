@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'playlist', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat',
@@ -37,6 +37,7 @@ const WaveframeBackup = (() => {
     'waveframe.playlist': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.name === 'string' &&
       (typeof item.path === 'string' || typeof item.url === 'string')),
+    'waveframe.mixedQueueOrder': data => isRecord(data)&&data.version===1&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),

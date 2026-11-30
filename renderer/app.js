@@ -1040,7 +1040,7 @@ function syncMediaNavigation(tab){
   if(media)lastMediaMode=tab;
   mediaNav.classList.toggle('active',media);
   mediaNav.setAttribute('aria-pressed',String(media));
-  mediaModeNav.hidden=!media;
+  mediaModeNav.hidden=!media;document.getElementById('mixedQueuePanel').hidden=!media;
   for(const mode of mediaModeNav.querySelectorAll('.tab-btn'))mode.setAttribute('aria-pressed',String(media&&mode.dataset.tab===tab));
 }
 mediaNav.addEventListener('click',()=>showTab(lastMediaMode));
@@ -1619,7 +1619,7 @@ engine.slots.forEach((s) => {
 function onTrackEnded() {
   if (sleepWantsStopAtEnd()) return;
   if(engine.pendingTransition?.automatic)return; // existing candidate owns the advance
-  if (repeatOn && playlist.length === 1) { playTrackAt(currentTrackIndex); return; }
+  if (!mixedActive&&repeatOn && playlist.length === 1) { playTrackAt(currentTrackIndex); return; }
   goNext();
 }
 // Real loudness (ITU-R BS.1770-4 integrated LUFS with gating, see audiolib.js) instead of a plain RMS estimate:
@@ -1698,7 +1698,9 @@ function maybeAutoCrossfade(slot){
   const el=slot.el,item=slot.item;
   if(slot!==engine.slots[engine.activeSlot]||!item||playlist[currentTrackIndex]!==item||el.paused||el.seeking||el.ended||engine.pendingTransition||engine.pendingLiveStart||engine.transitionTimer!==null||SLEEP_STEPS[sleepStep]==='end'||autoFadeAttempted.get(slot)===item||!(item.file||item.path))return;
   if(!WaveframeAudio.autoFadeDue(el.duration,el.currentTime,el.playbackRate,engine.crossfadeSeconds))return;
-  const index=nextMusicIndex(true),next=playlist[index];
+  const mixed=mixedActive&&!shuffleOn?mixedTarget('audio',currentTrackIndex,1,repeatOn?'list':'off',true):null;
+  if(mixedActive&&(shuffleOn||mixed===false||mixed?.kind==='video'))return;
+  const index=mixed?.kind==='audio'?mixed.index:nextMusicIndex(true),next=playlist[index];
   if(index<0||!next||next===item||!(next.file||next.path))return;
   autoFadeAttempted.set(slot,item);
   playTrackAt(index,{automaticFrom:slot});
@@ -1757,9 +1759,11 @@ function nextMusicIndex(automatic=false){
   const next=currentTrackIndex+1;return next<playlist.length?next:repeatOn?0:-1;
 }
 function goNext() {
+  if(advanceMixed('audio',currentTrackIndex,1,shuffleOn?'shuffle':repeatOn?'list':'off')!==null)return;
   const next=nextMusicIndex();if(next>=0)playTrackAt(next);
 }
 function goPrev() {
+  if(advanceMixed('audio',currentTrackIndex,-1)!==null)return;
   if (playlist.length === 0) return;
   playTrackAt(currentTrackIndex <= 0 ? playlist.length - 1 : currentTrackIndex - 1);
 }
@@ -1885,6 +1889,81 @@ engine.setVolume(0.8);
 // Common local file entry: one picker and routing contract, preserving the
 // existing queues until the mixed-queue migration is ready.
 let mediaOpenEpoch=0,mediaPickerBusy=false;
+const MIXED_KEY='waveframe.mixedQueueOrder';
+let mixedKinds=[],mixedReady=false,mixedBatch=false,mixedActive=false,mixedEpoch=0;
+function videoSources(){
+  if(window.WaveframeVideoPlayer)return window.WaveframeVideoPlayer.queueSnapshot().items;
+  try{const rows=JSON.parse(localStorage.getItem('waveframe.video.queue')||'[]');return Array.isArray(rows)?rows.filter(WaveframeVp.playable).slice(0,WaveframeVp.LIMITS.playlist):[];}catch{return [];}
+}
+function currentMixedRows(){return WaveframeVp.mixedRows(mixedKinds,playlist,videoSources());}
+function syncMixedQueue(){
+  if(!mixedReady||mixedBatch)return;
+  const rows=currentMixedRows();mixedKinds=rows.map(r=>r.kind);
+  // Only persist slots backed by persisted source records. Legacy keys remain
+  // intact, so a failed ordering write cannot lose a media file or a playlist.
+  if(WaveframeBackup.canPersist(MIXED_KEY)&&WaveframeBackup.canPersist(PLAYLIST_KEY)&&WaveframeBackup.canPersist('waveframe.video.queue')){
+    const order=rows.filter(r=>r.kind==='video'||r.source.path||r.source.url).map(r=>r.kind);
+    try{const value=JSON.stringify({version:1,order});if(order.length<=100000&&localStorage.getItem(MIXED_KEY)!==value)localStorage.setItem(MIXED_KEY,value);}catch{}
+  }
+  const panel=document.getElementById('mixedQueuePanel'),ul=document.getElementById('mixedQueueRows');
+  document.getElementById('mixedQueueCount').textContent='('+rows.length+')';
+  if(!panel.open){ul.replaceChildren();return;}
+  ul.replaceChildren();
+  const owner=currentOsMedia().owner,selected=window.WaveframeVideoPlayer?.queueSnapshot()?.selected;
+  for(const row of rows){
+    const li=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='vp-name';
+    const title=row.kind==='audio'?row.source.name:WaveframeVp.titleOf(row.source);
+    b.textContent=(row.kind==='audio'?'♫ ':'▶ ')+title;
+    b.addEventListener('click',()=>void playMixedRow(row,true));
+    if((row.kind==='audio'&&owner==='audio'&&row.index===currentTrackIndex)||(row.kind==='video'&&owner==='video'&&row.index===selected))li.classList.add('current');
+    li.append(b);ul.append(li);
+  }
+}
+function initMixedQueue(){
+  try{const saved=JSON.parse(localStorage.getItem(MIXED_KEY)||'null');if(saved?.version===1&&Array.isArray(saved.order)&&saved.order.length<=100000)mixedKinds=saved.order.filter(k=>k==='audio'||k==='video');}catch{}
+  mixedReady=true;syncMixedQueue();
+}
+async function playMixedRow(row,explicit=false){
+  if(!row)return false;const epoch=++mixedEpoch;
+  mixedActive=true;
+  const mediaView=()=>['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab);
+  if(row.kind==='audio'){
+    if(playlist[row.index]!==row.source)return false;
+    if(explicit||mediaView())showTab('player');
+    playTrackAt(row.index);return true;
+  }
+  try{await loadVideoPlayer();}catch{if(epoch===mixedEpoch)reportTabLoad('video',Error('Video module'));return false;}
+  if(epoch!==mixedEpoch||videoSources()[row.index]!==row.source)return false;
+  if(explicit||mediaView())showTab('video');
+  return window.WaveframeVideoPlayer.playQueueIndex(row.index);
+}
+function mixedTarget(kind,index,d,mode='off',automatic=false){
+  if(!mixedActive)return null;
+  const rows=currentMixedRows(),at=rows.findIndex(r=>r.kind===kind&&r.index===index);
+  if(at<0||!rows.length)return null;
+  if(d<0)return rows[(at-1+rows.length)%rows.length];
+  const next=WaveframeVp.nextIndex(mode,at,rows.length);
+  return next<0?false:rows[next];
+}
+function advanceMixed(kind,index,d,mode='off'){
+  const target=mixedTarget(kind,index,d,mode);
+  if(target===null)return null;
+  if(target!==false)void playMixedRow(target);
+  return target!==false;
+}
+function mixedRemove(kind,index){if(mixedReady)mixedKinds=WaveframeVp.removeMixedSlot(mixedKinds,kind,index);}
+function mixedReset(kind){if(mixedReady)mixedKinds=mixedKinds.filter(k=>k!==kind);}
+document.getElementById('mixedQueuePanel').addEventListener('toggle',syncMixedQueue);
+window.addEventListener('waveframe:video-queue',syncMixedQueue);
+for(const [id,d] of [['mixedQueuePrev',-1],['mixedQueueNext',1]])document.getElementById(id).addEventListener('click',()=>{
+  const media=currentOsMedia(),kind=media.owner==='video'?'video':'audio',index=kind==='video'?window.WaveframeVideoPlayer?.queueSnapshot()?.selected:currentTrackIndex;
+  mixedActive=true;
+  if(advanceMixed(kind,index,d)===null)void playMixedRow(currentMixedRows()[0],true);
+});
+document.getElementById('mixedQueuePlay').addEventListener('click',()=>{
+  if(!currentOsMedia().title){void playMixedRow(currentMixedRows()[0],true);return;}
+  mixedActive=true;routeMediaCommand('playpause');
+});
 async function openSelectedMedia(paths){
   const plan=WaveframeVp.localSelection(paths);
   if(!plan.first)return false;
@@ -1893,16 +1972,27 @@ async function openSelectedMedia(paths){
   // committing either queue so a failed lazy load cannot half-import a batch.
   try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
   if(epoch!==mediaOpenEpoch)return false;
-  const firstMusic=playlist.length;
+  const firstMusic=playlist.length,firstVideo=videoSources().length;
+  mixedBatch=true;
+  try{
   for(const p of plan.audio){
     const url=pathToFileUrl(p);if(!url)continue;
     playlist.push({path:p,url,name:WaveframeVp.titleOf(p)});
   }
   if(playlist.length!==firstMusic){renderPlaylist();scheduleMetadataScan();}
-  const addedVideo=plan.video.length?window.WaveframeVideoPlayer.enqueue(plan.video,plan.first==='video'):0;
-  if(plan.first==='video'){showTab('video');return addedVideo>0;}
-  if(playlist.length!==firstMusic){showTab('player');playTrackAt(firstMusic);return true;}
-  return false;
+  const addedVideo=plan.video.length?window.WaveframeVideoPlayer.enqueue(plan.video,false):0;
+  const addedAudio=playlist.length-firstMusic;
+  const order=WaveframeVp.mixedBatchOrder(paths,addedAudio,addedVideo);
+  mixedKinds=WaveframeVp.mixedOrder(mixedKinds,firstMusic,firstVideo).concat(order);
+  mixedBatch=false;syncMixedQueue();
+  if(!order.length)return false;
+  // A common import starts precisely the first admitted occurrence, even if
+  // the other legacy queue was full. Subsequent mixed navigation is shared.
+  const row=order[0]==='audio'?{kind:'audio',index:firstMusic,source:playlist[firstMusic]}:{kind:'video',index:firstVideo,source:videoSources()[firstVideo]};
+  if(addedAudio&&addedVideo||mixedActive)return playMixedRow(row,true);
+  if(row.kind==='video'){showTab('video');return window.WaveframeVideoPlayer.playQueueIndex(row.index);}
+  showTab('player');playTrackAt(row.index);return true;
+  }finally{mixedBatch=false;}
 }
 document.getElementById('vpOpen').addEventListener('click',async()=>{
   if(mediaPickerBusy)return;
@@ -2242,7 +2332,7 @@ function renderPlaylist(persist=true) {
       if(isLoaded&&engine.pendingTransition)engine.cancelCrossfade(true);
       const activeItem=engine.slots[engine.activeSlot].item;
       if(activeItem===removed)engine.pauseActive();
-      playlist.splice(idx, 1);
+      mixedRemove('audio',idx);playlist.splice(idx, 1);
       musicArtCache.delete(removed);metadataReads.delete(removed);noArtwork.delete(removed);metadataQueue.remove(removed);metadataScanRevision++;
       if(activeItem===removed)currentTrackIndex=-1;
       else if(activeItem&&playlist.includes(activeItem))currentTrackIndex=playlist.indexOf(activeItem);
@@ -2257,7 +2347,7 @@ function renderPlaylist(persist=true) {
     els.playlist.appendChild(li);
   });
   document.getElementById('playlistSearchCount').textContent=query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
-  if(persist)savePlaylist();
+  if(persist){savePlaylist();syncMixedQueue();}
 }
 
 els.crossfade.addEventListener('input', () => { engine.crossfadeSeconds = parseFloat(els.crossfade.value); });
@@ -3387,6 +3477,7 @@ renderPresetGrid();
 renderUserPresets();
 restorePreferences();
 restorePlaylist();
+initMixedQueue();
 updateTrackNameUi();
 
 window.waveframe.onMediaKey(routeMediaCommand);

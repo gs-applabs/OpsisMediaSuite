@@ -46,6 +46,7 @@
     put(K.queue, list.slice(0, VP.LIMITS.playlist));
     $('vpReveal').disabled=!current()||VP.isUrl(current());$('vpCopyPath').disabled=!current();
     $('vpMoveUp').disabled=idx<=0;$('vpMoveDown').disabled=idx<0||idx>=list.length-1;$('vpSort').disabled=list.length<2;$('vpExportM3u').disabled=!list.length;
+    window.dispatchEvent(new Event('waveframe:video-queue'));
   }
   function addPaths(paths, play) {
     const ok = (paths || []).filter(VP.playable);
@@ -61,7 +62,7 @@
   function removeAt(i) {
     if (i === idx) { stop(); idx = -1; }
     else if (i < idx) idx--;
-    list.splice(i, 1);
+    mixedRemove('video',i);list.splice(i, 1);
     renderList();
   }
   function chromiumAdapter() {
@@ -354,7 +355,7 @@
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
   }
-  const next = (d) => { if (list.length) playAt((idx + d + list.length) % list.length); };
+  const next = (d) => { if(advanceMixed('video',idx,d,$('vpRepeat').value==='shuffle'?'shuffle':'list')!==null)return; if (list.length) playAt((idx + d + list.length) % list.length); };
 
   /* ---------------- resume ---------------- */
   function checkpoint(file,pos,duration,force=false){
@@ -604,7 +605,12 @@
   }
   function handlePlaybackEnd(marker=null) {
     if(marker&&handoff!==marker)return true;
-    const decision=VP.playbackEndDecision($('vpRepeat').value,idx,list.length,stopAfter);
+    const mode=$('vpRepeat').value;
+    if(!stopAfter&&mode!=='file'){
+      const mixed=advanceMixed('video',idx,1,mode);
+      if(mixed!==null){if(!mixed&&marker)parkNative(marker,true);return mixed||!!marker;}
+    }
+    const decision=VP.playbackEndDecision(mode,idx,list.length,stopAfter);
     if(decision.consumeStopAfter){stopAfter=false;$('vpStopAfter').checked=false;}
     if(decision.action==='replay'){
       if(marker){if(!nativeCommand('play'))say('Native replay unavailable / Μη διαθέσιμη επανάληψη');}
@@ -1227,7 +1233,7 @@
     $('vpSubSize').addEventListener('input', applySubStyle);
     $('vpSubColor').addEventListener('input', applySubStyle);
     $('vpBookmark').addEventListener('click', addBookmark);
-    $('vpClear').addEventListener('click', () => { stop(); list = []; idx = -1; renderList(); renderBookmarks(); });
+    $('vpClear').addEventListener('click', () => { stop(); mixedReset('video');list = []; idx = -1; renderList(); renderBookmarks(); });
     $('vpSavePl').addEventListener('click', savePlaylist);
     $('vpImportM3u').addEventListener('click', importM3u);
     function reorder(mode,to){const r=VP.reorderPlaylist(list,idx,mode,idx,to);list=r.items;idx=r.selected;renderList();}
@@ -1240,7 +1246,7 @@
       const r=await api.vpExportM3u(snapshot).catch(()=>null);
       if(r?.ok)say('Playlist exported / Η λίστα εξήχθη');else if(!r?.canceled)say(r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα':'Export failed / Αποτυχία εξαγωγής');
     });
-    $('vpPlLoad').addEventListener('click', () => { const l = get(K.playlists, {})[$('vpPlSelect').value]; if (Array.isArray(l)) { stop(); list = []; idx = -1; addPaths(l, true); } });
+    $('vpPlLoad').addEventListener('click', () => { const l = get(K.playlists, {})[$('vpPlSelect').value]; if (Array.isArray(l)) { stop(); mixedReset('video');list = []; idx = -1; addPaths(l, true); } });
     $('vpPlDelete').addEventListener('click', () => { const all = get(K.playlists, {}); delete all[$('vpPlSelect').value]; put(K.playlists, all); fillPlaylists(); });
     $('vpRecent').addEventListener('change', () => { const p = $('vpRecent').value; if (p) addPaths([p], true); $('vpRecent').value = ''; });
 
@@ -1407,6 +1413,8 @@
 
   window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
+    queueSnapshot:()=>({items:list.slice(),selected:idx}),
+    playQueueIndex(i){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i);return true;},
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
     enqueue(paths, play=false) { build(); return addPaths(paths, play===true); },
