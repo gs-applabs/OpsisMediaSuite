@@ -320,7 +320,7 @@
   async function playAt(i,retrying=false,suppressNative=false,initialAudio=null) {
     cancelStreamRetry(!retrying);
     if (i < 0 || i >= list.length) return;
-    if(!retrying){++mixedEpoch;mixedActive=true;if(!initialAudio){const prior=mixedAudioState();if(prior?.owner==='audio')initialAudio=prior;}}
+    if(!retrying){++mixedEpoch;if(!initialAudio){const prior=mixedAudioState();if(prior?.owner==='audio')initialAudio=prior;}}
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
     if(initialAudio&&Number.isFinite(initialAudio.volume)){video.volume=Math.max(0,Math.min(100,initialAudio.volume))/100;video.muted=initialAudio.muted===true||video.volume===0;if(video.volume>0)lastAudibleVolume=video.volume;$('vpVolume').value=String(video.muted?0:Math.round(video.volume*100));}
@@ -362,7 +362,7 @@
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
   }
-  const next = (d) => { if(advanceMixed('video',idx,d,mixedMode==='file'?'off':mixedMode)!==null)return; if (list.length) playAt((idx + d + list.length) % list.length); };
+  const next=d=>navigateCommonQueue('video',idx,d);
 
   /* ---------------- resume ---------------- */
   function checkpoint(file,pos,duration,force=false){
@@ -591,10 +591,11 @@
   }
   function handlePlaybackEnd(marker=null) {
     if(marker&&handoff!==marker)return true;
-    const mode=mixedActive?mixedMode:$('vpRepeat').value;
+    const mode=mixedMode;
     if(!stopAfter&&mode!=='file'){
       const mixed=advanceMixed('video',idx,1,mode);
-      if(mixed!==null){if(!mixed&&marker)parkNative(marker,true);return mixed||!!marker;}
+      if(!mixed&&marker)parkNative(marker,true);
+      return mixed===true||!!marker;
     }
     const decision=VP.playbackEndDecision(mode,idx,list.length,stopAfter);
     if(decision.consumeStopAfter){stopAfter=false;$('vpStopAfter').checked=false;}
@@ -603,7 +604,6 @@
       else{video.currentTime=0;void resumeChromium();}
       return false;
     }
-    if(decision.action==='advance'){void playAt(decision.index);return true;}
     if(marker){parkNative(marker,true);return true;}
     return false;
   }
