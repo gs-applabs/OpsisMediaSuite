@@ -321,3 +321,22 @@ test('film grain is deterministic, bounded, non-destructive and preserves alpha'
  assert.equal(P.clampParams({grain:200,grainSize:0}).grain,100);assert.equal(P.clampParams({grainSize:100}).grainSize,5);
  assert.equal(P.applyLook({grain:100,grainSize:5},'neutral').grain,0);
 });
+
+
+test('film grain lattice reuse is byte identical to direct evaluation including transparent gaps',()=>{
+ const src=img(37,23,(x,y)=>[(x*17+y*3)%256,(x*5+y*11)%256,(x*13+y*7)%256]);
+ for(let i=3;i<src.data.length;i+=4)src.data[i]=i%17===0?0:i%256;
+ const noise=(x,y)=>{let n=(Math.imul(x+1,0x9e3779b1)^Math.imul(y+1,0x85ebca77))|0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return ((n^(n>>>16))>>>0)/4294967295*2-1;};
+ for(const size of [1,1.5,2,5]){
+  const expected=new Uint8ClampedArray(src.data),amount=73;
+  for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
+   const i=(y*src.width+x)*4;if(expected[i+3]===0)continue;
+   const gx=x/size,gy=y/size,ix=Math.floor(gx),iy=Math.floor(gy),fx=gx-ix,fy=gy-iy;
+   const a=noise(ix,iy)*(1-fx)+noise(ix+1,iy)*fx,b=noise(ix,iy+1)*(1-fx)+noise(ix+1,iy+1)*fx;
+   const l=(.2126*expected[i]+.7152*expected[i+1]+.0722*expected[i+2])/255;
+   const delta=(a*(1-fy)+b*fy)*amount*.42*(.2+.8*4*l*(1-l));
+   expected[i]+=delta;expected[i+1]+=delta;expected[i+2]+=delta;
+  }
+  assert.deepEqual(P.process(src,{grain:amount,grainSize:size}).data,expected);
+ }
+});

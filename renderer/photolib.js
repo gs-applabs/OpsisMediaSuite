@@ -277,11 +277,18 @@
     };
     for(let y=0;y<h;y++){
       const gy=y/step,iy=Math.floor(gy),fy=gy-iy;
+      // Reuse the two adjacent lattice columns within a row. A high
+      // resolution image typically spans many pixels per grain cell.
+      let last=-2,a0=0,a1=0,b0=0,b1=0;
       for(let x=0;x<w;x++){
         const i=(y*w+x)*4;if(data[i+3]===0)continue;
         const gx=x/step,ix=Math.floor(gx),fx=gx-ix;
-        const a=noise(ix,iy)*(1-fx)+noise(ix+1,iy)*fx;
-        const b=noise(ix,iy+1)*(1-fx)+noise(ix+1,iy+1)*fx;
+        if(ix!==last){
+          if(ix===last+1){a0=a1;b0=b1;}else{a0=noise(ix,iy);b0=noise(ix,iy+1);}
+          a1=noise(ix+1,iy);b1=noise(ix+1,iy+1);last=ix;
+        }
+        const a=a0*(1-fx)+a1*fx;
+        const b=b0*(1-fx)+b1*fx;
         const l=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
         const delta=(a*(1-fy)+b*fy)*amount*.42*(.2+.8*4*l*(1-l));
         data[i]+=delta;data[i+1]+=delta;data[i+2]+=delta;

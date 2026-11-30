@@ -3465,6 +3465,17 @@ window.__selfTest = async function () {
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     document.getElementById('playlistDrawer').classList.remove('open');
+    finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
+    const photoMatches=document.querySelectorAll('#featureGuideResults button');
+    check('finder locates the lazy film grain control',photoMatches.length===1);
+    if(photoMatches.length===1){
+      photoMatches[0].click();
+      const until=Date.now()+5000;
+      while(Date.now()<until&&document.activeElement?.id!=='ph_grain')await new Promise(r=>setTimeout(r,40));
+      const control=document.getElementById('ph_grain');
+      check('finder opens photo and focuses actual generated grain slider without applying effect',document.getElementById('tab-photo').classList.contains('active')&&document.activeElement===control&&control?.value==='0'&&popover.hidden);
+    }
+    showTab('player');finder.value='';
     check('sleep button present', !!document.getElementById('btnSleep'));
     check('export button present', !!document.getElementById('btnExportApo'));
     check('loudness panel present', !!document.getElementById('loudnessInfo'));

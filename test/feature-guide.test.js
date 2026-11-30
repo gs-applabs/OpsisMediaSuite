@@ -1,11 +1,24 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const guide=require('../renderer/feature-guide');
-test('all guide destinations exist in actual markup',()=>{const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');const rows=guide.list('el');assert.ok(rows.length>=25);for(const r of rows){assert.ok(html.includes('data-tab="'+r.tab+'"'),r.tab);if(r.target){const dynamic=['converter.js','video.js'].map(x=>fs.readFileSync(path.join(__dirname,'../renderer',x),'utf8')).join('\n');assert.ok(html.includes('id="'+r.target+'"')||(r.tab==='converter'&&((dynamic.includes("id: '"+r.target+"'")||dynamic.includes("id:'"+r.target+"'"))||dynamic.includes("select('"+r.target+"'")||dynamic.includes("input('"+r.target+"'"))),r.target);}}});
+test('all guide destinations exist in actual markup or declared lazy controls',()=>{
+ const read=x=>fs.readFileSync(path.join(__dirname,'../renderer',x),'utf8');
+ const html=read('index.html'),dynamic=['converter.js','video.js'].map(read).join('\n'),photo=read('photo.js');
+ const sliders=photo.slice(photo.indexOf('const SLIDERS = ['),photo.indexOf('const CROPS = '));
+ const photoIds=new Set([...sliders.matchAll(/\['([a-zA-Z][a-zA-Z0-9]*)',\s*-?\d/g)].map(m=>'ph_'+m[1]));
+ assert.ok(photo.includes('input.id = `ph_${key}`')&&photoIds.has('ph_grain')&&photoIds.has('ph_grainSize'));
+ const rows=guide.list('el');assert.ok(rows.length>=25);
+ for(const r of rows){
+   assert.ok(html.includes('data-tab="'+r.tab+'"'),r.tab);
+   if(!r.target)continue;
+   const lazyConverter=r.tab==='converter'&&(dynamic.includes("id: '"+r.target+"'")||dynamic.includes("id:'"+r.target+"'")||dynamic.includes("select('"+r.target+"'")||dynamic.includes("input('"+r.target+"'"));
+   assert.ok(html.includes('id="'+r.target+'"')||lazyConverter||(r.tab==='photo'&&photoIds.has(r.target)),r.target);
+ }
+});
 test('Greek accent-insensitive and English cross-language search',()=>{assert.ok(guide.list('el','υποτιτλοι').some(x=>x.target==='vpSubTrack'));assert.ok(guide.list('de','metadata').some(x=>x.target==='metadataAuto'));assert.equal(guide.list('en','not-a-feature-123').length,0);});
 test('experimental capability includes prerequisites',()=>{const r=guide.list('en').find(x=>x.target==='metadataFingerprint');assert.match(r.description,/AcoustID key/);assert.match(r.title,/experimental/);});
 
-test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,136);assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
+test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,137);assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
 test('reuse translated tab names for search',()=>{assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).every(x=>x.tab==='video'));assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).length>0);});
 
 test('all 20 languages have explicit finder UI labels',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);assert.ok(Object.values(u).every(x=>typeof x==='string'&&x.length>0));if(lang!=='en')assert.notEqual(u.title,guide.ui('en').title);}});
