@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="picture-view"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="snapshot"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="picture-view"||cmd=="deinterlace"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="snapshot"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -54,6 +54,13 @@ internal static class NativeCommands
                     // VLC input owns frame advancement; no guessed FPS or seek.
                     player.NextFrame();return true;
                 case "picture-view":return ApplyView(player,c.Value);
+                case "deinterlace":
+                    if(!double.IsFinite(c.Value)||c.Value!=Math.Truncate(c.Value)||c.Value<0||c.Value>3)return false;
+                    // Existing LibVLCSharp 3.x API; null disables the filter.
+                    // Void upstream setter: ACK means request submitted, not
+                    // a verified pixel change or hardware filter readback.
+                    player.SetDeinterlace((int)c.Value switch{0=>null,1=>"blend",2=>"yadif",3=>"yadif2x",_=>null});
+                    return true;
                 case "picture-adjust":return ApplyPicture(player,c.Value);
                 case "rate":return c.Value>=.5&&c.Value<=4&&player.SetRate((float)c.Value)==0;
                 // LibVLC expects microseconds. The renderer sends an absolute

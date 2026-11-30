@@ -196,8 +196,11 @@ internal static class Program
         bool viewRejected=!NativeCommands.Apply(new NativeCommands.Command(14,"picture-view",10),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(15,"picture-view",1.5),player,media);
         bool viewReset=NativeCommands.Apply(new NativeCommands.Command(16,"picture-view",0),player,media)&&player.Scale==0&&string.IsNullOrEmpty(player.AspectRatio)&&string.IsNullOrEmpty(player.CropGeometry);
         bool viewVerified=viewAspect&&viewCrop&&viewScale&&viewRejected&&viewReset;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,viewVerified,viewAspect,viewCrop,viewScale,viewRejected,viewReset,viewPixelsVerified=false}));
-        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&viewVerified?0:5;
+        bool deinterlaceRequests=true;
+        foreach(int mode in new[]{1,2,3,0})deinterlaceRequests=NativeCommands.Apply(new NativeCommands.Command(20+mode,"deinterlace",mode),player,media)&&deinterlaceRequests;
+        bool deinterlaceRejected=!NativeCommands.Apply(new NativeCommands.Command(25,"deinterlace",4),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(26,"deinterlace",1.5),player,media);
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,viewVerified,viewAspect,viewCrop,viewScale,viewRejected,viewReset,viewPixelsVerified=false,deinterlaceRequests,deinterlaceRejected,deinterlacePixelsVerified=false}));
+        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&viewVerified&&deinterlaceRequests&&deinterlaceRejected?0:5;
     }
     // A real HWND and a moving fixture. A dummy vout paused immediately after
     // seeking can report only one displayed picture; never treat that as a pass.

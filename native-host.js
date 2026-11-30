@@ -62,10 +62,10 @@ function validSnapshotPng(b){
 }
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute','fullscreen-toggle','frame-next'].includes(name))return {name};
- if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','picture-view','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
- const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'audio-track':[0,2147483647],'picture-adjust':[0,0xffffff],'picture-view':[0,9],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
+ if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
+ const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'audio-track':[0,2147483647],'picture-adjust':[0,0xffffff],'picture-view':[0,9],deinterlace:[0,3],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
  if(value<bounds[0]||value>bounds[1])return null;
- if(['audio-level','audio-toggle','audio-delay','audio-track','picture-view'].includes(name)&&!Number.isInteger(value))return null;
+ if(['audio-level','audio-toggle','audio-delay','audio-track','picture-view','deinterlace'].includes(name)&&!Number.isInteger(value))return null;
  if(name==='picture-adjust'&&!VP.unpackPictureAdjust(value))return null;
  return {name,value:name==='rate'?value:Math.round(value)};
 }
@@ -171,7 +171,7 @@ function createNativeHost({app,extensions,authorize}){
  function command(session,name,value){
   const cmd=normalizeCommand(name,value);if(!cmd||state.session!==session||!['libvlc','directshow','media-foundation'].includes(state.engine)||state.phase!=='playing'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
   if(name==='fullscreen-toggle'&&(state.engine!=='libvlc'||state.embedded))return Promise.resolve({ok:false,code:'unsupported-engine'});
-  if(['subtitle-delay','audio-delay','audio-track','picture-adjust','picture-view','frame-next'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
+  if(['subtitle-delay','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','frame-next'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
   if(name==='audio-track'&&!state.audioTracks?.some(t=>t.id===value))return Promise.resolve({ok:false,code:'unknown-audio-track'});
   return sendCommand(cmd);
  }

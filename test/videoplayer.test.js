@@ -960,3 +960,10 @@ test('native subtitle payload distinguishes clipped valid cues from invalid file
  assert.deepEqual(V.nativeSubtitlePayload({...next,track:null}),{kind:'off',body:null});
  const {parseHostEvent}=require('../native-host');assert.equal(parseHostEvent(JSON.stringify({event:'position',subtitleTrack:-1})).subtitleTrack,-1);assert.equal(parseHostEvent(JSON.stringify({event:'position',subtitleTrack:'1'})).subtitleTrack,undefined);
 });
+
+
+test('native deinterlace accepts only four fixed LibVLC mode IDs',()=>{
+ const {normalizeCommand}=require('../native-host');
+ for(let i=0;i<4;i++)assert.deepEqual(normalizeCommand('deinterlace',i),{name:'deinterlace',value:i});
+ for(const v of [-1,4,1.5,'2',NaN,Infinity,null,undefined])assert.equal(normalizeCommand('deinterlace',v),null);
+});
