@@ -178,21 +178,15 @@ function saveWindowState(win) {
 }
 
 const AUDIO_FILE_EXTENSIONS = require('./music-library').MUSIC_EXTENSIONS;
-const VIDEO_FILE_EXTENSIONS = ['.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.mpg', '.mpeg', '.ts', '.ogv'];
-function extractAudioFileArg(argv) {
-  return argv.find((a) => AUDIO_FILE_EXTENSIONS.includes(path.extname(a).toLowerCase()) && fs.existsSync(a)) || null;
-}
-function extractVideoFileArg(argv) {
-  return argv.find((a) => VIDEO_FILE_EXTENSIONS.includes(path.extname(a).toLowerCase()) && fs.existsSync(a)) || null;
-}
+// One source classification for shell open; keep the two existing preload
+// events compatible during migration, and preserve the first supported argument.
 function forwardOpenFile(argv) {
-  const filePath = extractAudioFileArg(argv);
-  if (filePath && mainWin && !mainWin.isDestroyed()) {
-    mainWin.webContents.send('open-file', filePath);
-    return;
-  }
-  const video = extractVideoFileArg(argv);
-  if (video && mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('open-video', video);
+  if(!mainWin||mainWin.isDestroyed())return;
+  const VP=require('./renderer/vplib');
+  const p=argv.find(a=>!VP.isUrl(a)&&VP.kindOf(a)&&fs.existsSync(a));
+  if(!p)return;
+  const safe=require('./local-media-policy').allowedFile(p,new Set([...VP.VIDEO,...VP.AUDIO]));
+  if(safe)mainWin.webContents.send(VP.kindOf(safe)==='audio'?'open-file':'open-video',safe);
 }
 
 function updateJumpList() {

@@ -902,7 +902,6 @@ const els = {
   btnRepeat: document.getElementById('btnRepeat'),
   btnMute: document.getElementById('btnMute'),
   volume: document.getElementById('volume'),
-  fileInput: document.getElementById('fileInput'),
   btnUrl: document.getElementById('btnUrl'),
   btnMic: document.getElementById('btnMic'),
   btnTestTone: document.getElementById('btnTestTone'),
@@ -1082,7 +1081,7 @@ function reportTabLoad(tab,error){
   if(document.querySelector('.tab-btn.active')?.dataset.tab!==tab)return;
   void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);
 }
-function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'vplib.js', 'videoplayer.js']); }
+function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
 function loadPhoto() { return loadScripts('photo', ['photolib.js', 'photo.js']); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
 function initFeatureGuide(){
@@ -1161,9 +1160,8 @@ function initFeatureGuide(){
  renderGroups();labels();render();
 }
 initFeatureGuide();
-document.getElementById('fileInputLabel').addEventListener('keydown',e=>{if(e.target.id==='fileInputLabel'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();document.getElementById('fileInput').click();}});
 // "Open with" a video file (installer option / command line) or a video dropped on the window: show the video tab and play it
-window.waveframe.onOpenVideo((filePath) => { showTab('video'); loadVideoPlayer().then(() => window.WaveframeVideoPlayer.open(filePath)).catch(()=>{}); });
+window.waveframe.onOpenVideo(filePath=>void openSelectedMedia([filePath]));
 // Only live audio sources are mutually exclusive. A new video intent also
 // invalidates an audio start that is waiting for a native stop acknowledgement.
 window.addEventListener('waveframe:video-intent',()=>engine.cancelLiveStart());
@@ -1884,17 +1882,43 @@ window.addEventListener('keydown', (e) => {
 engine.setVolume(0.8);
 
 /* ---- sources ---- */
-els.fileInput.addEventListener('change', () => {
-  addFilesToPlaylist([...els.fileInput.files]);
-  els.fileInput.value = '';
+// Common local file entry: one picker and routing contract, preserving the
+// existing queues until the mixed-queue migration is ready.
+let mediaOpenEpoch=0,mediaPickerBusy=false;
+async function openSelectedMedia(paths){
+  const plan=WaveframeVp.localSelection(paths);
+  if(!plan.first)return false;
+  const epoch=++mediaOpenEpoch;
+  // Do not load native/video code for a music-only selection. Load before
+  // committing either queue so a failed lazy load cannot half-import a batch.
+  try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
+  if(epoch!==mediaOpenEpoch)return false;
+  const firstMusic=playlist.length;
+  for(const p of plan.audio){
+    const url=pathToFileUrl(p);if(!url)continue;
+    playlist.push({path:p,url,name:WaveframeVp.titleOf(p)});
+  }
+  if(playlist.length!==firstMusic){renderPlaylist();scheduleMetadataScan();}
+  if(plan.video.length)window.WaveframeVideoPlayer.enqueue(plan.video,plan.first==='video');
+  if(plan.first==='video'){showTab('video');return true;}
+  if(playlist.length!==firstMusic){showTab('player');playTrackAt(firstMusic);return true;}
+  return false;
+}
+document.getElementById('vpOpen').addEventListener('click',async()=>{
+  if(mediaPickerBusy)return;
+  const button=document.getElementById('vpOpen');mediaPickerBusy=true;button.disabled=true;
+  const epoch=mediaOpenEpoch;
+  try{
+    const paths=await window.waveframe.vpPick('files');
+    if(epoch===mediaOpenEpoch)await openSelectedMedia(paths);
+  }catch{await showAlertDialog(t('player.loadErrorTitle'),t('player.loadErrorMsg'));}
+  finally{mediaPickerBusy=false;button.disabled=false;}
 });
 function addFilesToPlaylist(files) {
   const wasEmpty = playlist.length === 0;
-  const added = files.map((file) => {
-    const item = { file, path: window.waveframe.pathForFile(file) || null, name: file.name.replace(/\.[^/.]+$/, '') };
-    playlist.push(item);
-    return item;
-  });
+  for(const file of files){
+    playlist.push({file,path:window.waveframe.pathForFile(file)||null,name:file.name.replace(/\.[^/.]+$/, '')});
+  }
   renderPlaylist();
   if (wasEmpty && playlist.length > 0) playTrackAt(0);
   scheduleMetadataScan();
@@ -2022,15 +2046,7 @@ function pathToFileUrl(p) {
 
 // "Open with Waveframe" from Explorer (file association) or double-clicking
 // an audio file while the app is already running (forwarded via second-instance).
-window.waveframe.onOpenFile((filePath) => {
-  const name = filePath.split(/[\\/]/).pop().replace(/\.[^/.]+$/, '');
-  const url=pathToFileUrl(filePath);if(!url)return;
-  const item = { path: filePath, url, name };
-  playlist.push(item);
-  renderPlaylist();
-  playTrackAt(playlist.length - 1);
-  enrichTrackMetadata(item);
-});
+window.waveframe.onOpenFile(filePath=>void openSelectedMedia([filePath]));
 function savePlaylist() {
   if(!WaveframeBackup.canPersist(PLAYLIST_KEY))return;
   const serializable = playlist
@@ -2058,8 +2074,13 @@ document.body.addEventListener('dragleave', () => document.body.classList.remove
 document.body.addEventListener('drop', (e) => {
   e.preventDefault();
   document.body.classList.remove('drag-over');
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('audio/'));
-  if (files.length) addFilesToPlaylist(files);
+  if(!['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab))return;
+  const files=[...e.dataTransfer.files];
+  const paths=files.map(f=>window.waveframe.pathForFile(f)).filter(Boolean);
+  if(WaveframeVp.localSelection(paths).first){void openSelectedMedia(paths);return;}
+  // Keep the existing browser File fallback for audio without a native path.
+  const audio=files.filter(f=>!window.waveframe.pathForFile(f)&&f.type.startsWith('audio/'));
+  if(audio.length)addFilesToPlaylist(audio);
 });
 els.btnUrl.addEventListener('click', async () => {
   const url = await showInputDialog(t('player.urlPromptTitle'));

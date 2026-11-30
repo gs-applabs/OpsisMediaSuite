@@ -18,7 +18,7 @@ test('all guide destinations exist in actual markup or declared lazy controls',(
 test('Greek accent-insensitive and English cross-language search',()=>{assert.ok(guide.list('el','υποτιτλοι').some(x=>x.target==='vpSubTrack'));assert.ok(guide.list('de','metadata').some(x=>x.target==='metadataAuto'));assert.equal(guide.list('en','not-a-feature-123').length,0);});
 test('experimental capability includes prerequisites',()=>{const r=guide.list('en').find(x=>x.target==='metadataFingerprint');assert.match(r.description,/AcoustID key/);assert.match(r.title,/experimental/);});
 
-test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,138);assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
+test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,137);assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
 test('reuse translated tab names for search',()=>{assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).every(x=>x.tab==='video'));assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).length>0);});
 
 test('all 20 languages have explicit finder UI labels',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);assert.ok(Object.values(u).every(x=>typeof x==='string'&&x.length>0));if(lang!=='en')assert.notEqual(u.title,guide.ui('en').title);}});
@@ -130,4 +130,14 @@ test('one top-level playback entry preserves unique music and video internal des
  assert.ok(rail.includes('id="mediaNav"')&&!rail.includes('data-tab="player"')&&!rail.includes('data-tab="video"'));
  for(const mode of ['player','video']){assert.ok(modes.includes('data-tab="'+mode+'"'));assert.equal(html.split('data-tab="'+mode+'"').length,2);}
  assert.equal(html.split('id="visualizer"').length,2);
+});
+
+
+test('shared local picker exists once in playback navigation and obsolete audio picker is removed',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const modes=html.match(/<nav id="mediaModeNav"[\s\S]*?<\/nav>/)[0];
+ assert.ok(modes.includes('id="vpOpen"'));
+ assert.equal(html.split('id="vpOpen"').length,2);
+ assert.ok(!html.includes('id="fileInput"')&&!html.includes('id="fileInputLabel"'));
+ assert.equal(guide.list('en').filter(r=>r.target==='vpOpen').length,1);
 });

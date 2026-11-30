@@ -897,7 +897,6 @@
     list = (get(K.queue, [])).filter(VP.playable).slice(0, VP.LIMITS.playlist);
     renderList(); fillPlaylists(); fillRecent(); fillSubSelect();
 
-    $('vpOpen').addEventListener('click', async () => addPaths(await api.vpPick('files'), true));
     $('vpCloseMedia').addEventListener('click',closeMedia);
     $('vpOpenFolder').addEventListener('click', async () => addPaths(await api.vpPick('folder'), true));
     $('vpOpenUrl').addEventListener('click', async () => { const raw=await showInputDialog(t('vp.urlPrompt'));if(raw==null)return;const u=VP.clipboardUrl(raw);if(u)addPaths([u],true);else say(t('vp.unsupported')); });
@@ -1364,7 +1363,7 @@
       const paths = [...e.dataTransfer.files].map((f) => api.pathForFile(f)).filter(Boolean);
       const sub = paths.find((p) => /\.(srt|vtt|ass|ssa)$/i.test(p));
       const media = paths.filter((p) => !/\.(srt|vtt|ass|ssa)$/i.test(p));
-      if (media.length) addPaths(media, true);
+      if (WaveframeVp.localSelection(media).first){e.stopPropagation();document.body.classList.remove('drag-over');void openSelectedMedia(media);}
       else if (sub && current()) say(t('vp.dropSubUseButton'));
     });
     document.addEventListener('keydown', (e) => {
@@ -1406,7 +1405,7 @@
     mediaState,mediaCommand,mediaProgress,
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
-    enqueue(paths) { build(); addPaths(paths, false); },
+    enqueue(paths, play=false) { build(); addPaths(paths, play===true); },
     pause() {
       cancelStreamRetry();if(!built)return;
       if(handoff){parkNative(handoff,false);return;}

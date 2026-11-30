@@ -1009,3 +1009,13 @@ test('subtitle audit discards stale evidence and isolates malformed or failed pr
   assert.deepEqual(out.rows.slice(0,2),videos.slice(0,2).map(p=>({path:p,status:'not-approved'})));
  }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+
+test('unified local selection preserves first eligible type, repeats, and per-queue order',()=>{
+ const a='C:/music/A.FLAC',b='C:/video/B.MKV',c='C:/music/C.aac';
+ assert.deepEqual(V.localSelection(['C:/a.exe','https://example.test/a.mp4',b,a,b,c]),{first:'video',audio:[a,c],video:[b,b]});
+ assert.deepEqual(V.localSelection([a,b,a]),{first:'audio',audio:[a,a],video:[b]});
+ assert.deepEqual(V.localSelection(['C:/a.txt','C:/x.mp4:ads',null]),{first:'',audio:[],video:[]});
+ assert.equal(V.localSelection(Array(2500).fill(a)).audio.length,V.LIMITS.playlist);
+ assert.deepEqual(M.VIDEO_EXTS,V.VIDEO);assert.deepEqual(M.AUDIO_EXTS,V.AUDIO);
+});

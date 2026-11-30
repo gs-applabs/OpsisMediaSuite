@@ -207,12 +207,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
   });
 
   /* ---------------- video player ---------------- */
+  let playerPickerBusy=false;
   ipcMain.handle('vp:pick', async (e, kind) => {
-    if (!trusted(e)) return [];
+    if (!trusted(e)||playerPickerBusy||!['files','folder'].includes(kind)) return [];
+    playerPickerBusy=true;
+    try{
     const r = await dialog.showOpenDialog(getMainWin(), kind === 'folder'
       ? { properties: ['openDirectory'] }
       : { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Media', extensions: [...VIDEO_EXTS, ...AUDIO_EXTS] }, { name: 'All files', extensions: ['*'] }] });
-    if (r.canceled) return [];
+    if (r.canceled||!trusted(e)) return [];
     if (kind === 'folder') {
       const out = [];
       (function walk(d, depth) {
@@ -226,7 +229,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
       })(r.filePaths[0], 0);
       const files = out.map(p => allowedFile(p, PLAY_EXTS)).filter(Boolean); files.forEach(remember); return files;
     }
-    const files = r.filePaths.map(p => allowedFile(p, PLAY_EXTS)).filter(Boolean).slice(0, 2000); files.forEach(remember); return files;
+    const files = r.filePaths.slice(0,2000).map(p => allowedFile(p, PLAY_EXTS)).filter(Boolean); files.forEach(remember); return files;
+    }finally{playerPickerBusy=false;}
   });
   ipcMain.handle('vp:subs-for', (e, p,languages) => (trusted(e) && approved.has(allowedFile(p, PLAY_EXTS)) ? siblingSubtitles(p,languages) : []));
   ipcMain.handle('vp:pick-sub', async (e) => {

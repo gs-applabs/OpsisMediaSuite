@@ -7,6 +7,9 @@
 ## R13.1 — Universal-player review / no forks
 Εφαρμόστηκε κοινό compact transport μέσω του υφιστάμενου routeMediaCommand (OS/flyout), πραγματική ταυτότητα video/music, απόκρυψη music visualization όταν video owner. Δες R13.1 στο master για 11 upstream references και επόμενα U1. Δεν έχει ολοκληρωθεί κοινή playlist/stage/full transport. Μην ξαναγράψεις υπάρχοντες decoders ή εισάγεις forks. Αφαίρεση παλιού κώδικα μόνο με λειτουργικό replacement και tests. Νέο CI εκκρεμεί.
  
+## R13.2 — Common local open
+Ένα vpOpen στο κοινό navigation, καταργήθηκε το παλιό audio file input και η δεύτερη guide εγγραφή. Shell open, picker και drop δρομολογούνται στον ίδιο υπάρχοντα μηχανισμό επιλογής/ταξινόμησης. Δύο παλιές queues διατηρούνται προσωρινά· μικτή επιλογή κατανέμεται, παίζει ο πρώτος τύπος. Δεν είναι ακόμα μικτή queue με κοινό next/prev ή πραγματική ανάλυση stream. Νέο CI εκκρεμεί.
+ 
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3
