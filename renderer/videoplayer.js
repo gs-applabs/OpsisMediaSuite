@@ -13,7 +13,7 @@
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
   let session = null, playbackEngine = null,fxClosing=null,parked=null;
-  let lastAudibleVolume = 1, audioProbeEpoch = -1;
+  let lastAudibleVolume = 1, audioProbeEpoch = -1, autoNativeSuppressedEpoch=-1;
   let ab = { stage: 'off', a: 0, b: 0 }, pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }, stopAfter = false;
   let generation = 0, subRevision = 0, resumePath = null, eventController = null, activeTicket = null, nativeSubtitleTrack = null;
   let video, list = [], idx = -1, subSrc = [], subSel = -1, subDelay = 0, subScale = 1, subFps=0, saveTimer = 0, built = false, fx = null;
@@ -257,12 +257,12 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     try{if(s&&s===session&&playbackEngine==='chromium')await s.play();else await el.play();return g===generation&&el===video;}catch{return false;}
   }
-  async function playAt(i,retrying=false) {
+  async function playAt(i,retrying=false,suppressNative=false) {
     cancelStreamRetry(!retrying);
     if (i < 0 || i >= list.length) return;
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
-    const g = ++generation;clearChapters();
+    const g = ++generation;autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
     disposeSession(); playbackEngine=null;
     resumePath = null; ab = { stage: 'off', a: 0, b: 0 }; seeking = false;
     idx = i; const p = list[i],resumeParked=parked?.path===p?parked:null;
@@ -285,7 +285,7 @@
     if (!VP.isUrl(p)&&!resumeParked) loadSiblingSubs(p, g, subRevision);
     const result=await opening;
     if(g!==generation)return;
-    if(!result.ok){releaseTicket();say(t('vp.cantPlay'));if(VP.isUrl(p))scheduleStreamRetry();if(!VP.isUrl(p)&&$('vpNativeFallback').checked){await nativeHandoff('libvlc',p,g);}return;}
+    if(!result.ok){releaseTicket();say(t('vp.cantPlay'));if(VP.isUrl(p))scheduleStreamRetry();if(!VP.isUrl(p)&&autoNativeSuppressedEpoch!==g&&$('vpNativeFallback').checked){await nativeHandoff('libvlc',p,g);}return;}
     playbackEngine=result.engine;publishMediaState();
     if(resumeParked){seekTo(resumeParked.seconds);rebuildTrack();}
     if (restoreFx) await toggleFx();
@@ -598,6 +598,8 @@
     const m = $('vpMute'), muted = handoff?!!handoff.status?.muted||handoff.status?.volume===0:video.muted || video.volume === 0;
     m.textContent = muted ? '🔇' : '🔊'; m.classList.toggle('active', muted);
     const ml = muted ? t('vp.unmute') : t('vp.mute'); m.title = ml; m.setAttribute('aria-label', ml); m.setAttribute('aria-pressed', String(muted));
+    const full=handoff&&!handoff.embedded?handoff.status?.fullscreen===true:document.fullscreenElement===$('vpStage');
+    $('vpFull').setAttribute('aria-pressed',String(full));$('vpFull').classList.toggle('active',full);
     syncBackendControls();publishMediaState();window.syncFlyoutProgress?.();
   }
   let remainingTime=get('waveframe.video.remainingTime',false)===true;
@@ -662,11 +664,11 @@
     // but never start a fallback for a paused/ended or muted source.
     const state=VP.audioDecodeState(el.webkitAudioDecodedByteCount,info);
     showAudioNotice(state,info);
-    if(state==='missing-decode'&&!el.paused&&!el.ended&&!el.muted&&el.volume>0&&$('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
+    if(state==='missing-decode'&&autoNativeSuppressedEpoch!==g&&!el.paused&&!el.ended&&!el.muted&&el.volume>0&&$('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
   }
   async function toggleVideoFullscreen() {
     const stage=$('vpStage');
-    if(handoff&&!handoff.embedded){say('Η πλήρης οθόνη ελέγχεται από το ξεχωριστό native παράθυρο. / Use the native window for fullscreen.');return;}
+    if(handoff&&!handoff.embedded){if(handoff.engine==='libvlc'&&handoff.session)nativeCommand('fullscreen-toggle');else say('Η πλήρης οθόνη ελέγχεται από το ξεχωριστό native παράθυρο. / Use the native window for fullscreen.');return;}
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else await stage.requestFullscreen();
@@ -1123,7 +1125,7 @@
       const ok=await stopNative();if(!ok||g!==generation||current()!==p)return;
       // Preserve source identity and subtitle edits while moving back to the
       // embedded player. No native/Chromium overlap before stop ACK.
-      parked={path:p,seconds:position,fx:false};await playAt(index);
+      parked={path:p,seconds:position,fx:false};await playAt(index,false,true);
     });
     const outputPref=get('waveframe.video.nativeAudioOutput','auto');
     $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';
@@ -1202,6 +1204,7 @@
       if(!window.OpsisFeatureGuide.shortcutAllowed({defaultPrevented:e.defaultPrevented,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,interactive,modal:!!document.querySelector('.tutorial-overlay.open')},document.querySelector('.tab-btn.active')?.dataset.tab,'video'))return;
       const k = e.key; let used = true;
       if(handoff){
+        if(k.toLowerCase()==='f'){void toggleVideoFullscreen();e.preventDefault();return;}
         const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
         if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;

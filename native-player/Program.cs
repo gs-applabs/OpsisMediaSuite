@@ -24,6 +24,7 @@ internal static class Program
     {
         if(args.Length==1&&args[0]=="--audio-endpoints")return AudioEndpointInventory.Run();
         if(args.Length==1&&args[0]=="--embed-selftest"){ApplicationConfiguration.Initialize();return EmbeddedViewport.SelfTest();}
+        if(args.Length==1&&args[0]=="--fullscreen-selftest"){ApplicationConfiguration.Initialize();return FullscreenSelfTest();}
         if(args.Length==1&&args[0]=="--audio-output-selftest")return SelfTestAudioOutputs();
         string audioOutput="auto";
         if(args.Length>=4&&args[^2]=="--audio-output"){
@@ -268,9 +269,48 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen}));Console.Out.Flush();}
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 
+    // Win32/WinForms owns fullscreen for the external HWND. Do not call
+    // VLC's fullscreen API on an embedded child window.
+    private sealed class WindowFullscreen(Form form){
+        private Rectangle restoreBounds;
+        private FormWindowState restoreState;
+        private FormBorderStyle restoreBorder;
+        internal bool Active {get;private set;}
+        internal bool Toggle(){
+            if(form.IsDisposed||!form.TopLevel)return false;
+            if(Active){
+                form.WindowState=FormWindowState.Normal;
+                form.FormBorderStyle=restoreBorder;
+                form.Bounds=restoreBounds;
+                form.WindowState=restoreState;
+                Active=false;
+            }else{
+                restoreState=form.WindowState;
+                restoreBounds=restoreState==FormWindowState.Normal?form.Bounds:form.RestoreBounds;
+                restoreBorder=form.FormBorderStyle;
+                var screen=Screen.FromControl(form).Bounds;
+                form.WindowState=FormWindowState.Normal;
+                form.FormBorderStyle=FormBorderStyle.None;
+                form.Bounds=screen;
+                Active=true;
+            }
+            return true;
+        }
+    }
+    private static int FullscreenSelfTest(){
+        using var form=new Form{StartPosition=FormStartPosition.Manual,Bounds=new Rectangle(50,50,640,420),FormBorderStyle=FormBorderStyle.Sizable};
+        form.Show();Application.DoEvents();
+        var original=form.Bounds;var screen=Screen.FromControl(form).Bounds;
+        var state=new WindowFullscreen(form);
+        bool entered=state.Toggle()&&state.Active&&form.FormBorderStyle==FormBorderStyle.None&&form.Bounds==screen;
+        bool restored=state.Toggle()&&!state.Active&&form.FormBorderStyle==FormBorderStyle.Sizable&&form.Bounds==original;
+        form.Close();
+        Console.WriteLine(JsonSerializer.Serialize(new{entered,restored,physicalDisplayVerified=false}));
+        return entered&&restored?0:6;
+    }
     private sealed class PlayerWindow : Form
     {
         private readonly MediaPlayer player;
@@ -288,9 +328,10 @@ internal static class Program
         private readonly string? sidecar;
         private long lastReport;
         private readonly EmbeddedViewport? viewport;
+        private readonly WindowFullscreen fullscreen;
         public PlayerWindow(MediaPlayer player, Media media, string title,long resume,string? sidecar,EmbeddedViewport? viewport,int initialVolume,bool initialMuted)
         {
-            this.player=player; this.media=media;this.resume=resume;this.sidecar=sidecar;this.viewport=viewport; Text="OPSIS Native Player — "+title;
+            this.player=player; this.media=media;this.resume=resume;this.sidecar=sidecar;this.viewport=viewport;fullscreen=new WindowFullscreen(this); Text="OPSIS Native Player — "+title;
             Width=1050;Height=690;MinimumSize=new Size(650,420);
             if(viewport!=null){
                 TopLevel=false;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;MinimumSize=Size.Empty;
@@ -302,7 +343,7 @@ internal static class Program
             transport.Controls.Add(time);
             var rate=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=75};foreach(var r in new float[]{.5f,.75f,1f,1.25f,1.5f,2f})rate.Items.Add(r);rate.SelectedItem=1f;rate.SelectedIndexChanged+=(_,_)=>{if(rate.SelectedItem is float r)player.SetRate(r);};transport.Controls.Add(rate);
             Button("Previous chapter",()=>{if(player.Chapter>0)player.Chapter--;});Button("Next chapter",()=>{if(player.Chapter+1<player.ChapterCount)player.Chapter++;});
-            Button("Fullscreen",()=>{if(FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;}else{FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;}});
+            Button("Fullscreen",()=>fullscreen.Toggle());
             transport.Controls.Add(new Label{Text="Audio",AutoSize=true});transport.Controls.Add(audio);
             transport.Controls.Add(new Label{Text="Subtitles",AutoSize=true});transport.Controls.Add(subtitle);
             Button("Load subtitle",()=>{using var pick=new OpenFileDialog{Filter="Subtitles|*.srt;*.ass;*.ssa;*.vtt;*.sub;*.idx"};if(pick.ShowDialog(this)==DialogResult.OK &&
@@ -311,7 +352,7 @@ internal static class Program
             Button("Sub −0.5s",()=>player.SetSpuDelay(Math.Max(-3600000000L,player.SpuDelay-500000)));
             Button("Sub +0.5s",()=>player.SetSpuDelay(Math.Min(3600000000L,player.SpuDelay+500000)));
             volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){player.Volume=volume.Value;player.Mute=volume.Value==0;}};transport.Controls.Add(volume);Button("Mute",()=>NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",75),player,media));transport.Controls.Add(status);
-            KeyPreview=true;KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape&&FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=FormWindowState.Normal;e.Handled=true;}};
+            KeyPreview=true;KeyDown+=(_,e)=>{if(viewport!=null)return;if(e.KeyCode==Keys.Escape&&fullscreen.Active||e.KeyCode==Keys.F&&!e.Control&&!e.Alt&&!e.Shift){e.Handled=fullscreen.Toggle();e.SuppressKeyPress=e.Handled;}};
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.Controls.Add(video,0,0);layout.Controls.Add(seek,0,1);layout.Controls.Add(transport,0,2);
             if(viewport==null)Controls.Add(layout);
             else {layout.Controls.Remove(video);Controls.Add(video);FormClosed+=(_,_)=>layout.Dispose();}
@@ -329,7 +370,7 @@ internal static class Program
                     var cmd=NativeCommands.Read(Console.In);if(cmd==null){if(viewport!=null&&!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(Close));return;}
                     using var handled=new ManualResetEventSlim(false);
                     if(IsDisposed||!IsHandleCreated)return;
-                    BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):NativeCommands.Apply(cmd,player,media,sidecar)));}finally{handled.Set();}}));
+                    BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):cmd.Name=="fullscreen-toggle"?viewport==null&&fullscreen.Toggle():NativeCommands.Apply(cmd,player,media,sidecar)));}finally{handled.Set();}}));
                     // One command may be queued at a time; don't let stdin flood the UI.
                     handled.Wait();
                 }
@@ -343,8 +384,8 @@ internal static class Program
             if(viewport!=null&&!viewport.Tick()){HostEvent("error",player.Time,player.Length);Close();return;}
             if(player.State==VLCState.Error){HostEvent("error",player.Time,player.Length);Close();return;}
             if(!resumed&&player.IsSeekable&&player.Length>0){resumed=true;if(resume>0)player.Time=Math.Min(resume,Math.Max(0,player.Length-500));}
-            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);HostEvent("ready",player.Time,player.Length,accepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000);lastReport=Environment.TickCount64;}
-            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000);}
+            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);HostEvent("ready",player.Time,player.Length,accepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,viewport==null?fullscreen.Active:null);lastReport=Environment.TickCount64;}
+            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,viewport==null?fullscreen.Active:null);}
             time.Text=Clock(player.Time)+" / "+Clock(player.Length);
             seek.Enabled=player.IsSeekable&&player.Length>0;
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);

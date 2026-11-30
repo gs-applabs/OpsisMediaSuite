@@ -53,6 +53,13 @@ jobs:
           if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'viewport timeout' }
           Get-Content embed-result.json,embed-error.log
           if ($p.ExitCode -ne 0) { throw "viewport test failed: $($p.ExitCode)" }
+      - name: Native external fullscreen window and restore bounds
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--fullscreen-selftest') -PassThru -RedirectStandardOutput fullscreen-result.json -RedirectStandardError fullscreen-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'fullscreen test timeout' }
+          Get-Content fullscreen-result.json,fullscreen-error.log
+          if ($p.ExitCode -ne 0) { throw 'native fullscreen restore test failed' }
       - name: Generate real multitrack MKV
         shell: pwsh
         run: |
@@ -149,6 +156,8 @@ jobs:
             audio-endpoint-error.log
             embed-result.json
             embed-error.log
+            fullscreen-result.json
+            fullscreen-error.log
             native-result.json
             software-result.json
             software-error.log

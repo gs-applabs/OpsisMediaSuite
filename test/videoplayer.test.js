@@ -808,3 +808,12 @@ test('native picture adjustment uses a single bounded validated command',()=>{
  for(const bad of [0,-1,0x1000000,151*65536+100*256+100,100*65536+100*256+201,value+.5,'123'])assert.equal(normalizeCommand('picture-adjust',bad),null);
  assert.equal(V.packPictureAdjust({...p,brightness:49}),null);
 });
+
+
+test('native external fullscreen uses a fixed command and actual boolean host status',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ assert.deepEqual(normalizeCommand('fullscreen-toggle'),{name:'fullscreen-toggle'});
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',fullscreen:true})).fullscreen,true);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',fullscreen:false})).fullscreen,false);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',fullscreen:'true'})).fullscreen,undefined);
+});
