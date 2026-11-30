@@ -789,3 +789,12 @@ test('LibVLC output selection is restricted to fixed upstream modules and unknow
  assert.equal(parseHostEvent(JSON.stringify({event:'position',volume:-1,positionMs:1,durationMs:500})).volume,null);
  assert.equal(parseHostEvent(JSON.stringify({event:'position',volume:0,positionMs:1,durationMs:500})).volume,0);
 });
+
+
+test('native audio sync is signed bounded milliseconds and reads actual host state',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ for(const value of [-10000,-150,0,250,10000])assert.deepEqual(normalizeCommand('audio-delay',value),{name:'audio-delay',value});
+ for(const value of [-10001,10001,.5,NaN,Infinity,'0',undefined])assert.equal(normalizeCommand('audio-delay',value),null);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',audioDelayMs:-150})).audioDelayMs,-150);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',audioDelayMs:10001})).audioDelayMs,undefined);
+});

@@ -148,9 +148,9 @@ test('backup covers all persisted current video and converter keys and validates
   const keys=new Set(code.match(/waveframe\.(?:video\.[\w]+|vid\.opts|vidDestFolder|vidDestMode|conv\.opts|destFolder|destMode)\b/g)||[]);
   for(const key of keys)assert.ok(B.keys.includes(key),key);
  }
- const valid={'waveframe.video.nativeDecoder':'"d3d11va"','waveframe.video.repeat':'"shuffle"','waveframe.video.remainingTime':'true','waveframe.video.subSaveBeside':'false','waveframe.fxSoundMode':'external','waveframe.vidDestMode':'custom'};
+ const valid={'waveframe.video.nativeDecoder':'"d3d11va"','waveframe.video.nativeAudioOutput':'"mmdevice"','waveframe.video.repeat':'"shuffle"','waveframe.video.remainingTime':'true','waveframe.video.subSaveBeside':'false','waveframe.fxSoundMode':'external','waveframe.vidDestMode':'custom'};
  assert.deepEqual(B.sanitize(valid),valid);
- for(const [key,value] of [['waveframe.video.nativeDecoder','"arbitrary"'],['waveframe.video.repeat','"unknown"'],['waveframe.video.remainingTime','"false"'],['waveframe.video.subSaveBeside','null'],['waveframe.fxSoundMode','invalid'],['waveframe.vidDestMode','invalid']])assert.equal(B.sanitize({[key]:value}),null,key);
+ for(const [key,value] of [['waveframe.video.nativeDecoder','"arbitrary"'],['waveframe.video.nativeAudioOutput','"dummy"'],['waveframe.video.repeat','"unknown"'],['waveframe.video.remainingTime','"false"'],['waveframe.video.subSaveBeside','null'],['waveframe.fxSoundMode','invalid'],['waveframe.vidDestMode','invalid']])assert.equal(B.sanitize({[key]:value}),null,key);
 });
 
 

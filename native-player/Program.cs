@@ -138,8 +138,18 @@ internal static class Program
         bool accepted=pause!=null&&seek!=null&&invalid!=null&&NativeCommands.Apply(pause,player,media)&&NativeCommands.Apply(seek,player,media)&&!NativeCommands.Apply(invalid,player,media);
         clock.Restart();while(clock.ElapsedMilliseconds<2500&&Math.Abs(player.Time-1500)>300)Thread.Sleep(50);
         bool position=Math.Abs(player.Time-1500)<=300;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time}));
-        player.Stop();return accepted&&position?0:5;
+        // Real track and signed delay readback through the production parser.
+        bool AudioDelay(string json,long expected){
+            var command=NativeCommands.Read(new StringReader(json+"\n"));
+            return command!=null&&NativeCommands.Apply(command,player,media)&&player.AudioDelay==expected;
+        }
+        bool delayPositive=AudioDelay("{\"id\":4,\"name\":\"audio-delay\",\"value\":250}",250000);
+        bool delayNegative=AudioDelay("{\"id\":5,\"name\":\"audio-delay\",\"value\":-150}",-150000);
+        bool delayReset=AudioDelay("{\"id\":6,\"name\":\"audio-delay\",\"value\":0}",0);
+        bool delayRejected=!NativeCommands.Apply(new NativeCommands.Command(7,"audio-delay",10001),player,media);
+        bool audioDelayVerified=delayPositive&&delayNegative&&delayReset&&delayRejected;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected}));
+        player.Stop();return accepted&&position&&audioDelayVerified?0:5;
     }
     private static int SelfTestAudioControl(MediaPlayer player,Media media){
         if(!player.Play(media))return 3;
@@ -254,7 +264,7 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs}));Console.Out.Flush();}
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 
     private sealed class PlayerWindow : Form
@@ -329,8 +339,8 @@ internal static class Program
             if(viewport!=null&&!viewport.Tick()){HostEvent("error",player.Time,player.Length);Close();return;}
             if(player.State==VLCState.Error){HostEvent("error",player.Time,player.Length);Close();return;}
             if(!resumed&&player.IsSeekable&&player.Length>0){resumed=true;if(resume>0)player.Time=Math.Min(resume,Math.Max(0,player.Length-500));}
-            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);HostEvent("ready",player.Time,player.Length,accepted,player.IsPlaying,player.Mute,player.Volume);lastReport=Environment.TickCount64;}
-            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume);}
+            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);HostEvent("ready",player.Time,player.Length,accepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000);lastReport=Environment.TickCount64;}
+            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000);}
             time.Text=Clock(player.Time)+" / "+Clock(player.Length);
             seek.Enabled=player.IsSeekable&&player.Length>0;
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);
