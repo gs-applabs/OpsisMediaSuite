@@ -165,11 +165,15 @@
       const s=await api.vpNativeStatus().catch(()=>null);
       if(handoff!==marker)return;
       if(s?.session===marker.session&&s.durationMs>0){
-        const force=s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
+        const force=s.ended===true&&!marker.endHandled||s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
       if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&s.initialAudioState!=='pending'&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
+      if(s.ended===true&&!marker.endHandled&&engine==='libvlc'){
+        marker.endHandled=true;
+        if(handlePlaybackEnd(marker))return;
+      }else if(s.ended===false&&s.playing===true)marker.endHandled=false;
       nativePoll=setTimeout(poll,1000);
     };
     if(engine==='libvlc'&&[pic.brightness,pic.contrast,pic.saturation].some(v=>v!==100))sendNativePicture();
@@ -531,11 +535,23 @@
     video.style.filter = css.filter; video.style.transform = css.transform;
     video.style.objectFit=['contain','cover','fill'].includes(pic.view)?pic.view:'contain';
   }
+  function handlePlaybackEnd(marker=null) {
+    if(marker&&handoff!==marker)return true;
+    const decision=VP.playbackEndDecision($('vpRepeat').value,idx,list.length,stopAfter);
+    if(decision.consumeStopAfter){stopAfter=false;$('vpStopAfter').checked=false;}
+    if(decision.action==='replay'){
+      if(marker){if(!nativeCommand('play'))say('Native replay unavailable / Μη διαθέσιμη επανάληψη');}
+      else{video.currentTime=0;void resumeChromium();}
+      return false;
+    }
+    if(decision.action==='advance'){void playAt(decision.index);return true;}
+    if(marker){stopNative();syncTime();syncTransport();return true;}
+    return false;
+  }
   function onEnded() {
+    if(handoff)return;
     saveResume();
-    if (stopAfter) { stopAfter = false; $('vpStopAfter').checked = false; return; }
-    const n = VP.nextIndex($('vpRepeat').value, idx, list.length);
-    if (n === idx && n >= 0) { video.currentTime = 0; void resumeChromium(); } else if (n >= 0) playAt(n);
+    handlePlaybackEnd();
   }
   function stepFrame(d) {
     if(handoff){if(d===1&&handoff.engine==='libvlc'&&handoff.session)nativeCommand('frame-next');else say('Native previous frame unavailable / Μη διαθέσιμο προηγούμενο καρέ');return;}

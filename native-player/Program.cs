@@ -139,6 +139,16 @@ internal static class Program
             NativeCommands.Ack(cmd,ok);
             ReportPlayer("position",player,media);
         }
+        // The real redirected fixture also verifies end-of-stream and replay.
+        // Paused is not ended; use the actual LibVLC state, not a time estimate.
+        if(!NativeCommands.Apply(new NativeCommands.Command(12,"play",0),player,media))return 5;
+        clock.Restart();while(clock.ElapsedMilliseconds<8000&&player.State!=VLCState.Ended)Thread.Sleep(30);
+        if(player.State!=VLCState.Ended)return 5;
+        ReportPlayer("position",player,media);
+        if(!NativeCommands.Apply(new NativeCommands.Command(13,"play",0),player,media))return 5;
+        clock.Restart();while(clock.ElapsedMilliseconds<4000&&!player.IsPlaying)Thread.Sleep(30);
+        if(!player.IsPlaying||player.State==VLCState.Ended)return 5;
+        ReportPlayer("position",player,media);
         player.Stop();return 0;
     }
     private static int SelfTestControl(MediaPlayer player,Media media){
@@ -392,7 +402,7 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null,bool? ended=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats,ended}));Console.Out.Flush();}
     private static void ReportPlayer(string kind,MediaPlayer player,Media media,bool? subtitleAccepted=null,bool? fullscreen=null,string? initialAudioState=null){
         // IDs belong to this media session; never reuse an index as a VLC ID.
         int selected=player.AudioTrack;
@@ -406,7 +416,7 @@ internal static class Program
         }).ToArray();
         var s=media.Statistics;
         var stats=new{decodedVideo=s.DecodedVideo,displayedPictures=s.DisplayedPictures,lostPictures=s.LostPictures,decodedAudio=s.DecodedAudio,playedAudioBuffers=s.PlayedAudioBuffers,lostAudioBuffers=s.LostAudioBuffers};
-        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats);
+        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats,player.State==VLCState.Ended);
     }
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 

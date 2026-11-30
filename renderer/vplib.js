@@ -289,6 +289,13 @@
     if (idx < len - 1) return idx + 1;
     return mode === 'list' ? 0 : -1;
   }
+  // Share completion policy across native and Chromium; manual stop is not EOF.
+  function playbackEndDecision(mode,idx,len,stopAfter,rnd){
+    if(stopAfter)return {action:'stop',consumeStopAfter:true};
+    if(!Number.isInteger(idx)||idx<0||idx>=len)return {action:'stop',consumeStopAfter:false};
+    const next=nextIndex(mode,idx,len,rnd);
+    return next<0?{action:'stop',consumeStopAfter:false}:next===idx?{action:'replay',consumeStopAfter:false}:{action:'advance',index:next,consumeStopAfter:false};
+  }
   // Picture controls: values are percentages (100 = unchanged); rotate in degrees; flips are booleans. Returns the CSS filter / transform strings.
   function pictureCss(p, boxW, boxH) {
     const c = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(Number(v)) ? Number(v) : 100));
@@ -365,5 +372,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

@@ -889,3 +889,20 @@ test('interrupted native queue invalidates optimistic subtitle and view selectio
  assert.equal(V.nativeQueueLost(marker),'aspect-4-3');assert.deepEqual(marker.commands,[]);assert.equal(marker.subtitleDesired,null);assert.equal(marker.subtitle.accepted,false);assert.equal(marker.nativeView,'aspect-4-3');
  const empty={commands:[]};assert.equal(V.nativeQueueLost(empty),'contain');
 });
+
+
+test('completion policy shares stop-after, repeat and playlist advance across players',()=>{
+ assert.deepEqual(V.playbackEndDecision('file',1,3,true),{action:'stop',consumeStopAfter:true});
+ assert.deepEqual(V.playbackEndDecision('file',1,3,false),{action:'replay',consumeStopAfter:false});
+ assert.deepEqual(V.playbackEndDecision('list',2,3,false),{action:'advance',index:0,consumeStopAfter:false});
+ assert.deepEqual(V.playbackEndDecision('off',0,3,false),{action:'advance',index:1,consumeStopAfter:false});
+ assert.deepEqual(V.playbackEndDecision('off',2,3,false),{action:'stop',consumeStopAfter:false});
+ assert.deepEqual(V.playbackEndDecision('shuffle',0,1,false),{action:'replay',consumeStopAfter:false});
+ assert.equal(V.playbackEndDecision('file',-1,3,false).action,'stop');
+});
+test('native completion status is a strict boolean, never inferred from pause or position',()=>{
+ const {parseHostEvent}=require('../native-host');
+ const parse=extra=>parseHostEvent(JSON.stringify({event:'position',positionMs:5000,durationMs:5000,playing:false,...extra}));
+ assert.equal(parse({}).ended,undefined);assert.equal(parse({ended:false}).ended,false);assert.equal(parse({ended:true}).ended,true);
+ for(const ended of ['true',1,null,{}])assert.equal(parse({ended}).ended,undefined);
+});
