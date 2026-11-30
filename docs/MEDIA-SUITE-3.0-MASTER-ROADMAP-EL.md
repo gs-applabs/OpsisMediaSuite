@@ -6,6 +6,30 @@ R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην π
 
 
 
+
+## R14 — Δεσμευτική σειρά ολοκλήρωσης (30/11/2026)
+
+Η R14 υπερισχύει των προηγούμενων σειρών U0–U6/PH0–PH4 μόνο στην εκτέλεση. Διατηρούνται όλες οι 16 ομάδες, OV-01–25, PH requirements, upstream matrices και acceptance gates. Όχι forks. Καμία νέα προαιρετική λειτουργία όσο το αντίστοιχο subsystem έχει ανολοκλήρωτο core. Ενεργό PR #3, όχι master.
+
+| P | Υποσύστημα | Gate ολοκλήρωσης |
+|---|---|---|
+| P0 | Bugs/security/CI | πραγματικό regression test, όχι χαλάρωση gate |
+| P1 | Universal player | μία μικτή persistent queue, transport, stage, automatic type/visualization, migration, κατάργηση legacy duplicates μετά parity |
+| P2 | Subtitles/codecs/playback | πραγματικό decode, sync, track/render/seek, native fallback και hardware evidence |
+| P3 | DSP | ενιαίος owner, native/web/external parity, loudness/headroom, physical gate |
+| P4 | Photo Studio | PH0 ασφάλεια/dirty edits/preview/export, PH1 gallery, PH2 recipes/batch, PH3 advanced/format feasibility, PH4 acceptance |
+| P5 | Music library/metadata | tags, undo, indexing, collections, actual providers |
+| P6 | Converter/online | shared safe pipeline, cancellation/recovery, authorized provider capability |
+| P7 | Ecosystem | selective PR1/4/5 reconciliation, OPSIS/Crawler/Spectrum/plugin contract |
+| P8 | UI | control audit, 20 locales, Help, keyboard/DPI/accessibility |
+| P9 | Resources/cleanup | remove tested redundant owners, no stale files, demand-driven CPU/RAM/GPU |
+| P10 | Release | same-SHA Windows gates, Inno, assets, SBOM, migration, prerelease hardware tests |
+| P11 | Advanced | explicit feasibility, preserve backlog, never falsely mark done |
+
+**Closure discipline:** Start each pass with exact-head and CI audit. Finish current feature's production logic, control binding, data migration, edge cases, tests, guide/locales where applicable, resource lifecycle, and duplicate retirement before moving to next feature. A passing code-level check is not release acceptance. Record implementation / test / blocked independently. If an external gate prevents closure, record exact dependency and continue independent work rather than create more partial features in the same subsystem. Stop changing a frozen candidate until required software gates finish; no fake PASS, no premature release.
+
+R14 baseline d051933: packaged native candidate 46400101545 PASS, K-Lite 46400101508 PASS, public subtitle 46400101503 PASS, plugin 46400101690 PASS. Native 46400101416 job 141784038499 verified logs: strict gate no active Windows render endpoint; physical output remains BLOCKED, never waived. General/DSP/soak/RAR/Worklet queued and installer running at inspection. P1 still partial (common local picker, mini transport, legacy queues). P4 independent PH0 defect: opening a new image silently replaced unsaved changes; now both picker/API and dropped-file replacement prompt before reading/decoding, cancellation preserves current bitmap and edits. Successful export records the captured edit signature, not later edits; failed/cancelled save does not clear dirty state. Undo to saved settings is recognized. Added pure signature test and real renderer replacement-cancel assertion. Existing photo pipeline unchanged; no new dependency, UI service or fork. Exact SHA CI pending. P1 queue/transport/stage remains next main implementation, not closed.
+
 ## R13 — Unified Media Player: νέα δεσμευτική αρχιτεκτονική και σειρά προτεραιοτήτων (30/11/2026)
 
 Ρητή απαίτηση χρήστη: ένας player για μουσική και βίντεο. Στη μουσική εμφανίζονται τα υπάρχοντα audio-reactive visualizations ή προαιρετικά εξώφυλλο, στο βίντεο πραγματική εικόνα. Αυτή η σειρά υπερισχύει της R6 ως προς προτεραιότητες, **όχι ως προς scope ή κριτήρια αποδοχής**. Όλες οι 16 ομάδες και OV-01–25 διατηρούνται· κανένα feature δεν θεωρείται ολοκληρωμένο μόνο επειδή αλλάζει θέση. Ενιαίο μητρώο εδώ, όχι δεύτερο backlog.

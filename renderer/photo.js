@@ -18,6 +18,9 @@
   let openGeneration = 0,opening=false,picking=false,exportController=null,exportPhase='idle',captureToken=null,captureDate=null;
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
+  let savedSignature=P.editSignature(params,cropKey);
+  function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
+  async function allowReplace(){if(!hasUnsavedEdits())return true;const gr=document.documentElement.lang==='el';return showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?');}
   let history=P.createHistory({params,cropKey}),view={scale:1,x:0,y:0},pan=null;
   function updateViewport(){
     const c=$('phCanvas'),box=$('phDrop');
@@ -138,6 +141,7 @@
     opening=true;$('phOpen').disabled=true;
     const generation = ++openGeneration;
     try{
+      if(!await allowReplace()||generation!==openGeneration)return;
       info(t('ph.loading'));
       const r = await api.photoRead(p).catch(() => null);
       if (generation !== openGeneration || busy) return;
@@ -149,7 +153,7 @@
   async function openBlob(blob,nm){
     if(busy||opening||picking)return;
     opening=true;$('phOpen').disabled=true;
-    try{await decodeBlob(blob,nm,++openGeneration,null,null,true);}finally{opening=false;$('phOpen').disabled=false;}
+    try{const generation=++openGeneration;if(!await allowReplace()||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true);}finally{opening=false;$('phOpen').disabled=false;}
   }
   async function decodeBlob(blob, nm, generation, token=null,date=null,fromDrop=false) {
     if (busy) return;
@@ -178,7 +182,7 @@
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };
-      preview = orig; history=P.createHistory({params,cropKey});comparing=false;updateHistory();
+      preview = orig; history=P.createHistory({params,cropKey});savedSignature=P.editSignature(params,cropKey);comparing=false;updateHistory();
       $('phDrop').classList.add('has-media');$('phCloseMedia').disabled=false;$('phClipOverlay').disabled=false;
       info(fmt(t('ph.opened'), { name, w: b.width, h: b.height, mp: (b.width * b.height / 1e6).toFixed(1) }));
       schedule();
@@ -277,6 +281,7 @@
   async function save() {
     if (!bmp || busy || opening || picking) return;
     busy = true; ++openGeneration;
+    const exportSignature=P.editSignature(params,cropKey);
     const snapshot = full(), source = bmp, sourceName = name, f = $('phFormat').value, q = Number($('phQuality').value) / 100, maxEdge=Number($('phResize').value),matte=$('phMatte').value;
     const keepDate=$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
     if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;info(t('ph.tooLarge'));return;}
@@ -298,6 +303,7 @@
       check();const bytes=await blob.arrayBuffer();check();
       exportPhase='saving';$('phCancelExport').disabled=true;
       const r=await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
+      if(r?.ok&&bmp===source)savedSignature=exportSignature;
       info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα αρχείου':r?.code==='capture-date-unavailable'?'Capture date unavailable / Μη διαθέσιμη ημερομηνία λήψης':t('ph.saveFailed'));
     }catch(error){info(controller.signal.aborted?'Export cancelled / Ακυρώθηκε η εξαγωγή':t('ph.saveFailed'));}
     finally{busy=false;exportController=null;exportPhase='idle';$('phSave').disabled=false;$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}

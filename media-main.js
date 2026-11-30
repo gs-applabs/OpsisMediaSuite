@@ -1036,6 +1036,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phUndo').click();1");
       check('photo dehaze undo restores exact preview pixels',await until(grainPixels+"==="+JSON.stringify(beforeHaze),3000));
       check('photo dehaze export worker matches shared processing and preserves alpha',await js("(async()=>{const source={width:8,height:8,data:new Uint8ClampedArray(256).fill(128)},params={dehaze:75};const expected=WaveframePhoto.process(source,params),actual=await WaveframePhotoUi.processExport(source,params,0);return expected.data[0]<128&&expected.data.every((v,i)=>actual.data[i]===v&&(i%4!==3||v===128))})()"));
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));return 1})()");
+      const dirtyPixel=await until(colorPixel+"!=="+JSON.stringify(neutralColor),3000);
+      const retainedPixel=await js(colorPixel);
+      await js("void WaveframePhotoUi.open("+JSON.stringify(png)+");1");
+      await js("document.getElementById('inputModalCancel').click();1");
+      check('photo replacement cancellation preserves unsaved edits and original preview',dirtyPixel&&await js(colorPixel)===retainedPixel&&await js("document.getElementById('ph_exposure').value==='1'"));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalCancel').click();1");
       check('photo close cancellation retains open image',await js("document.getElementById('phDrop').classList.contains('has-media')"));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");

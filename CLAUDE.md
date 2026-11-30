@@ -3,6 +3,9 @@
 ## R13.1 — no forks; upstream behavior first
 Use the R13.1 reference matrix in the master roadmap. Adapt proven behavior or supported library APIs, not entire player codebases. Existing MIT compatibility and notices/SBOM required. Remove redundant owners/handlers as soon as a tested equivalent replacement exists; preserve user settings and data. Compact transport now shares routeMediaCommand with OS/flyout; no music-only copy, no new visualizer.
 
+## R14 — closure before expansion
+R14 P0–P11 at top of master roadmap supersedes priority ordering only. Finish partial core feature and functional acceptance, migration, resource lifecycle and duplicate retirement before new optional scope; record external blockers with exact evidence and continue independent work. Never weaken a physical or same-SHA release gate. No forks.
+
 ## R13.3 — photo upstream-first / no forks
 Use the Photo Studio PH0–PH4 reference matrix in the master roadmap. Preserve a single non-destructive photo pipeline (photolib.js / photo.js / lazy export worker); reuse it for preview, batch and export. Do not copy entire applications, proprietary code or incompatible GPL code. Verify file-level licenses and exact versions before adopting reusable code; prefer existing supported APIs. Diagnostic overlays never alter originals, edits or exported pixels. No background photo service; close releases resources. R13.3 adds near-clipping preview only, not RAW/ICC certification.
 

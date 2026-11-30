@@ -394,6 +394,7 @@
   }
 
   // Store parameter snapshots only, never full-resolution image copies.
+  function editSignature(params,cropKey){return JSON.stringify({params:clampParams(params),cropKey:typeof cropKey==='string'?cropKey:'none',anchorX:Number(params?.anchorX??50),anchorY:Number(params?.anchorY??50),freeW:Number(params?.freeW??100),freeH:Number(params?.freeH??100)});}
   function createHistory(initial,limit=60) {
     limit=Number.isInteger(limit)?Math.max(1,Math.min(60,limit)):60;
     const clone=v=>JSON.parse(JSON.stringify(v));
@@ -498,5 +499,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

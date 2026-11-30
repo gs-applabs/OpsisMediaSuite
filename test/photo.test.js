@@ -366,3 +366,13 @@ test('near-clipping overlay shares histogram thresholds, preserves alpha, and is
  assert.deepEqual(Array.from(out.data),[0,96,255,255,6,0,0,255,249,80,40,255,255,48,48,128,255,255,255,0,0,96,255,255]);
  assert.deepEqual(Array.from(src.data),original);assert.deepEqual(Array.from(P.process(src,{}).data),original);
 });
+
+
+test('photo edit signature tracks effective edits, crop placement and undo to saved state',()=>{
+ const p=P.defaults(),base=P.editSignature(p,'none');
+ assert.equal(base,P.editSignature({...p,anchorX:50,freeW:100},'none'));
+ assert.notEqual(base,P.editSignature({...p,exposure:1},'none'));
+ assert.notEqual(base,P.editSignature(p,'free'));
+ assert.notEqual(P.editSignature({...p,freeW:80,anchorX:20},'free'),P.editSignature({...p,freeW:80,anchorX:80},'free'));
+ const h=P.createHistory({params:p,cropKey:'none'});h.push({params:{...p,exposure:1},cropKey:'none'});const old=h.undo();assert.equal(P.editSignature(old.params,old.cropKey),base);
+});
