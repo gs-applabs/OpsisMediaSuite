@@ -212,6 +212,10 @@ body { display: flex; flex-direction: column; }
 .brand-icon .product-mark { width: 100%; height: 100%; display: block; object-fit: contain; }
 
 .brand-text { display: flex; align-items: baseline; gap: 6px; }
+/* Separate the lower branding row from the upper interactive titlebar row. */
+.titlebar-drag { position:absolute; bottom:8px; left:18px; max-width:calc(100% - 36px); }
+.brand-text { min-width:0; overflow:hidden; white-space:nowrap; }
+.brand-name { overflow:hidden; text-overflow:ellipsis; }
 .brand-name { font-size: 13.5px; font-weight: 700; }
 .brand-version { font-size: 10.5px; color: var(--text-dim); }
 

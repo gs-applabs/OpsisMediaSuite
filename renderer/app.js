@@ -1053,7 +1053,7 @@ function initFeatureGuide(){
  const dictionary=()=>I18N[lang()]||I18N.en||{};
  let navGeneration=0;
  function renderGroups(){
-  const chosen=group.value||localStorage.getItem(key)||'';
+  const chosen=group.options.length?group.value:(localStorage.getItem(key)||'');
   group.replaceChildren();
   for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,dictionary()['tab.'+k]||v[gr()?0:1]])]){
    const opt=document.createElement('option');opt.value=k;opt.textContent=label;group.append(opt);
@@ -1062,7 +1062,7 @@ function initFeatureGuide(){
  }
  function close(restoreFocus=false){
   popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';
-  if(restoreFocus){input.focus();popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';}
+  if(restoreFocus){input.focus({preventScroll:true});popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';}
  }
  async function navigate(row){
   const generation=++navGeneration;
@@ -3450,6 +3450,8 @@ window.__selfTest = async function () {
     const theme=document.getElementById('btnThemeToggle');
     check('finder is unique beside theme and absent from sidebar',search.parentElement===theme.parentElement&&search.nextElementSibling===theme&&document.querySelectorAll('#featureGuideQuery').length===1&&!document.querySelector('.tab-rail #featureGuideQuick')&&group.closest('#tab-settings'));
     check('finder starts closed without building results',popover.hidden&&!document.querySelector('#featureGuideResults button'));
+    const rect=search.getBoundingClientRect(),themeRect=theme.getBoundingClientRect(),brandRect=document.querySelector('.titlebar-drag').getBoundingClientRect();
+    check('finder fits beside theme without overlap',rect.width>=100&&rect.right<=themeRect.left+1&&rect.left>=0&&themeRect.right<=innerWidth&&(rect.bottom<=brandRect.top+1||rect.left>=brandRect.right-1));
     showTab('settings');group.value='player';group.dispatchEvent(new Event('change'));
     check('finder category persists only from settings',localStorage.getItem('waveframe.featureGuideGroup')==='player');
     showTab('player');finder.focus();finder.value='MusicBrainz';finder.dispatchEvent(new Event('input'));
@@ -3461,7 +3463,7 @@ window.__selfTest = async function () {
     finder.dispatchEvent(new Event('input'));
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
-    showTab('settings');group.value='';group.dispatchEvent(new Event('change'));showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
+    showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     document.getElementById('playlistDrawer').classList.remove('open');
     check('sleep button present', !!document.getElementById('btnSleep'));
     check('export button present', !!document.getElementById('btnExportApo'));

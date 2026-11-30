@@ -143,7 +143,7 @@ jobs:
       - name: Real LibVLC next frame with actual WinForms video output
         shell: pwsh
         run: |
-          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=20 -c:v libx264 -pix_fmt yuv420p frame-fixture.mp4
+          ffmpeg -hide_banner -v error -y -f lavfi -i "nullsrc=size=320x180:rate=25:duration=20,geq=lum='64+128*mod(N,2)':cb=128:cr=128" -c:v libx264 -g 1 -pix_fmt yuv420p frame-fixture.mp4
           if ($LASTEXITCODE) { throw 'moving frame fixture failed' }
           $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-frame', ('"' + (Resolve-Path frame-fixture.mp4).Path + '"')) -PassThru -RedirectStandardOutput frame-result.json -RedirectStandardError frame-error.log
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'frame output timeout' }

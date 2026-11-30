@@ -176,6 +176,8 @@ internal static class Program
         using var surface=new Panel{Dock=DockStyle.Fill};
         form.Controls.Add(surface);form.Show();Application.DoEvents();
         player.Hwnd=surface.Handle;
+        string dir=Path.Combine(Path.GetTempPath(),"opsis-frame-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
         bool Wait(Func<bool> condition,int ms){
             var clock=Stopwatch.StartNew();
             while(clock.ElapsedMilliseconds<ms){Application.DoEvents();if(condition())return true;Thread.Sleep(20);}
@@ -188,18 +190,40 @@ internal static class Program
             player.SetPause(true);
             bool paused=Wait(()=>player.State==VLCState.Paused,2000);
             if(!paused)return 5;
-            // Allow pending pre-pause rendering and counter updates to settle.
-            int before=media.Statistics.DisplayedPictures;
+            // VLC 3 MainLoopStatistics is not periodically called while
+            // paused. Compare real rendered images, not cached statistics.
+            double? Capture(string name){
+                string file=Path.Combine(dir,name+".png");
+                if(!player.TakeSnapshot(0,file,0,0))return null;
+                double? mean=null;
+                Wait(()=>{
+                    try{
+                        using var bitmap=new Bitmap(file);
+                        long sum=0;int samples=0;
+                        for(int y=bitmap.Height/4;y<bitmap.Height*3/4;y+=8)
+                            for(int x=bitmap.Width/4;x<bitmap.Width*3/4;x+=8){
+                                Color p=bitmap.GetPixel(x,y);sum+=p.R+p.G+p.B;samples++;
+                            }
+                        if(samples==0)return false;
+                        mean=sum/(3.0*samples);return true;
+                    }catch(IOException){return false;}catch(ArgumentException){return false;}
+                },3000);
+                return mean;
+            }
+            double? before=Capture("before"),stable=Capture("stable");
+            bool stablePause=before.HasValue&&stable.HasValue&&Math.Abs(before.Value-stable.Value)<2&&player.State==VLCState.Paused;
+            int displayedBefore=media.Statistics.DisplayedPictures;
+            bool accepted=stablePause&&NativeCommands.Apply(new NativeCommands.Command(11,"frame-next",0),player,media);
             var settle=Stopwatch.StartNew();
-            while(settle.ElapsedMilliseconds<300){Application.DoEvents();Thread.Sleep(20);}
-            before=media.Statistics.DisplayedPictures;
-            bool accepted=NativeCommands.Apply(new NativeCommands.Command(11,"frame-next",0),player,media);
-            bool advanced=Wait(()=>media.Statistics.DisplayedPictures>before,2500);
-            int after=media.Statistics.DisplayedPictures;
-            bool frameVerified=accepted&&advanced&&player.State==VLCState.Paused;
-            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",moving,paused,frameAccepted=accepted,frameVerified,displayedBefore=before,displayedAfter=after,physicalDisplayVerified=false}));
+            while(settle.ElapsedMilliseconds<400){Application.DoEvents();Thread.Sleep(20);}
+            double? after=accepted?Capture("after"):null;
+            double? afterStable=accepted?Capture("after-stable"):null;
+            bool pixelsChanged=before.HasValue&&after.HasValue&&Math.Abs(after.Value-before.Value)>20;
+            bool stillPaused=after.HasValue&&afterStable.HasValue&&Math.Abs(after.Value-afterStable.Value)<2&&player.State==VLCState.Paused;
+            bool frameVerified=accepted&&stablePause&&pixelsChanged&&stillPaused;
+            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",moving,paused,stablePause,frameAccepted=accepted,frameVerified,pixelsChanged,stillPaused,before,stable,after,afterStable,displayedBefore,displayedAfter=media.Statistics.DisplayedPictures,countersMayBeStaleWhilePaused=true,physicalDisplayVerified=false}));
             return frameVerified?0:6;
-        }finally{player.Stop();form.Close();}
+        }finally{player.Stop();form.Close();try{Directory.Delete(dir,true);}catch{}}
     }
     // Real VLC snapshots of a constant-color fixture: parameter readback
     // alone does not establish that the video filter changed rendered pixels.

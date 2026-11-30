@@ -855,7 +855,7 @@
       const lines=['Backend: '+(playbackEngine||'—')];
       if(handoff){
         const s=handoff.status?.playbackStats;
-        if(s)lines.push('Decoded video blocks: '+s.decodedVideo,'Displayed frames: '+s.displayedPictures,'Lost frames: '+s.lostPictures,'Decoded audio blocks: '+s.decodedAudio,'Played audio buffers: '+s.playedAudioBuffers,'Lost audio buffers: '+s.lostAudioBuffers,'Audio buffers do not prove physical speaker output.');
+        if(s)lines.push('Decoded video blocks: '+s.decodedVideo,'Displayed frames: '+s.displayedPictures,'Lost frames: '+s.lostPictures,'Decoded audio blocks: '+s.decodedAudio,'Played audio buffers: '+s.playedAudioBuffers,'Lost audio buffers: '+s.lostAudioBuffers,'Audio buffers do not prove physical speaker output.','VLC statistics may remain unchanged while paused.');
         else lines.push('Native frame counters unavailable / Μη διαθέσιμοι μετρητές native');
       }
       else if(video.getAttribute('src')&&typeof video.getVideoPlaybackQuality==='function'){
