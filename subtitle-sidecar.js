@@ -41,6 +41,8 @@ async function saveBesideVideo({video,subtitle,language,extensions,approved,sync
  if(!source||!approved(source))return {ok:false,code:'video-not-approved'};
  const parent=localDirectory(path.dirname(source));
  if(!parent)return {ok:false,code:'invalid-directory'};
+ const current=()=>localDirectory(path.dirname(source))===parent&&allowedFile(source,extensions)===source&&approved(source);
+ const revoked=()=>({ok:false,code:'video-no-longer-approved'});
  const body=canonicalSrt(subtitle);
  if(!body)return {ok:false,code:'invalid-subtitle'};
  const lang=LANGS.has(language)?language:'und';
@@ -48,13 +50,15 @@ async function saveBesideVideo({video,subtitle,language,extensions,approved,sync
  // Search all existing numbered copies first, even if an earlier slot was removed.
  for(let i=1;i<=30;i++){
   const name=base+'.'+suffix+(i===1?'':'.'+i)+'.srt';
-  if(!approved(source)||allowedFile(source,extensions)!==source)return {ok:false,code:'video-no-longer-approved'};
-  if(await sameSubtitle(path.join(parent,name),body))return {ok:true,name,reused:true};
+  if(!current())return revoked();
+  const same=await sameSubtitle(path.join(parent,name),body);
+  if(!current())return revoked();
+  if(same)return {ok:true,name,reused:true};
  }
  for(let i=1;i<=30;i++){
   const name=base+'.'+suffix+(i===1?'':'.'+i)+'.srt';
   const target=path.join(parent,name);
-  if(localDirectory(path.dirname(source))!==parent||allowedFile(source,extensions)!==source||!approved(source))return {ok:false,code:'video-no-longer-approved'};
+  if(!current())return revoked();
   // Stage a complete file in the same directory; publish by exclusive
   // hard link. No partial final .srt, no rename-over-existing fallback.
   const stage=path.join(parent,'.opsis-sub-'+randomBytes(16).toString('hex')+'.tmp');
@@ -62,12 +66,15 @@ async function saveBesideVideo({video,subtitle,language,extensions,approved,sync
   try{
    file=await fs.open(stage,'wx',0o600);created=true;
    await file.writeFile(body,{encoding:'utf8'});await file.sync();await file.close();file=null;
-   if(localDirectory(path.dirname(source))!==parent||allowedFile(source,extensions)!==source||!approved(source))return {ok:false,code:'video-no-longer-approved'};
+   if(!current())return revoked();
    await fs.link(stage,target);
    return {ok:true,name};
   }catch(e){
    if(e.code==='EEXIST'&&created){
-    if(await sameSubtitle(target,body))return {ok:true,name,reused:true};
+    if(!current())return revoked();
+    const same=await sameSubtitle(target,body);
+    if(!current())return revoked();
+    if(same)return {ok:true,name,reused:true};
     continue;
    }
    return {ok:false,code:!created?'folder-not-writable':'write-failed'};
@@ -144,6 +151,7 @@ async function auditSubtitles({videos,extensions,approved,decode,embeddedProbe})
    if(statBudget--<=0){scanComplete=false;break;}
    const safe=localPath(path.join(dir,entry.name));if(!safe)continue;
    try{const st=await fs.stat(safe);if(!st.size||st.size>MAX)continue;}catch{continue;}
+   if(!approved(source)||allowedFile(source,extensions)!==source){scanComplete=false;break;}
    let evidence='unknown';
    if(decode&&textBudget>0&&Date.now()-started<35000&&approved(source)&&['.srt','.vtt','.ass','.ssa'].includes(path.extname(safe).toLowerCase())){textBudget--;evidence=await inspectText(safe,decode);}
    if(evidence==='invalid'){unknown=true;continue;}
@@ -151,14 +159,18 @@ async function auditSubtitles({videos,extensions,approved,decode,embeddedProbe})
    if(kind==='greek'&&evidence==='non-greek'){conflict=true;unknown=true;continue;}
    if(kind==='greek')greek=true;else if(kind==='unknown'&&evidence!=='non-greek')unknown=true;else other=true;
   }
+  // Authorization may disappear while directory or subtitle I/O is pending.
+  if(!approved(source)||allowedFile(source,extensions)!==source){rows.push({path:input,status:'not-approved'});continue;}
   let embedded='not-requested',tracks=null;
   if(embeddedProbe&&path.extname(source).toLowerCase()==='.mkv'){
    embedded='unchecked';
    if(!greekContent&&!greek&&probeBudget>0&&Date.now()-started<35000&&approved(source)){
-    probeBudget--;tracks=await embeddedProbe(source).catch(()=>null);
-    if(Array.isArray(tracks))embedded=tracks.some(x=>x.language==='el')?'greek-tag':tracks.some(x=>!x.language||x.language==='und')?'unknown':tracks.length?'other':'none';
+    probeBudget--;
+    try{tracks=await embeddedProbe(source);}catch{tracks=null;}
+    if(Array.isArray(tracks)&&tracks.every(x=>x&&typeof x==='object'&&(x.language==null||typeof x.language==='string')))embedded=tracks.some(x=>x.language==='el')?'greek-tag':tracks.some(x=>!x.language||x.language==='und')?'unknown':tracks.length?'other':'none';
    }
   }
+  if(!approved(source)||allowedFile(source,extensions)!==source){rows.push({path:input,status:'not-approved'});continue;}
   const status=greekContent||greek?'greek':embedded==='greek-tag'?'embedded-greek':!scanComplete||embedded==='unchecked'?'incomplete':unknown||embedded==='unknown'?'unknown':other||embedded==='other'?'other-language':'missing';
   rows.push({path:input,status,evidence:greekContent?'text-script':greek?'filename-tag':embedded==='greek-tag'?'embedded-tag':conflict?'tag-text-conflict':null,embedded});
  }

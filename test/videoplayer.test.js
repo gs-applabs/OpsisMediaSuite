@@ -976,3 +976,36 @@ test('native chapter IPC validates bounded integer index and actual chapter stat
  const ev=(chapterCount,chapter)=>parseHostEvent(JSON.stringify({event:'position',chapterCount,chapter}));
  assert.equal(ev(2,1).chapter,1);assert.equal(ev(2,1).chapterCount,2);assert.equal(ev(0,-1).chapter,-1);assert.equal(ev(2,2).chapter,undefined);assert.equal(ev('2',1).chapterCount,undefined);
 });
+
+
+test('sidecar reuse does not report success after approval is revoked',async()=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {saveBesideVideo}=require('../subtitle-sidecar');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'opsis-sidecar-revoke-'));
+ try{
+  const video=path.join(dir,'Episode.mkv');await fs.writeFile(video,'fixture');
+  const req={video,subtitle:{ext:'srt',text:'1\\n00:00:01,000 --> 00:00:02,000\\nΚαλημέρα'},language:'el',extensions:new Set(['mkv']),approved:()=>true};
+  const first=await saveBesideVideo(req);assert.equal(first.ok,true);
+  let calls=0;
+  const result=await saveBesideVideo({...req,approved:()=>++calls<=2});
+  assert.deepEqual(result,{ok:false,code:'video-no-longer-approved'});
+  assert.deepEqual((await fs.readdir(dir)).sort(),['Episode.el.srt','Episode.mkv']);
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
+
+test('subtitle audit discards stale evidence and isolates malformed or failed probes',async()=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {auditSubtitles}=require('../subtitle-sidecar');
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'opsis-audit-revoke-'));
+ try{
+  const videos=['A','B','C','D','E'].map(n=>path.join(dir,n+'.mkv'));
+  for(const p of videos)await fs.writeFile(p,'fixture');
+  await fs.writeFile(path.join(dir,'A.el.srt'),'1\\n00:00:01,000 --> 00:00:02,000\\nΚαλημέρα σας, σήμερα θα πάμε όλοι μαζί στην όμορφη πόλη.');
+  const revoked=new Set();
+  const out=await auditSubtitles({videos,extensions:new Set(['mkv']),approved:p=>!revoked.has(path.basename(p)),decode:b=>{revoked.add('A.mkv');return b.toString('utf8');},embeddedProbe:p=>{
+   switch(path.basename(p)){case 'B.mkv':revoked.add('B.mkv');return Promise.resolve([{language:'el'}]);case 'C.mkv':throw Error('probe');case 'D.mkv':return Promise.resolve([null]);default:return Promise.resolve([{language:'el'}]);}
+  }});
+  assert.deepEqual(out.rows.map(x=>x.status),['not-approved','not-approved','incomplete','incomplete','embedded-greek']);
+  assert.deepEqual(out.rows.slice(0,2),videos.slice(0,2).map(p=>({path:p,status:'not-approved'})));
+ }finally{await fs.rm(dir,{recursive:true,force:true});}
+});
