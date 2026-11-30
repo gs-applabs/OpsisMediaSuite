@@ -27,9 +27,9 @@ internal static class NativeCommands
     {
         try{
             switch(c.Name){
-                case "toggle":if(player.IsPlaying)player.SetPause(true);else if(player.State==VLCState.Paused)player.SetPause(false);else return player.Play(media);return true;
-                case "pause":player.SetPause(true);return true;
-                case "play":if(player.State==VLCState.Paused){player.SetPause(false);return true;}return player.IsPlaying||player.Play(media);
+                case "toggle":if(player.IsPlaying){player.SetPause(true);return true;}return Play(player,media);
+                case "pause":if(player.State!=VLCState.Ended)player.SetPause(true);return true;
+                case "play":return Play(player,media);
                 case "mute":player.Mute=!player.Mute;return true;
                 case "seek":if(c.Value<0||c.Value>360000000||!player.IsSeekable||player.Length<=0)return false;player.Time=(long)Math.Min(c.Value,player.Length);return true;
                 case "volume":if(c.Value<0||c.Value>100)return false;player.Volume=(int)c.Value;return true;
@@ -80,6 +80,13 @@ internal static class NativeCommands
                 default:return false;
             }
         }catch{return false;}
+    }
+    private static bool Play(MediaPlayer player,Media media){
+        if(player.State==VLCState.Paused){player.SetPause(false);return true;}
+        if(player.IsPlaying)return true;
+        // VLC 3 may retain the ended input. Release it before replay.
+        if(player.State==VLCState.Ended)player.Stop();
+        return player.Play(media);
     }
     // Only fixed values cross the IPC. Each mode clears the other two
     // transformations so a crop never accidentally compounds an aspect or scale.

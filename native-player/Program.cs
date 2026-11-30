@@ -141,13 +141,17 @@ internal static class Program
         }
         // The real redirected fixture also verifies end-of-stream and replay.
         // Paused is not ended; use the actual LibVLC state, not a time estimate.
-        if(!NativeCommands.Apply(new NativeCommands.Command(12,"play",0),player,media))return 5;
-        clock.Restart();while(clock.ElapsedMilliseconds<8000&&player.State!=VLCState.Ended)Thread.Sleep(30);
-        if(player.State!=VLCState.Ended)return 5;
-        ReportPlayer("position",player,media);
-        if(!NativeCommands.Apply(new NativeCommands.Command(13,"play",0),player,media))return 5;
-        clock.Restart();while(clock.ElapsedMilliseconds<4000&&!player.IsPlaying)Thread.Sleep(30);
-        if(!player.IsPlaying||player.State==VLCState.Ended)return 5;
+        int endSignal=0;
+        player.EndReached+=(_,_)=>Interlocked.Exchange(ref endSignal,1);
+        int Fail(string stage){Console.Error.WriteLine(JsonSerializer.Serialize(new{stage,state=player.State.ToString(),positionMs=player.Time,durationMs=player.Length,endSignal=Volatile.Read(ref endSignal)}));return 5;}
+        if(!NativeCommands.Apply(new NativeCommands.Command(12,"play",0),player,media))return Fail("resume");
+        clock.Restart();while(clock.ElapsedMilliseconds<8000&&Volatile.Read(ref endSignal)==0&&player.State!=VLCState.Ended)Thread.Sleep(30);
+        if(Volatile.Read(ref endSignal)==0&&player.State!=VLCState.Ended)return Fail("eof");
+        // Preserve the actual completion signal even if the state changes.
+        HostEvent("position",player.Time,player.Length,playing:false,ended:true);
+        if(!NativeCommands.Apply(new NativeCommands.Command(13,"play",0),player,media))return Fail("replay-command");
+        clock.Restart();while(clock.ElapsedMilliseconds<4000&&(!player.IsPlaying||player.Time<100))Thread.Sleep(30);
+        if(!player.IsPlaying||player.State==VLCState.Ended||player.Time<100)return Fail("replay-progress");
         ReportPlayer("position",player,media);
         player.Stop();return 0;
     }

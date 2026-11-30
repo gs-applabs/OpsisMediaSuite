@@ -170,7 +170,7 @@
       }
       if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&s.initialAudioState!=='pending'&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
-      if(s.ended===true&&!marker.endHandled&&['libvlc','directshow'].includes(engine)){
+      if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
         if(handlePlaybackEnd(marker))return;
       }else if(s.ended===false&&s.playing===true)marker.endHandled=false;

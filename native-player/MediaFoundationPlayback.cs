@@ -4,7 +4,7 @@ using System.Text.Json;
 
 // Transitional explicit local MFPlay backend, not IMFMediaEngine and not a
 // GPU certification. COM method slots follow the Windows SDK mfplay.h ABI.
-internal static class MediaFoundationPlayback
+public static class MediaFoundationPlayback
 {
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
         { ".mp4",".m4v",".mov",".wmv",".wav",".mp3",".m4a",".aac",".wma" };
@@ -29,18 +29,67 @@ internal static class MediaFoundationPlayback
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]private delegate int PutFloat(IntPtr self,float value);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]private delegate int GetTime(IntPtr self,ref Guid type,out Variant value);
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]private delegate int PutTime(IntPtr self,ref Guid type,ref Variant value);
+    // The Windows SDK IMFPMediaPlayerCallback ABI is IUnknown + one void
+    // method. Default MFPlay dispatch is on the creator's WinForms thread.
+    [ComVisible(true),Guid("766C8FFB-5FDB-4FEA-A28D-B912996F51BD"),InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IPlayerCallback
+    {
+        [PreserveSig] void OnMediaPlayerEvent(IntPtr header);
+    }
+    [ComVisible(true),ClassInterface(ClassInterfaceType.None)]
+    public sealed class PlayerCallback:IPlayerCallback
+    {
+        internal bool Ended,Failed,Closed;
+        internal bool RewindPending,RewindReady;
+        public void OnMediaPlayerEvent(IntPtr header)
+        {
+            if(Closed||header==IntPtr.Zero)return;
+            // Only read the two fixed leading SDK fields; never retain the pointer.
+            int kind=Marshal.ReadInt32(header),hr=Marshal.ReadInt32(header,4);
+            if(hr<0||kind==10){Failed=true;return;}
+            if(kind==11){Ended=true;return;} // MFP_EVENT_TYPE_PLAYBACK_ENDED
+            if(kind==0||kind==2)Ended=false; // PLAY / STOP
+            if(kind==3){Ended=false;if(RewindPending)RewindReady=true;} // POSITION_SET
+        }
+    }
     private sealed class Player:IDisposable
     {
         private IntPtr player;
+        private readonly PlayerCallback callback=new();
+        private long rewindDeadline;
         public Player(string file,IntPtr window)
         {
-            int hr=MFPCreateMediaPlayer(file,1,0,IntPtr.Zero,window,out player);
-            if(hr<0){Dispose();Marshal.ThrowExceptionForHR(hr);}
-            if(player==IntPtr.Zero)throw new InvalidOperationException("No MF player");
+            IntPtr ptr=Marshal.GetComInterfaceForObject(callback,typeof(IPlayerCallback));
+            try{
+                int hr=MFPCreateMediaPlayer(file,1,0,ptr,window,out player);
+                if(hr<0){Dispose();Marshal.ThrowExceptionForHR(hr);}
+                if(player==IntPtr.Zero)throw new InvalidOperationException("No MF player");
+            }finally{Marshal.Release(ptr);}
+        }
+        public bool Ended=>callback.Ended;
+        public bool Failed=>callback.Failed;
+        private bool Start()
+        {
+            if(callback.RewindPending)return true;
+            if(!Ended)return Method<Simple>(3)(player)>=0;
+            // Wait for the real asynchronous seek completion before replay.
+            callback.RewindPending=true;callback.RewindReady=false;
+            rewindDeadline=Environment.TickCount64+4000;
+            Guid type=Guid.Empty;var v=new Variant{Type=20,Ticks=0};
+            if(Method<PutTime>(7)(player,ref type,ref v)>=0)return true;
+            callback.RewindPending=false;return false;
+        }
+        public void Advance()
+        {
+            if(!callback.RewindPending)return;
+            if(callback.RewindReady){
+                callback.RewindPending=false;callback.RewindReady=false;
+                if(Method<Simple>(3)(player)<0)callback.Failed=true;
+            }else if(Environment.TickCount64>=rewindDeadline){callback.RewindPending=false;callback.Failed=true;}
         }
         private T Method<T>(int slot)where T:Delegate=>Marshal.GetDelegateForFunctionPointer<T>(Marshal.ReadIntPtr(Marshal.ReadIntPtr(player),slot*IntPtr.Size));
         public int State=>Method<GetInt>(13)(player,out int n)>=0?n:-1;
-        public bool Playing=>State==2;
+        public bool Playing=>!Ended&&State==2;
         private long Time(int slot)
         {
             Guid type=Guid.Empty;Variant v=default;
@@ -57,12 +106,12 @@ internal static class MediaFoundationPlayback
         {
             if(player==IntPtr.Zero||!double.IsFinite(value))return false;
             switch(name){
-                case "toggle":return Method<Simple>(Playing?4:3)(player)>=0;
-                case "play":return Method<Simple>(3)(player)>=0;
-                case "pause":return Method<Simple>(4)(player)>=0;
+                case "toggle":return callback.RewindPending?false:Playing?Method<Simple>(4)(player)>=0:Start();
+                case "play":return Start();
+                case "pause":if(callback.RewindPending){callback.RewindPending=false;callback.RewindReady=false;return true;}return Ended||Method<Simple>(4)(player)>=0;
                 case "seek":
                     long duration=Duration;
-                    if(value<0||value>360000000||duration<=0)return false;
+                    if(callback.RewindPending||value<0||value>360000000||duration<=0)return false;
                     Guid type=Guid.Empty;var v=new Variant{Type=20,Ticks=(long)Math.Min(value,duration)*10000};
                     return Method<PutTime>(7)(player,ref type,ref v)>=0;
                 case "volume":return value>=0&&value<=100&&Method<PutFloat>(20)(player,(float)value/100)>=0;
@@ -81,8 +130,9 @@ internal static class MediaFoundationPlayback
         public void Update(){if(player!=IntPtr.Zero)Method<Simple>(32)(player);}
         public void Dispose()
         {
+            callback.Closed=true;
             if(player==IntPtr.Zero)return;
-            try{Method<Simple>(38)(player);}finally{Marshal.Release(player);player=IntPtr.Zero;}
+            try{Method<Simple>(38)(player);}finally{Marshal.Release(player);player=IntPtr.Zero;GC.KeepAlive(callback);}
         }
     }
 
@@ -99,7 +149,7 @@ internal static class MediaFoundationPlayback
         void Button(string caption,string action){var b=new Button{Text=caption,AutoSize=true};b.Click+=(_,_)=>{if(ready)player?.Control(action);};bar.Controls.Add(b);}
         Button("Play / Pause","toggle");Button("Mute","mute");bar.Controls.Add(status);form.Controls.Add(panel);form.Controls.Add(bar);
         void Fail(){if(closing)return;Program.HostEvent("error",0,0);form.Close();}
-        void Report(string kind){if(player!=null)Program.HostEvent(kind,player.Position,player.Duration,null,player.Playing,player.Muted,player.Volume);}
+        void Report(string kind){if(player!=null)Program.HostEvent(kind,player.Position,player.Duration,null,player.Playing,player.Muted,player.Volume,ended:player.Ended); }
         panel.Resize+=(_,_)=>player?.Update();panel.Paint+=(_,_)=>player?.Update();
         form.Shown+=(_,_)=>{
             try{player=new Player(file,panel.Handle);clock.Restart();timer.Start();}
@@ -108,6 +158,7 @@ internal static class MediaFoundationPlayback
         timer.Tick+=(_,_)=>{
             if(player==null||closing)return;
             try{
+                player.Advance();if(player.Failed){result=5;Fail();return;}
                 var position=player.Position;var duration=player.Duration;
                 if(!ready){
                     if(clock.ElapsedMilliseconds>18000){Fail();return;}
@@ -146,7 +197,15 @@ internal static class MediaFoundationPlayback
                         stage=3;break;
                     case 3:
                         if(!player.Playing||position<1250)return;
-                        Console.WriteLine(JsonSerializer.Serialize(new{engine="media-foundation-mfplay",durationMs=duration,positionMs=position,paused=true,seekVerified=true,resumed=true,volumeVerified,muteVerified}));
+                        stage=4;break;
+                    case 4:
+                        if(!player.Ended)return;
+                        Report("position");
+                        if(!player.Control("play"))throw new InvalidOperationException("Replay");
+                        stage=5;break;
+                    case 5:
+                        if(player.Ended||!player.Playing||position<150||position>duration-100)return;
+                        Console.WriteLine(JsonSerializer.Serialize(new{engine="media-foundation-mfplay",durationMs=duration,positionMs=position,paused=true,seekVerified=true,resumed=true,volumeVerified,muteVerified,eofVerified=true,replayVerified=true}));
                         result=volumeVerified&&muteVerified?0:5;form.Close();break;
                 }
             }catch{result=5;Fail();}
