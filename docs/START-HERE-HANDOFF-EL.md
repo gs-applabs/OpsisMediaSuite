@@ -28,6 +28,9 @@ R14.1 PR3 frozen while installed run 46406992930 continues. Separate P1 feature 
 ## R14.2a — P1 shared transport
 Shared mixed transport, seek/volume/mute/repeat and same-owner state sync, visible legacy duplicates hidden only in mixed mode. Actual WAV→WebM EOF→WAV fixture added, exact SHA CI pending. Packaged LibVLC R14.1 PASS actual pause/seek 6000ms; installed run still in progress. Canonical migration, actual single stage and ambiguous classification remain open.
 
+## Installed LibVLC R14.1 PASS
+Frozen 98d4a10, lifecycle job 141807806320 success; actual initial/upgrade pause, seek 6000ms, subtitle return, install/upgrade/repair/uninstall passed. Physical endpoint remains blocked. P1 new SHA must run its own tests.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3
