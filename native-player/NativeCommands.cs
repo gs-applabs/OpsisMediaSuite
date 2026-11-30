@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="picture-view"||cmd=="deinterlace"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="snapshot"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="picture-view"||cmd=="deinterlace"||cmd=="chapter"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="snapshot"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -53,6 +53,9 @@ internal static class NativeCommands
                     if(player.VoutCount==0||(player.State!=VLCState.Playing&&player.State!=VLCState.Paused))return false;
                     // VLC input owns frame advancement; no guessed FPS or seek.
                     player.NextFrame();return true;
+                case "chapter":
+                    if(!double.IsFinite(c.Value)||c.Value!=Math.Truncate(c.Value)||c.Value<0||c.Value>=256||player.ChapterCount>256||c.Value>=player.ChapterCount||!player.IsSeekable)return false;
+                    player.Chapter=(int)c.Value;return true; // selection confirmed through player status
                 case "picture-view":return ApplyView(player,c.Value);
                 case "deinterlace":
                     if(!double.IsFinite(c.Value)||c.Value!=Math.Truncate(c.Value)||c.Value<0||c.Value>3)return false;

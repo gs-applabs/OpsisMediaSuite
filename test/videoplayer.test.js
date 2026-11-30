@@ -967,3 +967,12 @@ test('native deinterlace accepts only four fixed LibVLC mode IDs',()=>{
  for(let i=0;i<4;i++)assert.deepEqual(normalizeCommand('deinterlace',i),{name:'deinterlace',value:i});
  for(const v of [-1,4,1.5,'2',NaN,Infinity,null,undefined])assert.equal(normalizeCommand('deinterlace',v),null);
 });
+
+
+test('native chapter IPC validates bounded integer index and actual chapter status',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ for(const i of [0,1,255])assert.deepEqual(normalizeCommand('chapter',i),{name:'chapter',value:i});
+ for(const i of [-1,256,1.5,'1',NaN,Infinity])assert.equal(normalizeCommand('chapter',i),null);
+ const ev=(chapterCount,chapter)=>parseHostEvent(JSON.stringify({event:'position',chapterCount,chapter}));
+ assert.equal(ev(2,1).chapter,1);assert.equal(ev(2,1).chapterCount,2);assert.equal(ev(0,-1).chapter,-1);assert.equal(ev(2,2).chapter,undefined);assert.equal(ev('2',1).chapterCount,undefined);
+});

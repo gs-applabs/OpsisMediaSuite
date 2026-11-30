@@ -199,8 +199,12 @@ internal static class Program
         bool deinterlaceRequests=true;
         foreach(int mode in new[]{1,2,3,0})deinterlaceRequests=NativeCommands.Apply(new NativeCommands.Command(20+mode,"deinterlace",mode),player,media)&&deinterlaceRequests;
         bool deinterlaceRejected=!NativeCommands.Apply(new NativeCommands.Command(25,"deinterlace",4),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(26,"deinterlace",1.5),player,media);
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,viewVerified,viewAspect,viewCrop,viewScale,viewRejected,viewReset,viewPixelsVerified=false,deinterlaceRequests,deinterlaceRejected,deinterlacePixelsVerified=false}));
-        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&viewVerified&&deinterlaceRequests&&deinterlaceRejected?0:5;
+        bool chapterRejected=!NativeCommands.Apply(new NativeCommands.Command(27,"chapter",-1),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(28,"chapter",1.5),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(29,"chapter",2),player,media);
+        bool chapterRequested=player.ChapterCount==2&&NativeCommands.Apply(new NativeCommands.Command(30,"chapter",1),player,media);
+        clock.Restart();while(chapterRequested&&clock.ElapsedMilliseconds<2500&&(player.Chapter!=1||Math.Abs(player.Time-3000)>500))Thread.Sleep(40);
+        bool chapterVerified=chapterRequested&&player.Chapter==1&&Math.Abs(player.Time-3000)<=500;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,viewVerified,viewAspect,viewCrop,viewScale,viewRejected,viewReset,viewPixelsVerified=false,deinterlaceRequests,deinterlaceRejected,deinterlacePixelsVerified=false,chapterRejected,chapterRequested,chapterVerified,chapterCount=player.ChapterCount,chapter=player.Chapter}));
+        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&viewVerified&&deinterlaceRequests&&deinterlaceRejected&&chapterRejected&&chapterVerified?0:5;
     }
     // A real HWND and a moving fixture. A dummy vout paused immediately after
     // seeking can report only one displayed picture; never treat that as a pass.
@@ -438,7 +442,7 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null,bool? ended=null,int? subtitleTrack=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats,ended,subtitleTrack}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null,bool? ended=null,int? subtitleTrack=null,int? chapterCount=null,int? chapter=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats,ended,subtitleTrack,chapterCount,chapter}));Console.Out.Flush();}
     private static void ReportPlayer(string kind,MediaPlayer player,Media media,bool? subtitleAccepted=null,bool? fullscreen=null,string? initialAudioState=null){
         // IDs belong to this media session; never reuse an index as a VLC ID.
         int selected=player.AudioTrack;
@@ -452,7 +456,7 @@ internal static class Program
         }).ToArray();
         var s=media.Statistics;
         var stats=new{decodedVideo=s.DecodedVideo,displayedPictures=s.DisplayedPictures,lostPictures=s.LostPictures,decodedAudio=s.DecodedAudio,playedAudioBuffers=s.PlayedAudioBuffers,lostAudioBuffers=s.LostAudioBuffers};
-        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats,player.State==VLCState.Ended,player.Spu);
+        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats,player.State==VLCState.Ended,player.Spu,Math.Max(0,player.ChapterCount),player.ChapterCount>0?player.Chapter:-1);
     }
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 

@@ -161,7 +161,7 @@
       say(engine+' — '+(r?.code||'unavailable')+(!ok?' · Native stop not confirmed':''));
       if(ok&&wasPlaying)void resumeChromium();return false;
     }
-    marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;
+    clearChapters();marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;
     // Keep Chromium alive only until native open is acknowledged. Its
     // decoded buffers, source lease, TextTrack and WebAudio graph are not
     // needed while a native engine owns playback. Preserve subSrc/editor data.
@@ -179,7 +179,7 @@
         const force=s.ended===true&&!marker.endHandled||s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;syncChapterSelection(marker);marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){parkNative(marker,false);say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
@@ -231,6 +231,7 @@
           if(result?.ok)marker.nativeViewAccepted=VP.nativeViews[value];
           if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say('LibVLC view rejected / Αποτυχία προβολής');}
         }
+        if(name==='chapter'){if(!result?.ok){syncChapterSelection(marker);say('Chapter selection rejected / Αποτυχία επιλογής κεφαλαίου');}}
         if(name==='deinterlace'){
           if(result?.ok)marker.deinterlaceRequested=value;
           $('vpDeinterlace').value=String(marker.deinterlaceRequested??0);
@@ -245,7 +246,7 @@
   function nativeCommand(name,value){
     const marker=handoff;if(!marker?.session)return;
     const queue=marker.commands,last=queue[queue.length-1];
-    if(last?.name===name&&['seek','volume','audio-level','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','rate','subtitle-sync'].includes(name))last.value=value;
+    if(last?.name===name&&['seek','volume','audio-level','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','rate','subtitle-sync'].includes(name))last.value=value;
     else if(queue.length<8)queue.push({name,value});
     else{say('Native command queue full');return false;}
     drainNativeCommands(marker);return true;
@@ -277,7 +278,7 @@
     if(old.session)$('vpFrame').classList.remove('has-media');
     if(old.status?.durationMs>0)checkpoint(old.p,old.status.positionMs,old.status.durationMs,true);
     if(old.audioState){video.volume=old.audioState.volume/100;if(video.volume>0)lastAudibleVolume=video.volume;video.muted=old.audioState.muted||video.volume===0;$('vpVolume').value=String(video.muted?0:old.audioState.volume);}
-    handoff=null;clearTimeout(nativePoll);nativePoll=null;playbackEngine=null;$('vpNativeStop').hidden=true;syncBackendControls();
+    clearChapters();handoff=null;clearTimeout(nativePoll);nativePoll=null;playbackEngine=null;$('vpNativeStop').hidden=true;syncBackendControls();
     publishMediaState();
     return requestNativeStop(generation);
   }
@@ -567,8 +568,20 @@
   }
 
   /* ---------------- repeat, frame step, A-B, snapshot, picture, info (2.3.1) ---------------- */
-  let chapters=[],chapterGeneration=-1;
-  function clearChapters(){chapters=[];chapterGeneration=-1;const sel=$('vpChapterSelect');sel.replaceChildren();sel.hidden=true;}
+  let chapters=[],chapterGeneration=-1,chapterOwner=null;
+  function clearChapters(){chapters=[];chapterGeneration=-1;chapterOwner=null;const sel=$('vpChapterSelect');sel.replaceChildren();sel.hidden=true;}
+  function showChapters(rows,owner){
+    chapters=rows;chapterGeneration=generation;chapterOwner=owner;const sel=$('vpChapterSelect');sel.replaceChildren();
+    const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose chapter / Επιλέξτε κεφάλαιο';sel.append(placeholder);
+    rows.forEach((c,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=owner?'Chapter / Κεφάλαιο '+(i+1):VP.clock(c.start*1000)+' · '+(c.title||'Chapter '+(i+1));sel.append(o);});
+    sel.hidden=!rows.length;if(!rows.length)say('No chapters / Δεν υπάρχουν κεφάλαια');
+  }
+  function syncChapterSelection(marker){
+    if(chapterOwner!==marker||chapterGeneration!==generation)return;
+    const count=marker.status?.chapterCount;
+    if(count!==chapters.length){clearChapters();return;}
+    if(!marker.dispatching&&!marker.commands.some(c=>c.name==='chapter'))$('vpChapterSelect').value=marker.status.chapter>=0?String(marker.status.chapter):'';
+  }
   function sendNativePicture(){
     if(handoff?.engine!=='libvlc'||!handoff.session)return;
     const value=VP.packPictureAdjust(pic);
@@ -897,21 +910,23 @@
     $('vpReveal').addEventListener('click',async()=>{if(current()&&!await api.vpReveal(current()).catch(()=>false))say('File not approved or unavailable / Μη διαθέσιμο αρχείο');});
     $('vpCopyPath').addEventListener('click',async()=>{if(current()&&await api.vpCopyPath(current()).catch(()=>false))say('Copied / Αντιγράφηκε');});
     $('vpChapters').addEventListener('click',async()=>{
-      const path=current(),g=generation,btn=$('vpChapters');if(!path||VP.isUrl(path)||btn.disabled)return;
+      const path=current(),g=generation,btn=$('vpChapters'),owner=handoff;if(!path||VP.isUrl(path)||btn.disabled)return;
+      const count=owner?.status?.chapterCount;
+      if(owner?.engine==='libvlc'&&owner.session&&Number.isInteger(count)&&count>0&&count<=256){
+        showChapters(Array.from({length:count},()=>({})),owner);syncChapterSelection(owner);return;
+      }
       btn.disabled=true;
       try{
         const result=await api.vpChapters(path);
-        if(g!==generation||path!==current())return;
-        if(!result?.ok){say('MKV chapters unavailable / Μη διαθέσιμα κεφάλαια MKV');return;}
-        chapters=result.chapters;chapterGeneration=g;const sel=$('vpChapterSelect');sel.replaceChildren();
-        const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose chapter / Επιλέξτε κεφάλαιο';sel.append(placeholder);
-        chapters.forEach((c,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=VP.clock(c.start*1000)+' · '+(c.title||'Chapter '+(i+1));sel.append(o);});
-        sel.hidden=!chapters.length;if(!chapters.length)say('No chapters / Δεν υπάρχουν κεφάλαια');
+        if(g!==generation||path!==current()||owner!==handoff)return;
+        if(!result?.ok){say('Chapters unavailable / Μη διαθέσιμα κεφάλαια');return;}
+        showChapters(result.chapters,null);
       }catch{say('Chapter probe failed');}finally{btn.disabled=false;}
     });
     $('vpChapterSelect').addEventListener('change',()=>{
       const sel=$('vpChapterSelect');if(sel.value===''||chapterGeneration!==generation||parked)return;
-      const c=chapters[Number(sel.value)];if(!c)return;
+      const i=Number(sel.value),c=chapters[i];if(!c)return;
+      if(chapterOwner){if(chapterOwner===handoff&&chapterOwner.session&&nativeCommand('chapter',i))say('Chapter requested / Ζητήθηκε κεφάλαιο');return;}
       const duration=handoff?Number(handoff.status?.durationMs)/1000:video.duration;
       if(!Number.isFinite(duration)||c.start>duration)return;
       if(handoff)nativeCommand('seek',Math.round(c.start*1000));else seekTo(c.start);
