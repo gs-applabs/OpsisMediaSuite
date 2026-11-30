@@ -2084,6 +2084,7 @@ function mixedRemove(kind,index){++mixedEpoch;if(mixedReady)mixedKinds=Waveframe
 function mixedReset(kind){++mixedEpoch;if(mixedReady)mixedKinds=mixedKinds.filter(k=>k!==kind);}
 document.getElementById('mixedQueuePanel').addEventListener('toggle',syncMixedQueue);
 document.getElementById('mixedQueueSort').addEventListener('click',()=>reorderMixedQueue('title'));
+document.getElementById('mixedQueueImport').addEventListener('click',()=>void pickCommonMedia('playlist'));
 document.getElementById('mixedQueueExport').addEventListener('click',async()=>{
   const rows=currentMixedRows(),items=rows.map(r=>r.kind==='video'?r.source:r.source.path||r.source.url).filter(p=>typeof p==='string'&&WaveframeVp.playable(p));
   if(!items.length)return;
@@ -2152,12 +2153,23 @@ async function openSelectedMedia(paths,{probe=false,allowUrls=false,urlFallback=
 }
 async function pickCommonMedia(kind){
   if(mediaPickerBusy)return;
-  const buttons=['vpOpen','vpOpenFolder'].map(id=>document.getElementById(id));
+  const buttons=['vpOpen','vpOpenFolder','mixedQueueImport'].map(id=>document.getElementById(id));
   mediaPickerBusy=true;buttons.forEach(b=>b.disabled=true);
-  const epoch=mediaOpenEpoch;
+  const epoch=mediaOpenEpoch,selectionEpoch=mixedEpoch;
   try{
+    if(kind==='playlist'){
+      const lists=await window.waveframe.vpPickM3u();
+      if(epoch!==mediaOpenEpoch||selectionEpoch!==mixedEpoch||!Array.isArray(lists)||!lists.length)return;
+      const paths=WaveframeVp.mixedPlaylistPaths(lists);
+      // Import is not consent to play remote URLs or grant filesystem access.
+      // Keep the currently playing source unchanged; explicit play uses
+      // existing authorization. Extensionless URLs use the active stage hint.
+      if(!paths.length){await showAlertDialog(t('player.loadErrorTitle'),t('vp.unsupported'));return;}
+      await openSelectedMedia(paths,{allowUrls:true,urlFallback:commonStage.dataset.mode==='player'?'audio':'video',autoplay:false});
+      return;
+    }
     const paths=await window.waveframe.vpPick(kind);
-    if(epoch===mediaOpenEpoch)await openSelectedMedia(paths,{probe:kind==='files'&&paths.length<=8});
+    if(epoch===mediaOpenEpoch&&selectionEpoch===mixedEpoch)await openSelectedMedia(paths,{probe:kind==='files'&&paths.length<=8});
   }catch{await showAlertDialog(t('player.loadErrorTitle'),t('player.loadErrorMsg'));}
   finally{mediaPickerBusy=false;buttons.forEach(b=>b.disabled=false);}
 }

@@ -1062,3 +1062,17 @@ test('common source routing uses approved stream evidence for ambiguous containe
  const plan=V.sourceSelection([b,c,b],new Map([[b,'audio']]));assert.deepEqual(plan.audio,[b,b]);assert.deepEqual(plan.video,[c]);assert.deepEqual(V.admittedOrder(plan.rows,2,1),['audio','video','audio']);
  const remote=V.sourceSelection(['https://example.test/a.mp3?x=1','https://example.test/v.mp4','https://example.test/live','https://user:pass@example.test/a.mp3','file:///C:/bad.mp3'],new Map(),true,'audio');assert.deepEqual(remote.rows.map(r=>r.kind),['audio','video','audio']);assert.equal(V.sourceSelection(['https://example.test/a.mp3']).rows.length,0);
 });
+
+test('common M3U import preserves mixed order and repeats, rejects unsupported references, and bounds the batch',()=>{
+ const a='C:/music/a.flac',v='C:/video/b.mkv',u='https://example.test/live';
+ const refs=V.mixedPlaylistPaths([{items:[a,'C:/x.exe',v,a,'file:///C:/x.mp4']},null,{items:[u,'https://user:pass@example.test/a.mp3']}]);
+ assert.deepEqual(refs,[a,v,a,u]);
+ assert.deepEqual(V.sourceSelection(refs,new Map(),true,'audio').rows.map(r=>r.kind),['audio','video','audio','audio']);
+ assert.equal(V.mixedPlaylistPaths([{items:Array(5000).fill(a)},{items:[v]}]).length,V.LIMITS.playlist);
+ assert.deepEqual(V.mixedPlaylistPaths([{items:null},...Array(19).fill(null),{items:[v]}]),[]);
+ const fs=require('node:fs'),path=require('node:path');
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8');
+ assert.equal((html.match(/id="mixedQueueImport"/g)||[]).length,1);
+ assert.ok(app.includes("pickCommonMedia('playlist')")&&app.includes('mixedPlaylistPaths(lists)')&&app.includes('autoplay:false'));
+});
