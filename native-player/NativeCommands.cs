@@ -89,6 +89,15 @@ internal static class NativeCommands
             &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Contrast)-c/100f)<.001f
             &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Saturation)-s/100f)<.001f;
     }
+    // LibVLC's volume/mute setters require a real audio output (lib/audio.c).
+    // For initial state, never infer success from invoking the setters.
+    internal static bool ApplyInitialAudio(MediaPlayer player,int volume,bool muted){
+        if(!ValidAudio(volume,0))return false;
+        if(muted)player.Mute=true;
+        player.Volume=volume;
+        player.Mute=muted;
+        return player.Volume==volume&&player.Mute==muted;
+    }
     internal static bool ValidAudio(double value,int min)=>double.IsFinite(value)&&value>=min&&value<=100&&value==Math.Truncate(value);
     internal static void Ack(Command c,bool ok){Console.WriteLine(JsonSerializer.Serialize(new{@event="ack",id=c.Id,ok}));Console.Out.Flush();}
 }

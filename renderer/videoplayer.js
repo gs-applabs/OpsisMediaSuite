@@ -167,7 +167,7 @@
         const force=s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(!volumeGesture&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&s.initialAudioState!=='pending'&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       nativePoll=setTimeout(poll,1000);
     };
@@ -856,7 +856,7 @@
     $('vpAudioStatus').addEventListener('click',async()=>{
       const p=current(),g=generation,el=video;
       const lines=['Backend / Μηχανισμός: '+(playbackEngine||'—')];
-      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'),'Audio output requested: '+(handoff.audioOutputRequested||'auto')+' (actual output not verified)');}
+      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'),'Initial audio state: '+(s?.initialAudioState||'unknown'),'Audio output requested: '+(handoff.audioOutputRequested||'auto')+' (actual output not verified)');}
       else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
       if(p&&!VP.isUrl(p)){const info=await api.vpProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
       const endpoints=await api.audioEndpoints().catch(()=>null);if(g!==generation||el!==video)return;

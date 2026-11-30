@@ -60,7 +60,7 @@ jobs:
       - name: Run real native command pipe from packaged resources
         shell: pwsh
         run: |
-          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=5 -f lavfi -i sine=frequency=440:duration=5 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest fixture.mkv
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=5 -f lavfi -i sine=frequency=440:duration=5 -f lavfi -i sine=frequency=880:duration=5 -map 0:v -map 1:a -map 2:a -metadata:s:a:0 language=eng -metadata:s:a:1 language=ell -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest fixture.mkv
           if ($LASTEXITCODE) {throw 'fixture failed'}
           $env:OPSIS_NATIVE_TEST_EXE=(Resolve-Path 'release-native-candidate/win-unpacked/resources/native-player/Opsis.NativePlayer.exe').Path
           node test/native-pipe-fixture.js

@@ -832,3 +832,10 @@ test('native audio track protocol uses bounded real IDs and untrusted plain labe
  const line=JSON.stringify({...event,audioTracks:Array.from({length:16},(_,id)=>({id,name:'α'.repeat(48)}))});
  feed(line+'\n');feed('x'.repeat(8193)+'\n');feed(JSON.stringify(event)+'\n');assert.equal(frames.length,2);
 });
+
+
+test('native initial audio state exposes only actual known protocol statuses',()=>{
+ const {parseHostEvent}=require('../native-host');
+ for(const state of ['pending','verified','unconfirmed','no-selected-track','user-override'])assert.equal(parseHostEvent(JSON.stringify({event:'position',initialAudioState:state})).initialAudioState,state);
+ for(const state of ['success','fake',true,null,{}])assert.equal(parseHostEvent(JSON.stringify({event:'position',initialAudioState:state})).initialAudioState,undefined);
+});

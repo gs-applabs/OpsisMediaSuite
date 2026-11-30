@@ -318,8 +318,8 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated}));Console.Out.Flush();}
-    private static void ReportPlayer(string kind,MediaPlayer player,bool? subtitleAccepted=null,bool? fullscreen=null){
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState}));Console.Out.Flush();}
+    private static void ReportPlayer(string kind,MediaPlayer player,bool? subtitleAccepted=null,bool? fullscreen=null,string? initialAudioState=null){
         // IDs belong to this media session; never reuse an index as a VLC ID.
         int selected=player.AudioTrack;
         var tracks=player.AudioTrackDescription.Where(t=>t.Id>=0).DistinctBy(t=>t.Id).ToArray();
@@ -330,7 +330,7 @@ internal static class Program
             if(name.Length>0&&char.IsHighSurrogate(name[^1]))name=name[..^1];
             return new{id=t.Id,name};
         }).ToArray();
-        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16);
+        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState);
     }
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 
@@ -386,6 +386,10 @@ internal static class Program
         private readonly ComboBox subtitle = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=170 };
         private readonly System.Windows.Forms.Timer timer = new() { Interval=250 };
         private bool updating, seeking, closing,ready,resumed;
+        private readonly int initialVolume;
+        private readonly bool initialMuted;
+        private int initialAudioAttempts,lastAudible;
+        private string initialAudioState="pending";
         private readonly long resume;
         private readonly string? sidecar;
         private long lastReport;
@@ -393,7 +397,7 @@ internal static class Program
         private readonly WindowFullscreen fullscreen;
         public PlayerWindow(MediaPlayer player, Media media, string title,long resume,string? sidecar,EmbeddedViewport? viewport,int initialVolume,bool initialMuted)
         {
-            this.player=player; this.media=media;this.resume=resume;this.sidecar=sidecar;this.viewport=viewport;fullscreen=new WindowFullscreen(this); Text="OPSIS Native Player — "+title;
+            this.player=player; this.media=media;this.resume=resume;this.sidecar=sidecar;this.viewport=viewport;this.initialVolume=initialVolume;this.initialMuted=initialMuted;lastAudible=initialVolume>0?initialVolume:75;fullscreen=new WindowFullscreen(this); Text="OPSIS Native Player — "+title;
             Width=1050;Height=690;MinimumSize=new Size(650,420);
             if(viewport!=null){
                 TopLevel=false;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;MinimumSize=Size.Empty;
@@ -413,7 +417,7 @@ internal static class Program
                 status.Text=player.AddSlave(MediaSlaveType.Subtitle,new Uri(pick.FileName).AbsoluteUri,true)?"Subtitle added":"Subtitle failed";});
             Button("Sub −0.5s",()=>player.SetSpuDelay(Math.Max(-3600000000L,player.SpuDelay-500000)));
             Button("Sub +0.5s",()=>player.SetSpuDelay(Math.Min(3600000000L,player.SpuDelay+500000)));
-            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){player.Volume=volume.Value;player.Mute=volume.Value==0;}};transport.Controls.Add(volume);Button("Mute",()=>NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",75),player,media));transport.Controls.Add(status);
+            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){CancelInitialAudio();if(volume.Value>0)lastAudible=volume.Value;NativeCommands.Apply(new NativeCommands.Command(1,"audio-level",volume.Value),player,media);}};transport.Controls.Add(volume);Button("Mute",()=>{CancelInitialAudio();NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",lastAudible),player,media);});transport.Controls.Add(status);
             KeyPreview=true;KeyDown+=(_,e)=>{if(viewport!=null)return;if(e.KeyCode==Keys.Escape&&fullscreen.Active||e.KeyCode==Keys.F&&!e.Control&&!e.Alt&&!e.Shift){e.Handled=fullscreen.Toggle();e.SuppressKeyPress=e.Handled;}};
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.Controls.Add(video,0,0);layout.Controls.Add(seek,0,1);layout.Controls.Add(transport,0,2);
             if(viewport==null)Controls.Add(layout);
@@ -423,7 +427,7 @@ internal static class Program
             seek.MouseDown+=(_,_)=>seeking=true;seek.MouseUp+=(_,_)=>{seeking=false;if(player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             seek.Scroll+=(_,_)=>{if(!seeking&&player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             timer.Tick+=(_,_)=>RefreshState();
-            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;player.Volume=initialVolume;player.Mute=initialMuted;if(!player.Play(media))status.Text="Playback failed";timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
+            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;NativeCommands.ApplyInitialAudio(player,initialVolume,initialMuted);if(!player.Play(media)){HostEvent("error",0,0);Close();return;}timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
             FormClosing+=(_,_)=>{if(closing)return;closing=true;viewport?.Hide();timer.Stop();HostEvent("closed",player.Time,player.Length);player.Stop();};
         }
         private void ReadCommands(){
@@ -432,7 +436,10 @@ internal static class Program
                     var cmd=NativeCommands.Read(Console.In);if(cmd==null){if(viewport!=null&&!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(Close));return;}
                     using var handled=new ManualResetEventSlim(false);
                     if(IsDisposed||!IsHandleCreated)return;
-                    BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):cmd.Name=="fullscreen-toggle"?viewport==null&&fullscreen.Toggle():NativeCommands.Apply(cmd,player,media,sidecar)));}finally{handled.Set();}}));
+                    BeginInvoke(new Action(()=>{try{
+                        if(!closing&&ready&&(cmd.Name=="audio-level"||cmd.Name=="audio-toggle"||cmd.Name=="volume"||cmd.Name=="mute"))CancelInitialAudio();
+                        NativeCommands.Ack(cmd,!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):cmd.Name=="fullscreen-toggle"?viewport==null&&fullscreen.Toggle():NativeCommands.Apply(cmd,player,media,sidecar)));
+                    }finally{handled.Set();}}));
                     // One command may be queued at a time; don't let stdin flood the UI.
                     handled.Wait();
                 }
@@ -440,20 +447,35 @@ internal static class Program
         }
         private void SeekRelative(long delta){if(player.IsSeekable&&player.Length>0)player.Time=Math.Clamp(player.Time+delta,0,player.Length);}
         private static string Clock(long ms)=>TimeSpan.FromMilliseconds(Math.Max(0,ms)).ToString(@"hh\:mm\:ss");
+        private void CancelInitialAudio(){if(initialAudioState=="pending")initialAudioState="user-override";}
+        private void RefreshInitialAudio(){
+            if(initialAudioState!="pending"||!player.IsPlaying)return;
+            // Do not repeatedly touch audio output for a video-only source.
+            if(player.AudioTrack>=0&&NativeCommands.ApplyInitialAudio(player,initialVolume,initialMuted)){
+                initialAudioState="verified";return;
+            }
+            if(++initialAudioAttempts>=12){
+                initialAudioState=player.AudioTrack<0?"no-selected-track":"unconfirmed";
+                // Do not keep changing output or unexpectedly unmute later.
+                // A failed requested mute is visible and pauses the player.
+                if(initialMuted&&player.AudioTrack>=0)player.SetPause(true);
+            }
+        }
         private void RefreshState()
         {
             if(closing)return;
             if(viewport!=null&&!viewport.Tick()){HostEvent("error",player.Time,player.Length);Close();return;}
             if(player.State==VLCState.Error){HostEvent("error",player.Time,player.Length);Close();return;}
+            RefreshInitialAudio();
             if(!resumed&&player.IsSeekable&&player.Length>0){resumed=true;if(resume>0)player.Time=Math.Min(resume,Math.Max(0,player.Length-500));}
-            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);ReportPlayer("ready",player,accepted,viewport==null?fullscreen.Active:null);lastReport=Environment.TickCount64;}
-            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;ReportPlayer("position",player,null,viewport==null?fullscreen.Active:null);}
+            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);ReportPlayer("ready",player,accepted,viewport==null?fullscreen.Active:null,initialAudioState);lastReport=Environment.TickCount64;}
+            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;ReportPlayer("position",player,null,viewport==null?fullscreen.Active:null,initialAudioState);}
             time.Text=Clock(player.Time)+" / "+Clock(player.Length);
             seek.Enabled=player.IsSeekable&&player.Length>0;
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);
-            status.Text="LibVLC • "+player.State;
+            status.Text="LibVLC • "+player.State+(initialAudioState=="unconfirmed"?" • Audio state not confirmed":"");
             updating=true;
-            try { if(player.Volume>=0&&player.Volume<=100)volume.Value=player.Volume; Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
+            try { if(initialAudioState!="pending"&&player.Volume>=0&&player.Volume<=100){volume.Value=player.Mute?0:player.Volume;if(player.Volume>0)lastAudible=player.Volume;} Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
             finally {updating=false;}
         }
         private static void Fill(ComboBox box,TrackItem[] next,int selected)
