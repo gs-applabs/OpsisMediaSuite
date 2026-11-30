@@ -340,3 +340,19 @@ test('film grain lattice reuse is byte identical to direct evaluation including 
   assert.deepEqual(P.process(src,{grain:amount,grainSize:size}).data,expected);
  }
 });
+
+
+test('dehaze approximates a neutral veil, preserves alpha and leaves zero strength exact',()=>{
+ const clean=img(64,48,(x,y)=>x<32?[30,40,50]:[150,160,170]);
+ const fog=img(64,48,(x,y)=>x<32?[98,105,112]:[182,189,196]);
+ fog.data[3]=0;fog.data[7]=111;const before=new Uint8ClampedArray(fog.data);
+ const restored=P.process(fog,{dehaze:100}),added=P.process(clean,{dehaze:-100});
+ assert.deepEqual(P.process(fog,{dehaze:0}).data,before);assert.deepEqual(fog.data,before);
+ assert.deepEqual(restored.data.slice(0,4),before.slice(0,4));
+ assert.ok(restored.data[4]<fog.data[4]);assert.ok(added.data[0]>clean.data[0]);
+ const contrast=d=>d[32*4]-d[4];assert.ok(contrast(restored.data)>contrast(fog.data));assert.ok(contrast(added.data)<contrast(clean.data));
+ for(let i=3;i<before.length;i+=4)assert.equal(restored.data[i],before[i]);
+ assert.deepEqual(P.process(flat(0),{dehaze:100}).data,flat(0).data);
+ assert.equal(P.clampParams({dehaze:999}).dehaze,100);assert.equal(P.clampParams({dehaze:-999}).dehaze,-100);
+ assert.equal(P.applyLook({dehaze:50},'neutral').dehaze,0);
+});

@@ -14,10 +14,10 @@
     ...HSL_RANGE,
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -219,13 +219,41 @@
     return { data: out, width: nw, height: nh };
   }
 
+  // Global neutral atmospheric veil approximation, not a depth map.
+  // Estimate the low percentile of the minimum channel over a bounded
+  // regular sample. Ignore transparent pixels. Positive values remove
+  // estimated veil; negative values add a controlled white veil.
+  // A fixed 256-entry LUT avoids image-sized temporary buffers.
+  function hazeLut(data,amount){
+    if(!amount)return null;
+    let veil=0;
+    if(amount>0){
+      const hist=new Uint32Array(256),pixels=data.length/4,stride=Math.max(1,Math.ceil(pixels/8192));
+      let total=0;
+      for(let p=0;p<pixels;p+=stride){
+        const i=p*4;if(data[i+3]<128)continue;
+        hist[Math.min(data[i],data[i+1],data[i+2])]++;total++;
+      }
+      if(!total)return null;
+      const target=Math.max(1,Math.ceil(total*.1));let sum=0,low=0;
+      for(;low<255;low++){sum+=hist[low];if(sum>=target)break;}
+      veil=Math.min(.35,low/255)*amount/100*.85;
+      if(veil<1/255)return null;
+    }else veil=-amount/100*.35;
+    const lut=new Uint8ClampedArray(256);
+    for(let i=0;i<256;i++)lut[i]=amount>0?(i-255*veil)/(1-veil):i*(1-veil)+255*veil;
+    return lut;
+  }
   // Creative controls: adaptive saturation, sepia blend and radial vignette. Alpha is never changed.
   function creative(img, p) {
-    if (!p.vibrance && !p.sepia && !p.vignette) return img;
+    if (!p.vibrance && !p.sepia && !p.vignette && !p.dehaze) return img;
     const { data, width: w, height: h } = img;
+    const haze=hazeLut(data,p.dehaze);
+    if(!haze&&!p.vibrance&&!p.sepia&&!p.vignette)return img;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       let r = data[i], g = data[i+1], b = data[i+2];
+      if(haze&&data[i+3]>0){r=haze[r];g=haze[g];b=haze[b];}
       if (p.vibrance) {
         const l = 0.2126*r + 0.7152*g + 0.0722*b;
         const max = Math.max(r,g,b), min = Math.min(r,g,b);
