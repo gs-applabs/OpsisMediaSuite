@@ -10,6 +10,9 @@
 ## R13.2 — Common local open
 Ένα vpOpen στο κοινό navigation, καταργήθηκε το παλιό audio file input και η δεύτερη guide εγγραφή. Shell open, picker και drop δρομολογούνται στον ίδιο υπάρχοντα μηχανισμό επιλογής/ταξινόμησης. Δύο παλιές queues διατηρούνται προσωρινά· μικτή επιλογή κατανέμεται, παίζει ο πρώτος τύπος. Δεν είναι ακόμα μικτή queue με κοινό next/prev ή πραγματική ανάλυση stream. Νέο CI εκκρεμεί.
  
+## R13.2a
+Το real WebM selftest χρησιμοποιεί το openSelectedMedia και ελέγχει πραγματικό decode/view. Το video enqueue επιστρέφει πραγματικό αριθμό εισαγωγών, όχι success όταν η λίστα είναι πλήρης. Νέο CI εκκρεμεί.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

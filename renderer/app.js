@@ -1899,8 +1899,8 @@ async function openSelectedMedia(paths){
     playlist.push({path:p,url,name:WaveframeVp.titleOf(p)});
   }
   if(playlist.length!==firstMusic){renderPlaylist();scheduleMetadataScan();}
-  if(plan.video.length)window.WaveframeVideoPlayer.enqueue(plan.video,plan.first==='video');
-  if(plan.first==='video'){showTab('video');return true;}
+  const addedVideo=plan.video.length?window.WaveframeVideoPlayer.enqueue(plan.video,plan.first==='video'):0;
+  if(plan.first==='video'){showTab('video');return addedVideo>0;}
   if(playlist.length!==firstMusic){showTab('player');playTrackAt(firstMusic);return true;}
   return false;
 }

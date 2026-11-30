@@ -49,11 +49,14 @@
   }
   function addPaths(paths, play) {
     const ok = (paths || []).filter(VP.playable);
-    if (!ok.length) { say(t('vp.unsupported')); return; }
+    if (!ok.length) { say(t('vp.unsupported')); return 0; }
     const first = list.length;
     for (const p of ok) if (list.length < VP.LIMITS.playlist) list.push(p);
+    const added=list.length-first;
     renderList();
-    if (play && first < list.length) playAt(first);
+    if (play && added) playAt(first);
+    if(added<ok.length)say('Playlist limit: '+VP.LIMITS.playlist+' / Όριο λίστας');
+    return added;
   }
   function removeAt(i) {
     if (i === idx) { stop(); idx = -1; }
@@ -1405,7 +1408,7 @@
     mediaState,mediaCommand,mediaProgress,
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
-    enqueue(paths, play=false) { build(); addPaths(paths, play===true); },
+    enqueue(paths, play=false) { build(); return addPaths(paths, play===true); },
     pause() {
       cancelStreamRetry();if(!built)return;
       if(handoff){parkNative(handoff,false);return;}

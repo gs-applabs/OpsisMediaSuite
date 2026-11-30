@@ -593,8 +593,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
           fs.writeFileSync(path.join(dir, path.basename(file, path.extname(file)) + '.srt'), '1\r\n00:00:00,200 --> 00:00:01,500\r\nΚαλημέρα\r\n\r\n');
           await js("document.querySelector('.tab-btn[data-tab=\"video\"]').click(); loadVideoPlayer().then(() => 1)");
           await until("!!window.WaveframeVideoPlayer", 8000);
-          await js(`window.WaveframeVideoPlayer.open(${JSON.stringify(file)}); 1`);
+          check('shared local entry accepts the real WebM fixture',await js(`openSelectedMedia([${JSON.stringify(file)}])`)===true);
           const ok = await until("(() => { const v = document.getElementById('vpVideo'); return v && v.readyState >= 2 && v.videoWidth === 320; })()", 15000);
+          check('shared local entry activates the actual video surface',ok&&await js("document.getElementById('tab-video').classList.contains('active')&&document.querySelectorAll('#vpOpen').length===1"));
           const info = await js("(() => { const v = document.getElementById('vpVideo'); return JSON.stringify({ w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration * 10) / 10, err: v.error && v.error.code, media: document.getElementById('vpFrame').classList.contains('has-media'), tracks: v.textTracks.length }); })()");
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
           if(ok){
