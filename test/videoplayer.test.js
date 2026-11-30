@@ -1031,3 +1031,14 @@ test('mixed order migrates old queues without deduplication and preserves interl
  assert.deepEqual(V.mixedBatchOrder(['C:/a.mp3','C:/b.mp4','C:/c.wav','C:/d.mkv'],2,1),['audio','video','audio']);
  assert.deepEqual(V.mixedOrder(['video','invalid','video','audio'],2,1),['video','audio','audio']);
 });
+
+
+test('canonical mixed snapshot round trips order and repeated occurrences without persisting transient state',()=>{
+ const music={name:'A',path:'C:/music/A.mp3',url:'file:///C:/music/A.mp3',picture:'data:image/png;base64,private'};
+ const rows=[{kind:'audio',source:music},{kind:'video',source:'C:/video/B.mkv'},{kind:'audio',source:music},{kind:'audio',source:{name:'ephemeral',file:{}}}];
+ const value=V.mixedSnapshot(rows,'list');assert.equal(value.version,2);assert.equal(value.rows.length,3);assert.equal(value.rows[0].source.picture,undefined);
+ const restored=V.mixedProjection(JSON.parse(JSON.stringify(value)));assert.deepEqual(restored.order,['audio','video','audio']);assert.equal(restored.audio.length,2);assert.deepEqual(restored.audio[0],restored.audio[1]);assert.equal(restored.mode,'list');
+ assert.equal(V.mixedSnapshot([{kind:'video',source:'C:/bad.exe'}],'off'),null);
+ assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',path:'C:/x.mp3:ads'}}],'off'),null);
+ assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',url:'javascript:alert(1)'}}],'off'),null);
+});

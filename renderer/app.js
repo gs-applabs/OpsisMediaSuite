@@ -1893,21 +1893,50 @@ engine.setVolume(0.8);
 // Common local file entry: one picker and routing contract, preserving the
 // existing queues until the mixed-queue migration is ready.
 let mediaOpenEpoch=0,mediaPickerBusy=false;
-const MIXED_KEY='waveframe.mixedQueueOrder';
+const MIXED_KEY='waveframe.mixedQueueOrder',VIDEO_QUEUE_KEY='waveframe.video.queue';
+let mixedBoot=null;
+function readMixedBoot(){
+  try{
+    const saved=JSON.parse(localStorage.getItem(MIXED_KEY)||'null');
+    const projection=WaveframeVp.mixedProjection(saved);
+    if(projection)return projection;
+    if(saved?.version===1&&Array.isArray(saved.order)&&saved.order.length<=100000)return {order:saved.order.filter(k=>k==='audio'||k==='video'),mode:saved.mode};
+  }catch{}
+  return null;
+}
+function initialVideoSources(){
+  if(mixedBoot?.video)return mixedBoot.video.slice();
+  try{const rows=JSON.parse(localStorage.getItem(VIDEO_QUEUE_KEY)||'[]');return Array.isArray(rows)?rows.filter(WaveframeVp.playable).slice(0,WaveframeVp.LIMITS.playlist):[];}catch{return [];}
+}
 function videoSources(){
-  if(window.WaveframeVideoPlayer)return window.WaveframeVideoPlayer.queueSnapshot().items;
-  try{const rows=JSON.parse(localStorage.getItem('waveframe.video.queue')||'[]');return Array.isArray(rows)?rows.filter(WaveframeVp.playable).slice(0,WaveframeVp.LIMITS.playlist):[];}catch{return [];}
+  return window.WaveframeVideoPlayer?window.WaveframeVideoPlayer.queueSnapshot().items:initialVideoSources();
+}
+function persistMixedQueue(rows){
+  if(!mixedReady||mixedBatch||![MIXED_KEY,PLAYLIST_KEY,VIDEO_QUEUE_KEY].every(WaveframeBackup.canPersist))return false;
+  const status=document.getElementById('mixedQueueSaveStatus');
+  try{
+    const snapshot=WaveframeVp.mixedSnapshot(rows,mixedMode);
+    if(!snapshot)throw Error('invalid source');
+    const value=JSON.stringify(snapshot);
+    if(value.length>=5*1024*1024)throw Error('queue size');
+    // Commit the complete new state first. A quota error leaves the previous
+    // canonical value intact. Only then refresh rollback/old-version mirrors.
+    if(localStorage.getItem(MIXED_KEY)!==value)localStorage.setItem(MIXED_KEY,value);
+    const projection=WaveframeVp.mixedProjection(snapshot);
+    mixedBoot=projection;
+    try{
+      for(const [key,data] of [[PLAYLIST_KEY,projection.audio],[VIDEO_QUEUE_KEY,projection.video]]){
+        const encoded=JSON.stringify(data);if(localStorage.getItem(key)!==encoded)localStorage.setItem(key,encoded);
+      }
+    }catch{status.textContent='Αποθηκεύτηκε η κοινή λίστα· τα παλιά αντίγραφα δεν ενημερώθηκαν. / Queue saved; legacy mirrors not updated.';return true;}
+    status.textContent='';return true;
+  }catch{status.textContent='Η λίστα δεν αποθηκεύτηκε. Το προηγούμενο αντίγραφο διατηρήθηκε. / Queue not saved; previous copy retained.';return false;}
 }
 function currentMixedRows(){return WaveframeVp.mixedRows(mixedKinds,playlist,videoSources());}
 function syncMixedQueue(){
   if(!mixedReady||mixedBatch)return;
   const rows=currentMixedRows();mixedKinds=rows.map(r=>r.kind);
-  // Only persist slots backed by persisted source records. Legacy keys remain
-  // intact, so a failed ordering write cannot lose a media file or a playlist.
-  if(WaveframeBackup.canPersist(MIXED_KEY)&&WaveframeBackup.canPersist(PLAYLIST_KEY)&&WaveframeBackup.canPersist('waveframe.video.queue')){
-    const order=rows.filter(r=>r.kind==='video'||r.source.path||r.source.url).map(r=>r.kind);
-    try{const value=JSON.stringify({version:1,order,mode:mixedMode});if(order.length<=100000&&localStorage.getItem(MIXED_KEY)!==value)localStorage.setItem(MIXED_KEY,value);}catch{}
-  }
+  persistMixedQueue(rows);
   const panel=document.getElementById('mixedQueuePanel'),ul=document.getElementById('mixedQueueRows');
   document.getElementById('mixedQueueCount').textContent='('+rows.length+')';syncCommonTransport();
   if(!panel.open){ul.replaceChildren();return;}
@@ -1923,7 +1952,7 @@ function syncMixedQueue(){
   }
 }
 function initMixedQueue(){
-  try{const saved=JSON.parse(localStorage.getItem(MIXED_KEY)||'null');if(saved?.version===1&&Array.isArray(saved.order)&&saved.order.length<=100000){mixedKinds=saved.order.filter(k=>k==='audio'||k==='video');if(['off','list','file','shuffle'].includes(saved.mode))mixedMode=saved.mode;}}catch{}
+  if(mixedBoot){mixedKinds=mixedBoot.order;if(['off','list','file','shuffle'].includes(mixedBoot.mode))mixedMode=mixedBoot.mode;}
   document.getElementById('mixedQueueMode').value=mixedMode;mixedReady=true;syncMixedQueue();
 }
 function mixedAudioState(){
@@ -2000,11 +2029,11 @@ document.getElementById('mixedVolume').addEventListener('input',e=>routeMediaCom
 async function openSelectedMedia(paths){
   const plan=WaveframeVp.localSelection(paths);
   if(!plan.first)return false;
-  const epoch=++mediaOpenEpoch;
+  const epoch=++mediaOpenEpoch;const selectionEpoch=++mixedEpoch;
   // Do not load native/video code for a music-only selection. Load before
   // committing either queue so a failed lazy load cannot half-import a batch.
   try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
-  if(epoch!==mediaOpenEpoch)return false;
+  if(epoch!==mediaOpenEpoch||selectionEpoch!==mixedEpoch)return false;
   const firstMusic=playlist.length,firstVideo=videoSources().length;
   mixedBatch=true;
   try{
@@ -2171,15 +2200,14 @@ function pathToFileUrl(p) {
 // an audio file while the app is already running (forwarded via second-instance).
 window.waveframe.onOpenFile(filePath=>void openSelectedMedia([filePath]));
 function savePlaylist() {
-  if(!WaveframeBackup.canPersist(PLAYLIST_KEY))return;
-  const serializable = playlist
-    .filter((item) => item.path || item.url)
-    .map((item) => ({ path: item.path || null, url: item.path ? null : item.url || null, name: item.name }));
-  try{const encoded=JSON.stringify(serializable);if(localStorage.getItem(PLAYLIST_KEY)!==encoded)localStorage.setItem(PLAYLIST_KEY,encoded);}catch{}
+  // All live queue writes share the canonical transaction, including metadata
+  // refresh and backup. Startup restoration must not rewrite source records.
+  if(mixedReady&&!mixedBatch)persistMixedQueue(currentMixedRows());
 }
 function restorePlaylist() {
-  let saved = [];
-  try { saved = JSON.parse(localStorage.getItem(PLAYLIST_KEY)) || []; } catch { saved = []; }
+  mixedBoot=readMixedBoot();
+  let saved=mixedBoot?.audio;
+  if(!saved)try { saved = JSON.parse(localStorage.getItem(PLAYLIST_KEY)) || []; } catch { saved = []; }
   if (!Array.isArray(saved)||saved.length === 0) return;
   saved.forEach((entry) => {
     if (!entry||typeof entry!=='object')return;
@@ -2380,7 +2408,7 @@ function renderPlaylist(persist=true) {
     els.playlist.appendChild(li);
   });
   document.getElementById('playlistSearchCount').textContent=query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
-  if(persist){savePlaylist();syncMixedQueue();}
+  if(persist)syncMixedQueue();
 }
 
 els.crossfade.addEventListener('input', () => { engine.crossfadeSeconds = parseFloat(els.crossfade.value); });

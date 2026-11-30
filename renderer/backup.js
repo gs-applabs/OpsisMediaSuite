@@ -33,11 +33,12 @@ const WaveframeBackup = (() => {
     for(const k of ['compressor','reverb','exciter'])if(item[k]!==undefined&&typeof item[k]!=='boolean')return false;
     return item.compressorMode===undefined||typeof item.compressorMode==='string';
   }
+  const mixedLib=()=>typeof module!=='undefined'&&module.exports?require('./vplib'):globalThis.WaveframeVp;
   const schemas = {
     'waveframe.playlist': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.name === 'string' &&
       (typeof item.path === 'string' || typeof item.url === 'string')),
-    'waveframe.mixedQueueOrder': data => isRecord(data)&&data.version===1&&(data.mode===undefined||['off','list','file','shuffle'].includes(data.mode))&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
+    'waveframe.mixedQueueOrder': data => mixedLib().validMixedSnapshot(data)||isRecord(data)&&data.version===1&&(data.mode===undefined||['off','list','file','shuffle'].includes(data.mode))&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
@@ -102,7 +103,25 @@ const WaveframeBackup = (() => {
   // Pending UI/timer/unload saves must not overwrite restored keys.
   const reloadKeys=new Set();
   function restoreForReload(storage,data){
-    const clean=sanitize(data);if(!clean||!restore(storage,clean))return false;
+    const clean=sanitize(data);if(!clean)return false;
+    const key='waveframe.mixedQueueOrder',audio='waveframe.playlist',video='waveframe.video.queue';
+    try{
+      // Importing an old backup must not be masked by a newer canonical queue.
+      // Preserve the omitted type from the canonical projection, not a stale mirror.
+      if(!Object.hasOwn(clean,key)&&(Object.hasOwn(clean,audio)||Object.hasOwn(clean,video))){
+        const prior=mixedLib().mixedProjection(JSON.parse(storage.getItem(key)||'null'));
+        if(prior){
+          if(!Object.hasOwn(clean,audio))clean[audio]=JSON.stringify(prior.audio);
+          if(!Object.hasOwn(clean,video))clean[video]=JSON.stringify(prior.video);
+          clean[key]=JSON.stringify({version:1,order:[],mode:prior.mode});
+        }
+      }
+      if(Object.hasOwn(clean,key)){
+        const canonical=mixedLib().mixedProjection(JSON.parse(clean[key]));
+        if(canonical){clean[audio]=JSON.stringify(canonical.audio);clean[video]=JSON.stringify(canonical.video);}
+      }
+    }catch{return false;}
+    if(!restore(storage,clean))return false;
     for(const key of Object.keys(clean))reloadKeys.add(key);
     return true;
   }

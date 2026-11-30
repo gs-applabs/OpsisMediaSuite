@@ -299,3 +299,16 @@ test('mixed order backup accepts versioned slots and repeat mode but rejects mal
  assert.deepEqual(B.sanitize(good),good);
  for(const row of [{version:2,order:[]},{version:1,order:['file']},{version:1,order:[],mode:'invalid'},{version:1,order:Array(100001).fill('audio')}])assert.equal(B.sanitize({[key]:JSON.stringify(row)}),null);
 });
+
+
+test('canonical queue import reconstructs mirrors, and old partial backup replaces only its supplied type',()=>{
+ const B=require('../renderer/backup'),k='waveframe.mixedQueueOrder',a='waveframe.playlist',v='waveframe.video.queue';
+ const snapshot={version:2,mode:'list',rows:[{kind:'video',source:'C:/old.mp4'},{kind:'audio',source:{name:'old',path:'C:/old.mp3',url:null}}]};
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ assert.equal(B.restoreForReload(storage,{[k]:JSON.stringify(snapshot)}),true);
+ assert.deepEqual(JSON.parse(m.get(v)),['C:/old.mp4']);assert.equal(JSON.parse(m.get(a))[0].name,'old');
+ const incoming=JSON.stringify([{name:'new',path:'C:/new.mp3',url:null}]);
+ assert.equal(B.restoreForReload(storage,{[a]:incoming}),true);
+ assert.equal(m.get(a),incoming);assert.deepEqual(JSON.parse(m.get(v)),['C:/old.mp4']);assert.deepEqual(JSON.parse(m.get(k)),{version:1,order:[],mode:'list'});
+ assert.equal(B.sanitize({[k]:JSON.stringify({...snapshot,rows:[{kind:'video',source:'C:/bad.exe'}]})}),null);
+});

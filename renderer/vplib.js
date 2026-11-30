@@ -318,6 +318,38 @@
     }
     return order;
   }
+  // V2 stores the ordered source records together in one localStorage value.
+  // Never serialize File objects, object URLs, artwork, or native tickets.
+  const mixedModes=['off','list','file','shuffle'];
+  function validMixedSnapshot(value){
+    if(!value||value.version!==2||!mixedModes.includes(value.mode)||!Array.isArray(value.rows)||value.rows.length>100000)return false;
+    let videos=0;
+    for(const row of value.rows){
+      if(!row||typeof row!=='object')return false;
+      if(row.kind==='video'){if(++videos>LIMITS.playlist||!playable(row.source))return false;}
+      else if(row.kind==='audio'){
+        const s=row.source;if(!s||typeof s.name!=='string')return false;
+        if(typeof s.path==='string'&&s.path){
+          if(s.url!==null||/[\x00-\x1f\x7f]/.test(s.path)||/^[\\/]{2}/.test(s.path)||!(/^[a-z]:[\\/]/i.test(s.path)&&!s.path.slice(2).includes(':')||s.path.startsWith('/')))return false;
+        }else if(s.path!==null||typeof s.url!=='string'||!s.url||/[\x00-\x1f\x7f]/.test(s.url)||!clipboardUrl(s.url))return false;
+      }else return false;
+    }
+    return true;
+  }
+  function mixedSnapshot(rows,mode){
+    const value={version:2,mode,rows:[]};
+    for(const row of rows){
+      if(row.kind==='video')value.rows.push({kind:'video',source:row.source});
+      else if(row.kind==='audio'&&(row.source.path||row.source.url))value.rows.push({kind:'audio',source:{path:row.source.path||null,url:row.source.path?null:row.source.url,name:row.source.name}});
+    }
+    return validMixedSnapshot(value)?value:null;
+  }
+  function mixedProjection(value){
+    if(!validMixedSnapshot(value))return null;
+    const audio=[],video=[],order=[];
+    for(const row of value.rows){order.push(row.kind);(row.kind==='audio'?audio:video).push(row.source);}
+    return {audio,video,order,mode:value.mode};
+  }
   // What plays after the current item. mode: off | list | file | shuffle. rnd: a number in [0,1) (injected for tests).
   function nextIndex(mode, idx, len, rnd) {
     if (len <= 0) return -1;
@@ -448,5 +480,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

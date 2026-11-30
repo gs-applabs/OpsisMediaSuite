@@ -25,7 +25,7 @@
   let playlistDrag = null;
   function movePlaylistRow(from,to){
     if(!Number.isInteger(from)||!Number.isInteger(to)||from===to||from<0||to<0||from>=list.length||to>=list.length)return;
-    const result=VP.reorderPlaylist(list,idx,'move',from,to);list=result.items;idx=result.selected;renderList();
+    ++mixedEpoch;const result=VP.reorderPlaylist(list,idx,'move',from,to);list=result.items;idx=result.selected;renderList();
   }
   function renderList() {
     playlistDrag=null;
@@ -43,7 +43,6 @@
       b.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
       li.append(b, x); ul.append(li);
     });
-    put(K.queue, list.slice(0, VP.LIMITS.playlist));
     $('vpReveal').disabled=!current()||VP.isUrl(current());$('vpCopyPath').disabled=!current();
     $('vpMoveUp').disabled=idx<=0;$('vpMoveDown').disabled=idx<0||idx>=list.length-1;$('vpSort').disabled=list.length<2;$('vpExportM3u').disabled=!list.length;
     window.dispatchEvent(new Event('waveframe:video-queue'));
@@ -906,7 +905,7 @@
     if (subs.fontSize) $('vpSubSize').value = String(subs.fontSize);
     if (subs.color) $('vpSubColor').value = subs.color;
     applySubStyle();
-    list = (get(K.queue, [])).filter(VP.playable).slice(0, VP.LIMITS.playlist);
+    list = initialVideoSources();
     renderList(); fillPlaylists(); fillRecent(); fillSubSelect();
 
     $('vpCloseMedia').addEventListener('click',closeMedia);
@@ -1238,7 +1237,7 @@
     $('vpClear').addEventListener('click', () => { stop(); mixedReset('video');list = []; idx = -1; renderList(); renderBookmarks(); });
     $('vpSavePl').addEventListener('click', savePlaylist);
     $('vpImportM3u').addEventListener('click', importM3u);
-    function reorder(mode,to){const r=VP.reorderPlaylist(list,idx,mode,idx,to);list=r.items;idx=r.selected;renderList();}
+    function reorder(mode,to){++mixedEpoch;const r=VP.reorderPlaylist(list,idx,mode,idx,to);list=r.items;idx=r.selected;renderList();}
     $('vpSort').addEventListener('click',()=>reorder('title'));
     $('vpMoveUp').addEventListener('click',()=>reorder('move',idx-1));
     $('vpMoveDown').addEventListener('click',()=>reorder('move',idx+1));
