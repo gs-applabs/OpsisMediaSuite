@@ -872,3 +872,20 @@ test('native view presets share a strict mapping without arbitrary crop or ratio
  for(let i=0;i<10;i++)assert.deepEqual(normalizeCommand('picture-view',i),{name:'picture-view',value:i});
  for(const v of [-1,10,1.5,'1',NaN,Infinity])assert.equal(normalizeCommand('picture-view',v),null);
 });
+
+
+test('native subtitle planning retries unaccepted tracks and preserves clipped-cue replacement',()=>{
+ const track={},base={track,text:'one',scale:1,fps:0,delay:0,transferred:true,accepted:true,requested:0};
+ assert.deepEqual(V.nativeSubtitlePlan(base,{...base}),{kind:'unchanged'});
+ assert.deepEqual(V.nativeSubtitlePlan(base,{...base,delay:1.25}),{kind:'offset',delta:1250});
+ assert.deepEqual(V.nativeSubtitlePlan({...base,accepted:false},{...base}),{kind:'replace'});
+ assert.deepEqual(V.nativeSubtitlePlan({...base,delay:-1},{...base,delay:0}),{kind:'replace'});
+ assert.deepEqual(V.nativeSubtitlePlan(base,{...base,scale:1.01}),{kind:'replace'});
+ assert.deepEqual(V.nativeSubtitlePlan(base,{...base,track:undefined,text:undefined}),{kind:'replace'});
+ assert.equal(V.sameNativeSubtitle(null,base),false);
+});
+test('interrupted native queue invalidates optimistic subtitle and view selections',()=>{
+ const marker={commands:[{name:'picture-view',value:5},{name:'subtitle-sync'}],subtitle:{accepted:true},subtitleDesired:{delay:2},nativeView:'crop-16-9',nativeViewAccepted:'aspect-4-3'};
+ assert.equal(V.nativeQueueLost(marker),'aspect-4-3');assert.deepEqual(marker.commands,[]);assert.equal(marker.subtitleDesired,null);assert.equal(marker.subtitle.accepted,false);assert.equal(marker.nativeView,'aspect-4-3');
+ const empty={commands:[]};assert.equal(V.nativeQueueLost(empty),'contain');
+});

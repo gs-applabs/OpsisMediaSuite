@@ -158,7 +158,7 @@
     }
     marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
-    if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;playbackEngine=engine;resumePath=null;
+    if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&!marker.subtitle.accepted)marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
     say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
     const poll=async()=>{
       if(handoff!==marker)return;
@@ -184,19 +184,18 @@
         let result;
         if(name==='subtitle-sync'){
           const base=marker.subtitle,next=value;
-          const same=base.track===next.track&&base.text===next.text&&base.scale===next.scale&&base.fps===next.fps;
-          const delta=Math.round((next.delay-base.delay)*1000);
-          if(same&&delta===base.requested)continue;
-          if(same&&base.transferred&&base.accepted&&base.delay>=0){
-            result=await api.vpNativeCommand(marker.session,'subtitle-delay',delta).catch(()=>null);
-            if(result?.ok)base.requested=delta;
+          const plan=VP.nativeSubtitlePlan(base,next);
+          if(plan.kind==='unchanged')continue;
+          if(plan.kind==='offset'){
+            result=await api.vpNativeCommand(marker.session,'subtitle-delay',plan.delta).catch(()=>null);
+            if(result?.ok)base.requested=plan.delta;
           }else{
             const body=next.track?VP.exportSubtitles(VP.subtitleToVtt(next.text,next.track.ext,next.delay*1000,next.scale,next.fps).entries,'srt'):null;
             result=next.track&&!body?{ok:false,code:'no-valid-cues'}:await api.vpNativeSubtitle(marker.session,body).catch(()=>null);
             if(result?.ok)marker.subtitle={...next,transferred:!!body,accepted:!!body,requested:0};
           }
           if(handoff!==marker)return;
-          if(!result?.ok&&marker.subtitleDesired===next)marker.subtitleDesired=marker.subtitle;
+          if(!result?.ok&&marker.subtitleDesired===next)marker.subtitleDesired=null;
           if(marker.subtitleDesired===next||!result?.ok)say(result?.ok?'LibVLC subtitle update accepted / Ελέγξτε την εμφάνιση':'Subtitle update failed: '+(result?.code||'unavailable'));
         }else result=await api.vpNativeCommand(marker.session,name,value).catch(()=>null);
         if(handoff!==marker)return;
@@ -207,7 +206,7 @@
           if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say('LibVLC view rejected / Αποτυχία προβολής');}
         }
         if(name==='picture-adjust'&&!result?.ok)say('LibVLC picture adjustment rejected / Αποτυχία ρύθμισης εικόνας');
-        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.commands.length=0;break;}}
+        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc')$('vpViewMode').value=restored;say('Native command interrupted; settings unconfirmed / Οι ρυθμίσεις δεν επιβεβαιώθηκαν');break;}}
       }
     }finally{marker.dispatching=false;}
   }
@@ -223,7 +222,7 @@
     const m=handoff;if(!m?.session||!m.subtitle)return;
     const track=subSrc[subSel],next={track,text:track?.text,scale:subScale,fps:subFps,delay:subDelay};
     const last=m.subtitleDesired;
-    if(last.track===next.track&&last.text===next.text&&last.scale===next.scale&&last.fps===next.fps&&last.delay===next.delay)return;
+    if(VP.sameNativeSubtitle(last,next)&&last.delay===next.delay)return;
     if(m.engine!=='libvlc'){say(m.engine+' subtitle handoff unavailable');return;}
     if(nativeCommand('subtitle-sync',next))m.subtitleDesired=next;
   }
@@ -618,11 +617,16 @@
     if(action==='next'||action==='prev'){next(action==='next'?1:-1);return true;}
     if(action==='stop'){$('vpStop').click();return true;}
     if(action==='mute'){$('vpMute').click();return true;}
-    if(action==='volume'&&Number.isInteger(value)&&value>=0&&value<=100){$('vpVolume').value=String(value);$('vpVolume').dispatchEvent(new Event('input'));$('vpVolume').dispatchEvent(new Event('change'));return true;}
-    if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000){const p=mediaProgress();if(!p||!Number.isFinite(p.duration)||p.duration<=0)return false;if(handoff)nativeCommand('seek',Math.round(p.duration*value));else seekTo(p.duration*value/1000);return true;}
+    if(action==='volume'&&Number.isInteger(value)&&value>=0&&value<=100){if(handoff){if(!nativeCommand('audio-level',value))return false;if(value>0)lastAudibleVolume=value/100;$('vpVolume').value=String(value);return true;}$('vpVolume').value=String(value);$('vpVolume').dispatchEvent(new Event('input'));$('vpVolume').dispatchEvent(new Event('change'));return true;}
+    if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000){const p=mediaProgress();if(!p||!Number.isFinite(p.duration)||p.duration<=0)return false;if(handoff)return nativeCommand('seek',Math.round(p.duration*value))===true;seekTo(p.duration*value/1000);return true;}
     if(!['play','pause','playpause'].includes(action))return false;
-    if(action!=='playpause'&&(!state.ready||state.playing===(action==='play')))return true;
-    $('vpPlay').click();return true;
+    // External explicit play/pause must not toggle a stale status snapshot.
+    if(handoff)return nativeCommand(action==='playpause'?'toggle':action)===true;
+    if(action==='playpause'){$('vpPlay').click();return true;}
+    if(!state.ready||!session||!playbackEngine)return false;
+    if(action==='play'){if(video.paused||video.ended)void resumeChromium();}
+    else if(!video.paused)session.pause().catch(()=>{});
+    return true;
   }
   // transport: icon buttons like the music player; labels / tooltips come from the language files
   function syncTransport() {

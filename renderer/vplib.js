@@ -336,6 +336,25 @@
   // source-pixel-relative in VLC, not Chromium's fit-relative CSS zoom.
   const nativeViews=Object.freeze(['contain','aspect-4-3','aspect-16-9','aspect-21-9','crop-4-3','crop-16-9','crop-21-9','scale-100','scale-150','scale-200']);
   function nativeViewCode(value){const i=nativeViews.indexOf(value);return i<0?null:i;}
+  // A selected but unaccepted subtitle must not be treated as installed.
+  function sameNativeSubtitle(a,b){
+    return !!a&&!!b&&a.track===b.track&&a.text===b.text&&a.scale===b.scale&&a.fps===b.fps;
+  }
+  function nativeSubtitlePlan(base,next){
+    const same=sameNativeSubtitle(base,next),delta=Math.round((next.delay-base.delay)*1000);
+    if(same&&(!next.track||base.transferred&&base.accepted)&&delta===base.requested)return {kind:'unchanged'};
+    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000)return {kind:'offset',delta};
+    return {kind:'replace'};
+  }
+  function nativeQueueLost(marker){
+    marker.commands.length=0;
+    marker.subtitleDesired=null;
+    // A timed-out command may have executed. Do not trust cached subtitle
+    // acceptance; the next explicit edit uses a complete sidecar.
+    if(marker.subtitle)marker.subtitle.accepted=false;
+    marker.nativeView=marker.nativeViewAccepted||'contain';
+    return marker.nativeView;
+  }
   function packPictureAdjust(p){
     const b=p?.brightness,c=p?.contrast,s=p?.saturation;
     if(![b,c,s].every(Number.isInteger)||b<50||b>150||c<50||c>150||s<0||s>200)return null;
@@ -346,5 +365,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { nativeViews,nativeViewCode,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
