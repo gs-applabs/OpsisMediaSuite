@@ -1076,3 +1076,21 @@ test('common M3U import preserves mixed order and repeats, rejects unsupported r
  assert.equal((html.match(/id="mixedQueueImport"/g)||[]).length,1);
  assert.ok(app.includes("pickCommonMedia('playlist')")&&app.includes('mixedPlaylistPaths(lists)')&&app.includes('autoplay:false'));
 });
+
+test('identified mixed snapshots preserve duplicate occurrence IDs and accept old V2 snapshots',()=>{
+ const a={name:'same',path:'C:/a.mp3',url:null},v='C:/b.mp4';
+ const ids=['1','2','3'].map(n=>n.repeat(32));
+ const rows=[{kind:'audio',source:a,id:ids[0]},{kind:'video',source:v,id:ids[1]},{kind:'audio',source:a,id:ids[2]}];
+ const snapshot=V.mixedSnapshot(V.mixedReorder(rows,'move',2,0),'list');
+ assert.equal(snapshot.version,2);
+ const restored=V.mixedProjection(JSON.parse(JSON.stringify(snapshot)));
+ assert.deepEqual(restored.audioIds,[ids[2],ids[0]]);
+ assert.deepEqual(restored.videoIds,[ids[1]]);
+ assert.deepEqual(restored.order,['audio','audio','video']);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map(r=>({...r,id:ids[0]}))}),false);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map((r,i)=>i? r:{kind:r.kind,source:r.source})}),false);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map(r=>({...r,id:'bad'}))}),false);
+ assert.deepEqual(V.mixedProjection(V.mixedSnapshot(rows.map(({id,...r})=>r),'off')).audioIds,[null,null]);
+ assert.deepEqual(V.playlistPermutation([v,'C:/a.mp4',v],'title'),[1,0,2]);
+ assert.deepEqual(V.playlistPermutation([v,v],'move',1,0),[1,0]);
+});

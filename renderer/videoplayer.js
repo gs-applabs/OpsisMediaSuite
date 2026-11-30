@@ -25,7 +25,12 @@
   let playlistDrag = null;
   function movePlaylistRow(from,to){
     if(!Number.isInteger(from)||!Number.isInteger(to)||from===to||from<0||to<0||from>=list.length||to>=list.length)return;
-    ++mixedEpoch;const result=VP.reorderPlaylist(list,idx,'move',from,to);list=result.items;idx=result.selected;renderList();
+    ++mixedEpoch;applyQueuePermutation(VP.playlistPermutation(list,'move',from,to));
+  }
+  function applyQueuePermutation(indices){
+    const result=VP.queuePermutation(list,idx,indices);
+    if(!result||!mixedVideoReorder(indices,list.length))return false;
+    list=result.items;idx=result.selected;renderList();return true;
   }
   function renderList() {
     playlistDrag=null;
@@ -1230,7 +1235,7 @@
     $('vpClear').addEventListener('click', () => { stop(); mixedReset('video');list = []; idx = -1; renderList(); renderBookmarks(); });
     $('vpSavePl').addEventListener('click', savePlaylist);
     $('vpImportM3u').addEventListener('click', importM3u);
-    function reorder(mode,to){++mixedEpoch;const r=VP.reorderPlaylist(list,idx,mode,idx,to);list=r.items;idx=r.selected;renderList();}
+    function reorder(mode,to){++mixedEpoch;applyQueuePermutation(VP.playlistPermutation(list,mode,idx,to));}
     $('vpSort').addEventListener('click',()=>reorder('title'));
     $('vpMoveUp').addEventListener('click',()=>reorder('move',idx-1));
     $('vpMoveDown').addEventListener('click',()=>reorder('move',idx+1));
@@ -1407,8 +1412,8 @@
 
   window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
-    queueSnapshot:()=>({items:list.slice(),selected:idx}),
-    reorderQueue(indices){const result=VP.queuePermutation(list,idx,indices);if(!result)return false;list=result.items;idx=result.selected;renderList();return true;},
+    queueSnapshot:()=>({items:list.slice(),selected:idx,built}),
+    reorderQueue:applyQueuePermutation,
     removeQueueIndex(i){if(!Number.isInteger(i)||i<0||i>=list.length)return false;removeAt(i);return true;},
     playQueueIndex(i,audioState=null){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i,false,false,audioState);return true;},
     show() { build(); },

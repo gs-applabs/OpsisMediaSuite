@@ -25,11 +25,14 @@
 
   // Track the original index, not the path: duplicate playlist entries
   // must retain the exact active occurrence when sorting or moving.
-  function reorderPlaylist(items,selected,mode,from=selected,to=selected){
+  function playlistPermutation(items,mode,from,to){
     const rows=items.map((value,index)=>({value,index}));
     if(mode==='title')rows.sort((a,b)=>titleOf(a.value).localeCompare(titleOf(b.value),undefined,{numeric:true,sensitivity:'base'})||a.index-b.index);
     else if(mode==='move'&&Number.isInteger(from)&&Number.isInteger(to)&&from>=0&&to>=0&&from<rows.length&&to<rows.length){rows.splice(to,0,rows.splice(from,1)[0]);}
-    return {items:rows.map(r=>r.value),selected:rows.findIndex(r=>r.index===selected)};
+    return rows.map(r=>r.index);
+  }
+  function reorderPlaylist(items,selected,mode,from=selected,to=selected){
+    return queuePermutation(items,selected,playlistPermutation(items,mode,from,to));
   }
   function clipboardUrl(value){
     if(typeof value!=='string'||value.length>2048||/[\x00-\x1f\x7f]/.test(value.trim()))return null;
@@ -378,11 +381,16 @@
   // V2 stores the ordered source records together in one localStorage value.
   // Never serialize File objects, object URLs, artwork, or native tickets.
   const mixedModes=['off','list','file','shuffle'];
+  const validMixedId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
   function validMixedSnapshot(value){
     if(!value||value.version!==2||!mixedModes.includes(value.mode)||!Array.isArray(value.rows)||value.rows.length>100000)return false;
-    let videos=0;
+    let videos=0,identified=0;const ids=new Set();
     for(const row of value.rows){
       if(!row||typeof row!=='object')return false;
+      if(Object.hasOwn(row,'id')){
+        if(!validMixedId(row.id)||ids.has(row.id))return false;
+        ids.add(row.id);identified++;
+      }
       if(row.kind==='video'){if(++videos>LIMITS.playlist||!playable(row.source))return false;}
       else if(row.kind==='audio'){
         const s=row.source;if(!s||typeof s.name!=='string')return false;
@@ -391,21 +399,27 @@
         }else if(s.path!==null||typeof s.url!=='string'||!s.url||/[\x00-\x1f\x7f]/.test(s.url)||!clipboardUrl(s.url))return false;
       }else return false;
     }
-    return true;
+    // Old V2 snapshots have no IDs. New snapshots must identify every row.
+    return identified===0||identified===value.rows.length;
   }
   function mixedSnapshot(rows,mode){
     const value={version:2,mode,rows:[]};
     for(const row of rows){
-      if(row.kind==='video')value.rows.push({kind:'video',source:row.source});
-      else if(row.kind==='audio'&&(row.source.path||row.source.url))value.rows.push({kind:'audio',source:{path:row.source.path||null,url:row.source.path?null:row.source.url,name:row.source.name}});
+      const identity=row.id===undefined?{}:{id:row.id};
+      if(row.kind==='video')value.rows.push({...identity,kind:'video',source:row.source});
+      else if(row.kind==='audio'&&(row.source.path||row.source.url))value.rows.push({...identity,kind:'audio',source:{path:row.source.path||null,url:row.source.path?null:row.source.url,name:row.source.name}});
     }
     return validMixedSnapshot(value)?value:null;
   }
   function mixedProjection(value){
     if(!validMixedSnapshot(value))return null;
-    const audio=[],video=[],order=[];
-    for(const row of value.rows){order.push(row.kind);(row.kind==='audio'?audio:video).push(row.source);}
-    return {audio,video,order,mode:value.mode};
+    const audio=[],video=[],order=[],audioIds=[],videoIds=[];
+    for(const row of value.rows){
+      order.push(row.kind);
+      (row.kind==='audio'?audio:video).push(row.source);
+      (row.kind==='audio'?audioIds:videoIds).push(row.id||null);
+    }
+    return {audio,video,order,audioIds,videoIds,mode:value.mode};
   }
   // What plays after the current item. mode: off | list | file | shuffle. rnd: a number in [0,1) (injected for tests).
   function nextIndex(mode, idx, len, rnd) {
@@ -537,5 +551,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
