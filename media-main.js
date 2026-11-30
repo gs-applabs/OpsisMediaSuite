@@ -21,9 +21,10 @@ const zipSubtitles=(...args)=>require('./subtitle-archive.js').zipSubtitles(...a
 const resolve7Zip=(...args)=>require('./subtitle-rar.js').resolve7Zip(...args);
 const withRar=(...args)=>require('./subtitle-rar.js').withRar(...args);
 const resolveProbe=(...args)=>require('./subtitle-probe.js').resolveProbe(...args);
-const probeMkv=(...args)=>require('./subtitle-probe.js').probeMkv(...args);
+const probeEmbedded=(...args)=>require('./subtitle-probe.js').probeEmbedded(...args);
 const canExtract=(...args)=>require('./subtitle-probe.js').canExtract(...args);
-const extractMkv=(...args)=>require('./subtitle-probe.js').extractMkv(...args);
+const embeddedExtensions=()=>new Set(require('./subtitle-probe.js').SUBTITLE_CONTAINERS);
+const extractEmbedded=(...args)=>require('./subtitle-probe.js').extractEmbedded(...args);
 const {createSubdl}=require('./subtitle-subdl.js');
 const {seasonPlan,runSeasonBatch,MAX_BATCH,seasonPage}=require('./subtitle-batch.js');
 const searchProviders=(...args)=>require('./subtitle-multi.js').searchProviders(...args);
@@ -291,7 +292,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     subtitleAuditBusy=true;
     try{
       const exe=embedded===true?await resolveProbe(await resolveFfmpegPath()):null;
-      const embeddedProbe=embedded===true?async p=>exe&&trusted(e)&&approved.has(p)?probeMkv(exe,p):null:null;
+      const embeddedProbe=embedded===true?async p=>exe&&trusted(e)&&approved.has(p)?probeEmbedded(exe,p):null:null;
       return {ok:true,probeAvailable:!!exe,...await auditSubtitles({videos,extensions:new Set(VIDEO_EXTS),approved:p=>trusted(e)&&approved.has(p),decode:decodeText,embeddedProbe})};
     }
     catch{return {ok:false,code:'audit-failed'};}finally{subtitleAuditBusy=false;}
@@ -414,25 +415,25 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }catch{return false;}
   });
   ipcMain.handle('vp:sub-embedded-list',async(e,video)=>{
-    const p=allowedFile(video,new Set(['mkv']));
+    const p=allowedFile(video,embeddedExtensions());
     if(!trusted(e)||embeddedBusy||!p||!approved.has(p))return {ok:false,code:'denied-or-busy'};
     embeddedBusy=true;
     try{const exe=await resolveProbe(await resolveFfmpegPath());
       if(!exe||!trusted(e)||!approved.has(p))return {ok:false,code:'ffprobe-unavailable'};
-      const tracks=await probeMkv(exe,p);
+      const tracks=await probeEmbedded(exe,p);
       return tracks?{ok:true,tracks:tracks.map(t=>({...t,extractable:canExtract(t)}))}:{ok:false,code:'probe-failed'};
     }catch{return {ok:false,code:'probe-failed'};}finally{embeddedBusy=false;}
   });
   ipcMain.handle('vp:sub-embedded-extract',async(e,video,index,save)=>{
-    const p=allowedFile(video,new Set(['mkv']));
+    const p=allowedFile(video,embeddedExtensions());
     if(!trusted(e)||embeddedBusy||!p||!approved.has(p)||!Number.isSafeInteger(index)||index<0||index>65535)return {ok:false,code:'denied-or-busy'};
     embeddedBusy=true;
     try{
       const ff=await resolveFfmpegPath(),exe=await resolveProbe(ff);
       if(!exe||!trusted(e)||!approved.has(p))return {ok:false,code:'ffprobe-unavailable'};
-      const tracks=await probeMkv(exe,p),track=tracks?.find(t=>t.index===index);
-      if(!canExtract(track)||!trusted(e)||!approved.has(p)||allowedFile(p,new Set(['mkv']))!==p)return {ok:false,code:'unsupported-track'};
-      const subtitle=await extractMkv(ff,p,track);
+      const tracks=await probeEmbedded(exe,p),track=tracks?.find(t=>t.index===index);
+      if(!canExtract(track)||!trusted(e)||!approved.has(p)||allowedFile(p,embeddedExtensions())!==p)return {ok:false,code:'unsupported-track'};
+      const subtitle=await extractEmbedded(ff,p,track);
       if(!subtitle||!trusted(e))return {ok:false,code:'extract-failed'};
       const saved=save===true?await saveDownloaded(e,p,subtitle,track.language):null;
       return {ok:true,subtitle,saved};
@@ -756,9 +757,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
             const mkv=path.join(dir,'embedded.mkv'),sourceSub=path.join(dir,'embedded-fixture.srt');
             fs.writeFileSync(sourceSub,'1\n00:00:00,500 --> 00:00:02,000\nΕνσωματωμένος ελληνικός υπότιτλος\n','utf8');
             const mkvBuilt=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-i',file,'-i',sourceSub,'-map','0:v:0','-map','1:s:0','-c:v','copy','-c:s','srt','-metadata:s:s:0','language=gre',mkv],{timeout:30000},err=>res(!err)));
-            const tracks=mkvBuilt?await probeMkv(probeExe,localPath(mkv)):null;
+            const tracks=mkvBuilt?await probeEmbedded(probeExe,localPath(mkv)):null;
             const track=tracks?.find(x=>x.language==='el'&&canExtract(x));
-            const extracted=track?await extractMkv(ff,localPath(mkv),track):null;
+            const extracted=track?await extractEmbedded(ff,localPath(mkv),track):null;
             check('real MKV Greek subtitle metadata and SRT extraction',!!extracted&&extracted.text.includes('Ενσωματωμένος ελληνικός υπότιτλος'));
             if(extracted){
               const approvedMkv=localPath(mkv);remember(approvedMkv);
@@ -767,6 +768,24 @@ function init({ getMainWin, resolveFfmpegPath }) {
             }
           }
 
+          if(mp4Built&&probeExe){
+            const sub=path.join(dir,'embedded-fixture.srt'),mp4Sub=path.join(dir,'embedded-text.mp4');
+            const made=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-i',mp4,'-i',sub,'-map','0:v:0','-map','1:s:0','-map','1:s:0','-c:v','copy','-c:s','mov_text','-metadata:s:s:0','language=gre','-metadata:s:s:1','language=eng','-disposition:s:0','default','-disposition:s:1','forced',mp4Sub],{timeout:30000},err=>res(!err)));
+            const safe=made?allowedFile(mp4Sub,PLAY_EXTS):null;
+            check('real MP4 mov_text fixture with two subtitle tracks generated',!!safe);
+            if(safe){
+              const denied=await js('waveframe.vpSubEmbeddedList('+JSON.stringify(safe)+')');
+              check('embedded MP4 probe refuses unapproved file',denied?.ok===false);
+              remember(safe);
+              const result=await js('waveframe.vpSubEmbeddedList('+JSON.stringify(safe)+')');
+              const tr=result?.tracks?.find(t=>t.language==='el'&&t.codec==='mov_text');
+              check('real approved MP4 IPC returns two text tracks and default disposition',result?.ok&&result.tracks.length===2&&!!tr&&tr.default&&tr.extractable,JSON.stringify(result));
+              if(tr){
+                const out=await js('waveframe.vpSubEmbeddedExtract('+JSON.stringify(safe)+','+tr.index+',false)');
+                check('real selected MP4 text stream extracted as Greek SRT',out?.ok&&out.subtitle?.text.includes('Ενσωματωμένος ελληνικός υπότιτλος')&&!out.saved);
+              }
+            }
+          }
           if(mp4Built && fs.existsSync(mp4)) {
             remember(allowedFile(mp4,PLAY_EXTS));
             await js(`window.WaveframeVideoPlayer.open(${JSON.stringify(mp4)});1`);

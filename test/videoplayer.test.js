@@ -452,7 +452,7 @@ test('Greek script detection uses parsed dialogue and abstains on short or mixed
 
 test('MKV probe parses subtitle stream language metadata conservatively',()=>{
  const {parseTracks}=require('../subtitle-probe');
- assert.deepEqual(parseTracks(JSON.stringify({streams:[{index:2,codec_name:'subrip',tags:{language:'gre'}},{index:3,codec_name:'hdmv_pgs_subtitle',tags:{language:'eng'}},{index:4,codec_name:'ass'}]})),[{index:2,codec:'subrip',language:'el'},{index:3,codec:'hdmv_pgs_subtitle',language:'eng'},{index:4,codec:'ass',language:''}]);
+ assert.deepEqual(parseTracks(JSON.stringify({streams:[{index:2,codec_name:'subrip',tags:{language:'gre'}},{index:3,codec_name:'hdmv_pgs_subtitle',tags:{language:'eng'}},{index:4,codec_name:'ass'}]})),[{index:2,codec:'subrip',language:'el'},{index:3,codec:'hdmv_pgs_subtitle',language:'eng'},{index:4,codec:'ass',language:''}].map(x=>({...x,title:'',default:false,forced:false,hearingImpaired:false})));
  assert.deepEqual(parseTracks('{"streams":[]}'),[]);
  assert.equal(parseTracks('not json'),null);
  assert.equal(parseTracks('{"streams":[{"index":-1}]}'),null);
@@ -1157,4 +1157,13 @@ test('cue preview uses midpoint of visible transformed interval without clamping
  assert.equal(V.cuePreviewTime(c,2,0,3),2.5);
  assert.equal(V.cuePreviewTime(c,1,10,5),null);
  assert.equal(V.cuePreviewTime(c,1,0,Infinity),null);
+});
+
+test('embedded subtitle container routing and track dispositions are bounded',()=>{
+ const {subtitleInput,parseTracks,SUBTITLE_CONTAINERS}=require('../subtitle-probe');
+ for(const ext of SUBTITLE_CONTAINERS){const args=subtitleInput('film.'+ext);assert.ok(args);assert.equal(V.embeddedSubtitleContainer('C:/film.'+ext),true);if(['mp4','m4v','mov'].includes(ext))assert.deepEqual(args.slice(-4),['-enable_drefs','0','-use_absolute_path','0']);}
+ assert.equal(subtitleInput('film.avi'),null);assert.equal(V.embeddedSubtitleContainer('https://example.test/a.mp4'),false);
+ const track=parseTracks(JSON.stringify({streams:[{index:5,codec_name:'mov_text',tags:{language:'gre',title:'Greek'},disposition:{default:1,forced:1,hearing_impaired:1}}]}))[0];
+ assert.deepEqual(track,{index:5,codec:'mov_text',language:'el',title:'Greek',default:true,forced:true,hearingImpaired:true});
+ assert.equal(parseTracks('{"streams":[{"index":1},{"index":1}]}'),null);
 });
