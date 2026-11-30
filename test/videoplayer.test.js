@@ -1053,3 +1053,12 @@ test('mixed editor reorders exact occurrences and validates adapter permutations
  assert.equal(V.queuePermutation(video,0,[1,0]).selected,1);
  assert.equal(V.mixedReorder(rows,'move',-1,0),null);assert.equal(rows[0].source,a);
 });
+
+
+test('common source routing uses approved stream evidence for ambiguous containers and never probes URLs',()=>{
+ const a='C:/cover.m4a',b='C:/audio.mp4',c='C:/movie.webm';
+ const info={video:null,audio:[{codec:'aac'}]};assert.equal(V.streamKind(b,info),'audio');assert.equal(V.streamKind(c,null),'video');
+ assert.equal(V.streamKind(a,{video:{codec:'h264'},audio:[]}), 'video');assert.equal(V.streamKind(b,{video:null,audio:[]}), 'video');
+ const plan=V.sourceSelection([b,c,b],new Map([[b,'audio']]));assert.deepEqual(plan.audio,[b,b]);assert.deepEqual(plan.video,[c]);assert.deepEqual(V.admittedOrder(plan.rows,2,1),['audio','video','audio']);
+ const remote=V.sourceSelection(['https://example.test/a.mp3?x=1','https://example.test/v.mp4','https://example.test/live','https://user:pass@example.test/a.mp3','file:///C:/bad.mp3'],new Map(),true,'audio');assert.deepEqual(remote.rows.map(r=>r.kind),['audio','video','audio']);assert.equal(V.sourceSelection(['https://example.test/a.mp3']).rows.length,0);
+});

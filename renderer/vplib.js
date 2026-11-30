@@ -293,6 +293,38 @@
     return {first,audio,video};
   }
 
+  // Stream inventory, not successful decoding evidence. Only browser-compatible
+  // ambiguous containers can be routed to music; retain native fallback otherwise.
+  const ambiguousLocal=p=>!isUrl(p)&&['mp4','m4v','mov','webm','ogg','oga','opus','m4a'].includes(extOf(p));
+  function streamKind(p,info){
+    const hint=kindOf(p);
+    if(!ambiguousLocal(p)||!info||!Array.isArray(info.audio))return hint;
+    if(info.video&&typeof info.video.codec==='string'&&info.video.codec)return 'video';
+    if(info.video===null&&info.audio.some(a=>a&&typeof a.codec==='string'&&a.codec))return 'audio';
+    return hint;
+  }
+  function sourceSelection(paths,overrides=new Map(),allowUrls=false,urlFallback='video'){
+    const rows=[];
+    for(const raw of Array.isArray(paths)?paths.slice(0,LIMITS.playlist):[]){
+      if(!playable(raw))continue;
+      if(isUrl(raw)){
+        if(!allowUrls)continue;
+        const p=clipboardUrl(raw);if(!p)continue;
+        const ext=extOf(new URL(p).pathname);
+        const kind=AUDIO.includes(ext)?'audio':VIDEO.includes(ext)?'video':urlFallback==='audio'?'audio':'video';
+        rows.push({kind,path:p});
+      }else{
+        const kind=overrides.get(raw)||kindOf(raw);
+        if(['audio','video'].includes(kind))rows.push({kind,path:raw});
+      }
+    }
+    return {rows,first:rows[0]?.kind||'',audio:rows.filter(r=>r.kind==='audio').map(r=>r.path),video:rows.filter(r=>r.kind==='video').map(r=>r.path)};
+  }
+  function admittedOrder(rows,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},order=[];
+    for(const row of rows){if(left[row.kind]>0){left[row.kind]--;order.push(row.kind);}}
+    return order;
+  }
   // Type slots reference the two existing source stores by occurrence index.
   // They never deduplicate paths, nor duplicate source data or grant access.
   function mixedOrder(order,audioCount,videoCount){
@@ -491,5 +523,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { ambiguousLocal,streamKind,sourceSelection,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

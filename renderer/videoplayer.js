@@ -909,14 +909,7 @@
     renderList(); fillPlaylists(); fillRecent(); fillSubSelect();
 
     $('vpCloseMedia').addEventListener('click',closeMedia);
-    $('vpOpenFolder').addEventListener('click', async () => addPaths(await api.vpPick('folder'), true));
-    $('vpOpenUrl').addEventListener('click', async () => { const raw=await showInputDialog(t('vp.urlPrompt'));if(raw==null)return;const u=VP.clipboardUrl(raw);if(u)addPaths([u],true);else say(t('vp.unsupported')); });
     $('vpReconnect').addEventListener('change',()=>{cancelStreamRetry();});
-    $('vpPasteUrl').addEventListener('click',async()=>{
-      const u=VP.clipboardUrl(await api.vpClipboardUrl().catch(()=>null));
-      if(!u){say('No valid HTTP(S) URL / Μη έγκυρο URL');return;}
-      if(await showConfirmDialog('Open URL / Άνοιγμα URL',u))addPaths([u],true);
-    });
     $('vpReveal').addEventListener('click',async()=>{if(current()&&!await api.vpReveal(current()).catch(()=>false))say('File not approved or unavailable / Μη διαθέσιμο αρχείο');});
     $('vpCopyPath').addEventListener('click',async()=>{if(current()&&await api.vpCopyPath(current()).catch(()=>false))say('Copied / Αντιγράφηκε');});
     $('vpChapters').addEventListener('click',async()=>{

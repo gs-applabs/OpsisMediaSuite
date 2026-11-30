@@ -2107,10 +2107,22 @@ document.getElementById('mixedStop').addEventListener('click',()=>routeMediaComm
 document.getElementById('mixedMute').addEventListener('click',()=>routeMediaCommand('mute'));
 document.getElementById('mixedSeek').addEventListener('input',e=>routeMediaCommand('seek',Number(e.target.value)));
 document.getElementById('mixedVolume').addEventListener('input',e=>routeMediaCommand('volume',Number(e.target.value)));
-async function openSelectedMedia(paths){
-  const plan=WaveframeVp.localSelection(paths);
-  if(!plan.first)return false;
+async function openSelectedMedia(paths,{probe=false,allowUrls=false,urlFallback='video',autoplay=true}={}){
+  const initial=WaveframeVp.sourceSelection(paths,new Map(),allowUrls,urlFallback);
+  if(!initial.first)return false;
   const epoch=++mediaOpenEpoch;const selectionEpoch=++mixedEpoch;
+  const overrides=new Map();
+  // Existing IPC rejects unapproved paths and bounds each probe.
+  if(probe){
+    const candidates=[...new Set(initial.rows.map(r=>r.path).filter(WaveframeVp.ambiguousLocal))].slice(0,4);
+    for(const p of candidates){
+      if(epoch!==mediaOpenEpoch||selectionEpoch!==mixedEpoch)return false;
+      const info=await window.waveframe.vpProbe(p).catch(()=>null);
+      if(epoch!==mediaOpenEpoch||selectionEpoch!==mixedEpoch)return false;
+      overrides.set(p,WaveframeVp.streamKind(p,info));
+    }
+  }
+  const plan=WaveframeVp.sourceSelection(paths,overrides,allowUrls,urlFallback);
   // Do not load native/video code for a music-only selection. Load before
   // committing either queue so a failed lazy load cannot half-import a batch.
   try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
@@ -2119,16 +2131,17 @@ async function openSelectedMedia(paths){
   mixedBatch=true;
   try{
   for(const p of plan.audio){
-    const url=pathToFileUrl(p);if(!url)continue;
-    playlist.push({path:p,url,name:WaveframeVp.titleOf(p)});
+    const remote=WaveframeVp.isUrl(p),url=remote?p:pathToFileUrl(p);if(!url)continue;
+    playlist.push({path:remote?null:p,url,name:WaveframeVp.titleOf(p)});
   }
   if(playlist.length!==firstMusic){renderPlaylist();scheduleMetadataScan();}
   const addedVideo=plan.video.length?window.WaveframeVideoPlayer.enqueue(plan.video,false):0;
   const addedAudio=playlist.length-firstMusic;
-  const order=WaveframeVp.mixedBatchOrder(paths,addedAudio,addedVideo);
+  const order=WaveframeVp.admittedOrder(plan.rows,addedAudio,addedVideo);
   mixedKinds=WaveframeVp.mixedOrder(mixedKinds,firstMusic,firstVideo).concat(order);
   mixedBatch=false;syncMixedQueue();
   if(!order.length)return false;
+  if(!autoplay)return true;
   // A common import starts precisely the first admitted occurrence, even if
   // the other legacy queue was full. Subsequent mixed navigation is shared.
   const row=order[0]==='audio'?{kind:'audio',index:firstMusic,source:playlist[firstMusic]}:{kind:'video',index:firstVideo,source:videoSources()[firstVideo]};
@@ -2137,16 +2150,32 @@ async function openSelectedMedia(paths){
   showTab('player');playTrackAt(row.index);return true;
   }finally{mixedBatch=false;}
 }
-document.getElementById('vpOpen').addEventListener('click',async()=>{
+async function pickCommonMedia(kind){
   if(mediaPickerBusy)return;
-  const button=document.getElementById('vpOpen');mediaPickerBusy=true;button.disabled=true;
+  const buttons=['vpOpen','vpOpenFolder'].map(id=>document.getElementById(id));
+  mediaPickerBusy=true;buttons.forEach(b=>b.disabled=true);
   const epoch=mediaOpenEpoch;
   try{
-    const paths=await window.waveframe.vpPick('files');
-    if(epoch===mediaOpenEpoch)await openSelectedMedia(paths);
+    const paths=await window.waveframe.vpPick(kind);
+    if(epoch===mediaOpenEpoch)await openSelectedMedia(paths,{probe:kind==='files'&&paths.length<=8});
   }catch{await showAlertDialog(t('player.loadErrorTitle'),t('player.loadErrorMsg'));}
-  finally{mediaPickerBusy=false;button.disabled=false;}
+  finally{mediaPickerBusy=false;buttons.forEach(b=>b.disabled=false);}
+}
+document.getElementById('vpOpen').addEventListener('click',()=>void pickCommonMedia('files'));
+document.getElementById('vpOpenFolder').addEventListener('click',()=>void pickCommonMedia('folder'));
+async function openCommonUrl(raw){
+  const url=WaveframeVp.clipboardUrl(raw);
+  if(!url){if(raw!=null)await showAlertDialog(t('player.loadErrorTitle'),t('vp.unsupported'));return false;}
+  const fallback=commonStage.dataset.mode==='player'?'audio':'video';
+  return openSelectedMedia([url],{allowUrls:true,urlFallback:fallback});
+}
+document.getElementById('btnUrl').addEventListener('click',async()=>openCommonUrl(await showInputDialog(t('vp.urlPrompt'))));
+document.getElementById('vpPasteUrl').addEventListener('click',async()=>{
+  const url=WaveframeVp.clipboardUrl(await window.waveframe.vpClipboardUrl().catch(()=>null));
+  if(!url){await showAlertDialog(t('player.loadErrorTitle'),t('vp.unsupported'));return;}
+  if(await showConfirmDialog(t('vp.openUrl'),url))await openCommonUrl(url);
 });
+
 function addFilesToPlaylist(files) {
   const wasEmpty = playlist.length === 0;
   for(const file of files){
@@ -2313,14 +2342,6 @@ document.body.addEventListener('drop', (e) => {
   // Keep the existing browser File fallback for audio without a native path.
   const audio=files.filter(f=>!window.waveframe.pathForFile(f)&&f.type.startsWith('audio/'));
   if(audio.length)addFilesToPlaylist(audio);
-});
-els.btnUrl.addEventListener('click', async () => {
-  const url = await showInputDialog(t('player.urlPromptTitle'));
-  if (!url) return;
-  const wasEmpty = playlist.length === 0;
-  playlist.push({ url, name: url.split('/').pop() || url });
-  renderPlaylist();
-  if (wasEmpty) playTrackAt(playlist.length - 1);
 });
 els.btnMic.addEventListener('click', async () => {
   try { if(await engine.runAfterVideoPark(()=>engine.startMic()))els.trackName.textContent = t('player.micLabel'); }

@@ -1058,6 +1058,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const mixedAudio=path.join(dir,'mixed-sequence.wav'),mixedVideo=path.join(dir,'clip.webm');
         const made=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','sine=frequency=330:duration=8','-c:a','pcm_s16le',mixedAudio],{timeout:30000},err=>res(!err)));
         check('mixed audio fixture generated',made);
+        const audioContainer=path.join(dir,'audio-only.mp4');
+        const audioContainerMade=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','sine=frequency=220:duration=2','-vn','-c:a','aac',audioContainer],{timeout:30000},err=>res(!err)));
+        check('audio-only MP4 fixture generated',audioContainerMade);
+        if(audioContainerMade){remember(allowedFile(audioContainer,PLAY_EXTS));const info=await js('waveframe.vpProbe('+JSON.stringify(audioContainer)+')');check('approved stream inventory identifies audio-only MP4 despite extension',!!info&&info.video===null&&info.audio.length>0&&await js('WaveframeVp.streamKind('+JSON.stringify(audioContainer)+','+JSON.stringify(info)+')')==='audio');}
         if(made){
           remember(allowedFile(mixedVideo,PLAY_EXTS));remember(allowedFile(mixedAudio,PLAY_EXTS));
           const selection=[mixedAudio,mixedVideo,mixedAudio];

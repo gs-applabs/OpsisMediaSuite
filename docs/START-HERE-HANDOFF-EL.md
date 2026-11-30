@@ -40,6 +40,9 @@ Common move/drag/keyboard, sort, remove, M3U export, existing adapter cleanup an
 ## R14.5 — stationary common stage
 Original music canvas and video surface now share one static stage. Mixed owner drives automatic visibility; specialist tools remain, native viewport and shortcuts follow visible stage. R14.4 General/packaged/K-Lite PASS; real reorder passed. New exact SHA CI pending. P1 global transport/legacy retirement, persistent occurrence IDs, common sources/probe still open.
 
+## R14.6 — common folder/URL and approved stream inventory
+R14.5 4/4 CI PASS. Common folder and validated HTTP(S) URL/paste; small explicit local picker reuses bounded existing approved-only FFmpeg inventory, no remote probe. Actual audio-only MP4 test added, new CI pending. M3U common load, persistent IDs and global transport/legacy retirement still open.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3
