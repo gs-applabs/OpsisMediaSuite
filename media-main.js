@@ -134,15 +134,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
     audioInventoryBusy=true;
     try{const result=await nativeHost.audioEndpoints();return trusted(e)?result:null;}finally{audioInventoryBusy=false;}
   });
-  ipcMain.handle('vp:native-open',async(e,p,engine,positionMs,subtitleText,embedded,decode='auto',initialAudio=null)=>{
+  ipcMain.handle('vp:native-open',async(e,p,engine,positionMs,subtitleText,embedded,decode='auto',initialAudio=null,audioOutput='auto')=>{
     if(!trusted(e))return {ok:false,code:'denied'};
-    if(embedded!==true)return nativeHost.open(p,engine,positionMs,subtitleText,null,decode,initialAudio);
+    if(embedded!==true)return nativeHost.open(p,engine,positionMs,subtitleText,null,decode,initialAudio,audioOutput);
     if(engine!=='libvlc'||process.platform!=='win32')return {ok:false,code:'unsupported-engine'};
     try{
       const handle=getMainWin().getNativeWindowHandle();
       const value=handle.length===8?handle.readBigUInt64LE():handle.length===4?BigInt(handle.readUInt32LE()):0n;
       if(value===0n||value>0x7fffffffffffffffn)return {ok:false,code:'bad-window'};
-      return nativeHost.open(p,engine,positionMs,subtitleText,{handle:value.toString(),pid:process.pid},decode,initialAudio);
+      return nativeHost.open(p,engine,positionMs,subtitleText,{handle:value.toString(),pid:process.pid},decode,initialAudio,audioOutput);
     }catch{return {ok:false,code:'bad-window'};}
   });
   let resourceLast=0,resourceCache=null;

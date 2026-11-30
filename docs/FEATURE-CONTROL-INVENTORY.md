@@ -138,6 +138,7 @@ Source snapshot at 19C; R5 delta appended below. Do not treat old non-online ent
 | video | `vpGpuDiagnostics` | button | index.html | yes |
 | video | `vpResourceDiagnostics` | button | index.html | yes |
 | video | `vpNativeDecode` | select | index.html | yes |
+| video | `vpNativeAudioOutput` | select | index.html | yes |
 | video | `vpNative` | button | index.html | yes |
 | video | `vpNativeEmbed` | button | index.html | review/group |
 | video | `vpDirectShow` | button | index.html | review/group |

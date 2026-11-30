@@ -162,6 +162,7 @@
 "renderer/index.html","vpGpuDiagnostics","button","vp.gpuDiagnostics","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","vpResourceDiagnostics","button","vp.resourceDiagnostics","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","vpNativeDecode","select","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
+"renderer/index.html","vpNativeAudioOutput","select","","LibVLC SetAudioOutput; module selection and real output gates separate","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","vpNative","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","vpNativeEmbed","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","vpDirectShow","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""

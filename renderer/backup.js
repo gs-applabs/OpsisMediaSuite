@@ -48,6 +48,7 @@ const WaveframeBackup = (() => {
     'waveframe.video.subs': (item) => isRecord(item) && (item.languages == null || strings(item.languages)),
     'waveframe.video.speed': v => Number.isFinite(v)&&v>=0.25&&v<=4,
     'waveframe.video.nativeDecoder': v=>['auto','d3d11va','dxva2','none'].includes(v),
+    'waveframe.video.nativeAudioOutput': v=>['auto','mmdevice','directsound','waveout'].includes(v),
     'waveframe.video.repeat': v=>['off','list','file','shuffle'].includes(v),
     'waveframe.video.remainingTime': v=>typeof v==='boolean',
     'waveframe.video.subSaveBeside': v=>typeof v==='boolean',

@@ -31,6 +31,13 @@ jobs:
           if ($LASTEXITCODE -or (Select-String -Path audit.txt -Pattern '\bHigh\b|\bCritical\b' -Quiet)) { throw 'native dependency audit failed' }
       - name: Build native host
         run: dotnet publish native-player/Opsis.NativePlayer.csproj -c Release -r win-x64 --self-contained true -o native-player/publish
+      - name: Real LibVLC output module selection (not physical output)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--audio-output-selftest') -PassThru -RedirectStandardOutput output-module-result.json -RedirectStandardError output-module-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'output module selection timeout' }
+          Get-Content output-module-result.json,output-module-error.log
+          if ($p.ExitCode -ne 0) { throw 'LibVLC output module selection failed' }
       - name: Read-only Core Audio render endpoint inventory
         shell: pwsh
         run: |
@@ -151,6 +158,8 @@ jobs:
             directshow-pipe-result.json
             control-error.log
             audio-control-result.json
+            output-module-result.json
+            output-module-error.log
             audio-control-error.log
             external-sub-result.json
             external-sub-error.log

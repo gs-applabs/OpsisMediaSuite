@@ -780,3 +780,12 @@ test('audio decode diagnosis distinguishes silence, unsupported stream and faile
  assert.equal(V.audioDecodeState(0,null), 'unknown');
  assert.equal(V.audioDecodeState(undefined,{audio:[{}]}), 'unknown');
 });
+
+
+test('LibVLC output selection is restricted to fixed upstream modules and unknown native volume is not zero',()=>{
+ const {nativeAudioOutput,parseHostEvent}=require('../native-host');
+ for(const name of ['auto','mmdevice','directsound','waveout'])assert.equal(nativeAudioOutput(name),name);
+ for(const value of [null,undefined,'dummy','afile','--aout=waveout','AUTO','https://example.test',{},[]])assert.equal(nativeAudioOutput(value),null);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',volume:-1,positionMs:1,durationMs:500})).volume,null);
+ assert.equal(parseHostEvent(JSON.stringify({event:'position',volume:0,positionMs:1,durationMs:500})).volume,0);
+});

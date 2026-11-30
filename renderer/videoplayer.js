@@ -134,6 +134,7 @@
     marker.subtitle={track:sub,text:sub?.text,scale:subScale,fps:subFps,delay:subDelay,transferred:!!text,requested:0};
     marker.subtitleDesired=marker.subtitle;
     const decode=engine==='libvlc'?$('vpNativeDecode').value:'auto';
+    const audioOutput=engine==='libvlc'?$('vpNativeAudioOutput').value:'auto';
     // Do not race a previous native child that has only been asked to exit.
     if(nativeStopping||nativeStopUnconfirmed){
       // A prior timeout is sticky until an explicit retry is acknowledged.
@@ -144,7 +145,7 @@
     // Native hosts may produce sound before the ready event reaches Electron.
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     const initialAudio={volume:Math.round(video.volume*100),muted:video.muted};
-    const r=await api.vpNativeOpen(p,engine,resume,text||null,embedded,decode,initialAudio).catch(()=>null);
+    const r=await api.vpNativeOpen(p,engine,resume,text||null,embedded,decode,initialAudio,audioOutput).catch(()=>null);
     if(handoff!==marker||g!==generation)return false;
     if(!r?.ok){
       // A failed native open can still have a dying child. No Chromium
@@ -154,10 +155,10 @@
       say(engine+' — '+(r?.code||'unavailable')+(!ok?' · Native stop not confirmed':''));
       if(ok&&wasPlaying)void resumeChromium();return false;
     }
-    marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;syncBackendControls();publishMediaState();
+    marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;playbackEngine=engine;resumePath=null;
-    say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
+    say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
     const poll=async()=>{
       if(handoff!==marker)return;
       const s=await api.vpNativeStatus().catch(()=>null);
@@ -803,7 +804,7 @@
     $('vpAudioStatus').addEventListener('click',async()=>{
       const p=current(),g=generation,el=video;
       const lines=['Backend / Μηχανισμός: '+(playbackEngine||'—')];
-      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'));}
+      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'),'Audio output requested: '+(handoff.audioOutputRequested||'auto')+' (actual output not verified)');}
       else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
       if(p&&!VP.isUrl(p)){const info=await api.vpProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
       const endpoints=await api.audioEndpoints().catch(()=>null);if(g!==generation||el!==video)return;
@@ -1088,7 +1089,7 @@
     $('vpZoom').addEventListener('input',()=>{pic.zoom=Number($('vpZoom').value)/100;applyPicture();});
     $('vpPip').addEventListener('click',async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else if(!handoff&&video.videoWidth&&document.pictureInPictureEnabled)await video.requestPictureInPicture();else say('PiP unavailable / Μη διαθέσιμο');}catch{say('PiP unavailable / Μη διαθέσιμο');}});
     $('vpInfo').addEventListener('click', fileInfo);
-    api.vpNativeStatus().then(r=>{$('vpNative').hidden=!r?.available;$('vpNativeEmbed').hidden=!r?.available;$('vpDirectShow').hidden=!r?.available;$('vpMediaFoundation').hidden=!r?.available;$('vpNativeFallbackLabel').hidden=!r?.available;}).catch(()=>{});
+    api.vpNativeStatus().then(r=>{$('vpNative').hidden=!r?.available;$('vpNativeEmbed').hidden=!r?.available;$('vpDirectShow').hidden=!r?.available;$('vpMediaFoundation').hidden=!r?.available;$('vpNativeFallbackLabel').hidden=!r?.available;$('vpNativeAudioOutputLabel').hidden=!r?.available;}).catch(()=>{});
     $('vpDirectShow').addEventListener('click',()=>nativeHandoff('directshow',current(),generation));
     $('vpMediaFoundation').addEventListener('click',()=>nativeHandoff('media-foundation',current(),generation));
     $('vpNative').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation));
@@ -1100,6 +1101,12 @@
       // Preserve source identity and subtitle edits while moving back to the
       // embedded player. No native/Chromium overlap before stop ACK.
       parked={path:p,seconds:position,fx:false};await playAt(index);
+    });
+    const outputPref=get('waveframe.video.nativeAudioOutput','auto');
+    $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';
+    $('vpNativeAudioOutput').addEventListener('change',()=>{
+      put('waveframe.video.nativeAudioOutput',$('vpNativeAudioOutput').value);
+      say('Η έξοδος ήχου θα χρησιμοποιηθεί στην επόμενη εκκίνηση LibVLC / Applies to next LibVLC session');
     });
     const decoderPref=get('waveframe.video.nativeDecoder','auto');
     $('vpNativeDecode').value=['auto','d3d11va','dxva2','none'].includes(decoderPref)?decoderPref:'auto';

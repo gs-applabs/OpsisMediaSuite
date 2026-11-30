@@ -24,6 +24,12 @@ internal static class Program
     {
         if(args.Length==1&&args[0]=="--audio-endpoints")return AudioEndpointInventory.Run();
         if(args.Length==1&&args[0]=="--embed-selftest"){ApplicationConfiguration.Initialize();return EmbeddedViewport.SelfTest();}
+        if(args.Length==1&&args[0]=="--audio-output-selftest")return SelfTestAudioOutputs();
+        string audioOutput="auto";
+        if(args.Length>=4&&args[^2]=="--audio-output"){
+            if((args[0]!="--open"&&args[0]!="--embed"&&args[0]!="--selftest-audio-control")||!ValidAudioOutput(args[^1]))return 2;
+            audioOutput=args[^1];args=args[..^2];
+        }
         int initialVolume=75;bool initialMuted=false;
         if(args.Length>=5&&args[^3]=="--initial-audio"){
             if((args[0]!="--open"&&args[0]!="--embed")||!int.TryParse(args[^2],out initialVolume)||initialVolume<0||initialVolume>100||(args[^1]!="0"&&args[^1]!="1"))return 2;
@@ -72,6 +78,9 @@ internal static class Program
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--aout=dummy","--avcodec-hw="+(decoder=="auto"?"any":decoder))
                 : new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--avcodec-hw="+(decoder=="auto"?"any":decoder));
             using var player = new MediaPlayer(vlc);
+            // The upstream LibVLC output API must be used before playback.
+            // Auto retains VLC's own output discovery and fallback policy.
+            if(audioOutput!="auto"&&!player.SetAudioOutput(audioOutput)){HostEvent("error",0,0);return 6;}
             using var media = new Media(vlc, args[1], FromType.FromPath);
             if (args[0]=="--selftest-sub") return SelfTestSubtitle(player,media,sidecar!);
             if(args[0]=="--selftest-control")return SelfTestControl(player,media);
@@ -85,6 +94,20 @@ internal static class Program
         } catch (Exception ex) { Console.Error.WriteLine(ex.GetType().Name); HostEvent("error",0,0); return 1; }
     }
 
+    private static bool ValidAudioOutput(string value)=>value=="auto"||value=="mmdevice"||value=="directsound"||value=="waveout";
+    private static int SelfTestAudioOutputs(){
+        try{
+            Core.Initialize();
+            using var vlc=new LibVLC("--no-video-title-show");
+            using var player=new MediaPlayer(vlc);
+            var results=new Dictionary<string,bool>();
+            foreach(string output in new[]{"mmdevice","directsound","waveout"})results[output]=player.SetAudioOutput(output);
+            bool invalidRejected=!player.SetAudioOutput("opsis-invalid-output");
+            bool ok=results.Values.All(v=>v)&&invalidRejected;
+            Console.WriteLine(JsonSerializer.Serialize(new{outputModuleSelection=results,invalidRejected,ok,physicalOutputVerified=false}));
+            return ok?0:6;
+        }catch(Exception e){Console.Error.WriteLine(e.GetType().Name);return 6;}
+    }
     private static int SelfTestPipe(MediaPlayer player,Media media){
         if(!player.Play(media))return 3;
         var clock=Stopwatch.StartNew();
