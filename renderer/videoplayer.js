@@ -123,6 +123,9 @@
   }
   async function nativeHandoff(engine,p,g,embedded=false){
     if(handoff||!p||VP.isUrl(p)||g!==generation)return false;
+    // Do not race a manual native switch with Chromium's unresolved open.
+    // Automatic fallback arrives only after the open has failed.
+    if(session?.state==='opening'){say('Wait for media to open / Αναμονή ανοίγματος βίντεο');return false;}
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const wasPlaying=!video.paused;
     const resume=VP.handoffResumeMs(parked?.path===p?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
@@ -303,27 +306,28 @@
     if(stopped!==true){const ok=await stopped;if(g!==generation)return;if(!ok){parked=resumeParked;say('Native stop not confirmed');return;}}
     const source = VP.isUrl(p) ? p : await api.vpOpenSource(p).catch(() => null);
     if (g !== generation) { if (source && !VP.isUrl(p)) api.vpReleaseSource(source).catch(() => {}); return; }
-    if (!source) { $('vpFrame').classList.remove('has-media'); say(t('vp.cantPlay')); return; }
+    if (!source) { parked=resumeParked;$('vpFrame').classList.remove('has-media'); say(t('vp.cantPlay'));syncTransport();return; }
     if (!VP.isUrl(p)) { video.crossOrigin = 'anonymous'; activeTicket = source; }
-    session = new window.OpsisPlayback.PlaybackSession({chromium: chromiumAdapter});
-    const opening=session.open(source,{local:!VP.isUrl(p)});
+    const openingSession=new window.OpsisPlayback.PlaybackSession({chromium: chromiumAdapter});
+    session=openingSession;
+    const opening=openingSession.open(source,{local:!VP.isUrl(p)});
     // The adapter sets the source synchronously on its first microtask. Wait
     // for actual decoded data before declaring the engine ready.
     if (!VP.isUrl(p)&&!resumeParked) loadSiblingSubs(p, g, subRevision);
     const result=await opening;
-    if(g!==generation)return;
-    if(!result.ok){releaseTicket();say(t('vp.cantPlay'));if(VP.isUrl(p))scheduleStreamRetry();if(!VP.isUrl(p)&&autoNativeSuppressedEpoch!==g&&$('vpNativeFallback').checked){await nativeHandoff('libvlc',p,g);}return;}
+    if(g!==generation||session!==openingSession||handoff)return;
+    if(!result.ok){disposeSession();releaseTicket();parked=resumeParked;say(t('vp.cantPlay'));if(VP.isUrl(p))scheduleStreamRetry();if(!VP.isUrl(p)&&autoNativeSuppressedEpoch!==g&&$('vpNativeFallback').checked){await nativeHandoff('libvlc',p,g);}return;}
     playbackEngine=result.engine;publishMediaState();
     if(resumeParked){seekTo(resumeParked.seconds);rebuildTrack();}
     if (restoreFx) await toggleFx();
-    if(g!==generation)return;
+    if(g!==generation||session!==openingSession||handoff)return;
     $('vpFrame').classList.add('has-media');
     video.playbackRate = Number($('vpSpeed').value) || 1;
     renderList(); renderBookmarks();
     put(K.recent, VP.pushRecent(get(K.recent, []), p)); fillRecent();
     say(fmt(t('vp.playing'), { name: VP.titleOf(p) }));
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
-    session.play().catch(err => { if (g === generation && err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
+    openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
   }
   const next = (d) => { if (list.length) playAt((idx + d + list.length) % list.length); };
@@ -1354,21 +1358,21 @@
     });
   }
 
-  window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(built)saveResume();},
+  window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
     enqueue(paths) { build(); addPaths(paths, false); },
     pause() {
       cancelStreamRetry();if(!built)return;
-      if(handoff){stopNative();return;}
+      if(handoff){parkNative(handoff,false);return;}
       // Cancel an unresolved video open as well as an already-playing element.
       if(current()&&!playbackEngine){++generation;releaseTicket();disposeSession();video.pause();return;}
       if(video&&!video.paused)video.pause();
     },
     parkForAudio,
     diagnostics(){return {streamRetry:!!retryTimer,streamRetryCount:retryCount,videoSleep:!!videoSleep,parked:!!parked,session:!!session,ticket:!!activeTicket,fx:!!fx,fxProcessors:fx?.nodes?.length||0,fxRoute:fx?.gate?.target||null,fxContext:fx?.ctx?.state||null,saveTimer:!!saveTimer,nativeActive:!!handoff?.session,subtitleEditorCues:rawCues.length,chromiumSubtitleTrack:!!nativeSubtitleTrack,nativeStopping:!!nativeStopping,nativeStopUnconfirmed,selected:idx};},
-    get playing() { return !!(built&&(handoff||video&&!video.paused)); },
+    get playing() { return !!(built&&(handoff?handoff.status?.playing===true:video&&!video.paused&&!video.ended)); },
   };
   build();
 })();
