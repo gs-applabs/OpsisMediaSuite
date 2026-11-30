@@ -309,3 +309,15 @@ test('selective HSL interpolates smoothly across the red-yellow boundary',()=>{
  const out=P.process(source,{hslRedHue:60});
  for(let i=4;i<out.data.length;i+=4)for(let k=0;k<3;k++)assert.ok(Math.abs(out.data[i+k]-out.data[i-4+k])<5);
 });
+
+
+test('film grain is deterministic, bounded, non-destructive and preserves alpha',()=>{
+ const src=flat(128,64,48);src.data[3]=0;src.data[7]=111;const before=new Uint8ClampedArray(src.data);
+ const neutral=P.process(src,{grain:0,grainSize:5});assert.deepEqual(neutral.data,before);
+ const a=P.process(src,{grain:100,grainSize:1}),b=P.process(src,{grain:100,grainSize:1});
+ assert.deepEqual(a.data,b.data);assert.deepEqual(src.data,before);assert.notDeepEqual(a.data,before);assert.deepEqual(a.data.slice(0,4),before.slice(0,4));
+ let lo=255,hi=0;for(let i=4;i<a.data.length;i+=4){assert.equal(a.data[i+3],before[i+3]);assert.equal(a.data[i],a.data[i+1]);assert.equal(a.data[i],a.data[i+2]);lo=Math.min(lo,a.data[i]);hi=Math.max(hi,a.data[i]);}
+ assert.ok(hi-lo>45);assert.ok(Math.abs(mean(a)-128)<3);assert.notDeepEqual(P.process(src,{grain:100,grainSize:5}).data,a.data);
+ assert.equal(P.clampParams({grain:200,grainSize:0}).grain,100);assert.equal(P.clampParams({grainSize:100}).grainSize,5);
+ assert.equal(P.applyLook({grain:100,grainSize:5},'neutral').grain,0);
+});

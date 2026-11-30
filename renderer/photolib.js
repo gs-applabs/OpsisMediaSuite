@@ -14,10 +14,10 @@
     ...HSL_RANGE,
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -264,6 +264,31 @@
     }
     return {data:out,width:w,height:h};
   }
+  // Deterministic monochromatic film grain, after all sharpening and noise
+  // reduction. Smooth spatial noise has no extra image allocation or RNG
+  // state; relative grain size scales with the shortest image dimension.
+  function grain(img,amount,size){
+    if(!amount)return img;
+    const {data,width:w,height:h}=img,step=Math.max(1,Math.min(w,h)/720)*size;
+    const noise=(x,y)=>{
+      let n=(Math.imul(x+1,0x9e3779b1)^Math.imul(y+1,0x85ebca77))|0;
+      n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);
+      return ((n^(n>>>16))>>>0)/4294967295*2-1;
+    };
+    for(let y=0;y<h;y++){
+      const gy=y/step,iy=Math.floor(gy),fy=gy-iy;
+      for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;if(data[i+3]===0)continue;
+        const gx=x/step,ix=Math.floor(gx),fx=gx-ix;
+        const a=noise(ix,iy)*(1-fx)+noise(ix+1,iy)*fx;
+        const b=noise(ix,iy+1)*(1-fx)+noise(ix+1,iy+1)*fx;
+        const l=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
+        const delta=(a*(1-fy)+b*fy)*amount*.42*(.2+.8*4*l*(1-l));
+        data[i]+=delta;data[i+1]+=delta;data[i+2]+=delta;
+      }
+    }
+    return img;
+  }
   // Whole pipeline. The source is never modified (a copy is made).
   function process(img, params) {
     const p = clampParams(params);
@@ -272,7 +297,7 @@
     cur = denoise(cur, p.denoise);
     const base=defaults();
     if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
-    return sharpen(creative(clarity(cur,p.clarity),p),p.sharpen);
+    return grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize);
   }
 
   function histogram(data) {
