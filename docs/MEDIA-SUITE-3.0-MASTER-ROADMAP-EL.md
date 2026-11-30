@@ -5,6 +5,30 @@
 R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην πύλη ελέγχου, χωρίς να επανεκκινούν υλοποιημένες εργασίες. Το παρόν αρχείο είναι το μοναδικό ενεργό σχέδιο προτεραιοτήτων. Το παλαιό σχέδιο και το ιστορικό παραμένουν στο τέλος ως αρχείο αναφοράς, όχι ως δεύτερη ουρά υλοποίησης.
 
 
+## Υποχρεωτικός κανόνας R12.26 — Reuse first / έτοιμες δοκιμασμένες λύσεις (30/11/2026)
+
+Οδηγία χρήστη: όπου υπάρχει κατάλληλη έτοιμη λύση από άλλη εφαρμογή ή βιβλιοθήκη, αξιοποίησέ την για ταχύτερη πραγματική υλοποίηση. Ισχύει για ΟΛΕΣ τις ομάδες 01–16, όχι μόνο για video. Δεν αποτελεί δεύτερο roadmap.
+
+1. Πριν από νέο κώδικα: έλεγξε πραγματικό branch/head, υπάρχοντα μηχανισμό, εξαρτήσεις και CI. Αν υπάρχει λειτουργικό API, επέκτεινέ το αντί να δημιουργήσεις παράλληλο.
+2. Για κάθε νέο ή προβληματικό feature, εξέτασε πρώτα ώριμο upstream API/βιβλιοθήκη, τεκμηρίωση, fixes και regression fixtures. Προτίμησε ήδη εγκατεστημένη εξάρτηση. Αξιολόγησε χρόνο ενσωμάτωσης, συντήρηση, επιδόσεις, ασφάλεια, Windows x64, offline συμπεριφορά και δυνατότητα δοκιμής.
+3. Επαναχρησιμοποίηση με επιτρεπόμενη άδεια: το root LICENSE και package.json δηλώνουν MIT. Μην αντιγράφεις κώδικα GPL σε MIT αρχεία χωρίς προηγούμενη νόμιμη λύση και ρητή έγκριση αλλαγής μοντέλου αδειοδότησης. Μην αντιγράφεις proprietary κώδικα ή assets. Για κάθε ενσωμάτωση επιβεβαίωσε συγκεκριμένη έκδοση/άδεια και μεταβατικές εξαρτήσεις, notices, SBOM, υποχρεώσεις διανομής/source και hashes. Η εκτέλεση σε ξεχωριστή διεργασία δεν αποτελεί αυτόματα εξαίρεση από υποχρεώσεις άδειας.
+4. Ένας μηχανισμός ανά λειτουργία, με κοινά contracts/IPC, lazy activation, ρητό lifecycle/cleanup και χωρίς εμπόδιο σε ανεξάρτητες παράλληλες εργασίες. Αν νέα βιβλιοθήκη αντικαθιστά παλιά, πρώτα parity/rollback, μετά τεκμηριωμένη αφαίρεση διπλοτύπων.
+5. Στο ίδιο pass: υλοποίηση, στοχευμένοι έλεγχοι, πραγματικό CI, καταγραφή upstream URL, έκδοσης/commit, άδειας, επιλεγμένου API, αιτίας επιλογής ή απόρριψης, αλλαγών και blockers. Μη δηλώνεις feature ολοκληρωμένο επειδή υπάρχει upstream ή κουμπί. Διατήρησε όλες τις εκκρεμότητες και την τελική frozen-SHA πύλη.
+
+### Πρώτες πηγές προς αξιοποίηση (προτεραιότητα στον ήδη διαθέσιμο μηχανισμό)
+
+| Πεδίο | Υπάρχουσα βάση / upstream | Κατεύθυνση |
+|---|---|---|
+| Video, tracks, streaming, hardware decoding | LibVLCSharp 3.10.2, VideoLAN.LibVLC.Windows 3.0.24, DirectShowLib.Standard 2.1.0 ήδη στο csproj· https://github.com/videolan/vlc | Χρήση API του υφιστάμενου LibVLC host, όχι δεύτερος player. LibVLC LGPL, έλεγχος bundled modules. |
+| Video parity | https://github.com/clsid2/mpc-hc (GPL-3.0) | Μελέτη συμπεριφοράς/τεκμηρίωσης, όχι αντιγραφή ασύμβατου κώδικα. |
+| Conversion, probing, filters, audio/metadata | https://ffmpeg.org/legal.html · ήδη χρησιμοποιούμενο FFmpeg/ffprobe | Προτίμηση έτοιμων φίλτρων/containers μέσω υπάρχουσας ουράς, έλεγχος build configuration και license. |
+| Metadata | music-metadata ήδη στο package.json· https://taglib.org/ (LGPL/MPL) | Διατήρηση ασφαλούς writer/backup· αξιολόγηση TagLib για μη υποστηριζόμενα layouts, πριν από νέους χειροποίητους parsers. |
+| ASS/SSA | https://github.com/libass/libass (ISC) | Πρώτα έλεγχος υπάρχουσας υποστήριξης μέσω LibVLC/FFmpeg· standalone μόνο αν υπάρχει αποδεδειγμένο κενό. |
+| Photo | https://github.com/RawTherapee/RawTherapee (GPL-3.0) | Αναφορά συμπεριφοράς και δοκιμών· αξιολόγηση συμβατών βιβλιοθηκών για RAW, ICC, batch, geometry. |
+| DSP | Υπάρχον Web Audio / native DSP / worklet / FxSound routing | Πρώτα χρήση υπαρχόντων φίλτρων και ελεγχόμενων APIs· όχι δεύτερη ενεργή αλυσίδα ή μη εγκεκριμένο system-wide APO. |
+
+Οι παραπάνω είναι τεκμηριωμένες αφετηρίες, όχι δήλωση νέας ενσωμάτωσης ή πιστοποίησης. Διατηρείται η προτεραιότητα αποκατάστασης αποτυχημένου CI, ασφάλειας και απώλειας δεδομένων. Επόμενα passes: πρώτα συγκεκριμένη αναζήτηση upstream ανά εργασία και αξιοποίηση όπου συμβατή, όχι γενική νέα έρευνα χωρίς αποτέλεσμα.
+
 ### R9 — Branding, playback gesture and history follow-up (29/11/2026)
 - Actual general CI failure on b39892a (46291295893, job 141435276856): approved SVG SHA-256 changes solely from LF to CRLF on Windows (actual 5286ae86... matches exact CRLF transformation of 74ec5933...). Added narrow .gitattributes to pin LF for both product SVG variants and protect binary media from text normalization. Hash assertions remain strict. Purple in-app and blue external geometry unchanged. New verification pending.
 - Flyout: seek/volume gestures capture the item identity at start and reject late events after item switch, including same-title tracks; cancellation/blur invalidates captured gesture; close clears cached progress and prevents sending to destroyed owner contents. Added VM renderer event regression; physical input acceptance remains open. OS media session avoids JSON serialization of full artwork during transport updates.
