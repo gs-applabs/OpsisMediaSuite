@@ -350,6 +350,18 @@
     const parsed=subtitleToVtt(track.text,track.ext,0,1,fps);
     return {track,text:track.text,ext:track.ext,fps,entries:parsed.entries,needsFps:parsed.needsFps===true};
   }
+  // Common bounded position contract for native bookmarks and seek.
+  function playbackPositionMs(position,duration){
+    if(!Number.isFinite(position)||!Number.isFinite(duration)||duration<=0||position<0||duration>360000000)return null;
+    return Math.round(Math.min(position,duration));
+  }
+  // Prefer an explicit zero (stop/rewind) over an older resume checkpoint.
+  function handoffResumeMs(parkedSeconds,activeSeconds,savedMs){
+    for(const n of [parkedSeconds===null||parkedSeconds===undefined?null:parkedSeconds*1000,activeSeconds===null||activeSeconds===undefined?null:activeSeconds*1000,savedMs]){
+      if(Number.isFinite(n)&&n>=0&&n<=360000000)return Math.round(n);
+    }
+    return 0;
+  }
   // A selected but unaccepted subtitle must not be treated as installed.
   function sameNativeSubtitle(a,b){
     return !!a&&!!b&&a.track===b.track&&a.text===b.text&&a.scale===b.scale&&a.fps===b.fps;
@@ -379,5 +391,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

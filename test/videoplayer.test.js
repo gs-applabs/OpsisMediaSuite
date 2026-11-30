@@ -918,3 +918,15 @@ test('subtitle editor source caches only the selected unshifted cue set and inva
  assert.equal(V.subtitleEditorSource(edited,null,0),null);
  const micro={text:'{25}{50}Greek',ext:'sub'};assert.equal(V.subtitleEditorSource(null,micro,0).needsFps,true);assert.equal(V.subtitleEditorSource(null,micro,25).entries[0].start,1);
 });
+
+
+test('native bookmarks clamp valid positions and reject missing status; explicit zero wins resume',()=>{
+ assert.equal(V.playbackPositionMs(12345.6,60000),12346);
+ assert.equal(V.playbackPositionMs(65000,60000),60000);
+ for(const [p,d] of [[undefined,60000],[NaN,60000],[-1,60000],[0,0],[1,Infinity],[1,360000001]])assert.equal(V.playbackPositionMs(p,d),null);
+ assert.equal(V.handoffResumeMs(0,12,25000),0);
+ assert.equal(V.handoffResumeMs(null,0,25000),0);
+ assert.equal(V.handoffResumeMs(null,null,25000),25000);
+ assert.equal(V.handoffResumeMs(12.345,null,25000),12345);
+ assert.equal(V.handoffResumeMs(null,null,NaN),0);
+});

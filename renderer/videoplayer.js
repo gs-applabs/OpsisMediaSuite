@@ -124,10 +124,10 @@
   async function nativeHandoff(engine,p,g,embedded=false){
     if(handoff||!p||VP.isUrl(p)||g!==generation)return false;
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
-    const wasPlaying=!video.paused,pos=Number.isFinite(video.currentTime)?Math.round(video.currentTime*1000):0;
-    const resume=pos||Number(get(K.resume,{})[p])||0;
+    const wasPlaying=!video.paused;
+    const resume=VP.handoffResumeMs(parked?.path===p?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
     saveResume();video.pause();
-    const marker={p,g,session:null,commands:[],dispatching:false};handoff=marker;syncBackendControls();
+    const marker={p,g,resumeMs:resume,session:null,commands:[],dispatching:false};handoff=marker;syncBackendControls();
     $('vpNativeStop').hidden=false;
     say(engine+' — opening native player…');
     const sub=subSrc[subSel];
@@ -160,7 +160,7 @@
     // Keep Chromium alive only until native open is acknowledged. Its
     // decoded buffers, source lease, TextTrack and WebAudio graph are not
     // needed while a native engine owns playback. Preserve subSrc/editor data.
-    resumePath=null;disposeSession();releaseTicket();replaceVideo();
+    parked=null;resumePath=null;disposeSession();releaseTicket();replaceVideo();
     if(marker.embedded)$('vpFrame').classList.add('has-media');
     syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
@@ -175,7 +175,7 @@
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
       if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&s.initialAudioState!=='pending'&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
-      if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
+      if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){parkNative(marker,false);say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
         if(handlePlaybackEnd(marker))return;
@@ -259,6 +259,17 @@
     publishMediaState();
     return requestNativeStop(generation);
   }
+  // After native disposal retain only the selected source and subtitle editor,
+  // not a hidden Chromium session. Explicit Stop and EOF rewind to zero.
+  function parkNative(marker,rewind){
+    if(!marker||handoff!==marker)return false;
+    const duration=marker.status?.durationMs,position=VP.playbackPositionMs(marker.status?.positionMs,duration);
+    const seconds=rewind?0:position!==null?position/1000:marker.resumeMs/1000;
+    const stopped=stopNative();
+    parked={path:marker.p,seconds:Number.isFinite(seconds)?seconds:0,fx:false};
+    if(rewind&&duration>0)checkpoint(marker.p,0,duration,true);
+    syncTime();syncTransport();return stopped;
+  }
   // Common Chromium resume gate for click, keyboard, replay and fallback.
   async function resumeChromium(){
     const g=generation,el=video,s=session;
@@ -337,16 +348,18 @@
     const it = current(); if (!it) return;
     for (const b of VP.sortedBookmarks(get(K.bookmarks, []), it)) {
       const li = document.createElement('li');
-      const go = document.createElement('button'); go.className = 'vp-name'; go.textContent = VP.clock(b.ms); go.addEventListener('click', () => { seekTo(b.ms / 1000); });
+      const go = document.createElement('button'); go.className = 'vp-name'; go.textContent = VP.clock(b.ms); go.addEventListener('click', () => { if(current()===it)seekTo(b.ms / 1000); });
       const x = document.createElement('button'); x.className = 'vp-x'; x.textContent = '✕'; x.setAttribute('aria-label', t('vp.remove'));
       x.addEventListener('click', () => { put(K.bookmarks, get(K.bookmarks, []).filter((m) => !(m.path === it && m.ms === b.ms))); renderBookmarks(); });
       li.append(go, x); ul.append(li);
     }
   }
   function addBookmark() {
-    const it = current(); if (!it) return;
-    put(K.bookmarks, VP.addBookmark(get(K.bookmarks, []), it, video.currentTime * 1000)); renderBookmarks();
-    say(fmt(t('vp.bookmarkAdded'), { time: VP.clock(video.currentTime * 1000) }));
+    const it = current(); if (!it||parked) return;
+    const ms=handoff?VP.playbackPositionMs(handoff.status?.positionMs,handoff.status?.durationMs):VP.playbackPositionMs(video.currentTime*1000,video.duration*1000);
+    if(ms===null){say('Bookmark unavailable / Μη διαθέσιμος σελιδοδείκτης');return;}
+    put(K.bookmarks, VP.addBookmark(get(K.bookmarks, []), it, ms)); renderBookmarks();
+    say(fmt(t('vp.bookmarkAdded'), { time: VP.clock(ms) }));
   }
 
   /* ---------------- subtitles ---------------- */
@@ -558,7 +571,7 @@
       return false;
     }
     if(decision.action==='advance'){void playAt(decision.index);return true;}
-    if(marker){stopNative();syncTime();syncTransport();return true;}
+    if(marker){parkNative(marker,true);return true;}
     return false;
   }
   function onEnded() {
@@ -678,7 +691,12 @@
     window.syncFlyoutProgress?.();
   }
   let seeking = false,volumeGesture=false;
-  function seekTo(value) { if (Number.isFinite(value) && Number.isFinite(video.duration) && video.duration > 0) video.currentTime = Math.max(0, Math.min(video.duration, value)); }
+  function seekTo(value) {
+    if(!Number.isFinite(value)||parked)return false;
+    if(handoff){const ms=VP.playbackPositionMs(Math.max(0,value)*1000,handoff.status?.durationMs);return ms!==null&&nativeCommand('seek',ms)===true;}
+    if(!Number.isFinite(video.duration)||video.duration<=0)return false;
+    video.currentTime=Math.max(0,Math.min(video.duration,value));return true;
+  }
   function iconLabels() {
     for (const [id, key] of [['vpPrev', 'vp.prev'], ['vpNext', 'vp.next'], ['vpStop', 'vp.stop'], ['vpSnap', 'vp.snapshot'], ['vpFull', 'vp.fullscreen']]) { const b = $(id); b.title = t(key); b.setAttribute('aria-label', t(key)); }
     $('vpSeek').setAttribute('aria-label', t('vp.seek')); $('vpVolume').setAttribute('aria-label', t('vp.volume'));
@@ -873,7 +891,7 @@
     $('vpPrev').addEventListener('click', () => next(-1));
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
-    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){stopNative();playbackEngine=null;return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
+    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){parkNative(handoff,true);return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
     $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('audio-toggle',Math.max(1,Math.round(lastAudibleVolume*100)));return;} toggleVideoMute(); });
     const volumeSlider=$('vpVolume');
     volumeSlider.addEventListener('pointerdown',()=>{volumeGesture=true;});
@@ -1223,11 +1241,11 @@
     $('vpAudioTryNative').addEventListener('click',async()=>{const p=current(),g=generation;if(!p||VP.isUrl(p)||handoff)return;const ok=await nativeHandoff('libvlc',p,g);if(ok&&g===generation)showAudioNotice('native');});
     $('vpNativeEmbed').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation,true));
     $('vpNativeStop').addEventListener('click',async()=>{
-      const old=handoff;if(!old)return;const p=old.p,g=generation,index=idx,position=Number(old.status?.positionMs||0)/1000;
-      const ok=await stopNative();if(!ok||g!==generation||current()!==p)return;
+      const old=handoff;if(!old)return;const p=old.p,g=generation,index=idx;
+      const ok=await parkNative(old,false);if(!ok||g!==generation||current()!==p||handoff)return;
       // Preserve source identity and subtitle edits while moving back to the
       // embedded player. No native/Chromium overlap before stop ACK.
-      parked={path:p,seconds:position,fx:false};await playAt(index,false,true);
+      await playAt(index,false,true);
     });
     const outputPref=get('waveframe.video.nativeAudioOutput','auto');
     $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';
@@ -1309,11 +1327,13 @@
         if(k.toLowerCase()==='f'){void toggleVideoFullscreen();e.preventDefault();return;}
         if(k.toLowerCase()==='s'&&handoff.engine==='libvlc'){void snapshot(false);e.preventDefault();return;}
         if(k==='.'&&handoff.engine==='libvlc'){stepFrame(1);e.preventDefault();return;}
+        if(k.toLowerCase()==='b'){addBookmark();e.preventDefault();return;}
+        if(k.toLowerCase()==='n'||k.toLowerCase()==='p'){next(k.toLowerCase()==='n'?1:-1);e.preventDefault();return;}
         const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
         if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;
       }
-      if (k === ' ') { if(parked){playAt(idx);}else if (video.paused) void resumeChromium(); else video.pause(); }
+      if (k === ' ') { $('vpPlay').click(); }
       else if (k === 'ArrowRight') seekTo(video.currentTime + (e.shiftKey ? 30 : 5));
       else if (k === 'ArrowLeft') seekTo(video.currentTime - (e.shiftKey ? 30 : 5));
       else if (k === 'Home' && current() && !parked) seekTo(0);
