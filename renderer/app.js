@@ -1976,9 +1976,9 @@ function mixedRowMatches(row){
   return sources[row.index]===row.source&&mixedVideoIdentity(sources.length)[row.index]===row.id;
 }
 let mixedRenderRevision=0;
-function reorderMixedQueue(mode,from,to){
+function reorderMixedQueue(mode,from,to,filter='all'){
   if(!mixedReady||mixedBatch)return false;
-  const rows=currentMixedRows(),next=WaveframeVp.mixedReorder(rows,mode,from,to);
+  const rows=currentMixedRows(),next=WaveframeVp.mixedReorder(rows,mode,from,to,filter);
   if(!next)return false;
   const audioOrder=next.filter(r=>r.kind==='audio').map(r=>r.index),videoOrder=next.filter(r=>r.kind==='video').map(r=>r.index);
   const oldVideo=videoSources(),videoChange=videoOrder.some((v,i)=>v!==i);
@@ -2015,32 +2015,34 @@ async function removeMixedOccurrence(row,revision){
   if(epoch!==mixedEpoch||videoSources()[row.index]!==row.source)return false;
   return window.WaveframeVideoPlayer.removeQueueIndex(row.index);
 }
-function syncMixedQueue(){
+function syncMixedQueue(renderOnly=false){
   if(!mixedReady||mixedBatch)return;
-  const rows=currentMixedRows();mixedKinds=rows.map(r=>r.kind);
-  persistMixedQueue(rows);
+  const rows=currentMixedRows();
+  if(renderOnly!==true){mixedKinds=rows.map(r=>r.kind);persistMixedQueue(rows);}
   const panel=document.getElementById('mixedQueuePanel'),ul=document.getElementById('mixedQueueRows');
-  document.getElementById('mixedQueueCount').textContent='('+rows.length+')';syncCommonTransport();
+  const filter=document.getElementById('mixedQueueFilter').value;
+  const visible=rows.map((row,position)=>({row,position})).filter(x=>filter==='all'||x.row.kind===filter);
+  document.getElementById('mixedQueueCount').textContent=filter==='all'?'('+rows.length+')':'('+visible.length+' / '+rows.length+')';syncCommonTransport();
   const revision=++mixedRenderRevision;
   if(!panel.open){ul.replaceChildren();return;}
   ul.replaceChildren();
   const owner=currentOsMedia().owner,selected=window.WaveframeVideoPlayer?.queueSnapshot()?.selected;
   let dragFrom=-1;
-  for(const [position,row] of rows.entries()){
+  for(const [visibleIndex,{position,row}] of visible.entries()){
     const li=document.createElement('li'),b=document.createElement('button');li.dataset.queueId=row.id;b.type='button';b.className='vp-name';
     const title=row.kind==='audio'?row.source.name:WaveframeVp.titleOf(row.source);
     b.textContent=(row.kind==='audio'?'♫ ':'▶ ')+title;
     b.addEventListener('click',()=>{if(revision===mixedRenderRevision)void playMixedRow(row,true);});
-    const move=to=>{if(revision!==mixedRenderRevision||!reorderMixedQueue('move',position,to))return;ul.children[to]?.querySelector('.vp-name')?.focus();};
+    const move=to=>{const target=visible[to];if(!target||revision!==mixedRenderRevision||!reorderMixedQueue('move',position,target.position,filter))return;ul.querySelector('[data-queue-id="'+row.id+'"] .vp-name')?.focus();};
     b.draggable=true;b.setAttribute('aria-keyshortcuts','Alt+ArrowUp Alt+ArrowDown');
     b.addEventListener('dragstart',e=>{dragFrom=position;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','opsis-mixed-row');});
     b.addEventListener('dragend',()=>{dragFrom=-1;});
     li.addEventListener('dragover',e=>{if(dragFrom>=0){e.preventDefault();e.dataTransfer.dropEffect='move';}});
-    li.addEventListener('drop',e=>{if(dragFrom<0)return;e.preventDefault();e.stopPropagation();const from=dragFrom;dragFrom=-1;if(revision===mixedRenderRevision)reorderMixedQueue('move',from,position);});
-    b.addEventListener('keydown',e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation();move(position+(e.key==='ArrowUp'?-1:1));});
+    li.addEventListener('drop',e=>{if(dragFrom<0)return;e.preventDefault();e.stopPropagation();const from=dragFrom;dragFrom=-1;if(revision===mixedRenderRevision)reorderMixedQueue('move',from,position,filter);});
+    b.addEventListener('keydown',e=>{if(!e.altKey||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();e.stopPropagation();move(visibleIndex+(e.key==='ArrowUp'?-1:1));});
     const up=document.createElement('button'),down=document.createElement('button'),remove=document.createElement('button');
-    for(const [button,symbol,label,fn] of [[up,'↑','vp.moveUp',()=>move(position-1)],[down,'↓','vp.moveDown',()=>move(position+1)],[remove,'✕','vp.remove',()=>void removeMixedOccurrence(row,revision)]]){button.type='button';button.className='vp-x';button.textContent=symbol;button.setAttribute('aria-label',t(label));button.title=t(label);button.addEventListener('click',fn);}
-    up.disabled=position===0;down.disabled=position===rows.length-1;
+    for(const [button,symbol,label,fn] of [[up,'↑','vp.moveUp',()=>move(visibleIndex-1)],[down,'↓','vp.moveDown',()=>move(visibleIndex+1)],[remove,'✕','vp.remove',()=>void removeMixedOccurrence(row,revision)]]){button.type='button';button.className='vp-x';button.textContent=symbol;button.setAttribute('aria-label',t(label));button.title=t(label);button.addEventListener('click',fn);}
+    up.disabled=visibleIndex===0;down.disabled=visibleIndex===visible.length-1;
     if((row.kind==='audio'&&owner==='audio'&&row.index===currentTrackIndex)||(row.kind==='video'&&owner==='video'&&row.index===selected))li.classList.add('current');
     li.append(b,up,down,remove);ul.append(li);
   }
@@ -2128,7 +2130,8 @@ function mixedReset(kind){
   if(mixedReady)mixedKinds=mixedKinds.filter(k=>k!==kind);
 }
 document.getElementById('mixedQueuePanel').addEventListener('toggle',syncMixedQueue);
-document.getElementById('mixedQueueSort').addEventListener('click',()=>reorderMixedQueue('title'));
+document.getElementById('mixedQueueFilter').addEventListener('change',()=>syncMixedQueue(true));
+document.getElementById('mixedQueueSort').addEventListener('click',()=>reorderMixedQueue('title',undefined,undefined,document.getElementById('mixedQueueFilter').value));
 document.getElementById('mixedQueueImport').addEventListener('click',()=>void pickCommonMedia('playlist'));
 document.getElementById('mixedQueueExport').addEventListener('click',async()=>{
   const rows=currentMixedRows(),items=rows.map(r=>r.kind==='video'?r.source:r.source.path||r.source.url).filter(p=>typeof p==='string'&&WaveframeVp.playable(p));

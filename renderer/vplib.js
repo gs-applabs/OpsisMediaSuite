@@ -193,6 +193,14 @@
     if(scale<.5||scale>2||Math.abs(delay)>3600)return null;
     return {scale,delay};
   }
+  // Preview an actual visible instant of the transformed cue, never seek
+  // a clipped/out-of-range cue or a nonseekable stream.
+  function cuePreviewTime(cue,scale,delay,duration){
+    if(!cue||![cue.start,cue.end,scale,delay,duration].every(Number.isFinite)||scale<.5||scale>2||Math.abs(delay)>3600||cue.start<0||cue.end<=cue.start||duration<=0)return null;
+    const start=Math.max(0,cue.start*scale+delay),end=Math.min(duration,cue.end*scale+delay);
+    if(end<=start)return null;
+    return start+(end-start)/2;
+  }
   function editCue(entries,index,patch){
     if(!Array.isArray(entries)||!Number.isInteger(index)||index<0||index>=entries.length||!patch)return null;
     const {start,end}=patch;
@@ -357,7 +365,14 @@
     return mixedOrder(order,audio.length,video.length).map(kind=>{const i=index[kind]++;return {kind,index:i,source:lists[kind][i]};});
   }
   // Reorder occurrences, not source strings: identical paths remain distinct.
-  function mixedReorder(rows,mode,from,to){
+  function mixedReorder(rows,mode,from,to,filter='all'){
+    if(filter==='audio'||filter==='video'){
+      const slots=rows.map((r,i)=>r.kind===filter?i:-1).filter(i=>i>=0);
+      if(mode==='move'&&(!slots.includes(from)||!slots.includes(to)))return null;
+      const ordered=mixedReorder(slots.map(i=>rows[i]),mode,slots.indexOf(from),slots.indexOf(to));
+      if(!ordered)return null;
+      const out=rows.slice();slots.forEach((slot,i)=>out[slot]=ordered[i]);return out;
+    }
     const out=rows.slice();
     if(mode==='title')return out.sort((a,b)=>String(a.kind==='audio'?a.source.name:titleOf(a.source)).localeCompare(String(b.kind==='audio'?b.source.name:titleOf(b.source)),undefined,{numeric:true,sensitivity:'base'}));
     if(mode!=='move'||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=out.length||to>=out.length)return null;
@@ -574,5 +589,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

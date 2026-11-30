@@ -425,7 +425,7 @@
   const CUE_PAGE=500;
   function cueIndex(){return $('vpSubCue').selectedIndex<0?-1:cuePage*CUE_PAGE+$('vpSubCue').selectedIndex;}
   function fillCuePage(index=0){const pages=$('vpSubCuePage'),sel=$('vpSubCue');pages.textContent='';sel.textContent='';const count=Math.ceil(rawCues.length/CUE_PAGE);cuePage=Math.max(0,Math.min(count-1,Math.floor(Math.max(0,index)/CUE_PAGE)));for(let page=0;page<count;page++){const o=document.createElement('option');o.value=String(page);o.textContent=(page*CUE_PAGE+1)+'–'+Math.min((page+1)*CUE_PAGE,rawCues.length);pages.append(o);}pages.value=String(cuePage);pages.disabled=count<=1;for(let i=cuePage*CUE_PAGE;i<Math.min(rawCues.length,(cuePage+1)*CUE_PAGE);i++){const c=rawCues[i],o=document.createElement('option');o.value=String(c.start);o.textContent=(i+1)+' · '+VP.clock(c.start*1000)+' · '+c.text.replace(/<[^>]*>/g,'').slice(0,65);sel.append(o);}if(sel.options.length)sel.selectedIndex=Math.max(0,Math.min(sel.options.length-1,index-cuePage*CUE_PAGE));showCueEditor();}
-  function showCueEditor(){const c=rawCues[cueIndex()];$('vpSubEditStart').value=c?String(c.start):'';$('vpSubEditEnd').value=c?String(c.end):'';$('vpSubEditText').value=c?c.text:'';$('vpSubEditApply').disabled=!c;$('vpSubEditUndo').disabled=!editUndo||editUndo.track!==subSrc[subSel];}
+  function showCueEditor(){const c=rawCues[cueIndex()];$('vpSubEditStart').value=c?String(c.start):'';$('vpSubEditEnd').value=c?String(c.end):'';$('vpSubEditText').value=c?c.text:'';$('vpSubEditApply').disabled=!c;$('vpSubPreviewCue').disabled=!c;$('vpSubEditUndo').disabled=!editUndo||editUndo.track!==subSrc[subSel];}
   function rebuildTrack() {
     syncNativeSubtitle();
     // Programmatic WebVTT cues avoid the asynchronous blob: fetch and the
@@ -1184,6 +1184,12 @@
     $('vpSubApplySync').addEventListener('click',()=>{if(!autoSuggestion)return;const r=autoSuggestion;clearAnchors();subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAutoStatus').textContent='Suggestion applied — verify dialogue / Ελέγξτε την ομιλία';});
     $('vpSubCuePage').addEventListener('change',()=>fillCuePage(Number($('vpSubCuePage').value)*CUE_PAGE));
     $('vpSubCue').addEventListener('change',showCueEditor);
+    $('vpSubPreviewCue').addEventListener('click',()=>{
+      const duration=handoff?(handoff.status?.durationMs||0)/1000:video.duration;
+      const target=VP.cuePreviewTime(rawCues[cueIndex()],subScale,subDelay,duration);
+      if(parked||!current()||target===null||(handoff&&handoff.engine!=='libvlc')||!seekTo(target)){say(t('vp.previewCueUnavailable'));return;}
+      // Seek through existing owner, do not toggle playback or alter timing.
+    });
     $('vpSubEditApply').addEventListener('click',()=>{
       const original=subSrc[subSel],i=cueIndex();if(!original||(handoff&&handoff.engine!=='libvlc'))return;
       const start=$('vpSubEditStart').value,end=$('vpSubEditEnd').value;

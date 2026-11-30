@@ -1141,3 +1141,20 @@ test('live parked video state is scoped to an exact queue occurrence, not just i
  assert.equal(V.parkedOccurrence({path},path,undefined),false);
  assert.equal(V.parkedOccurrence(null,path,id),false);
 });
+
+test('filtered mixed reorder changes only visible type slots and preserves hidden occurrences',()=>{
+ const rows=[{kind:'audio',source:{name:'Z'},id:1},{kind:'video',source:'C:/z.mp4',id:2},{kind:'audio',source:{name:'A'},id:3},{kind:'video',source:'C:/a.mp4',id:4}];
+ assert.deepEqual(V.mixedReorder(rows,'title',undefined,undefined,'audio').map(r=>r.id),[3,2,1,4]);
+ assert.deepEqual(V.mixedReorder(rows,'move',1,3,'video').map(r=>r.id),[1,4,3,2]);
+ assert.equal(V.mixedReorder(rows,'move',0,1,'audio'),null);
+ assert.deepEqual(rows.map(r=>r.id),[1,2,3,4]);
+});
+test('cue preview uses midpoint of visible transformed interval without clamping invisible cues',()=>{
+ const c={start:1,end:3};
+ assert.equal(V.cuePreviewTime(c,1,2,10),4);
+ assert.equal(V.cuePreviewTime(c,1,-2,10),.5);
+ assert.equal(V.cuePreviewTime(c,1,-3,10),null);
+ assert.equal(V.cuePreviewTime(c,2,0,3),2.5);
+ assert.equal(V.cuePreviewTime(c,1,10,5),null);
+ assert.equal(V.cuePreviewTime(c,1,0,Infinity),null);
+});
