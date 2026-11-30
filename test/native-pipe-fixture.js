@@ -27,5 +27,14 @@ const watchdog=setTimeout(()=>child.kill(),29000);
  await send(6,'pause');await send(7,'seek',1000);
  assert.ok(await waitFor(e=>e.event==='position'&&Math.abs(e.positionMs-1000)<=300));
  await send(8,'volume',101,false);
+ if(!directshow){
+   const initial=parseHostEvent(JSON.stringify(ready));assert.ok(initial.audioTracks?.length>=2);
+   const selected=initial.audioTracks.find(t=>t.id!==initial.audioTrack);assert.ok(selected);
+   await send(9,'audio-track',selected.id);
+   assert.ok(await waitFor(e=>e.event==='position'&&e.audioTrack===selected.id));
+   await send(10,'audio-track',2147483647,false);
+   await send(11,'audio-track',initial.audioTrack);
+   assert.ok(await waitFor(e=>e.event==='position'&&e.audioTrack===initial.audioTrack&&events.indexOf(e)>events.findIndex(x=>x.event==='ack'&&x.id===11)));
+ }
  child.stdin.end();assert.equal(await exited,0);console.log('Native redirected pipe acknowledgments and seek verified');
 })().catch(e=>{console.error(e);process.exitCode=1;child.kill();}).finally(()=>{clearTimeout(watchdog);fs.writeFileSync(directshow?'directshow-pipe-result.json':'pipe-result.json',JSON.stringify({events,errors},null,2));});

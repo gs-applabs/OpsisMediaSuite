@@ -118,7 +118,8 @@ internal static class Program
         var clock=Stopwatch.StartNew();
         while(clock.ElapsedMilliseconds<8000&&(!player.IsPlaying||!player.IsSeekable||player.Length<=0))Thread.Sleep(50);
         if(!player.IsPlaying||!player.IsSeekable)return 4;
-        HostEvent("ready",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume);
+        clock.Restart();while(clock.ElapsedMilliseconds<2000&&player.AudioTrackDescription.Count(t=>t.Id>=0)<2)Thread.Sleep(30);
+        ReportPlayer("ready",player);
         // Same protocol parser/actions as the window. Parent owns 30s watchdog.
         for(int i=0;i<16;i++){
             var cmd=NativeCommands.Read(Console.In);if(cmd==null)break;
@@ -127,8 +128,12 @@ internal static class Program
                 clock.Restart();while(clock.ElapsedMilliseconds<2000&&Math.Abs(player.Time-cmd.Value)>300)Thread.Sleep(30);
                 ok=Math.Abs(player.Time-cmd.Value)<=300;
             }
+            if(ok&&cmd.Name=="audio-track"){
+                clock.Restart();while(clock.ElapsedMilliseconds<2000&&player.AudioTrack!=(int)cmd.Value)Thread.Sleep(30);
+                ok=player.AudioTrack==(int)cmd.Value;
+            }
             NativeCommands.Ack(cmd,ok);
-            HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume);
+            ReportPlayer("position",player);
         }
         player.Stop();return 0;
     }
@@ -313,7 +318,20 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated}));Console.Out.Flush();}
+    private static void ReportPlayer(string kind,MediaPlayer player,bool? subtitleAccepted=null,bool? fullscreen=null){
+        // IDs belong to this media session; never reuse an index as a VLC ID.
+        int selected=player.AudioTrack;
+        var tracks=player.AudioTrackDescription.Where(t=>t.Id>=0).DistinctBy(t=>t.Id).ToArray();
+        // Keep the selected track in a bounded list even if a file has many tracks.
+        var rows=tracks.OrderByDescending(t=>t.Id==selected).Take(16).Select(t=>{
+            string name=t.Name??("Track "+t.Id);
+            if(name.Length>48)name=name[..48];
+            if(name.Length>0&&char.IsHighSurrogate(name[^1]))name=name[..^1];
+            return new{id=t.Id,name};
+        }).ToArray();
+        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16);
+    }
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 
     // Win32/WinForms owns fullscreen for the external HWND. Do not call
@@ -428,8 +446,8 @@ internal static class Program
             if(viewport!=null&&!viewport.Tick()){HostEvent("error",player.Time,player.Length);Close();return;}
             if(player.State==VLCState.Error){HostEvent("error",player.Time,player.Length);Close();return;}
             if(!resumed&&player.IsSeekable&&player.Length>0){resumed=true;if(resume>0)player.Time=Math.Min(resume,Math.Max(0,player.Length-500));}
-            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);HostEvent("ready",player.Time,player.Length,accepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,viewport==null?fullscreen.Active:null);lastReport=Environment.TickCount64;}
-            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;HostEvent("position",player.Time,player.Length,null,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,viewport==null?fullscreen.Active:null);}
+            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);ReportPlayer("ready",player,accepted,viewport==null?fullscreen.Active:null);lastReport=Environment.TickCount64;}
+            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;ReportPlayer("position",player,null,viewport==null?fullscreen.Active:null);}
             time.Text=Clock(player.Time)+" / "+Clock(player.Length);
             seek.Enabled=player.IsSeekable&&player.Length>0;
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);

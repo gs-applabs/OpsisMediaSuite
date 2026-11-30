@@ -817,3 +817,18 @@ test('native external fullscreen uses a fixed command and actual boolean host st
  assert.equal(parseHostEvent(JSON.stringify({event:'position',fullscreen:false})).fullscreen,false);
  assert.equal(parseHostEvent(JSON.stringify({event:'position',fullscreen:'true'})).fullscreen,undefined);
 });
+
+
+test('native audio track protocol uses bounded real IDs and untrusted plain labels',()=>{
+ const {normalizeCommand,parseHostEvent,createLineFramer}=require('../native-host');
+ for(const id of [0,3,2147483647])assert.deepEqual(normalizeCommand('audio-track',id),{name:'audio-track',value:id});
+ for(const id of [-1,2147483648,1.5,NaN,'2',undefined])assert.equal(normalizeCommand('audio-track',id),null);
+ const row={id:3,name:'Ελληνικά <b>'};const event={event:'position',audioTracks:[row],audioTrack:3,audioTracksTruncated:false};
+ assert.deepEqual(parseHostEvent(JSON.stringify(event)).audioTracks,[row]);
+ assert.equal(parseHostEvent(JSON.stringify(event)).audioTrack,3);
+ for(const rows of [[row,row],[{id:-1,name:'bad'}],[{id:1,name:'a'.repeat(49)}],Array.from({length:17},(_,id)=>({id,name:'x'}))])assert.equal(parseHostEvent(JSON.stringify({...event,audioTracks:rows})).audioTracks,undefined);
+ assert.equal(parseHostEvent(JSON.stringify({...event,audioTrack:'3'})).audioTrack,undefined);
+ const frames=[];const feed=createLineFramer(line=>frames.push(line),8192);
+ const line=JSON.stringify({...event,audioTracks:Array.from({length:16},(_,id)=>({id,name:'α'.repeat(48)}))});
+ feed(line+'\n');feed('x'.repeat(8193)+'\n');feed(JSON.stringify(event)+'\n');assert.equal(frames.length,2);
+});

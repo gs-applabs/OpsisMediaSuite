@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="picture-adjust"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -45,6 +45,10 @@ internal static class NativeCommands
                     if(!double.IsFinite(c.Value)||Math.Abs(c.Value)>10000||c.Value!=Math.Truncate(c.Value)||player.AudioTrack<0)return false;
                     long audioDelay=(long)c.Value*1000;
                     return player.SetAudioDelay(audioDelay)&&player.AudioDelay==audioDelay;
+                case "audio-track":
+                    if(!double.IsFinite(c.Value)||c.Value!=Math.Truncate(c.Value)||c.Value<0||c.Value>int.MaxValue)return false;
+                    int track=(int)c.Value;
+                    return player.AudioTrackDescription.Any(t=>t.Id==track)&&player.SetAudioTrack(track);
                 case "picture-adjust":return ApplyPicture(player,c.Value);
                 case "rate":return c.Value>=.5&&c.Value<=4&&player.SetRate((float)c.Value)==0;
                 // LibVLC expects microseconds. The renderer sends an absolute
