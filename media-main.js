@@ -769,10 +769,16 @@ function init({ getMainWin, resolveFfmpegPath }) {
               check('OS media route owns loaded video',await until("currentOsMedia().owner==='video'",3000));
               await js("routeMediaCommand('pause');1");
               check('OS media pause targets video',await until("document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'",3000));
+              check('compact player uses actual video identity and suppresses music visuals',await until("document.getElementById('miniBarName').textContent===currentOsMedia().title&&document.getElementById('miniBarVis').disabled&&document.getElementById('miniVis').hidden&&document.getElementById('miniBarPlay').textContent==='▶'",3000));
+              await js("document.getElementById('miniBarPlay').click();1");
+              check('compact play resumes actual video through shared route',await until("!document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'&&document.getElementById('miniBarPlay').textContent==='⏸'",3000));
+              await js("document.getElementById('miniBarPlay').click();1");
+              check('compact pause targets actual video',await until("document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'",3000));
               await js("routeMediaCommand('play');1");
               check('OS media play resumes video',await until("!document.getElementById('vpVideo').paused&&currentOsMedia().owner==='video'",3000));
               await js("WaveframeVideoPlayer.parkForAudio();1");
               check('parked video releases OS media ownership',await until("currentOsMedia().owner==='audio'",3000));
+              check('compact player restores music visualization capability after video parks',await until("!document.getElementById('miniBarVis').disabled&&!document.getElementById('miniVis').hidden",3000));
               // Real silent and AC-3 files: absence of decoded bytes is not
               // equivalent to absence of an audio stream. Never auto-switch here.
               const silent=path.join(dir,'video-no-audio.mp4'),ac3=path.join(dir,'video-ac3.mp4');

@@ -1,5 +1,8 @@
 # CLAUDE.md — Waveframe Architecture & Development Guidelines
 
+## R13.1 — no forks; upstream behavior first
+Use the R13.1 reference matrix in the master roadmap. Adapt proven behavior or supported library APIs, not entire player codebases. Existing MIT compatibility and notices/SBOM required. Remove redundant owners/handlers as soon as a tested equivalent replacement exists; preserve user settings and data. Compact transport now shares routeMediaCommand with OS/flyout; no music-only copy, no new visualizer.
+
 ## CURRENT R13 — unified player (30 November 2026)
 Read R13 at the top of docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md first. One playback destination for music and video, automatic media-appropriate stage using existing visualization, one logical session owner/queue/transport and capability-specific adapters. Five primary tabs. Preserve both legacy view IDs as transitional compatibility until actual parity, migrate safely and remove duplication only after evidence. No autoplay from navigation; no new permanent service; independent jobs continue. U0–U6 supersedes R6 ordering only; all requirements and acceptance gates retained. R13.0 is navigation only, not a fully unified player.
 

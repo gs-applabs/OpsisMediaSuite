@@ -977,14 +977,22 @@ document.getElementById('aboutVersion').textContent = `v${window.waveframe.versi
 
 /* ---- Mini/compact always-on-top mode ---- */
 function syncMiniBar() {
-  const item = playlist[currentTrackIndex];
-  const nameEl = document.getElementById('miniBarName');
-  const artEl = document.getElementById('miniBarArt');
-  const artImg = document.getElementById('miniBarArtImg');
-  if (!nameEl) return;
-  nameEl.textContent = (item && item.name) || t('player.noTrack');
-  if (item && item.picture) { artImg.src = item.picture; artEl.classList.add('has-art'); }
-  else { artImg.removeAttribute('src'); artEl.classList.remove('has-art'); }
+  const media=currentOsMedia(),isVideo=media.owner==='video';
+  const nameEl=document.getElementById('miniBarName'),artEl=document.getElementById('miniBarArt'),artImg=document.getElementById('miniBarArtImg');
+  if(!nameEl)return;
+  const title=media.title||t('player.noTrack'),picture=isVideo?'':media.picture||'';
+  if(nameEl.textContent!==title)nameEl.textContent=title;
+  if(picture){if(artImg.getAttribute('src')!==picture)artImg.src=picture;}
+  else if(artImg.hasAttribute('src'))artImg.removeAttribute('src');
+  artEl.classList.toggle('has-art',!!picture);
+  const fallback=document.getElementById('miniBarArtFallback'),icon=isVideo?'▶':'🎵';
+  if(fallback.textContent!==icon)fallback.textContent=icon;
+  const play=document.getElementById('miniBarPlay'),symbol=media.playing?'⏸':'▶';
+  if(play.textContent!==symbol)play.textContent=symbol;
+  const vis=document.getElementById('miniBarVis');
+  vis.disabled=isVideo;
+  document.getElementById('miniVis').hidden=isVideo;
+  document.body.classList.toggle('mini-video-owner',isVideo);
 }
 // In mini mode the live visualization replaces the animated page background: the SAME canvas is moved into the mini bar
 // (so there is only ever one drawing loop) and the page background is switched off while it is compact.
@@ -1007,6 +1015,7 @@ document.getElementById('btnMiniMode').addEventListener('click', enterMiniMode);
 document.getElementById('miniBarExpand').addEventListener('click', leaveMiniMode);
 // next visualization (skips the album-art-only entry); the choice is shared with the Player tab
 document.getElementById('miniBarVis').addEventListener('click', () => {
+  if(currentOsMedia().owner==='video')return;
   const modes = VIS_MODES.filter((m) => m.key !== 'none');
   const i = modes.findIndex((m) => m.key === visMode);
   const next = modes[(i + 1) % modes.length];
@@ -1017,13 +1026,10 @@ document.getElementById('miniBarVis').addEventListener('click', () => {
   visualizerWrap.classList.toggle('mode-none', false);
   document.getElementById('miniBarVis').title = next.label;
 });
-document.getElementById('miniBarPlay').addEventListener('click', async () => {
-  if (currentTrackIndex === -1 && playlist.length > 0) { playTrackAt(0); return; }
-  await engine.togglePlay();
-  syncPlayButton();
-});
-document.getElementById('miniBarPrev').addEventListener('click', goPrev);
-document.getElementById('miniBarNext').addEventListener('click', goNext);
+// Compact controls share the existing OS/flyout command owner; no music-only copy.
+for(const [id,action] of [['miniBarPlay','playpause'],['miniBarPrev','prev'],['miniBarNext','next']]){
+  document.getElementById(id).addEventListener('click',()=>routeMediaCommand(action));
+}
 els.btnOpenHelp.addEventListener('click', () => window.waveframe.openHelp());
 
 /* ---- tabs ---- */
@@ -1558,8 +1564,7 @@ function syncPlayButton() {
   window.dispatchEvent(new Event('waveframe:audio-activity'));
   els.btnPlay.textContent = engine.activeEl.paused ? '▶' : '⏸';
   syncOsNowPlaying();
-  const miniPlay = document.getElementById('miniBarPlay');
-  if (miniPlay) miniPlay.textContent = engine.activeEl.paused ? '▶' : '⏸';
+  syncMiniBar();
   syncMediaSession();
 }
 function routeMediaCommand(action,value,target){
@@ -1582,7 +1587,7 @@ function routeMediaCommand(action,value,target){
   else if(action==='prev')goPrev();
   else if(action==='stop'){engine.pauseActive();engine.stopAlternateSources();syncPlayButton();}
 }
-window.addEventListener('waveframe:video-media-state',()=>{syncOsNowPlaying();syncMediaSession();});
+window.addEventListener('waveframe:video-media-state',()=>{syncOsNowPlaying();syncMediaSession();syncMiniBar();invalidateVisual();});
 if ('mediaSession' in navigator) {
   for(const [name,action] of [['play','play'],['pause','pause'],['previoustrack','prev'],['nexttrack','next'],['stop','stop']]){
     try{navigator.mediaSession.setActionHandler(name,()=>routeMediaCommand(action));}catch{}
@@ -3284,7 +3289,7 @@ function updateMiniMeter() {
 const tabPlayerEl = document.getElementById('tab-player');
 let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
 const enhanceTabEl=document.getElementById('tab-enhance');
-function visibleVisualizer(){return (tabPlayerEl.classList.contains('active')||document.body.classList.contains('mini-mode'))&&visMode!=='none';}
+function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):tabPlayerEl.classList.contains('active'))&&visMode!=='none';}
 function visibleMeter(){return meterBars.length>0&&enhanceTabEl.classList.contains('active')&&!document.body.classList.contains('mini-mode');}
 function scheduleVisual(){if(!visualFrameId&&!document.hidden&&(visibleVisualizer()||visibleMeter()))visualFrameId=requestAnimationFrame(renderLoop);}
 function invalidateVisual(){
