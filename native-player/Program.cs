@@ -345,16 +345,35 @@ internal static class Program
         // Exercise the production command parser and setter on the selected
         // real external track, with signed delay and reset readback.
         bool delayVerified=false;
+        var delayChecks=new List<object>();
         if(selected){
             var positive=NativeCommands.Read(new StringReader("{\"id\":1,\"name\":\"subtitle-delay\",\"value\":1250}\n"));
             var negative=NativeCommands.Read(new StringReader("{\"id\":2,\"name\":\"subtitle-delay\",\"value\":-750}\n"));
             var reset=NativeCommands.Read(new StringReader("{\"id\":3,\"name\":\"subtitle-delay\",\"value\":0}\n"));
             var missing=NativeCommands.Read(new StringReader("{\"id\":4,\"name\":\"subtitle-delay\"}\n"));
-            delayVerified=positive!=null&&negative!=null&&reset!=null&&missing!=null&&
-                NativeCommands.Apply(positive,player,media)&&player.SpuDelay==1250000&&
-                NativeCommands.Apply(negative,player,media)&&player.SpuDelay==-750000&&
-                !NativeCommands.Apply(missing,player,media)&&
-                NativeCommands.Apply(reset,player,media)&&player.SpuDelay==0;
+            // A selected track ID can appear before the subtitle decoder
+            // finishes initializing. Poll the real command/readback within
+            // a bounded window, retaining each result independently.
+            bool VerifyDelay(NativeCommands.Command? command,long expected){
+                if(command==null)return false;
+                var wait=Stopwatch.StartNew();int attempts=0;bool ack=false;
+                do{
+                    attempts++;
+                    ack=NativeCommands.Apply(command,player,media);
+                    if(ack&&player.SpuDelay==expected)break;
+                    Thread.Sleep(40);
+                }while(wait.ElapsedMilliseconds<800&&player.Spu>=0&&player.State!=VLCState.Ended&&player.State!=VLCState.Error);
+                long actual=player.SpuDelay;
+                bool ok=ack&&actual==expected;
+                delayChecks.Add(new{expected,actual,ack,attempts,track=player.Spu,state=player.State.ToString(),ok});
+                return ok;
+            }
+            bool positiveOk=VerifyDelay(positive,1250000);
+            bool negativeOk=VerifyDelay(negative,-750000);
+            bool missingRejected=missing!=null&&!NativeCommands.Apply(missing,player,media);
+            bool resetOk=VerifyDelay(reset,0);
+            delayVerified=positiveOk&&negativeOk&&missingRejected&&resetOk;
+            delayChecks.Add(new{missingRejected});
         }
         // Exercise the same numbered-sidecar command used by the live window.
         // Keep the fixture directory until after Stop, since VLC can read lazily.
@@ -387,7 +406,7 @@ internal static class Program
             player.Stop();
             try{Directory.Delete(scratch,true);}catch{}
         }
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",externalSubtitleAccepted=added,externalSubtitleSelected=selected,tracks=tracks.Length,delayVerified,replacementAccepted,replacementSelected,offVerified,invalidRejected}));
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",externalSubtitleAccepted=added,externalSubtitleSelected=selected,tracks=tracks.Length,delayVerified,delayChecks,replacementAccepted,replacementSelected,offVerified,invalidRejected}));
         return added&&selected&&delayVerified&&replacementAccepted&&replacementSelected&&offVerified&&invalidRejected?0:5;
     }
     private static int SelfTest(MediaPlayer player, Media media)

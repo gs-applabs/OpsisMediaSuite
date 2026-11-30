@@ -3513,8 +3513,8 @@ window.__selfTest = async function () {
     check('late automatic completion cannot commit after timeout',automatic.length===1&&!fake.pendingTransition&&fake.transitionTimer===null);
     fake.slots[fake.activeSlot].el.paused=false;
     fake.switchTrack(()=>{},(slot,ok,reason)=>automatic.push({slot,ok,reason}),{automatic:true});
-    const cancelled=fake.slots[1-fake.activeSlot].el.resolve;
-    fake.cancelCrossfade(true);cancelled();await Promise.resolve();
+    const cancelledAutomaticPlay=fake.slots[1-fake.activeSlot].el.resolve;
+    fake.cancelCrossfade(true);cancelledAutomaticPlay();await Promise.resolve();
     check('explicit automatic cancellation is distinct from failure and cannot commit',automatic.length===2&&automatic[1].reason==='cancelled'&&!fake.pendingTransition&&fake.transitionTimer===null);
     fake.pauseActive();
     check('disabled effects allocate no heavy processor',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode);

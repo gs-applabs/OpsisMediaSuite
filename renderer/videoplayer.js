@@ -201,10 +201,21 @@
           const base=marker.subtitle,next=value;
           const plan=VP.nativeSubtitlePlan(base,next);
           if(plan.kind==='unchanged')continue;
+          let replace=plan.kind==='replace';
           if(plan.kind==='offset'){
             result=await api.vpNativeCommand(marker.session,'subtitle-delay',plan.delta).catch(()=>null);
+            if(handoff!==marker)return;
             if(result?.ok)base.requested=plan.delta;
-          }else{
+            else{
+              // The setter may have changed state without a matching readback.
+              // Never cache that offset as accepted. For an explicit rejection
+              // only, rebuild the requested timeline through the existing
+              // bounded sidecar path. Transport errors must remain fatal.
+              base.accepted=false;
+              replace=result?.code==='rejected';
+            }
+          }
+          if(replace){
             const payload=VP.nativeSubtitlePayload(next);
             result=payload.kind==='invalid'?{ok:false,code:'no-valid-cues'}:await api.vpNativeSubtitle(marker.session,payload.body).catch(()=>null);
             if(result?.ok)marker.subtitle={...next,transferred:!!payload.body,clipped:payload.kind==='clipped',accepted:true,requested:0};
