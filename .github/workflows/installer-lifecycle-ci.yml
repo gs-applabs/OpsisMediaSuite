@@ -1,7 +1,7 @@
 name: Installer lifecycle CI (test only)
 on:
   pull_request:
-    paths: ['.github/workflows/installer-lifecycle-ci.yml','test/build-installer-ci.js','test/installer-lifecycle.ps1','test/trace-scan.js','test/trace-approvals.json','package.json','package-lock.json','renderer/**','main.js','preload.js','native-player/**','conv-*.js','media-main.js','installer/**','music-tags.js','music-library.js','m3u.js','decode-text.js','photo-metadata.js','local-media-policy.js','atomic-write.js','.github/scripts/ensure-ffmpeg.ps1']
+    paths: ['.github/workflows/installer-lifecycle-ci.yml','test/build-installer-ci.js','test/installer-lifecycle.ps1','docs/PHYSICAL-AUDIO-ACCEPTANCE-EL.md','native-host.js','test/trace-scan.js','test/trace-approvals.json','package.json','package-lock.json','renderer/**','main.js','preload.js','native-player/**','conv-*.js','media-main.js','installer/**','music-tags.js','music-library.js','m3u.js','decode-text.js','photo-metadata.js','local-media-policy.js','atomic-write.js','.github/scripts/ensure-ffmpeg.ps1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -50,6 +50,14 @@ jobs:
           node test/build-installer-ci.js $v
           if ($LASTEXITCODE) { throw 'upgrade candidate build failed' }
         shell: pwsh
+      - name: Prepare verified FFmpeg and synthetic physical audio fixture
+        shell: pwsh
+        run: |
+          ./.github/scripts/ensure-ffmpeg.ps1
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=30 -f lavfi -i sine=frequency=440:duration=30 -f lavfi -i sine=frequency=880:duration=30 -map 0:v -map 1:a -map 2:a -metadata:s:a:0 language=eng -metadata:s:a:1 language=ell -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest audio-check.mp4
+          if ($LASTEXITCODE) { throw 'physical audio test fixture failed' }
+          $probe=ffprobe -v error -show_entries stream=codec_type -of json audio-check.mp4 | ConvertFrom-Json
+          if (@($probe.streams | Where-Object codec_type -eq 'audio').Count -ne 2 -or @($probe.streams | Where-Object codec_type -eq 'video').Count -ne 1) { throw 'invalid physical audio test fixture' }
       - name: Stage actual RC installer, portable directory ZIP, source and checksums
         shell: pwsh
         run: |
@@ -66,6 +74,7 @@ jobs:
           if($LASTEXITCODE){throw 'SBOM generation failed'}
           $sha=(git rev-parse HEAD).Trim()
           Set-Content rc-artifacts/SOURCE-COMMIT.txt $sha
+          Copy-Item audio-check.mp4,docs/PHYSICAL-AUDIO-ACCEPTANCE-EL.md rc-artifacts/
           Get-ChildItem rc-artifacts -File | ForEach-Object {
             $hash=(Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             Set-Content -Encoding ascii ($_.FullName+'.sha256') "$hash  $($_.Name)"
@@ -79,7 +88,6 @@ jobs:
       - name: Test installation, upgrade and removal
         shell: pwsh
         run: |
-          ./.github/scripts/ensure-ffmpeg.ps1
           ./test/installer-lifecycle.ps1
       # Smaller user-facing download; emitted only after the actual installer
       # lifecycle tests succeed. The independent rc-security gate still applies.
@@ -229,12 +237,13 @@ jobs:
           $got=(Get-FileHash "rc-artifacts/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
           if($want -ne $got){throw 'installer digest mismatch'}
           New-Item -ItemType Directory -Force installer-download | Out-Null
-          Copy-Item "rc-artifacts/$file","rc-artifacts/$file.sha256","rc-artifacts/SOURCE-COMMIT.txt" installer-download
+          Copy-Item "rc-artifacts/$file","rc-artifacts/$file.sha256","rc-artifacts/SOURCE-COMMIT.txt","rc-artifacts/audio-check.mp4","rc-artifacts/audio-check.mp4.sha256","rc-artifacts/PHYSICAL-AUDIO-ACCEPTANCE-EL.md","rc-artifacts/PHYSICAL-AUDIO-ACCEPTANCE-EL.md.sha256" installer-download
           @(
             "Opsis Media Suite $v - unsigned Windows x64 test candidate"
             "Source commit: $source"
             "Install / upgrade / repair / uninstall lifecycle checks passed."
             "The separate rc-security job and other release gates must also be checked."
+            "Physical audio remains unverified until real endpoint/readback and listening checks pass; see PHYSICAL-AUDIO-ACCEPTANCE-EL.md."
             "This is not a signed production release."
           ) | Set-Content -Encoding utf8 installer-download/README.txt
       - uses: actions/upload-artifact@v4

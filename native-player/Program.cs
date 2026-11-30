@@ -60,7 +60,7 @@ internal static class Program
 #if CODEC_CI_TEST
         if(args[0]=="--lav-selftest") { try { return DirectShowHost.LavSelfTest(args[1]); } catch(Exception ex) { Console.Error.WriteLine(ex.ToString()); return 7; } }
 #endif
-        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-picture" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
+        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-picture" && args[0]!="--selftest-frame" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
         try {
             if(args[0]=="--mf-play"||args[0]=="--mf-play-selftest"){ApplicationConfiguration.Initialize();return MediaFoundationPlayback.Run(args[1],resume,args[0]=="--mf-play-selftest");}
             if (args[0] == "--mf-selftest") return MediaFoundationProbe.Run(args[1],true);
@@ -74,7 +74,10 @@ internal static class Program
             bool audioControlTest=args[0]=="--selftest-audio-control";
             // Real audio output for volume/mute verification; dummy cannot report controls.
             bool pictureTest=args[0]=="--selftest-picture";
-            using var vlc = pictureTest
+            bool frameTest=args[0]=="--selftest-frame";
+            using var vlc = frameTest
+                ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--aout=dummy","--avcodec-hw=none")
+                : pictureTest
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--aout=dummy","--avcodec-hw=none")
                 : audioControlTest
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--avcodec-hw=none")
@@ -88,7 +91,8 @@ internal static class Program
             using var media = new Media(vlc, args[1], FromType.FromPath);
             if (args[0]=="--selftest-sub") return SelfTestSubtitle(player,media,sidecar!);
             if(args[0]=="--selftest-control")return SelfTestControl(player,media);
-            if(audioControlTest)return SelfTestAudioControl(player,media);
+            if(audioControlTest)return SelfTestAudioControl(player,media,audioOutput);
+            if(frameTest){ApplicationConfiguration.Initialize();return SelfTestFrame(player,media);}
             if(pictureTest)return SelfTestPicture(player,media);
             if(args[0]=="--selftest-pipe")return SelfTestPipe(player,media);
             if (selftest) return SelfTest(player, media);
@@ -162,17 +166,40 @@ internal static class Program
         bool pictureInvalid=!NativeCommands.Apply(new NativeCommands.Command(9,"picture-adjust",151*65536+100*256+100),player,media);
         bool pictureReset=NativeCommands.Apply(new NativeCommands.Command(10,"picture-adjust",100*65536+100*256+100),player,media);
         bool pictureVerified=pictureChanged&&pictureInvalid&&pictureReset;
-        // Settle the prior seek/pause first, then test actual displayed-frame
-        // counter changes while paused, not a 25-FPS timestamp approximation.
-        clock.Restart();while(clock.ElapsedMilliseconds<1500&&player.State!=VLCState.Paused)Thread.Sleep(30);
-        Thread.Sleep(250);
-        int before=media.Statistics.DisplayedPictures;
-        bool frameAccepted=NativeCommands.Apply(new NativeCommands.Command(11,"frame-next",0),player,media);
-        clock.Restart();while(clock.ElapsedMilliseconds<1500&&media.Statistics.DisplayedPictures<=before)Thread.Sleep(30);
-        int after=media.Statistics.DisplayedPictures;
-        bool frameVerified=frameAccepted&&after>before&&player.State==VLCState.Paused;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,frameAccepted,frameVerified,displayedBefore=before,displayedAfter=after}));
-        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&frameVerified?0:5;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset}));
+        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified?0:5;
+    }
+    // A real HWND and a moving fixture. A dummy vout paused immediately after
+    // seeking can report only one displayed picture; never treat that as a pass.
+    private static int SelfTestFrame(MediaPlayer player,Media media){
+        using var form=new Form{Text="OPSIS frame self-test",Width=640,Height=420};
+        using var surface=new Panel{Dock=DockStyle.Fill};
+        form.Controls.Add(surface);form.Show();Application.DoEvents();
+        player.Hwnd=surface.Handle;
+        bool Wait(Func<bool> condition,int ms){
+            var clock=Stopwatch.StartNew();
+            while(clock.ElapsedMilliseconds<ms){Application.DoEvents();if(condition())return true;Thread.Sleep(20);}
+            return condition();
+        }
+        try{
+            if(!player.Play(media))return 3;
+            bool moving=Wait(()=>player.IsPlaying&&player.VoutCount>0&&media.Statistics.DisplayedPictures>=5,8000);
+            if(!moving){Console.WriteLine(JsonSerializer.Serialize(new{frameVerified=false,reason="no-moving-video-output",displayed=media.Statistics.DisplayedPictures}));return 4;}
+            player.SetPause(true);
+            bool paused=Wait(()=>player.State==VLCState.Paused,2000);
+            if(!paused)return 5;
+            // Allow pending pre-pause rendering and counter updates to settle.
+            int before=media.Statistics.DisplayedPictures;
+            var settle=Stopwatch.StartNew();
+            while(settle.ElapsedMilliseconds<300){Application.DoEvents();Thread.Sleep(20);}
+            before=media.Statistics.DisplayedPictures;
+            bool accepted=NativeCommands.Apply(new NativeCommands.Command(11,"frame-next",0),player,media);
+            bool advanced=Wait(()=>media.Statistics.DisplayedPictures>before,2500);
+            int after=media.Statistics.DisplayedPictures;
+            bool frameVerified=accepted&&advanced&&player.State==VLCState.Paused;
+            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",moving,paused,frameAccepted=accepted,frameVerified,displayedBefore=before,displayedAfter=after,physicalDisplayVerified=false}));
+            return frameVerified?0:6;
+        }finally{player.Stop();form.Close();}
     }
     // Real VLC snapshots of a constant-color fixture: parameter readback
     // alone does not establish that the video filter changed rendered pixels.
@@ -222,7 +249,7 @@ internal static class Program
             return ok?0:6;
         }finally{player.Stop();try{Directory.Delete(dir,true);}catch{}}
     }
-    private static int SelfTestAudioControl(MediaPlayer player,Media media){
+    private static int SelfTestAudioControl(MediaPlayer player,Media media,string requestedOutput){
         if(!player.Play(media))return 3;
         var clock=Stopwatch.StartNew();
         while(clock.ElapsedMilliseconds<8000&&(!player.IsPlaying||player.Time<200))Thread.Sleep(50);
@@ -247,7 +274,7 @@ internal static class Program
         bool a5=AudioCheck(8,"audio-level",62,62,false);
         bool rejected=!NativeCommands.Apply(new NativeCommands.Command(9,"audio-level",101),player,media);
         bool audioVerified=a1&&a2&&a3&&a4&&a5&&rejected;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",output="system-default",audioVerified,audioChecks,invalidRejected=rejected}));
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",output=requestedOutput,audioVerified,audioChecks,invalidRejected=rejected,physicalOutputVerified=false}));
         player.Stop();return audioVerified?0:5;
     }
     private static int SelfTestSubtitle(MediaPlayer player,Media media,string subtitle){

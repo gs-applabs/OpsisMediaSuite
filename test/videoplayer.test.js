@@ -847,6 +847,8 @@ test('native snapshot accepts only bounded complete PNG and internal commands ca
  assert.equal(validSnapshotPng(png),true);
  assert.equal(validSnapshotPng(png.subarray(0,png.length-1)),false);
  const oversized=Buffer.from(png);oversized.writeUInt32BE(100000,16);assert.equal(validSnapshotPng(oversized),false);
+ const total=Buffer.from(png);total.writeUInt32BE(5000,16);total.writeUInt32BE(4000,20);assert.equal(validSnapshotPng(total),false);
+ const tall=Buffer.from(png);tall.writeUInt32BE(16385,20);assert.equal(validSnapshotPng(tall),false);
  const zero=Buffer.from(png);zero.writeUInt32BE(0,20);assert.equal(validSnapshotPng(zero),false);
  assert.equal(validSnapshotPng(Buffer.from('not PNG')),false);
  assert.equal(normalizeCommand('snapshot',1),null);

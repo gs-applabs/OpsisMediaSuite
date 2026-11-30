@@ -140,6 +140,15 @@ jobs:
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'MF playback timeout' }
           Get-Content mf-play-result.json,mf-play-error.log
           if ($p.ExitCode -ne 0) { throw "MF playback test failed: $($p.ExitCode)" }
+      - name: Real LibVLC next frame with actual WinForms video output
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=20 -c:v libx264 -pix_fmt yuv420p frame-fixture.mp4
+          if ($LASTEXITCODE) { throw 'moving frame fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-frame', ('"' + (Resolve-Path frame-fixture.mp4).Path + '"')) -PassThru -RedirectStandardOutput frame-result.json -RedirectStandardError frame-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'frame output timeout' }
+          Get-Content frame-result.json,frame-error.log
+          if ($p.ExitCode -ne 0) { throw 'actual frame advancement failed' }
       - name: Real LibVLC audio output control (strict endpoint gate)
         shell: pwsh
         run: |
@@ -177,6 +186,8 @@ jobs:
             control-error.log
             picture-result.json
             picture-error.log
+            frame-result.json
+            frame-error.log
             audio-control-result.json
             output-module-result.json
             output-module-error.log

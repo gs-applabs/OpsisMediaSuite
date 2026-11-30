@@ -58,7 +58,7 @@ const SNAPSHOT_MAX_BYTES=64*1024*1024;
 function validSnapshotPng(b){
  if(!Buffer.isBuffer(b)||b.length<45||b.length>SNAPSHOT_MAX_BYTES||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||b.readUInt32BE(8)!==13||b.toString('ascii',12,16)!=='IHDR')return false;
  const w=b.readUInt32BE(16),h=b.readUInt32BE(20);
- return w>0&&h>0&&w*h<=16000000&&b.subarray(-12).equals(Buffer.from([0,0,0,0,73,69,78,68,174,66,96,130]));
+ return w>0&&h>0&&w<=16384&&h<=16384&&w*h<=16000000&&b.subarray(-12).equals(Buffer.from([0,0,0,0,73,69,78,68,174,66,96,130]));
 }
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute','fullscreen-toggle','frame-next'].includes(name))return {name};
