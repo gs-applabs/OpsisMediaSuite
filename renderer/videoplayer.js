@@ -7,7 +7,7 @@
   const VP = window.WaveframeVp;
   const api = window.waveframe;
   const $ = (id) => document.getElementById(id);
-  const K = { recent: 'waveframe.video.recent', resume: 'waveframe.video.resume', bookmarks: 'waveframe.video.bookmarks', subs: 'waveframe.video.subs', playlists: 'waveframe.video.playlists', speed: 'waveframe.video.speed', queue: 'waveframe.video.queue' };
+  const K = { recent: 'waveframe.video.recent', resume: 'waveframe.video.resume', bookmarks: 'waveframe.video.bookmarks', subs: 'waveframe.video.subs', speed: 'waveframe.video.speed', queue: 'waveframe.video.queue' };
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
   const put = (k, v) => { if(!WaveframeBackup.canPersist(k))return;try { const encoded=JSON.stringify(v);if(localStorage.getItem(k)!==encoded)localStorage.setItem(k,encoded); } catch (_) { /* storage unavailable */ } };
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
@@ -674,7 +674,7 @@
   // A parked/closed video never takes media keys away from music.
   function mediaState(){
     if(!built||!current()||parked||(!handoff&&!(session&&playbackEngine)))return null;
-    return {title:VP.titleOf(current()),source:current(),playing:handoff?handoff.status?.playing===true:!video.paused&&!video.ended,ready:handoff?!!handoff.status:!!video.readyState};
+    return {title:VP.titleOf(current()),source:current(),occurrenceId:mixedVideoIds[idx],playing:handoff?handoff.status?.playing===true:!video.paused&&!video.ended,ready:handoff?!!handoff.status:!!video.readyState};
   }
   let osMediaSignature='';
   function publishMediaState(){
@@ -1335,8 +1335,8 @@
 
     syncResumeTimer();
     window.addEventListener('beforeunload', () => { clearInterval(saveTimer);cancelStreamRetry();cancelVideoSleep();stopNative();saveResume(); releaseTicket(); });
-    window.addEventListener('waveframe:storage-changed', () => { fillPlaylists(); fillRecent(); renderBookmarks(); const s = get(K.subs, {}); if (s.fontSize) $('vpSubSize').value = String(s.fontSize); if (s.color) $('vpSubColor').value = s.color; applySubStyle(); });
-    document.addEventListener('waveframe:language-changed', () => { fillSubSelect(); fillPlaylists(); fillRecent(); });
+    window.addEventListener('waveframe:storage-changed', () => { fillRecent(); renderBookmarks(); const s = get(K.subs, {}); if (s.fontSize) $('vpSubSize').value = String(s.fontSize); if (s.color) $('vpSubColor').value = s.color; applySubStyle(); });
+    document.addEventListener('waveframe:language-changed', () => { fillSubSelect(); fillRecent(); });
     window.addEventListener('waveframe:dsp-route-changed',refreshFx);
     window.addEventListener('waveframe:video-fx-settings',refreshFx);
 
@@ -1391,7 +1391,7 @@
     queueSnapshot:()=>({items:list.slice(),selected:idx,built}),
     reorderQueue:applyQueuePermutation,clearQueue,
     removeQueueIndex(i){if(!Number.isInteger(i)||i<0||i>=list.length)return false;removeAt(i);return true;},
-    playQueueIndex(i,audioState=null){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i,false,false,audioState);return true;},
+    playQueueIndex(i,audioState=null){build();if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i,false,false,audioState);return true;},
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
     enqueue(paths, play=false) { build(); return addPaths(paths, play===true); },

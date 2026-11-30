@@ -1103,3 +1103,10 @@ test('saved mixed lists preserve typed occurrences and legacy video arrays',()=>
  assert.deepEqual(V.savedListPlan(old).video,old);
  assert.equal(V.validSavedLists({bad:{version:2,rows:[{kind:'video',source:'C:/x.exe'}],mode:'off'}}),false);
 });
+
+test('saved list preflight rejects invalid or oversized old arrays without silently discarding entries',()=>{
+ assert.equal(V.savedListPlan(['C:/a.mp4','C:/bad.exe']),null);
+ assert.equal(V.savedListPlan(Array(2001).fill('C:/a.mp4')),null);
+ const q=V.mixedSnapshot([{kind:'video',source:'C:/a.mp4'}],'file');
+ assert.equal(V.savedListPlan(q).mode,'file');
+});

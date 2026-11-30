@@ -429,12 +429,15 @@
   }
   function savedListPlan(value){
     let rows;
-    if(Array.isArray(value))rows=value.slice(0,LIMITS.playlist).filter(playable).map(path=>({kind:'video',path}));
+    if(Array.isArray(value)){
+      if(value.length>LIMITS.playlist||!value.every(playable))return null;
+      rows=value.map(path=>({kind:'video',path}));
+    }
     else if(validMixedSnapshot(value)&&value.rows.length<=2*LIMITS.playlist){
       rows=value.rows.map(row=>({kind:row.kind,path:row.kind==='video'?row.source:row.source.path||row.source.url}));
       if(rows.some(row=>!playable(row.path)))return null;
     }else return null;
-    return {rows,first:rows[0]?.kind||'',audio:rows.filter(r=>r.kind==='audio').map(r=>r.path),video:rows.filter(r=>r.kind==='video').map(r=>r.path)};
+    return {rows,first:rows[0]?.kind||'',audio:rows.filter(r=>r.kind==='audio').map(r=>r.path),video:rows.filter(r=>r.kind==='video').map(r=>r.path),mode:Array.isArray(value)?null:value.mode};
   }
   // What plays after the current item. mode: off | list | file | shuffle. rnd: a number in [0,1) (injected for tests).
   function nextIndex(mode, idx, len, rnd) {

@@ -116,7 +116,7 @@
       </section>
       <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
         <div id="mixedNow" class="track-name"></div>
-        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button></div>
+        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" data-i18n-aria="vp.mixedTimeToggle" aria-label="Εναλλαγή χρόνου">0:00 / 0:00</button></div>
         <div class="transport">
           <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
           <button type="button" id="mixedQueuePlay" class="play-btn" aria-label="Play">▶</button>
@@ -135,8 +135,8 @@
           <button type="button" class="small-btn" id="vpSavePl" data-i18n="vp.savePl">Αποθήκευση λίστας</button>
           <button type="button" class="small-btn" id="vpImportM3u"><span data-i18n="vp.importM3u">Εισαγωγή M3U</span> · <span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span></button>
           <label class="vp-inline"><span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span><select id="vpPlSelect"></select></label>
-          <button type="button" class="small-btn" id="vpPlLoad">Append / Προσθήκη</button>
-          <button type="button" class="small-btn" id="mixedQueueReplace">Replace / Αντικατάσταση</button>
+          <button type="button" class="small-btn" id="vpPlLoad" data-i18n="vp.mixedAppend">Προσθήκη</button>
+          <button type="button" class="small-btn" id="mixedQueueReplace" data-i18n="vp.mixedReplace">Αντικατάσταση</button>
           <button type="button" class="small-btn" id="vpPlDelete" data-i18n="vp.delete">Διαγραφή</button>
         </div>
         <ol id="mixedQueueRows" class="vp-list"></ol>
