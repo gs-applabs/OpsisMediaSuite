@@ -99,3 +99,12 @@ test('saved music filters are bounded, validated in backups and combine search, 
  assert.ok(B.sanitize({'waveframe.musicViews':JSON.stringify([rule])}));
  assert.equal(B.sanitize({'waveframe.musicViews':JSON.stringify([{...rule,name:' '}])}),null);
 });
+
+
+test('single global finder lives in the titlebar, settings scope stays in settings',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const header=html.slice(html.indexOf('<header'),html.indexOf('</header>'));
+ assert.match(header,/id="featureGuideSearch"[\s\S]*id="featureGuideQuery"[\s\S]*id="featureGuidePopover"[\s\S]*id="btnThemeToggle"/);
+ assert.equal((html.match(/id="featureGuideQuery"/g)||[]).length,1);assert.doesNotMatch(html,/id="featureGuideQuick"/);
+ const settings=html.slice(html.indexOf('id="tab-settings"'));assert.match(settings,/id="featureGuidePanel"[\s\S]*id="featureGuideGroup"/);assert.doesNotMatch(settings,/id="featureGuideQuery"/);
+});

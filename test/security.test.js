@@ -284,3 +284,10 @@ test('flyout late range events cannot seek or change volume of a different playb
  get('volume').dispatch('pointerdown');get('volume').value='33';get('volume').dispatch('change');assert.equal(commands.length,1);assert.equal(commands[0].id,3);assert.equal(commands[0].value,33);
  get('seek').dispatch('pointerdown');get('seek').dispatch('pointercancel');get('seek').dispatch('change');assert.equal(commands.length,1);
 });
+
+
+test('global finder scope is included in backup with strict category validation',()=>{
+ const B=require('../renderer/backup');const key='waveframe.featureGuideGroup';assert.ok(B.keys.includes(key));
+ for(const scope of ['','player','enhance','converter','video','photo','settings'])assert.deepEqual(B.sanitize({[key]:scope}),{[key]:scope});
+ assert.equal(B.sanitize({[key]:'invalid-tab'}),null);
+});

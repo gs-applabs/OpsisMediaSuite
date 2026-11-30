@@ -4,7 +4,6 @@
 "renderer/index.html","btnMinimize","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","btnMaximize","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","btnCloseWin","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
-"renderer/index.html","featureGuideQuick","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","btnVisPicker","button","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","btnTogglePlaylist","button","player.playlist","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/index.html","seek","input","","static markup inventory only","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""

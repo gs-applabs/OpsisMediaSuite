@@ -2,7 +2,7 @@
 
 const WaveframeBackup = (() => {
   const keys = [
-    'accentColor', 'automaticFlyout', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
+    'accentColor', 'automaticFlyout', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
     'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'playlist', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
@@ -15,6 +15,7 @@ const WaveframeBackup = (() => {
   // Match actual persisted value encodings, not display labels.
   const literalEnums={
     'waveframe.fxSoundMode':['native','external','auto'],
+    'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
     'waveframe.automaticFlyout':['0','1'],
     'waveframe.metadata.inferDisplay':['true','false'],
     'waveframe.destMode':['default','source','custom'],

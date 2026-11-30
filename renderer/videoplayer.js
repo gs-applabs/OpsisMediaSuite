@@ -105,6 +105,7 @@
   function clearViewport(){clearInterval(viewportTimer);viewportTimer=null;}
   function viewportRect(){
     const frame=$('vpFrame');
+    if(document.getElementById('featureGuidePopover')?.hidden===false)return null;
     if(document.visibilityState!=='visible'||!document.hasFocus()||!$('tab-video').classList.contains('active')||!frame||!innerWidth||!innerHeight)return null;
     const rect=frame.getBoundingClientRect();
     if(rect.width<40||rect.height<40||rect.left<0||rect.top<0||rect.right>innerWidth||rect.bottom>innerHeight)return null;

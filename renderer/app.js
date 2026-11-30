@@ -1045,18 +1045,30 @@ function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js',
 function loadPhoto() { return loadScripts('photo', ['photolib.js', 'photo.js']); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
 function initFeatureGuide(){
- const input=document.getElementById('featureGuideQuery'), results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
+ const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
+ const group=document.getElementById('featureGuideGroup'),search=document.getElementById('featureGuideSearch'),popover=document.getElementById('featureGuidePopover'),clear=document.getElementById('featureGuideClear');
+ const key='waveframe.featureGuideGroup';
  const lang=()=>localStorage.getItem('waveframe.lang')||'el';
  const gr=()=>lang()==='el';
- const group=document.getElementById('featureGuideGroup'),quick=document.getElementById('featureGuideQuick');
  const dictionary=()=>I18N[lang()]||I18N.en||{};
  let navGeneration=0;
- function renderGroups(){const chosen=group.value;group.replaceChildren();for(const [key,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,dictionary()['tab.'+k]||v[gr()?0:1]])]){const opt=document.createElement('option');opt.value=key;opt.textContent=label;group.append(opt);}group.value=chosen;}
+ function renderGroups(){
+  const chosen=group.value||localStorage.getItem(key)||'';
+  group.replaceChildren();
+  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,dictionary()['tab.'+k]||v[gr()?0:1]])]){
+   const opt=document.createElement('option');opt.value=k;opt.textContent=label;group.append(opt);
+  }
+  group.value=Object.hasOwn(OpsisFeatureGuide.tabs,chosen)?chosen:'';
+ }
+ function close(restoreFocus=false){
+  popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';
+  if(restoreFocus){input.focus();popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';}
+ }
  async function navigate(row){
   const generation=++navGeneration;
-  showTab(row.tab);
+  close();showTab(row.tab);
   try{if(row.tab==='converter')await loadConverter();if(row.tab==='video')await loadVideoPlayer();if(row.tab==='photo')await loadPhoto();}
-  catch{if(generation===navGeneration&&document.querySelector('.tab-btn.active')?.dataset.tab===row.tab){showTab('settings');status.textContent=OpsisFeatureGuide.ui(lang()).loadFailed;}return;}
+  catch{if(generation===navGeneration&&document.querySelector('.tab-btn.active')?.dataset.tab===row.tab){await showAlertDialog(OpsisFeatureGuide.ui(lang()).title,OpsisFeatureGuide.ui(lang()).loadFailed);}return;}
   if(generation!==navGeneration||document.querySelector('.tab-btn.active')?.dataset.tab!==row.tab)return;
   if(row.tab==='player'&&(row.target?.startsWith('metadata')||row.target==='crossfade'))document.getElementById('playlistDrawer').classList.add('open');
   const target=row.target&&document.getElementById(row.target);
@@ -1068,22 +1080,44 @@ function initFeatureGuide(){
   if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
   else if(row.target)await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);
  }
- function render(){
-  const labels=OpsisFeatureGuide.ui(lang());document.getElementById('featureGuideTitle').textContent=labels.title;
-  document.getElementById('featureGuideHint').textContent=labels.hint;
-  input.placeholder=labels.placeholder;
-  const clear=document.getElementById('featureGuideClear');clear.title=labels.clear;clear.setAttribute('aria-label',labels.clear);clear.disabled=!input.value;
-  document.getElementById('featureGuideQuickLabel').textContent=labels.find;
-  document.getElementById('featureGuideGroupLabel').textContent=labels.tab;
-  quick.title=labels.title;quick.setAttribute('aria-label',quick.title);
-  const rows=OpsisFeatureGuide.list(lang(),input.value,dictionary()).filter(r=>!group.value||r.tab===group.value);results.replaceChildren();
-  for(const row of rows){const btn=document.createElement('button');btn.type='button';btn.className='small-btn feature-guide-result';const name=document.createElement('strong');name.textContent=row.title;name.lang=row.descriptionLang;const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');alias.textContent=row.controlLabel;btn.append(alias);}const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);btn.addEventListener('click',()=>navigate(row));results.append(btn);}
-  status.textContent=rows.length?labels.results+': '+rows.length:labels.empty;
+ function labels(){
+  const l=OpsisFeatureGuide.ui(lang());
+  document.getElementById('featureGuideTitle').textContent=gr()?'Ρυθμίσεις αναζήτησης':(dictionary()['tab.settings']||'Settings')+' — '+l.title;
+  document.getElementById('featureGuideHint').textContent=l.hint;
+  document.getElementById('featureGuideGroupLabel').textContent=l.tab;
+  input.placeholder=l.placeholder;input.title=l.title;input.setAttribute('aria-label',l.title);
+  clear.title=l.clear;clear.setAttribute('aria-label',l.clear);
+  popover.setAttribute('aria-label',l.results);
  }
- document.getElementById('featureGuideClear').addEventListener('click',()=>{input.value='';render();input.focus();});
- input.addEventListener('input',render);group.addEventListener('change',render);document.addEventListener('waveframe:language-changed',()=>{renderGroups();render();});renderGroups();render();
- // The same clearly labelled entry point works from every tab, without intercepting right-click.
- quick.addEventListener('click',()=>{const active=document.querySelector('.tab-btn.active')?.dataset.tab;showTab('settings');group.value=active==='settings'?'':active||'';input.value='';render();input.focus();});
+ function render(){
+  const l=OpsisFeatureGuide.ui(lang());clear.disabled=!input.value;
+  if(popover.hidden)return;
+  const rows=OpsisFeatureGuide.list(lang(),input.value,dictionary()).filter(r=>!group.value||r.tab===group.value);
+  results.replaceChildren();
+  for(const row of rows){const btn=document.createElement('button');btn.type='button';btn.className='small-btn feature-guide-result';const name=document.createElement('strong');name.textContent=row.title;name.lang=row.descriptionLang;const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');alias.textContent=row.controlLabel;btn.append(alias);}const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);btn.addEventListener('click',()=>navigate(row));results.append(btn);}
+  status.textContent=rows.length?l.results+': '+rows.length:l.empty;
+ }
+ function open(){popover.hidden=false;input.setAttribute('aria-expanded','true');render();}
+ clear.addEventListener('click',()=>{input.value='';input.focus();open();});
+ input.addEventListener('focus',open);input.addEventListener('click',()=>{if(popover.hidden)open();});
+ input.addEventListener('input',open);
+ search.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);return;}
+  if(e.target===input&&(e.key==='ArrowDown'||e.key==='Enter')){
+   e.preventDefault();if(popover.hidden)open();const first=results.querySelector('button');
+   if(e.key==='Enter')first?.click();else first?.focus();
+  }else if(e.target.closest('.feature-guide-result')&&['ArrowDown','ArrowUp'].includes(e.key)){
+   e.preventDefault();const next=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
+   (next||(e.key==='ArrowUp'?input:e.target))?.focus();
+  }
+ });
+ document.addEventListener('pointerdown',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
+ document.addEventListener('focusin',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
+ window.addEventListener('blur',()=>close());
+ document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>close()));
+ group.addEventListener('change',()=>{if(WaveframeBackup.canPersist(key))OpsisFeatureGuide.setIfChanged(localStorage,key,group.value);render();});
+ document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();});
+ renderGroups();labels();render();
 }
 initFeatureGuide();
 document.getElementById('fileInputLabel').addEventListener('keydown',e=>{if(e.target.id==='fileInputLabel'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();document.getElementById('fileInput').click();}});
@@ -3411,14 +3445,23 @@ window.__selfTest = async function () {
     engine.setEffectAmount('reverb',100);engine.setEffectAmount('exciter',100);
     engine.setPresence(0);engine.setBalance(0);syncProfessionalFx();
     // Real renderer: navigate through the finder without triggering file dialogs or changes.
-    showTab('player');document.getElementById('featureGuideQuick').click();
-    const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup');
-    check('finder opens with active tab filter',group.value==='player'&&document.getElementById('tab-settings').classList.contains('active'));
-    finder.value='MusicBrainz';finder.dispatchEvent(new Event('input'));
+    showTab('player');
+    const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup'),popover=document.getElementById('featureGuidePopover'),search=document.getElementById('featureGuideSearch');
+    const theme=document.getElementById('btnThemeToggle');
+    check('finder is unique beside theme and absent from sidebar',search.parentElement===theme.parentElement&&search.nextElementSibling===theme&&document.querySelectorAll('#featureGuideQuery').length===1&&!document.querySelector('.tab-rail #featureGuideQuick')&&group.closest('#tab-settings'));
+    check('finder starts closed without building results',popover.hidden&&!document.querySelector('#featureGuideResults button'));
+    showTab('settings');group.value='player';group.dispatchEvent(new Event('change'));
+    check('finder category persists only from settings',localStorage.getItem('waveframe.featureGuideGroup')==='player');
+    showTab('player');finder.focus();finder.value='MusicBrainz';finder.dispatchEvent(new Event('input'));
+    check('finder opens over current tab without navigating',!popover.hidden&&document.getElementById('tab-player').classList.contains('active')&&finder.getAttribute('aria-expanded')==='true');
     const matches=document.querySelectorAll('#featureGuideResults button');
     check('finder locates metadata control',matches.length===1);
-    if(matches.length===1)matches[0].click();
-    check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open'));
+    finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    check('finder escape closes results and retains input focus',popover.hidden&&document.activeElement===finder&&finder.getAttribute('aria-expanded')==='false');
+    finder.dispatchEvent(new Event('input'));
+    finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
+    showTab('settings');group.value='';group.dispatchEvent(new Event('change'));showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     document.getElementById('playlistDrawer').classList.remove('open');
     check('sleep button present', !!document.getElementById('btnSleep'));
     check('export button present', !!document.getElementById('btnExportApo'));

@@ -181,7 +181,8 @@ Source snapshot at 19C; R5 delta appended below. Do not treat old non-online ent
 | photo | `phMatte` | input | index.html | review/group |
 | photo | `phResize` | select | index.html | yes |
 | photo | `phSave` | button | index.html | yes |
-| settings | `featureGuideQuery` | input | index.html | review/group |
+| titlebar | `featureGuideQuery` | input | index.html | global finder |
+| titlebar | `featureGuideClear` | button | index.html | global finder |
 | settings | `featureGuideGroupLabel` | label | index.html | review/group |
 | settings | `featureGuideGroup` | select | index.html | review/group |
 | settings | `btnInstallDeps` | button | index.html | review/group |
