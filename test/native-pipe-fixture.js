@@ -37,6 +37,6 @@ const watchdog=setTimeout(()=>child.kill(),29000);
    assert.ok(await waitFor(e=>e.event==='position'&&e.audioTrack===initial.audioTrack&&events.indexOf(e)>events.findIndex(x=>x.event==='ack'&&x.id===11)));
  }
  child.stdin.end();assert.equal(await exited,0);
- if(!directshow){const end=events.findIndex(e=>e.event==='position'&&parseHostEvent(JSON.stringify(e)).ended===true);assert.ok(end>=0,'Real LibVLC EOF was not reported');assert.ok(events.slice(0,end).some(e=>e.event==='position'&&e.ended===false&&e.playing===false),'Paused must not be reported as EOF');assert.ok(events.slice(end+1).some(e=>e.event==='position'&&e.ended===false&&e.playing===true),'Replay after actual EOF was not reported');}
- console.log('Native redirected pipe acknowledgments and seek verified'+(directshow?'':'; actual EOF and replay verified'));
+ {const end=events.findIndex(e=>e.event==='position'&&parseHostEvent(JSON.stringify(e)).ended===true);assert.ok(end>=0,'Real native EOF was not reported');assert.ok(events.slice(0,end).some(e=>e.event==='position'&&e.ended===false&&e.playing===false),'Paused must not be reported as EOF');assert.ok(events.slice(end+1).some(e=>e.event==='position'&&e.ended===false&&e.playing===true),'Replay after actual EOF was not reported');}
+ console.log('Native redirected pipe acknowledgments and seek verified; actual EOF and replay verified');
 })().catch(e=>{console.error(e);process.exitCode=1;child.kill();}).finally(()=>{clearTimeout(watchdog);fs.writeFileSync(directshow?'directshow-pipe-result.json':'pipe-result.json',JSON.stringify({events,errors},null,2));});

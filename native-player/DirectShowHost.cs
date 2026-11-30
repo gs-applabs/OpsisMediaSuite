@@ -140,6 +140,48 @@ internal static class DirectShowHost
         public IMediaControl Control => (IMediaControl)graph;
         public IMediaSeeking Seeking => (IMediaSeeking)graph;
         public IVideoWindow Window => (IVideoWindow)graph;
+        public bool Ended { get; private set; }
+        public bool Aborted { get; private set; }
+        // DirectShow aggregates EC_COMPLETE across renderers by default.
+        // Consume a bounded number of notifications on the existing UI tick;
+        // every retrieved event owns parameters that must be freed.
+        public void DrainEvents(bool ignoreCompletion=false)
+        {
+            var events=(IMediaEvent)graph;
+            for(int i=0;i<64;i++){
+                if(events.GetEvent(out var code,out var p1,out var p2,0)!=0)break;
+                try{
+                    if((int)code==1&&!ignoreCompletion)Ended=true; // EC_COMPLETE
+                    else if((int)code==2||(int)code==3)Aborted=true; // EC_USERABORT / EC_ERRORABORT
+                }finally{Check(events.FreeEventParams(code,p1,p2));}
+            }
+        }
+        public bool Seek(long ticks)
+        {
+            DrainEvents();
+            if(Aborted)return false;
+            if(Seeking.SetPositions(ticks,(AMSeekingSeekingFlags)1,0,AMSeekingSeekingFlags.NoPositioning)<0)return false;
+            Ended=false;return true;
+        }
+        public bool Play()
+        {
+            DrainEvents();
+            if(Aborted)return false;
+            // IMediaControl.Run does not rewind at EOF.
+            if(Ended){
+                if(Control.Stop()<0)return false;
+                DrainEvents(true);
+                if(Aborted||Seeking.SetPositions(0,(AMSeekingSeekingFlags)1,0,AMSeekingSeekingFlags.NoPositioning)<0)return false;
+                if(Control.Run()<0)return false;
+                Ended=false;return true;
+            }
+            return Control.Run()>=0;
+        }
+        public bool Stop()
+        {
+            if(Control.Stop()<0)return false;
+            DrainEvents(true);Ended=false;return !Aborted;
+        }
         // DirectShow graph-local audio only; never change the Windows master volume.
         public int? AudioVolume { get; private set; }
         public bool? AudioMuted => AudioVolume.HasValue ? muted : null;
@@ -184,14 +226,14 @@ internal static class DirectShowHost
     }
 
     private static int VolumeAttenuation(int percent)=>percent<=0?-10000:Math.Clamp((int)Math.Round(2000*Math.Log10(percent/100.0)),-10000,0);
-    private static bool IsRunning(Graph g){return g.Control.GetState(0,out var state)>=0&&(int)state==2;}
+    private static bool IsRunning(Graph g){return !g.Ended&&!g.Aborted&&g.Control.GetState(0,out var state)>=0&&(int)state==2;}
     private static bool ApplyControl(Graph g,NativeCommands.Command c){
         try{
             switch(c.Name){
-                case "toggle":return (IsRunning(g)?g.Control.Pause():g.Control.Run())>=0;
-                case "pause":return g.Control.Pause()>=0;
-                case "play":return g.Control.Run()>=0;
-                case "seek":if(c.Value<0||c.Value>360000000)return false;Check(g.Seeking.GetDuration(out long duration));return g.Seeking.SetPositions((long)Math.Min(c.Value*10000,duration),(AMSeekingSeekingFlags)1,0,AMSeekingSeekingFlags.NoPositioning)>=0;
+                case "toggle":g.DrainEvents();return IsRunning(g)?g.Control.Pause()>=0:g.Play();
+                case "pause":g.DrainEvents();return !g.Aborted&&(g.Ended||g.Control.Pause()>=0);
+                case "play":return g.Play();
+                case "seek":if(c.Value<0||c.Value>360000000)return false;Check(g.Seeking.GetDuration(out long duration));return g.Seek((long)Math.Min(c.Value*10000,duration));
                 case "rate":return c.Value>=.5&&c.Value<=4&&g.Seeking.SetRate(c.Value)>=0;
                 case "volume":return c.Value>=0&&c.Value<=100&&g.SetAudio((int)Math.Round(c.Value),g.AudioMuted==true);
                 case "mute":return g.ToggleMute();
@@ -212,7 +254,28 @@ internal static class DirectShowHost
         var source=g.Add(AsyncReaderId,"Async Reader");var parser=g.Add(WaveParserId,"Wave Parser");var sink=g.Add(NullRendererId,"Null Renderer");
         g.Load(source,file);g.Connect(source,parser);g.Connect(parser,sink);
         Check(g.Seeking.GetDuration(out long duration));Check(g.Control.Run());
-        if(pipe){Program.HostEvent("ready",0,duration/10000,null,IsRunning(g));for(int i=0;i<16;i++){var cmd=NativeCommands.Read(Console.In);if(cmd==null)break;bool ok=ApplyControl(g,cmd);long position=0;if(ok&&cmd.Name=="seek"){var clock=Stopwatch.StartNew();do{Check(g.Seeking.GetCurrentPosition(out position));if(Math.Abs(position/10000-cmd.Value)<=300)break;Thread.Sleep(30);}while(clock.ElapsedMilliseconds<2000);ok=Math.Abs(position/10000-cmd.Value)<=300;}NativeCommands.Ack(cmd,ok);Check(g.Seeking.GetCurrentPosition(out position));Program.HostEvent("position",position/10000,duration/10000,null,IsRunning(g));}return 0;}
+        if(pipe){
+            Program.HostEvent("ready",0,duration/10000,null,IsRunning(g),ended:false);
+            for(int i=0;i<16;i++){
+                var cmd=NativeCommands.Read(Console.In);if(cmd==null)break;
+                bool ok=ApplyControl(g,cmd);long position=0;
+                if(ok&&cmd.Name=="seek"){var clock=Stopwatch.StartNew();do{Check(g.Seeking.GetCurrentPosition(out position));if(Math.Abs(position/10000-cmd.Value)<=300)break;Thread.Sleep(30);}while(clock.ElapsedMilliseconds<2000);ok=Math.Abs(position/10000-cmd.Value)<=300;}
+                NativeCommands.Ack(cmd,ok);g.DrainEvents();Check(g.Seeking.GetCurrentPosition(out position));
+                Program.HostEvent("position",position/10000,duration/10000,null,IsRunning(g),ended:g.Ended);
+            }
+            // Real filter-graph notification, not an estimated clock deadline.
+            if(!g.Play())return 6;
+            var endClock=Stopwatch.StartNew();
+            while(endClock.ElapsedMilliseconds<8000&&!g.Ended&&!g.Aborted){g.DrainEvents();Thread.Sleep(30);}
+            if(!g.Ended||g.Aborted)return 6;
+            Program.HostEvent("position",duration/10000,duration/10000,null,false,ended:true);
+            if(!g.Play()||g.Ended)return 6;
+            endClock.Restart();long replayPosition=0;
+            while(endClock.ElapsedMilliseconds<2000){Check(g.Seeking.GetCurrentPosition(out replayPosition));if(replayPosition>=1000000&&replayPosition<duration)break;Thread.Sleep(30);}
+            if(!IsRunning(g)||replayPosition<1000000||replayPosition>=duration)return 6;
+            Program.HostEvent("position",replayPosition/10000,duration/10000,null,true,ended:false);
+            return 0;
+        }
         var timer=Stopwatch.StartNew();long pos=0;
         while(timer.ElapsedMilliseconds<2500){Check(g.Seeking.GetCurrentPosition(out pos));if(pos>=1000000)break;Thread.Sleep(30);}
         Check(g.Control.Pause());
@@ -267,14 +330,14 @@ internal static class DirectShowHost
         var panel=new Panel{Dock=DockStyle.Fill,BackColor=Color.Black};
         var controls=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42};
         var play=new Button{Text="Play",AutoSize=true};var pause=new Button{Text="Pause",AutoSize=true};var stop=new Button{Text="Stop",AutoSize=true};
-        play.Click+=(_,_)=>Check(g.Control.Run());pause.Click+=(_,_)=>Check(g.Control.Pause());stop.Click+=(_,_)=>Check(g.Control.Stop());
+        play.Click+=(_,_)=>ApplyControl(g,new NativeCommands.Command(1,"play",0));pause.Click+=(_,_)=>ApplyControl(g,new NativeCommands.Command(1,"pause",0));stop.Click+=(_,_)=>g.Stop();
         controls.Controls.AddRange(new Control[]{play,pause,stop,new Label{Text="DirectShow / LAV (explicit graph)",AutoSize=true}});
         form.Controls.Add(panel);form.Controls.Add(controls);
         var window=g.Window;
         using var timer=new System.Windows.Forms.Timer{Interval=1000};
         long Duration(){Check(g.Seeking.GetDuration(out long n));return n/10000;}
         long Position(){Check(g.Seeking.GetCurrentPosition(out long n));return n/10000;}
-        timer.Tick+=(_,_)=>{try{Program.HostEvent("position",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume);}catch{}};
+        timer.Tick+=(_,_)=>{try{g.DrainEvents();if(g.Aborted){Program.HostEvent("error",0,0);form.Close();return;}Program.HostEvent("position",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume,ended:g.Ended);}catch{Program.HostEvent("error",0,0);form.Close();}};
         form.Shown+=(_,_)=>{Check(window.put_Owner(panel.Handle));Check(window.put_WindowStyle(WindowStyle.Child|WindowStyle.ClipChildren|WindowStyle.ClipSiblings));Check(window.SetWindowPosition(0,0,panel.Width,panel.Height));Check(window.put_Visible(OABool.True));Check(g.Control.Run());if(resume>0){long pos=Math.Min(resume,Math.Max(0,Duration()-500))*10000;Check(g.Seeking.SetPositions(pos,(AMSeekingSeekingFlags)1 /* AM_SEEKING_AbsolutePositioning */,0,AMSeekingSeekingFlags.NoPositioning));}g.ReadInitialAudio();Program.HostEvent("ready",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume);timer.Start();if(Console.IsInputRedirected)Task.Run(()=>{try{while(true){var cmd=NativeCommands.Read(Console.In);if(cmd==null||form.IsDisposed)return;using var handled=new ManualResetEventSlim(false);form.BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!form.IsDisposed&&ApplyControl(g,cmd));}finally{handled.Set();}}));handled.Wait();}}catch{}});};
         panel.Resize+=(_,_)=>{if(form.Visible)window.SetWindowPosition(0,0,panel.Width,panel.Height);};
         form.FormClosing+=(_,_)=>{timer.Stop();try{Program.HostEvent("closed",Position(),Duration());}catch{}g.Control.Stop();window.put_Visible(OABool.False);window.put_Owner(IntPtr.Zero);};
