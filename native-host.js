@@ -46,6 +46,13 @@ function createLineFramer(onLine,max=1024){
   }
  };
 }
+// A snapshot is an internal, numbered session file; never accept a renderer path.
+const SNAPSHOT_MAX_BYTES=64*1024*1024;
+function validSnapshotPng(b){
+ if(!Buffer.isBuffer(b)||b.length<45||b.length>SNAPSHOT_MAX_BYTES||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||b.readUInt32BE(8)!==13||b.toString('ascii',12,16)!=='IHDR')return false;
+ const w=b.readUInt32BE(16),h=b.readUInt32BE(20);
+ return w>0&&h>0&&w*h<=16000000&&b.subarray(-12).equals(Buffer.from([0,0,0,0,73,69,78,68,174,66,96,130]));
+}
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute','fullscreen-toggle'].includes(name))return {name};
  if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
@@ -125,7 +132,7 @@ function createNativeHost({app,extensions,authorize}){
    const cleanup=()=>{if(subtitleSession?.token===token)subtitleSession=null;if(scratch){try{fs.rmSync(scratch,{recursive:true,force:true});}catch{}scratch=null;}};
    if(engine==='libvlc'){
      const body=subtitleText===null?'':prepareSubtitle(subtitleText);if(body===null)return {ok:false,code:'bad-subtitle'};
-     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.srt');fs.writeFileSync(sidecar,body,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(body,'utf8')};}
+     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.srt');fs.writeFileSync(sidecar,body,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(body,'utf8'),snapshotRevision:0,snapshotBusy:false};}
      catch{cleanup();return {ok:false,code:'subtitle-temp-failed'};}
    }
    state={phase:'starting',engine,decoderRequested:decode,audioOutputRequested:audioOutput,embedded:embedding!==null,positionMs:pos,durationMs:0,session:token,subtitleTransferred:engine==='libvlc'&&subtitleText!==null};
@@ -171,6 +178,37 @@ function createNativeHost({app,extensions,authorize}){
   if(pending)return Promise.resolve({ok:false,code:'busy'});
   return sendCommand({name:'viewport',value});
  }
+ async function snapshot(session){
+  const s=subtitleSession;
+  const active=()=>s&&subtitleSession===s&&s.token===session&&state.session===session&&state.phase==='playing'&&state.engine==='libvlc'&&!!child?.stdin?.writable;
+  if(!active()||pending||s.snapshotBusy)return {ok:false,code:'unavailable-or-busy'};
+  if(s.snapshotRevision>=256)return {ok:false,code:'snapshot-session-limit'};
+  const revision=++s.snapshotRevision,file=path.join(s.dir,'snapshot-'+revision+'.png');
+  s.snapshotBusy=true;
+  try{
+   if(fs.existsSync(file))return {ok:false,code:'snapshot-collision'};
+   const ack=await sendCommand({name:'snapshot',value:revision});
+   if(!ack.ok||!active())return {ok:false,code:ack.code||'cancelled'};
+   const deadline=Date.now()+2500;
+   while(active()&&Date.now()<deadline){
+    const safe=localPath(file);
+    if(safe){
+     let fd;
+     try{
+      fd=fs.openSync(safe,'r');
+      const stat=fs.fstatSync(fd);
+      if(!stat.isFile()||stat.size>SNAPSHOT_MAX_BYTES)return {ok:false,code:'snapshot-size'};
+      if(stat.size>=45){
+       const b=Buffer.alloc(stat.size);
+       if(fs.readSync(fd,b,0,b.length,0)===b.length&&validSnapshotPng(b)&&active())return {ok:true,bytes:new Uint8Array(b)};
+      }
+     }catch{}finally{if(fd!==undefined)try{fs.closeSync(fd);}catch{}}
+    }
+    await new Promise(resolve=>setTimeout(resolve,80));
+   }
+   return {ok:false,code:active()?'snapshot-timeout':'cancelled'};
+  }finally{s.snapshotBusy=false;try{fs.unlinkSync(file);}catch{}}
+ }
  function replaceSubtitle(session,text){
   const s=subtitleSession;
   if(!s||s.token!==session||state.session!==session||state.phase!=='playing'||state.engine!=='libvlc'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
@@ -198,6 +236,6 @@ function createNativeHost({app,extensions,authorize}){
   return operation.promise;
  }
  if(typeof app.on==='function')app.on('before-quit',stop);
- return {available,status,open,stop,command,replaceSubtitle,updateViewport,audioEndpoints,busy:()=>!!child||opening};
+ return {available,status,open,stop,command,snapshot,replaceSubtitle,updateViewport,audioEndpoints,busy:()=>!!child||opening};
 }
-module.exports={createNativeHost,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};
+module.exports={createNativeHost,validSnapshotPng,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};

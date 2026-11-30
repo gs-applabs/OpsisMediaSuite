@@ -69,6 +69,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   vpGpuDiagnostics:()=>ipcRenderer.invoke('vp:gpu-diagnostics'),
   vpResourceDiagnostics:()=>ipcRenderer.invoke('vp:resource-diagnostics'),
   vpNativeViewport:(session,rect)=>ipcRenderer.invoke('vp:native-viewport',session,rect),
+  vpNativeSnapshot:session=>ipcRenderer.invoke('vp:native-snapshot',session),
   vpNativeSubtitle:(session,text)=>ipcRenderer.invoke('vp:native-subtitle',session,text),
   vpNativeStop: ()=>ipcRenderer.invoke('vp:native-stop'),
   vpNativeCommand:(session,name,value)=>ipcRenderer.invoke('vp:native-command',session,name,value),

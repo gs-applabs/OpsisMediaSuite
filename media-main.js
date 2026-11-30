@@ -173,6 +173,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     return nativeHost.updateViewport(session,w.isVisible()&&!w.isMinimized()&&w.isFocused()?rect:null);
   });
   ipcMain.handle('vp:native-command',(e,session,name,value)=>trusted(e)?nativeHost.command(session,name,value):{ok:false,code:'denied'});
+  ipcMain.handle('vp:native-snapshot',async(e,session)=>{if(!trusted(e))return {ok:false,code:'denied'};const r=await nativeHost.snapshot(session);return trusted(e)?r:{ok:false,code:'denied'};});
   ipcMain.handle('vp:native-subtitle',(e,session,text)=>trusted(e)?nativeHost.replaceSubtitle(session,text):{ok:false,code:'denied'});
   ipcMain.handle('vp:native-stop',e=>trusted(e)?nativeHost.stop():false);
   const bk = { dir: '' };

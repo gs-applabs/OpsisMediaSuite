@@ -839,3 +839,15 @@ test('native initial audio state exposes only actual known protocol statuses',()
  for(const state of ['pending','verified','unconfirmed','no-selected-track','user-override'])assert.equal(parseHostEvent(JSON.stringify({event:'position',initialAudioState:state})).initialAudioState,state);
  for(const state of ['success','fake',true,null,{}])assert.equal(parseHostEvent(JSON.stringify({event:'position',initialAudioState:state})).initialAudioState,undefined);
 });
+
+
+test('native snapshot accepts only bounded complete PNG and internal commands cannot be sent directly',()=>{
+ const {validSnapshotPng,normalizeCommand}=require('../native-host');
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+ assert.equal(validSnapshotPng(png),true);
+ assert.equal(validSnapshotPng(png.subarray(0,png.length-1)),false);
+ const oversized=Buffer.from(png);oversized.writeUInt32BE(100000,16);assert.equal(validSnapshotPng(oversized),false);
+ const zero=Buffer.from(png);zero.writeUInt32BE(0,20);assert.equal(validSnapshotPng(zero),false);
+ assert.equal(validSnapshotPng(Buffer.from('not PNG')),false);
+ assert.equal(normalizeCommand('snapshot',1),null);
+});

@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="audio-track"||cmd=="picture-adjust"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="snapshot"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -59,6 +59,11 @@ internal static class NativeCommands
                     player.SetSpuDelay(delay);
                     return player.SpuDelay==delay;
                 case "subtitle-off":return player.Spu<0||player.SetSpu(-1);
+                case "snapshot":
+                    if(sessionSidecar==null||!Program.SafeSubtitle(sessionSidecar)||c.Value<1||c.Value>256||c.Value!=Math.Truncate(c.Value)||player.VoutCount==0)return false;
+                    string target=Path.Combine(Path.GetDirectoryName(sessionSidecar)!,"snapshot-"+((int)c.Value).ToString(System.Globalization.CultureInfo.InvariantCulture)+".png");
+                    if(File.Exists(target)||Directory.Exists(target))return false;
+                    return player.TakeSnapshot(0,target,0,0);
                 case "subtitle-replace":
                     // Only numbered files in the session's initial sidecar directory.
                     if(sessionSidecar==null||c.Value<1||c.Value>24||c.Value!=Math.Truncate(c.Value))return false;

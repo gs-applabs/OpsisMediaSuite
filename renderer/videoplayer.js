@@ -117,7 +117,7 @@
   }
   function startViewport(marker){
     clearViewport();
-    const tick=async()=>{if(marker.viewportInFlight||marker.dispatching||marker.commands.length||handoff!==marker||!marker.session)return;marker.viewportInFlight=true;try{await api.vpNativeViewport(marker.session,viewportRect());}catch{}finally{marker.viewportInFlight=false;if(handoff===marker)drainNativeCommands(marker);}};
+    const tick=async()=>{if(marker.viewportInFlight||marker.snapshotInFlight||marker.dispatching||marker.commands.length||handoff!==marker||!marker.session)return;marker.viewportInFlight=true;try{await api.vpNativeViewport(marker.session,viewportRect());}catch{}finally{marker.viewportInFlight=false;if(handoff===marker)drainNativeCommands(marker);}};
     tick();viewportTimer=setInterval(tick,500);
   }
   async function nativeHandoff(engine,p,g,embedded=false){
@@ -176,7 +176,7 @@
   }
   // Serialize transport commands per handoff instead of silently dropping fast clicks.
   async function drainNativeCommands(marker){
-    if(marker.dispatching||marker.viewportInFlight)return;marker.dispatching=true;
+    if(marker.dispatching||marker.viewportInFlight||marker.snapshotInFlight)return;marker.dispatching=true;
     try{
       while(handoff===marker&&marker.commands.length){
         const {name,value}=marker.commands.shift();
@@ -536,7 +536,23 @@
   }
   let snapshotBusy=false;
   async function snapshot(toClipboard=false) {
-    if(snapshotBusy||handoff||!current()||!video.videoWidth||!video.videoHeight)return;
+    if(snapshotBusy||!current())return;
+    if(handoff){
+      const marker=handoff,source=current(),g=generation;
+      if(marker.engine!=='libvlc'||!marker.session)return;
+      if(marker.dispatching||marker.viewportInFlight||marker.commands.length){say('Native player busy / Δοκιμάστε ξανά');return;}
+      snapshotBusy=true;marker.snapshotInFlight=true;
+      try{
+        const r=await api.vpNativeSnapshot(marker.session);
+        if(handoff!==marker||generation!==g||source!==current())return;
+        if(!r?.ok){say('LibVLC snapshot failed / Αποτυχία στιγμιότυπου: '+(r?.code||'unknown'));return;}
+        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?'Frame copied / Το καρέ αντιγράφηκε':'Clipboard unavailable / Μη διαθέσιμο πρόχειρο');}
+        else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(handoff===marker)say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
+      }catch{if(handoff===marker)say(t('ph.saveFailed'));}
+      finally{marker.snapshotInFlight=false;snapshotBusy=false;if(handoff===marker)drainNativeCommands(marker);}
+      return;
+    }
+    if(!video.videoWidth||!video.videoHeight)return;
     if(video.videoWidth*video.videoHeight>(toClipboard===true?16000000:80000000)){say('Frame exceeds export limit / Το καρέ υπερβαίνει το όριο εξαγωγής');return;}
     snapshotBusy=true;const source=current(),g=generation;let c;
     try {
@@ -702,7 +718,7 @@
     for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?'Chromium subtitle style only / Μόνο ενσωματωμένοι υπότιτλοι Chromium':'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
-      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset'].includes(id));
+      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame'].includes(id));
       control.disabled=unsupported;
       if(unsupported){if(!control.hasAttribute('data-native-title'))control.setAttribute('data-native-title',control.title||'');control.title='Διαθέσιμο μόνο στον ενσωματωμένο player / Chromium only';}
       else if(control.hasAttribute('data-native-title')){control.title=control.getAttribute('data-native-title');control.removeAttribute('data-native-title');}
@@ -1232,6 +1248,7 @@
       const k = e.key; let used = true;
       if(handoff){
         if(k.toLowerCase()==='f'){void toggleVideoFullscreen();e.preventDefault();return;}
+        if(k.toLowerCase()==='s'&&handoff.engine==='libvlc'){void snapshot(false);e.preventDefault();return;}
         const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
         if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;

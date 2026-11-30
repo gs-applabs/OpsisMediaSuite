@@ -175,10 +175,14 @@ internal static class Program
             var clock=Stopwatch.StartNew();
             while(clock.ElapsedMilliseconds<8000&&(!player.IsPlaying||player.VoutCount==0||player.Time<250))Thread.Sleep(50);
             if(!player.IsPlaying||player.VoutCount==0)return 4;
+            string sessionSidecar=Path.Combine(dir,"synced.srt");
+            File.WriteAllText(sessionSidecar,"");
+            int revision=0;
             double? Capture(string name){
-                string file=Path.Combine(dir,name+".png");
+                int id=++revision;
+                string file=Path.Combine(dir,"snapshot-"+id+".png");
                 Thread.Sleep(500);
-                if(!player.TakeSnapshot(0,file,0,0))return null;
+                if(!NativeCommands.Apply(new NativeCommands.Command(id,"snapshot",id),player,media,sessionSidecar))return null;
                 var wait=Stopwatch.StartNew();
                 while(wait.ElapsedMilliseconds<3000){
                     try{
@@ -200,8 +204,12 @@ internal static class Program
             bool reset=NativeCommands.Apply(new NativeCommands.Command(2,"picture-adjust",100*65536+100*256+100),player,media);
             double? restored=Capture("reset");
             bool pixels=before.HasValue&&after.HasValue&&restored.HasValue&&after.Value-before.Value>12&&Math.Abs(restored.Value-before.Value)<5;
-            bool ok=applied&&reset&&pixels;
-            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",applied,reset,before,after,restored,pixels,ok,physicalDisplayVerified=false}));
+            bool rejected=!NativeCommands.Apply(new NativeCommands.Command(10,"snapshot",0),player,media,sessionSidecar)
+                &&!NativeCommands.Apply(new NativeCommands.Command(11,"snapshot",257),player,media,sessionSidecar)
+                &&!NativeCommands.Apply(new NativeCommands.Command(12,"snapshot",1),player,media,sessionSidecar)
+                &&!NativeCommands.Apply(new NativeCommands.Command(13,"snapshot",4),player,media);
+            bool ok=applied&&reset&&pixels&&rejected;
+            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",applied,reset,before,after,restored,pixels,snapshotCommandVerified=pixels,snapshotInvalidRejected=rejected,ok,physicalDisplayVerified=false}));
             return ok?0:6;
         }finally{player.Stop();try{Directory.Delete(dir,true);}catch{}}
     }
