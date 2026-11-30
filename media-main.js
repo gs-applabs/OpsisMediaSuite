@@ -814,7 +814,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
             const chromium=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&v.readyState>=2&&v.duration>=29&&d.subtitleEditorCues===1})()",15000);
             check('transition starts with actual Chromium source and Greek cue',chromium);
             if(chromium){
-              await js("(()=>{const v=document.getElementById('vpVideo');v.pause();v.currentTime=2;return 1})()");
+              await js("(()=>{const v=document.getElementById('vpVideo'),s=document.getElementById('vpVolume');v.pause();v.currentTime=2;s.value='37';s.dispatchEvent(new Event('input'));document.getElementById('vpMute').click();return 1})()");
               await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-2)<.15",4000);
               await js("document.getElementById('vpNativeDecode').value='none';document.getElementById('vpNative').click();1");
               const nativeReady=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics();return d.nativeActive&&!d.session&&!d.ticket&&!d.fx&&!d.saveTimer&&!d.chromiumSubtitleTrack&&!document.getElementById('vpVideo').getAttribute('src')&&d.subtitleEditorCues===1})()",18000);
@@ -826,6 +826,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 const sought=await js("WaveframeVideoPlayer.mediaCommand('seek',200)");
                 const seekVerified=sought&&await until("waveframe.vpNativeStatus().then(s=>Math.abs(s.positionMs-6000)<500&&s.playing===false)",6000);
                 check('native seek uses actual host position',seekVerified,JSON.stringify(nativeHost.status()));
+                const audioState=nativeHost.status();
+                const rejected=await nativeHost.command(audioState.session,'audio-level',62);
+                check('silent native source rejects audio command without selected stream',audioState.audioTrack===-1&&rejected.ok===false);
+                check('silent native status preserves intended volume and mute in media progress',await js("(()=>{const a=WaveframeVideoPlayer.mediaProgress();return a?.volume===37&&a.muted===true})()"));
                 if(paused&&seekVerified){
                   await new Promise(r=>setTimeout(r,1100));
                   await js("showTab('video');document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'b',bubbles:true,cancelable:true}));1");
@@ -836,6 +840,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 await js("document.getElementById('vpNativeStop').click();1");
                 const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.currentTime>=5.4&&Array.from(v.textTracks).some(t=>t.mode==='showing'&&t.cues?.[0]?.text==='Διορθωμένος υπότιτλος')})()",18000);
                 check('real return to Chromium restores native position and edited Greek cue',returned&&!nativeHost.busy(),JSON.stringify(nativeHost.status()));
+                check('return from silent native source preserves 37 percent and mute',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&v.muted===true})()"));
+                await js("document.getElementById('vpMute').click();1");
+                check('unmute after native return restores 37 percent',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&!v.muted})()"));
               }
             }
           }finally{

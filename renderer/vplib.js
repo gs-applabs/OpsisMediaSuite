@@ -350,6 +350,14 @@
     const parsed=subtitleToVtt(track.text,track.ext,0,1,fps);
     return {track,text:track.text,ext:track.ext,fps,entries:parsed.entries,needsFps:parsed.needsFps===true};
   }
+  // A video-only VLC graph can report volume zero without an audio output.
+  // Never import that value or an unconfirmed initial state into the next
+  // player. Keep the last known user/player settings, not physical proof.
+  function nativeAudioState(engine,status,previous){
+    if(!status||!Number.isInteger(status.volume)||status.volume<0||status.volume>100||typeof status.muted!=='boolean')return previous;
+    if(engine==='libvlc'&&(!(Number.isInteger(status.audioTrack)&&status.audioTrack>=0)||!['verified','user-override'].includes(status.initialAudioState)))return previous;
+    return {volume:status.volume,muted:status.muted||status.volume===0};
+  }
   // Common bounded position contract for native bookmarks and seek.
   function playbackPositionMs(position,duration){
     if(!Number.isFinite(position)||!Number.isFinite(duration)||duration<=0||position<0||duration>360000000)return null;
@@ -391,5 +399,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

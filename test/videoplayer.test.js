@@ -930,3 +930,15 @@ test('native bookmarks clamp valid positions and reject missing status; explicit
  assert.equal(V.handoffResumeMs(12.345,null,25000),12345);
  assert.equal(V.handoffResumeMs(null,null,NaN),0);
 });
+
+
+test('native video-only or unconfirmed audio does not overwrite the retained volume and mute',()=>{
+ const initial={volume:37,muted:true};
+ for(const state of ['pending','no-selected-track','unconfirmed','verified','user-override'])assert.equal(V.nativeAudioState('libvlc',{audioTrack:-1,initialAudioState:state,volume:0,muted:false},initial),initial);
+ for(const state of ['pending','unconfirmed','no-selected-track'])assert.equal(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:state,volume:0,muted:false},initial),initial);
+ assert.deepEqual(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'verified',volume:62,muted:false},initial),{volume:62,muted:false});
+ assert.deepEqual(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'user-override',volume:0,muted:false},initial),{volume:0,muted:true});
+ assert.equal(V.nativeAudioState('directshow',{volume:null,muted:false},initial),initial);
+ assert.deepEqual(V.nativeAudioState('media-foundation',{volume:50,muted:true},initial),{volume:50,muted:true});
+ assert.equal(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'verified',volume:101,muted:false},initial),initial);
+});

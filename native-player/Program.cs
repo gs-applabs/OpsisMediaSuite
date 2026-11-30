@@ -517,7 +517,7 @@ internal static class Program
                 status.Text=player.AddSlave(MediaSlaveType.Subtitle,new Uri(pick.FileName).AbsoluteUri,true)?"Subtitle added":"Subtitle failed";});
             Button("Sub −0.5s",()=>player.SetSpuDelay(Math.Max(-3600000000L,player.SpuDelay-500000)));
             Button("Sub +0.5s",()=>player.SetSpuDelay(Math.Min(3600000000L,player.SpuDelay+500000)));
-            volume.Value=initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating){CancelInitialAudio();if(volume.Value>0)lastAudible=volume.Value;NativeCommands.Apply(new NativeCommands.Command(1,"audio-level",volume.Value),player,media);}};transport.Controls.Add(volume);Button("Mute",()=>{CancelInitialAudio();NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",lastAudible),player,media);});transport.Controls.Add(status);
+            volume.Value=initialMuted?0:initialVolume;volume.ValueChanged+=(_,_)=>{if(!updating&&NativeCommands.Apply(new NativeCommands.Command(1,"audio-level",volume.Value),player,media)){CancelInitialAudio();if(volume.Value>0)lastAudible=volume.Value;}};transport.Controls.Add(volume);Button("Mute",()=>{if(NativeCommands.Apply(new NativeCommands.Command(1,"audio-toggle",lastAudible),player,media))CancelInitialAudio();});transport.Controls.Add(status);
             KeyPreview=true;KeyDown+=(_,e)=>{if(viewport!=null)return;if(e.KeyCode==Keys.Escape&&fullscreen.Active||e.KeyCode==Keys.F&&!e.Control&&!e.Alt&&!e.Shift){e.Handled=fullscreen.Toggle();e.SuppressKeyPress=e.Handled;}};
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3};layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,42));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,100));layout.Controls.Add(video,0,0);layout.Controls.Add(seek,0,1);layout.Controls.Add(transport,0,2);
             if(viewport==null)Controls.Add(layout);
@@ -537,8 +537,9 @@ internal static class Program
                     using var handled=new ManualResetEventSlim(false);
                     if(IsDisposed||!IsHandleCreated)return;
                     BeginInvoke(new Action(()=>{try{
-                        if(!closing&&ready&&(cmd.Name=="audio-level"||cmd.Name=="audio-toggle"||cmd.Name=="volume"||cmd.Name=="mute"))CancelInitialAudio();
-                        NativeCommands.Ack(cmd,!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):cmd.Name=="fullscreen-toggle"?viewport==null&&fullscreen.Toggle():NativeCommands.Apply(cmd,player,media,sidecar)));
+                        bool ok=!closing&&ready&&(cmd.Name=="viewport"?viewport!=null&&viewport.Update(cmd.Value):cmd.Name=="fullscreen-toggle"?viewport==null&&fullscreen.Toggle():NativeCommands.Apply(cmd,player,media,sidecar));
+                        if(ok&&(cmd.Name=="audio-level"||cmd.Name=="audio-toggle"||cmd.Name=="volume"||cmd.Name=="mute"))CancelInitialAudio();
+                        NativeCommands.Ack(cmd,ok);
                     }finally{handled.Set();}}));
                     // One command may be queued at a time; don't let stdin flood the UI.
                     handled.Wait();
@@ -547,7 +548,7 @@ internal static class Program
         }
         private void SeekRelative(long delta){if(player.IsSeekable&&player.Length>0)player.Time=Math.Clamp(player.Time+delta,0,player.Length);}
         private static string Clock(long ms)=>TimeSpan.FromMilliseconds(Math.Max(0,ms)).ToString(@"hh\:mm\:ss");
-        private void CancelInitialAudio(){if(initialAudioState=="pending")initialAudioState="user-override";}
+        private void CancelInitialAudio(){initialAudioState="user-override";}
         private void RefreshInitialAudio(){
             if(initialAudioState!="pending"||!player.IsPlaying)return;
             // Do not repeatedly touch audio output for a video-only source.
@@ -575,7 +576,7 @@ internal static class Program
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);
             status.Text="LibVLC • "+player.State+(initialAudioState=="unconfirmed"?" • Audio state not confirmed":"");
             updating=true;
-            try { if(initialAudioState!="pending"&&player.Volume>=0&&player.Volume<=100){volume.Value=player.Mute?0:player.Volume;if(player.Volume>0)lastAudible=player.Volume;} Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
+            try { if((initialAudioState=="verified"||initialAudioState=="user-override")&&player.AudioTrack>=0&&player.Volume>=0&&player.Volume<=100){volume.Value=player.Mute?0:player.Volume;if(player.Volume>0)lastAudible=player.Volume;} Fill(audio,player.AudioTrackDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.AudioTrack);Fill(subtitle,player.SpuDescription.Select(t=>new TrackItem(t.Id,t.Name??("Track "+t.Id))).ToArray(),player.Spu); }
             finally {updating=false;}
         }
         private static void Fill(ComboBox box,TrackItem[] next,int selected)

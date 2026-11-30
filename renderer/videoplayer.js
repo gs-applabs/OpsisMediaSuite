@@ -130,7 +130,8 @@
     const wasPlaying=!video.paused;
     const resume=VP.handoffResumeMs(parked?.path===p?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
     saveResume();video.pause();
-    const marker={p,g,resumeMs:resume,session:null,commands:[],dispatching:false};handoff=marker;syncBackendControls();
+    const initialAudio={volume:Math.round(video.volume*100),muted:video.muted};
+    const marker={p,g,resumeMs:resume,session:null,commands:[],dispatching:false,audioState:initialAudio};handoff=marker;syncBackendControls();
     $('vpNativeStop').hidden=false;
     say(engine+' — opening native player…');
     const sub=subSrc[subSel];
@@ -148,7 +149,6 @@
     }
     // Native hosts may produce sound before the ready event reaches Electron.
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
-    const initialAudio={volume:Math.round(video.volume*100),muted:video.muted};
     const r=await api.vpNativeOpen(p,engine,resume,text||null,embedded,decode,initialAudio,audioOutput).catch(()=>null);
     if(handoff!==marker||g!==generation)return false;
     if(!r?.ok){
@@ -177,7 +177,7 @@
         const force=s.ended===true&&!marker.endHandled||s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&s.initialAudioState!=='pending'&&Number.isFinite(s.volume)){$('vpVolume').value=String(s.muted?0:s.volume);if(s.volume>0)lastAudibleVolume=s.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){parkNative(marker,false);say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
@@ -219,6 +219,7 @@
           if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say('LibVLC view rejected / Αποτυχία προβολής');}
         }
         if(name==='picture-adjust'&&!result?.ok)say('LibVLC picture adjustment rejected / Αποτυχία ρύθμισης εικόνας');
+        if(['audio-level','audio-toggle','volume','mute'].includes(name)&&!result?.ok&&marker.audioState){$('vpVolume').value=String(marker.audioState.muted?0:marker.audioState.volume);if(marker.audioState.volume>0)lastAudibleVolume=marker.audioState.volume/100;syncTransport();}
         if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc')$('vpViewMode').value=restored;say('Native command interrupted; settings unconfirmed / Οι ρυθμίσεις δεν επιβεβαιώθηκαν');break;}}
       }
     }finally{marker.dispatching=false;}
@@ -257,7 +258,7 @@
     const old=handoff;
     if(old.session)$('vpFrame').classList.remove('has-media');
     if(old.status?.durationMs>0)checkpoint(old.p,old.status.positionMs,old.status.durationMs,true);
-    if(Number.isFinite(old.status?.volume)){video.volume=Math.max(0,Math.min(1,old.status.volume/100));if(video.volume>0)lastAudibleVolume=video.volume;video.muted=old.status.muted===true||video.volume===0;}
+    if(old.audioState){video.volume=old.audioState.volume/100;if(video.volume>0)lastAudibleVolume=video.volume;video.muted=old.audioState.muted||video.volume===0;$('vpVolume').value=String(video.muted?0:old.audioState.volume);}
     handoff=null;clearTimeout(nativePoll);nativePoll=null;playbackEngine=null;$('vpNativeStop').hidden=true;syncBackendControls();
     publishMediaState();
     return requestNativeStop(generation);
@@ -656,7 +657,7 @@
   function mediaProgress(){
     if(!mediaState())return null;
     const s=handoff?.status;
-    return handoff?{duration:(s?.durationMs||0)/1000,position:(s?.positionMs||0)/1000,volume:s?.volume,muted:s?.muted===true||s?.volume===0}:{duration:video.duration,position:video.currentTime,volume:video.volume*100,muted:video.muted};
+    return handoff?{duration:(s?.durationMs||0)/1000,position:(s?.positionMs||0)/1000,volume:handoff.audioState?.volume,muted:handoff.audioState?.muted===true||handoff.audioState?.volume===0}:{duration:video.duration,position:video.currentTime,volume:video.volume*100,muted:video.muted};
   }
   function mediaCommand(action,value){
     const state=mediaState();if(!state)return false;
@@ -679,7 +680,7 @@
     const playing = handoff?!!handoff.status?.playing:video && !video.paused && !video.ended, p = $('vpPlay');
     p.textContent = playing ? '⏸' : '▶';
     const lbl = playing ? t('vp.pause') : t('vp.play'); p.title = lbl; p.setAttribute('aria-label', lbl);
-    const m = $('vpMute'), muted = handoff?!!handoff.status?.muted||handoff.status?.volume===0:video.muted || video.volume === 0;
+    const m = $('vpMute'), muted = handoff?!!handoff.audioState?.muted||handoff.audioState?.volume===0:video.muted || video.volume === 0;
     m.textContent = muted ? '🔇' : '🔊'; m.classList.toggle('active', muted);
     const ml = muted ? t('vp.unmute') : t('vp.mute'); m.title = ml; m.setAttribute('aria-label', ml); m.setAttribute('aria-pressed', String(muted));
     const full=handoff&&!handoff.embedded?handoff.status?.fullscreen===true:document.fullscreenElement===$('vpStage');
@@ -1333,8 +1334,8 @@
         if(k==='.'&&handoff.engine==='libvlc'){stepFrame(1);e.preventDefault();return;}
         if(k.toLowerCase()==='b'){addBookmark();e.preventDefault();return;}
         if(k.toLowerCase()==='n'||k.toLowerCase()==='p'){next(k.toLowerCase()==='n'?1:-1);e.preventDefault();return;}
-        const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
-        if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
+        const command=VP.nativeShortcut(k,{...handoff.status,...handoff.audioState},e.shiftKey);
+        if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.audioState?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;
       }
       if (k === ' ') { $('vpPlay').click(); }
