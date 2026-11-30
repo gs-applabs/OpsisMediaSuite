@@ -70,7 +70,7 @@
     $('phFlipV').addEventListener('click', () => { params.flipV = !params.flipV; checkpoint(); schedule(); });
     $('phCrop').addEventListener('change', () => { cropKey = $('phCrop').value;syncCrop();checkpoint();schedule(); });
     for(const [id,key] of [['phCropX','anchorX'],['phCropY','anchorY'],['phFreeW','freeW'],['phFreeH','freeH']]){ $(id).addEventListener('input',()=>{params[key]=Number($(id).value);schedule();});$(id).addEventListener('change',checkpoint);}
-    $('phHistMode').addEventListener('change',schedule);syncCrop();
+    $('phHistMode').addEventListener('change',schedule);$('phClipOverlay').addEventListener('change',schedule);syncCrop();
     $('phUndo').addEventListener('click',()=>{if(orig)restore(history.undo());});$('phRedo').addEventListener('click',()=>{if(orig)restore(history.redo());});updateHistory();
     const cmp = $('phCompare');
     const down = () => { comparing = true; schedule(); }, up = () => { comparing = false; schedule(); };
@@ -116,7 +116,7 @@
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
     const hist=$('phHist');hist.getContext('2d').clearRect(0,0,hist.width,hist.height);
-    $('phDrop').classList.remove('has-media');$('phCloseMedia').disabled=true;
+    $('phDrop').classList.remove('has-media');$('phCloseMedia').disabled=true;$('phClipOverlay').disabled=true;$('phClipOverlay').checked=false;
     $('phCrop').value='none';syncCrop();syncSliders();updateHistory();
     $('phClipping').textContent='';$('phDimensions').textContent='';$('phSave').title='';info('');
   }
@@ -179,7 +179,7 @@
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };
       preview = orig; history=P.createHistory({params,cropKey});comparing=false;updateHistory();
-      $('phDrop').classList.add('has-media');$('phCloseMedia').disabled=false;
+      $('phDrop').classList.add('has-media');$('phCloseMedia').disabled=false;$('phClipOverlay').disabled=false;
       info(fmt(t('ph.opened'), { name, w: b.width, h: b.height, mp: (b.width * b.height / 1e6).toFixed(1) }));
       schedule();
     } catch (_) { if (generation === openGeneration && !busy) info(t('ph.cantOpen')); }finally{candidate?.close();}
@@ -200,6 +200,7 @@
   function syncPreviewVisibility(){
     if(!photoVisible()){
       if(raf)cancelAnimationFrame(raf);raf=0;
+      if(comparing){comparing=false;previewDirty=true;}
       // Retain original bitmap, edit history and preview source; only drop
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
@@ -212,8 +213,11 @@
     if (!orig) return;
     const out = comparing ? P.geometry(orig, { ...P.defaults(), straighten: params.straighten, rotate: params.rotate, flipH: params.flipH, flipV: params.flipV, crop: cropParams() }) : P.process(orig, full());
     const c = $('phCanvas'); if(c.width!==out.width||c.height!==out.height){c.width=out.width;c.height=out.height;}
-    c.getContext('2d').putImageData(new ImageData(out.data, out.width, out.height), 0, 0);updateViewport();
+    // Measure real adjusted pixels before any diagnostic paint. The comparison
+    // geometry can alias orig.data; never mark it. P.process owns its output.
     drawHist(out.data);
+    if(!comparing&&$('phClipOverlay').checked)P.markClipping(out.data);
+    c.getContext('2d').putImageData(new ImageData(out.data, out.width, out.height), 0, 0);updateViewport();
     exportSize();
     const dimensions=P.outputSize(bmp.width,bmp.height,full());
     const o=P.resizeOutput(dimensions.width,dimensions.height,Number($('phResize').value));

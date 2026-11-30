@@ -356,3 +356,13 @@ test('dehaze approximates a neutral veil, preserves alpha and leaves zero streng
  assert.equal(P.clampParams({dehaze:999}).dehaze,100);assert.equal(P.clampParams({dehaze:-999}).dehaze,-100);
  assert.equal(P.applyLook({dehaze:50},'neutral').dehaze,0);
 });
+
+
+test('near-clipping overlay shares histogram thresholds, preserves alpha, and is not an edit',()=>{
+ const src={width:6,height:1,data:new Uint8ClampedArray([5,4,0,255,6,0,0,255,249,80,40,255,250,10,40,128,255,255,255,0,0,0,0,255])};
+ const original=Array.from(src.data),out=P.process(src,{}),stats=P.colorHistogram(out.data);
+ assert.equal(stats.total,5);assert.equal(stats.shadow,2);assert.equal(stats.highlight,1);
+ assert.equal(P.markClipping(out.data),out.data);
+ assert.deepEqual(Array.from(out.data),[0,96,255,255,6,0,0,255,249,80,40,255,255,48,48,128,255,255,255,0,0,96,255,255]);
+ assert.deepEqual(Array.from(src.data),original);assert.deepEqual(Array.from(P.process(src,{}).data),original);
+});

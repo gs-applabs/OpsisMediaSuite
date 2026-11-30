@@ -512,3 +512,5 @@
 "renderer/video.js","vidTrack","dynamic","","source candidate; verify instantiated DOM","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/video.js","vidFill","dynamic","","source candidate; verify instantiated DOM","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
 "renderer/video.js","vidStatus","dynamic","","source candidate; verify instantiated DOM","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
+"renderer/index.html","phClipOverlay","input","ph.clipOverlay","preview diagnostic only; requires actual pixel and export-isolation evidence","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""
+"feature-guide:photo","phClipOverlay","guide","Προειδοποίηση αποκοπής τόνων / Clipping warning","guide navigation only; cross-reference static control","REQUIRES_CONTROL_LEVEL_EVIDENCE","",""

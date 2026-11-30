@@ -986,6 +986,18 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const colorPixel="(()=>{const c=document.getElementById('phCanvas');return c.width===64?Array.from(c.getContext('2d').getImageData(10,10,1,1).data).join(','):'';})()";
       await until("document.getElementById('phCanvas').width===64",3000);
       const neutralColor=await js(colorPixel);
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='2';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));return 1})()");
+      const exposed=await until(colorPixel+"!=="+JSON.stringify(neutralColor),3000);
+      const realPixel=await js(colorPixel),realStats=await js("document.getElementById('phClipping').textContent");
+      await js("document.getElementById('phClipOverlay').click();1");
+      check('photo clipping overlay marks actual near-saturated preview',exposed&&await until(colorPixel+"==='255,48,48,255'",3000));
+      check('photo clipping statistics remain based on unmarked pixels',await js("document.getElementById('phClipping').textContent")===realStats);
+      await js("document.getElementById('phClipOverlay').click();1");
+      check('photo clipping overlay off restores exact adjusted preview',await until(colorPixel+"==="+JSON.stringify(realPixel),3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('photo diagnostic did not create an edit history entry',await until(colorPixel+"==="+JSON.stringify(neutralColor),3000));
+      const clipWorker=await js("(async()=>{const out=await WaveframePhotoUi.processExport({width:1,height:1,data:new Uint8ClampedArray([250,20,10,255])},{},0);return Array.from(out.data).join(',')})()");
+      check('photo export excludes diagnostic clipping overlay',clipWorker==='250,20,10,255',clipWorker);
       await js("(()=>{const s=document.getElementById('ph_hue');s.value='120';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));return 1})()");
       check('photo hue slider changes real preview pixels',await until(colorPixel+"!=="+JSON.stringify(neutralColor),3000));
       const hueColor=await js(colorPixel);

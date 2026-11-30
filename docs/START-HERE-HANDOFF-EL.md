@@ -13,6 +13,9 @@
 ## R13.2a
 Το real WebM selftest χρησιμοποιεί το openSelectedMedia και ελέγχει πραγματικό decode/view. Το video enqueue επιστρέφει πραγματικό αριθμό εισαγωγών, όχι success όταν η λίστα είναι πλήρης. Νέο CI εκκρεμεί.
 
+## R13.3 — Photo Studio benchmark / PH0–PH4
+10 εφαρμογές αναφοράς και libvips/ImageMagick στο Master Roadmap. NO FORKS, ίδια photo pipeline, lazy resources, προτεραιότητες PH0–PH4 στο U3 χωρίς υποβάθμιση U1. Προστέθηκε πραγματικό preview-only clipping overlay με κοινά histogram thresholds, αμετάβλητο export/original/history, 20 locales και δοκιμές. Νέο CI εκκρεμεί· δεν είναι RAW clipping ή πλήρης ICC πιστοποίηση.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

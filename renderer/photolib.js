@@ -341,6 +341,18 @@
     return bins;
   }
 
+  // Use one definition of near-clipping for both numeric statistics and the preview overlay.
+  const clippingKind=(r,g,b)=>{const max=Math.max(r,g,b);return max<=5?-1:max>=250?1:0;};
+  // Preview-only in-place overlay, applied exclusively to an owned rendered buffer.
+  // Never run this in the export pipeline or on original image data.
+  function markClipping(data){
+    for(let i=0;i+3<data.length;i+=4){
+      if(!data[i+3])continue;
+      const kind=clippingKind(data[i],data[i+1],data[i+2]);
+      if(kind){data[i]=kind>0?255:0;data[i+1]=kind>0?48:96;data[i+2]=kind>0?48:255;}
+    }
+    return data;
+  }
   // Channel histograms and clipping counts ignore fully transparent pixels.
   function colorHistogram(data){
     const red=new Uint32Array(256),green=new Uint32Array(256),blue=new Uint32Array(256),luma=new Uint32Array(256);
@@ -349,7 +361,7 @@
       if(!data[i+3])continue;
       const r=data[i],g=data[i+1],b=data[i+2];red[r]++;green[g]++;blue[b]++;
       luma[Math.round(.2126*r+.7152*g+.0722*b)]++;
-      total++;if(Math.max(r,g,b)<=5)shadow++;if(Math.max(r,g,b)>=250)highlight++;
+      total++;const kind=clippingKind(r,g,b);if(kind<0)shadow++;else if(kind>0)highlight++;
     }
     return {red,green,blue,luma,total,shadow,highlight};
   }
@@ -486,5 +498,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
