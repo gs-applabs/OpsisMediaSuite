@@ -73,6 +73,44 @@
       </button>
       <button class="small-btn media-open-btn" id="vpOpen" type="button" data-i18n="vp.openFiles">Άνοιγμα αρχείων</button>
       </nav>
+      <section id="commonMediaStage" class="common-media-stage" data-mode="player" aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
+        <div id="commonMusicSurface">
+        <div class="visualizer-tabs">
+          <button class="pill-btn" id="btnVisPicker">🎨 <span data-i18n="player.visualization">Οπτικοποίηση</span></button>
+        </div>
+        <div class="vis-picker-grid dep-hidden" id="visPickerGrid"></div>
+        <div class="visualizer-wrap" id="visualizerWrap">
+          <canvas id="visualizer" width="900" height="200"></canvas>
+          <div class="vis-album-art" id="visAlbumArt"><img id="visAlbumArtImg" alt="" /><span id="visAlbumArtFallback">🎵</span></div>
+        </div>
+
+        </div>
+        <div id="commonVideoSurface" hidden>
+            <div class="panel vp-stage" id="vpStage">
+              <div class="vp-frame" id="vpFrame">
+                <video id="vpVideo" class="vp-video" preload="metadata"></video>
+                <p class="vp-empty" id="vpEmpty" data-i18n="vp.empty">Άνοιξε ή σύρε εδώ ένα βίντεο</p>
+              </div>
+              <div class="time-row vp-timerow">
+                <input type="range" id="vpSeek" min="0" max="1000" value="0" step="1" />
+                <button id="vpTime" type="button" class="vp-time small-btn" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button>
+              </div>
+              <div class="transport vp-transport">
+                <button id="vpPrev">⏮</button>
+                <button id="vpPlay" class="play-btn">▶</button>
+                <button id="vpNext">⏭</button>
+                <button id="vpStop">⏹</button>
+                <button id="vpSnap">📷</button>
+                <span class="vp-spacer"></span>
+                <button id="vpMute" class="toggle-icon">🔊</button>
+                <input type="range" id="vpVolume" min="0" max="100" value="100" />
+                <button id="vpFull">⛶</button>
+              </div>
+              <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
+              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden>LibVLC — δοκιμή ήχου / Try audio</button></div>
+            </div>
+        </div>
+      </section>
       <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
         <div id="mixedNow" class="track-name"></div>
         <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><span id="mixedTime">0:00 / 0:00</span></div>
@@ -96,13 +134,7 @@
       <!-- PLAYER TAB -->
       <section id="tab-player" class="tab-pane active">
         <div class="visualizer-tabs">
-          <button class="pill-btn" id="btnVisPicker">🎨 <span data-i18n="player.visualization">Οπτικοποίηση</span></button>
           <button class="pill-btn" id="btnTogglePlaylist" data-i18n="player.playlist">Λίστα αναπαραγωγής</button>
-        </div>
-        <div class="vis-picker-grid dep-hidden" id="visPickerGrid"></div>
-        <div class="visualizer-wrap" id="visualizerWrap">
-          <canvas id="visualizer" width="900" height="200"></canvas>
-          <div class="vis-album-art" id="visAlbumArt"><img id="visAlbumArtImg" alt="" /><span id="visAlbumArtFallback">🎵</span></div>
         </div>
 
         <div class="now-playing">
@@ -272,7 +304,7 @@
       <section id="tab-video" class="tab-pane">
         <div class="vp-layout">
           <div class="vp-main">
-            <div class="panel vp-stage" id="vpStage">
+            <div class="panel vp-source-panel">
               <div class="vp-head">
                 <h2 data-i18n="vp.title">Αναπαραγωγή βίντεο</h2>
                 <div class="vp-open">
@@ -281,27 +313,6 @@
                   <button class="small-btn" id="vpCloseMedia">Close / Κλείσιμο</button>
                 </div>
               </div>
-              <div class="vp-frame" id="vpFrame">
-                <video id="vpVideo" class="vp-video" preload="metadata"></video>
-                <p class="vp-empty" id="vpEmpty" data-i18n="vp.empty">Άνοιξε ή σύρε εδώ ένα βίντεο</p>
-              </div>
-              <div class="time-row vp-timerow">
-                <input type="range" id="vpSeek" min="0" max="1000" value="0" step="1" />
-                <button id="vpTime" type="button" class="vp-time small-btn" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button>
-              </div>
-              <div class="transport vp-transport">
-                <button id="vpPrev">⏮</button>
-                <button id="vpPlay" class="play-btn">▶</button>
-                <button id="vpNext">⏭</button>
-                <button id="vpStop">⏹</button>
-                <button id="vpSnap">📷</button>
-                <span class="vp-spacer"></span>
-                <button id="vpMute" class="toggle-icon">🔊</button>
-                <input type="range" id="vpVolume" min="0" max="100" value="100" />
-                <button id="vpFull">⛶</button>
-              </div>
-              <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
-              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden>LibVLC — δοκιμή ήχου / Try audio</button></div>
             </div>
             <p class="hint" id="vpBackendNotice" role="status" hidden></p>
             <details id="vpSettings" class="vp-settings" open>

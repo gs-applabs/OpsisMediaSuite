@@ -37,6 +37,9 @@ R14.1 installed lifecycle/security PASS. P1 v2 canonical ordered sources in one 
 ## R14.4 — common editable queue
 Common move/drag/keyboard, sort, remove, M3U export, existing adapter cleanup and occurrence permutation, dormant video edit without decoder load. 20 locales, guide and tests. R14.3 packaged/K-Lite PASS; R14.4 new CI pending. P1 stage/probe/stable persistent IDs and specialist parity remain.
 
+## R14.5 — stationary common stage
+Original music canvas and video surface now share one static stage. Mixed owner drives automatic visibility; specialist tools remain, native viewport and shortcuts follow visible stage. R14.4 General/packaged/K-Lite PASS; real reorder passed. New exact SHA CI pending. P1 global transport/legacy retirement, persistent occurrence IDs, common sources/probe still open.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3

@@ -141,3 +141,12 @@ test('shared local picker exists once in playback navigation and obsolete audio 
  assert.ok(!html.includes('id="fileInput"')&&!html.includes('id="fileInputLabel"'));
  assert.equal(guide.list('en').filter(r=>r.target==='vpOpen').length,1);
 });
+
+
+test('shared stationary media stage has original unique surfaces outside specialist tabs',()=>{
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const start=html.indexOf('id="commonMediaStage"'),end=html.indexOf('id="mixedTransport"');
+ assert.ok(start>=0&&end>start);const stage=html.slice(start,end);
+ for(const id of ['visualizer','visualizerWrap','vpStage','vpVideo','vpFrame']){assert.ok(stage.includes('id="'+id+'"'));assert.equal(html.split('id="'+id+'"').length,2);}
+ assert.ok(html.indexOf('id="tab-player"')>end&&html.indexOf('id="tab-video"')>end);
+});

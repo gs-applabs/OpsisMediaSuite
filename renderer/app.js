@@ -1035,13 +1035,36 @@ els.btnOpenHelp.addEventListener('click', () => window.waveframe.openHelp());
 /* ---- tabs ---- */
 const mediaNav=document.getElementById('mediaNav'),mediaModeNav=document.getElementById('mediaModeNav');
 let lastMediaMode='player';
+const commonStage=document.getElementById('commonMediaStage'),commonMusicSurface=document.getElementById('commonMusicSurface'),commonVideoSurface=document.getElementById('commonVideoSurface');
+function commonMediaStageVisible(mode){
+  return !commonStage.hidden&&commonStage.dataset.mode===mode&&!document.body.classList.contains('mini-mode');
+}
+// Stationary stage: never move the playing video or recreate the canvas.
+function syncCommonStage(tab=document.querySelector('.tab-btn.active')?.dataset.tab){
+  const media=tab==='player'||tab==='video';
+  let mode=media?tab:commonStage.dataset.mode;
+  if(media&&mixedReady&&mixedActive){
+    const owner=currentOsMedia();
+    if(owner.title)mode=owner.owner==='video'?'video':'player';
+  }
+  const changed=commonStage.hidden===media||commonStage.dataset.mode!==mode;
+  if(commonStage.hidden===media)commonStage.hidden=!media;
+  if(commonStage.dataset.mode!==mode)commonStage.dataset.mode=mode;
+  if(commonMusicSurface.hidden!==(mode!=='player'))commonMusicSurface.hidden=mode!=='player';
+  if(commonVideoSurface.hidden!==(mode!=='video'))commonVideoSurface.hidden=mode!=='video';
+  if(changed&&mixedReady){if(media&&mode==='player')resizeCanvas();invalidateVisual();}
+}
+function mediaShortcutTab(){
+  const tab=document.querySelector('.tab-btn.active')?.dataset.tab;
+  return mixedActive&&(tab==='player'||tab==='video')&&!commonStage.hidden?commonStage.dataset.mode:tab;
+}
 // Presentation only: a navigation click does not start or switch playback.
 function syncMediaNavigation(tab){
   const media=tab==='player'||tab==='video';
   if(media)lastMediaMode=tab;
   mediaNav.classList.toggle('active',media);
   mediaNav.setAttribute('aria-pressed',String(media));
-  mediaModeNav.hidden=!media;document.getElementById('mixedQueuePanel').hidden=!media;syncCommonTransport();
+  mediaModeNav.hidden=!media;document.getElementById('mixedQueuePanel').hidden=!media;syncCommonStage(tab);syncCommonTransport();
   for(const mode of mediaModeNav.querySelectorAll('.tab-btn'))mode.setAttribute('aria-pressed',String(media&&mode.dataset.tab===tab));
 }
 mediaNav.addEventListener('click',()=>showTab(lastMediaMode));
@@ -1852,7 +1875,7 @@ document.getElementById('btnExportApo').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   const interactive=!!e.target?.closest?.('input,textarea,select,button,a,[contenteditable="true"],[role="button"],[role="switch"],[role="slider"],summary');
   const modal=!!document.querySelector('.tutorial-overlay.open');
-  if(!OpsisFeatureGuide.shortcutAllowed({defaultPrevented:e.defaultPrevented,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,interactive,modal},document.querySelector('.tab-btn.active')?.dataset.tab,'player'))return;
+  if(!OpsisFeatureGuide.shortcutAllowed({defaultPrevented:e.defaultPrevented,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,interactive,modal},mediaShortcutTab(),'player'))return;
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -2010,6 +2033,7 @@ function mixedAudioState(){
 }
 function syncCommonTransport(){
   if(!mixedReady)return;
+  syncCommonStage();
   const panel=document.getElementById('mixedTransport'),visible=mixedActive&&['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab);
   if(panel.hidden===visible)panel.hidden=!visible;
   if(document.body.classList.contains('mixed-session')!==visible)document.body.classList.toggle('mixed-session',visible);
@@ -3523,7 +3547,7 @@ function updateMiniMeter() {
 const tabPlayerEl = document.getElementById('tab-player');
 let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
 const enhanceTabEl=document.getElementById('tab-enhance');
-function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):tabPlayerEl.classList.contains('active'))&&visMode!=='none';}
+function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):commonMediaStageVisible('player'))&&visMode!=='none';}
 function visibleMeter(){return meterBars.length>0&&enhanceTabEl.classList.contains('active')&&!document.body.classList.contains('mini-mode');}
 function scheduleVisual(){if(!visualFrameId&&!document.hidden&&(visibleVisualizer()||visibleMeter()))visualFrameId=requestAnimationFrame(renderLoop);}
 function invalidateVisual(){
@@ -3814,6 +3838,9 @@ window.__selfTest = async function () {
     showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
     nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
     showTab('player');check('music mode uses existing visualizer',document.getElementById('tab-player').classList.contains('active')&&modes.querySelector('[data-tab="player"]').getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#visualizer').length===1);
+    check('common stationary stage owns both original surfaces',commonStage.contains(canvas)&&commonStage.contains(document.getElementById('vpVideo'))&&commonMediaStageVisible('player')&&commonVideoSurface.hidden);
+    showTab('video');check('shared stage switches without creating a second decoder or canvas',commonMediaStageVisible('video')&&commonMusicSurface.hidden&&document.querySelectorAll('#visualizer').length===1&&document.querySelectorAll('#vpVideo').length===1);
+    showTab('settings');check('shared stage hidden in independent tool',commonStage.hidden&&!visibleVisualizer());showTab('player');
     // Real renderer: navigate through the finder without triggering file dialogs or changes.
     showTab('player');
     const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup'),popover=document.getElementById('featureGuidePopover'),search=document.getElementById('featureGuideSearch');

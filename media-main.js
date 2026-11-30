@@ -1076,9 +1076,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
             if(switched){
               check('common transport visible and legacy video play hidden',await js("!document.getElementById('mixedTransport').hidden&&document.getElementById('mixedQueuePlay').getClientRects().length>0&&document.getElementById('vpPlay').getClientRects().length===0"));
               check('common volume carried into video',await js("Math.abs(document.getElementById('vpVideo').volume-.37)<.01"));
+              check('mixed video occupies stationary common stage and stops music visualizer',await js("commonMediaStageVisible('video')&&commonStage.contains(document.getElementById('vpVideo'))&&commonMusicSurface.hidden&&!visibleVisualizer()"));
+              await js("showTab('player');1");
+              check('browsing music tools does not replace active video surface',await js("commonMediaStageVisible('video')&&!document.getElementById('vpVideo').paused&&mediaShortcutTab()==='video'"));
+              await js("showTab('video');1");
               await js("document.getElementById('mixedQueueNext').click();1");
               check('mixed next returns to distinct second audio occurrence',await until("document.getElementById('tab-player').classList.contains('active')&&currentTrackIndex==="+mixedIndices[2][1]+"&&engine.slots[engine.activeSlot].item?.path==="+JSON.stringify(mixedAudio)+"&&!engine.activeEl.paused&&engine.activeEl.currentTime>.1",15000));
               check('mixed transition releases video ticket and session',await js("!WaveframeVideoPlayer.diagnostics().ticket&&!WaveframeVideoPlayer.diagnostics().session"));
+              check('mixed audio returns to original canvas in shared stage',await js("commonMediaStageVisible('player')&&commonStage.contains(canvas)&&commonVideoSurface.hidden&&document.querySelectorAll('#visualizer').length===1"));
             }
           }
           await js("mixedActive=false;engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));document.getElementById('vpCloseMedia').click();syncCommonTransport();1");
@@ -1100,9 +1105,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
               document.querySelector('.tab-btn[data-tab="' + tab + '"]').click();
               await new Promise((r) => setTimeout(r, 30));
               const root = document.getElementById('tab-' + tab);
-              const els = [...root.querySelectorAll('button, select, input[type=range], input[type=color], label.vp-inline, .ph-slider')].filter((e) => vis(e) && !e.closest('.dep-hidden') && !e.closest('#mppResult'));
+              const roots=tab==='video'?[root,document.getElementById('commonMediaStage'),document.getElementById('mixedTransport'),document.getElementById('mixedQueuePanel')]:[root];
+              const els = roots.flatMap(r=>[...r.querySelectorAll('button, select, input[type=range], input[type=color], label.vp-inline, .ph-slider')]).filter((e) => vis(e) && !e.closest('.dep-hidden') && !e.closest('#mppResult'));
               for (const e of els) { if ((e.tagName === 'BUTTON' || e.tagName === 'LABEL') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') bad.push(l + '/' + z + '/' + tab + ': clipped ' + (e.id || e.textContent.slice(0, 20))); }
-              const bars = [...root.querySelectorAll('.vp-bar')];
+              const bars = roots.flatMap(r=>[...r.querySelectorAll('.vp-bar')]);
               for (const bar of bars) {
                 const kids = [...bar.children].filter(vis);
                 for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
