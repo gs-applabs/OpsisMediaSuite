@@ -355,7 +355,8 @@
   // player. Keep the last known user/player settings, not physical proof.
   function nativeAudioState(engine,status,previous){
     if(!status||!Number.isInteger(status.volume)||status.volume<0||status.volume>100||typeof status.muted!=='boolean')return previous;
-    if(engine==='libvlc'&&(!(Number.isInteger(status.audioTrack)&&status.audioTrack>=0)||!['verified','user-override'].includes(status.initialAudioState)))return previous;
+    if(!['verified','user-override'].includes(status.initialAudioState))return previous;
+    if(engine==='libvlc'&&!(Number.isInteger(status.audioTrack)&&status.audioTrack>=0))return previous;
     return {volume:status.volume,muted:status.muted||status.volume===0};
   }
   // Common bounded position contract for native bookmarks and seek.

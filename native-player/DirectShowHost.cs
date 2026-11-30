@@ -198,7 +198,8 @@ internal static class DirectShowHost
             if(volume<0||volume>100||graph is not IBasicAudio audio)return false;
             if(!AudioVolume.HasValue)ReadInitialAudio();
             if(!AudioVolume.HasValue)return false;
-            if(audio.put_Volume(mute?-10000:VolumeAttenuation(volume))<0)return false;
+            int target=mute?-10000:VolumeAttenuation(volume);
+            if(audio.put_Volume(target)<0||audio.get_Volume(out int actual)<0||actual!=target)return false;
             AudioVolume=volume;muted=mute;return true;
         }
         public bool ToggleMute()
@@ -308,7 +309,7 @@ internal static class DirectShowHost
         return duration>10000000&&pos>=5000000?0:8;
     }
 #endif
-    public static int Run(string file,long resume=0)
+    public static int Run(string file,long resume=0,int initialVolume=75,bool initialMuted=false)
     {
         // Explicit experimental local-only path. No automatic fallback.
         using var source=new Approved(LavSource,"LAVSplitter.ax");
@@ -325,7 +326,9 @@ internal static class DirectShowHost
         g.Load(src,file);
         g.Connect(src,vd,MediaType.Video);g.Connect(vd,vr,MediaType.Video);
         g.Connect(src,ad,MediaType.Audio);g.Connect(ad,ar,MediaType.Audio);
-        g.ReadInitialAudio();
+        // Apply and read back graph-local attenuation before Run. Never
+        // start a graph that cannot honor the requested initial audio state.
+        if(!g.SetAudio(initialVolume,initialMuted||initialVolume==0)){Program.HostEvent("error",0,0,initialAudioState:"unconfirmed");return 6;}
         using var form=new Form{Text="OPSIS DirectShow — LAV",Width=1000,Height=650};
         var panel=new Panel{Dock=DockStyle.Fill,BackColor=Color.Black};
         var controls=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42};
@@ -337,8 +340,8 @@ internal static class DirectShowHost
         using var timer=new System.Windows.Forms.Timer{Interval=1000};
         long Duration(){Check(g.Seeking.GetDuration(out long n));return n/10000;}
         long Position(){Check(g.Seeking.GetCurrentPosition(out long n));return n/10000;}
-        timer.Tick+=(_,_)=>{try{g.DrainEvents();if(g.Aborted){Program.HostEvent("error",0,0);form.Close();return;}Program.HostEvent("position",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume,ended:g.Ended);}catch{Program.HostEvent("error",0,0);form.Close();}};
-        form.Shown+=(_,_)=>{Check(window.put_Owner(panel.Handle));Check(window.put_WindowStyle(WindowStyle.Child|WindowStyle.ClipChildren|WindowStyle.ClipSiblings));Check(window.SetWindowPosition(0,0,panel.Width,panel.Height));Check(window.put_Visible(OABool.True));Check(g.Control.Run());if(resume>0){long pos=Math.Min(resume,Math.Max(0,Duration()-500))*10000;Check(g.Seeking.SetPositions(pos,(AMSeekingSeekingFlags)1 /* AM_SEEKING_AbsolutePositioning */,0,AMSeekingSeekingFlags.NoPositioning));}g.ReadInitialAudio();Program.HostEvent("ready",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume);timer.Start();if(Console.IsInputRedirected)Task.Run(()=>{try{while(true){var cmd=NativeCommands.Read(Console.In);if(cmd==null||form.IsDisposed)return;using var handled=new ManualResetEventSlim(false);form.BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!form.IsDisposed&&ApplyControl(g,cmd));}finally{handled.Set();}}));handled.Wait();}}catch{}});};
+        timer.Tick+=(_,_)=>{try{g.DrainEvents();if(g.Aborted){Program.HostEvent("error",0,0);form.Close();return;}Program.HostEvent("position",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume,initialAudioState:"verified",ended:g.Ended);}catch{Program.HostEvent("error",0,0);form.Close();}};
+        form.Shown+=(_,_)=>{Check(window.put_Owner(panel.Handle));Check(window.put_WindowStyle(WindowStyle.Child|WindowStyle.ClipChildren|WindowStyle.ClipSiblings));Check(window.SetWindowPosition(0,0,panel.Width,panel.Height));Check(window.put_Visible(OABool.True));Check(g.Control.Run());if(resume>0){long pos=Math.Min(resume,Math.Max(0,Duration()-500))*10000;Check(g.Seeking.SetPositions(pos,(AMSeekingSeekingFlags)1 /* AM_SEEKING_AbsolutePositioning */,0,AMSeekingSeekingFlags.NoPositioning));}Program.HostEvent("ready",Position(),Duration(),null,IsRunning(g),g.AudioMuted,g.AudioVolume,initialAudioState:"verified");timer.Start();if(Console.IsInputRedirected)Task.Run(()=>{try{while(true){var cmd=NativeCommands.Read(Console.In);if(cmd==null||form.IsDisposed)return;using var handled=new ManualResetEventSlim(false);form.BeginInvoke(new Action(()=>{try{NativeCommands.Ack(cmd,!form.IsDisposed&&ApplyControl(g,cmd));}finally{handled.Set();}}));handled.Wait();}}catch{}});};
         panel.Resize+=(_,_)=>{if(form.Visible)window.SetWindowPosition(0,0,panel.Width,panel.Height);};
         form.FormClosing+=(_,_)=>{timer.Stop();try{Program.HostEvent("closed",Position(),Duration());}catch{}g.Control.Stop();window.put_Visible(OABool.False);window.put_Owner(IntPtr.Zero);};
         Application.Run(form);return 0;

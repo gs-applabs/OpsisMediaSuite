@@ -136,10 +136,12 @@ jobs:
       - name: Experimental Media Foundation playback and transport
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--mf-play-selftest', ('"' + (Resolve-Path mf-fixture.mp4).Path + '"')) -PassThru -RedirectStandardOutput mf-play-result.json -RedirectStandardError mf-play-error.log
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--mf-play-selftest', ('"' + (Resolve-Path mf-fixture.mp4).Path + '"'), '--initial-audio', '37', '1') -PassThru -RedirectStandardOutput mf-play-result.json -RedirectStandardError mf-play-error.log
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'MF playback timeout' }
           Get-Content mf-play-result.json,mf-play-error.log
           if ($p.ExitCode -ne 0) { throw "MF playback test failed: $($p.ExitCode)" }
+          $verified = Get-Content mf-play-result.json | ForEach-Object { try { $_ | ConvertFrom-Json -ErrorAction Stop } catch {} } | Where-Object { $_.engine -eq 'media-foundation-mfplay' }
+          if (-not $verified.initialAudioVerified -or $verified.initialVolume -ne 37 -or -not $verified.initialMuted) { throw 'MF initial audio readback not verified' }
       - name: Real LibVLC next frame with actual WinForms video output
         shell: pwsh
         run: |

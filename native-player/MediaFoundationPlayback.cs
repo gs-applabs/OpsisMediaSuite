@@ -61,7 +61,7 @@ public static class MediaFoundationPlayback
         {
             IntPtr ptr=Marshal.GetComInterfaceForObject(callback,typeof(IPlayerCallback));
             try{
-                int hr=MFPCreateMediaPlayer(file,1,0,ptr,window,out player);
+                int hr=MFPCreateMediaPlayer(file,0,0,ptr,window,out player);
                 if(hr<0){Dispose();Marshal.ThrowExceptionForHR(hr);}
                 if(player==IntPtr.Zero)throw new InvalidOperationException("No MF player");
             }finally{Marshal.Release(ptr);}
@@ -102,6 +102,15 @@ public static class MediaFoundationPlayback
         public long Duration=>Time(9);
         public int? Volume=>Method<GetFloat>(19)(player,out float v)>=0&&float.IsFinite(v)?(int)Math.Clamp(Math.Round(v*100),0,100):null;
         public bool? Muted=>Method<GetInt>(23)(player,out int v)>=0?v!=0:null;
+        public bool SetInitialAudio(int volume,bool muted)
+        {
+            if(!NativeCommands.ValidAudio(volume,0))return false;
+            // MFPlay is opened without autoplay; set both properties and
+            // verify them before the first Play, not after audible startup.
+            return Method<PutInt>(24)(player,muted?1:0)>=0
+                &&Method<PutFloat>(20)(player,volume/100f)>=0
+                &&Volume==volume&&Muted==muted;
+        }
         public bool Control(string name,double value=0)
         {
             if(player==IntPtr.Zero||!double.IsFinite(value))return false;
@@ -136,20 +145,20 @@ public static class MediaFoundationPlayback
         }
     }
 
-    public static int Run(string file,long resume=0,bool selftest=false)
+    public static int Run(string file,long resume=0,bool selftest=false,int initialVolume=75,bool initialMuted=false)
     {
         if(!Supports(file))return 2;
         using var form=new Form{Text="OPSIS — Media Foundation (experimental)",Width=900,Height=580,MinimumSize=new Size(500,350)};
         var panel=new Panel{Dock=DockStyle.Fill,BackColor=Color.Black};
         var bar=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=45};
         var status=new Label{AutoSize=true,Text="Opening local media…"};
-        Player? player=null;bool closing=false,ready=false,resumeIssued=false;int result=1,stage=0;
+        Player? player=null;bool closing=false,ready=false,resumeIssued=false,initialAudioVerified=false,startIssued=false;int result=1,stage=0;
         var clock=Stopwatch.StartNew();long lastReport=0;bool volumeVerified=false,muteVerified=false;
         using var timer=new System.Windows.Forms.Timer{Interval=100};
         void Button(string caption,string action){var b=new Button{Text=caption,AutoSize=true};b.Click+=(_,_)=>{if(ready)player?.Control(action);};bar.Controls.Add(b);}
         Button("Play / Pause","toggle");Button("Mute","mute");bar.Controls.Add(status);form.Controls.Add(panel);form.Controls.Add(bar);
         void Fail(){if(closing)return;Program.HostEvent("error",0,0);form.Close();}
-        void Report(string kind){if(player!=null)Program.HostEvent(kind,player.Position,player.Duration,null,player.Playing,player.Muted,player.Volume,ended:player.Ended); }
+        void Report(string kind){if(player!=null)Program.HostEvent(kind,player.Position,player.Duration,null,player.Playing,player.Muted,player.Volume,initialAudioState:initialAudioVerified?"verified":"pending",ended:player.Ended); }
         panel.Resize+=(_,_)=>player?.Update();panel.Paint+=(_,_)=>player?.Update();
         form.Shown+=(_,_)=>{
             try{player=new Player(file,panel.Handle);clock.Restart();timer.Start();}
@@ -162,6 +171,13 @@ public static class MediaFoundationPlayback
                 var position=player.Position;var duration=player.Duration;
                 if(!ready){
                     if(clock.ElapsedMilliseconds>18000){Fail();return;}
+                    if(!startIssued){
+                        if(duration<=0)return;
+                        if(!player.SetInitialAudio(initialVolume,initialMuted||initialVolume==0))return;
+                        initialAudioVerified=true;
+                        if(!player.Control("play")){Fail();return;}
+                        startIssued=true;return;
+                    }
                     if(!player.Playing||position<=0||duration<=0)return;
                     if(!resumeIssued&&resume>0){resumeIssued=true;if(!player.Control("seek",Math.Min(resume,Math.Max(0,duration-500)))){Fail();return;}return;}
                     ready=true;result=0;Report("ready");lastReport=clock.ElapsedMilliseconds;
@@ -205,8 +221,8 @@ public static class MediaFoundationPlayback
                         stage=5;break;
                     case 5:
                         if(player.Ended||!player.Playing||position<150||position>duration-100)return;
-                        Console.WriteLine(JsonSerializer.Serialize(new{engine="media-foundation-mfplay",durationMs=duration,positionMs=position,paused=true,seekVerified=true,resumed=true,volumeVerified,muteVerified,eofVerified=true,replayVerified=true}));
-                        result=volumeVerified&&muteVerified?0:5;form.Close();break;
+                        Console.WriteLine(JsonSerializer.Serialize(new{engine="media-foundation-mfplay",durationMs=duration,positionMs=position,paused=true,seekVerified=true,resumed=true,initialAudioVerified,initialVolume,initialMuted,volumeVerified,muteVerified,eofVerified=true,replayVerified=true}));
+                        result=initialAudioVerified&&volumeVerified&&muteVerified?0:5;form.Close();break;
                 }
             }catch{result=5;Fail();}
         };

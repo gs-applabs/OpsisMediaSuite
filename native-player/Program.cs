@@ -33,7 +33,7 @@ internal static class Program
         }
         int initialVolume=75;bool initialMuted=false;
         if(args.Length>=5&&args[^3]=="--initial-audio"){
-            if((args[0]!="--open"&&args[0]!="--embed")||!int.TryParse(args[^2],out initialVolume)||initialVolume<0||initialVolume>100||(args[^1]!="0"&&args[^1]!="1"))return 2;
+            if((args[0]!="--open"&&args[0]!="--embed"&&args[0]!="--directshow"&&args[0]!="--mf-play"&&args[0]!="--mf-play-selftest")||!int.TryParse(args[^2],out initialVolume)||initialVolume<0||initialVolume>100||(args[^1]!="0"&&args[^1]!="1"))return 2;
             initialMuted=args[^1]=="1"||initialVolume==0;args=args[..^3];
         }
         string decoder="auto";
@@ -62,11 +62,11 @@ internal static class Program
 #endif
         if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-picture" && args[0]!="--selftest-frame" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
         try {
-            if(args[0]=="--mf-play"||args[0]=="--mf-play-selftest"){ApplicationConfiguration.Initialize();return MediaFoundationPlayback.Run(args[1],resume,args[0]=="--mf-play-selftest");}
+            if(args[0]=="--mf-play"||args[0]=="--mf-play-selftest"){ApplicationConfiguration.Initialize();return MediaFoundationPlayback.Run(args[1],resume,args[0]=="--mf-play-selftest",initialVolume,initialMuted);}
             if (args[0] == "--mf-selftest") return MediaFoundationProbe.Run(args[1],true);
             if (args[0] == "--mf-audio-selftest") return MediaFoundationProbe.Run(args[1],false);
             if (args[0] == "--directshow-selftest"||args[0]=="--directshow-pipe") return DirectShowHost.SelfTest(args[1],args[0]=="--directshow-pipe");
-            if (args[0] == "--directshow") { ApplicationConfiguration.Initialize(); return DirectShowHost.Run(args[1],resume); }
+            if (args[0] == "--directshow") { ApplicationConfiguration.Initialize(); return DirectShowHost.Run(args[1],resume,initialVolume,initialMuted); }
             Core.Initialize();
             bool selftest = args[0] == "--selftest" || args[0]=="--selftest-sub" || args[0]=="--selftest-control" || args[0]=="--selftest-pipe";
             // No remote URL or caller-supplied VLC arguments. Separate process;

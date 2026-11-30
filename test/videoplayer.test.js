@@ -939,6 +939,8 @@ test('native video-only or unconfirmed audio does not overwrite the retained vol
  assert.deepEqual(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'verified',volume:62,muted:false},initial),{volume:62,muted:false});
  assert.deepEqual(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'user-override',volume:0,muted:false},initial),{volume:0,muted:true});
  assert.equal(V.nativeAudioState('directshow',{volume:null,muted:false},initial),initial);
- assert.deepEqual(V.nativeAudioState('media-foundation',{volume:50,muted:true},initial),{volume:50,muted:true});
+ assert.deepEqual(V.nativeAudioState('media-foundation',{volume:50,muted:true,initialAudioState:'verified'},initial),{volume:50,muted:true});
+ assert.equal(V.nativeAudioState('media-foundation',{volume:100,muted:false,initialAudioState:'pending'},initial),initial);
+ assert.deepEqual(V.nativeAudioState('directshow',{volume:37,muted:false,initialAudioState:'verified'},initial),{volume:37,muted:false});
  assert.equal(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'verified',volume:101,muted:false},initial),initial);
 });
