@@ -166,8 +166,14 @@ internal static class Program
         bool pictureInvalid=!NativeCommands.Apply(new NativeCommands.Command(9,"picture-adjust",151*65536+100*256+100),player,media);
         bool pictureReset=NativeCommands.Apply(new NativeCommands.Command(10,"picture-adjust",100*65536+100*256+100),player,media);
         bool pictureVerified=pictureChanged&&pictureInvalid&&pictureReset;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset}));
-        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified?0:5;
+        bool viewAspect=NativeCommands.Apply(new NativeCommands.Command(11,"picture-view",1),player,media)&&player.AspectRatio=="4:3";
+        bool viewCrop=NativeCommands.Apply(new NativeCommands.Command(12,"picture-view",5),player,media)&&player.CropGeometry=="16:9"&&string.IsNullOrEmpty(player.AspectRatio);
+        bool viewScale=NativeCommands.Apply(new NativeCommands.Command(13,"picture-view",8),player,media)&&Math.Abs(player.Scale-1.5f)<.001f&&string.IsNullOrEmpty(player.CropGeometry);
+        bool viewRejected=!NativeCommands.Apply(new NativeCommands.Command(14,"picture-view",10),player,media)&&!NativeCommands.Apply(new NativeCommands.Command(15,"picture-view",1.5),player,media);
+        bool viewReset=NativeCommands.Apply(new NativeCommands.Command(16,"picture-view",0),player,media)&&player.Scale==0&&string.IsNullOrEmpty(player.AspectRatio)&&string.IsNullOrEmpty(player.CropGeometry);
+        bool viewVerified=viewAspect&&viewCrop&&viewScale&&viewRejected&&viewReset;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset,viewVerified,viewAspect,viewCrop,viewScale,viewRejected,viewReset,viewPixelsVerified=false}));
+        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified&&viewVerified?0:5;
     }
     // A real HWND and a moving fixture. A dummy vout paused immediately after
     // seeking can report only one displayed picture; never treat that as a pass.

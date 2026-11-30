@@ -332,6 +332,10 @@
   }
   // Three percentage values encoded in a single bounded integer so a
   // slider update/reset travels atomically through the existing native pipe.
+  // The shared view control offers fixed VLC-specific choices. Scale is
+  // source-pixel-relative in VLC, not Chromium's fit-relative CSS zoom.
+  const nativeViews=Object.freeze(['contain','aspect-4-3','aspect-16-9','aspect-21-9','crop-4-3','crop-16-9','crop-21-9','scale-100','scale-150','scale-200']);
+  function nativeViewCode(value){const i=nativeViews.indexOf(value);return i<0?null:i;}
   function packPictureAdjust(p){
     const b=p?.brightness,c=p?.contrast,s=p?.saturation;
     if(![b,c,s].every(Number.isInteger)||b<50||b>150||c<50||c>150||s<0||s>200)return null;
@@ -342,5 +346,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeViews,nativeViewCode,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

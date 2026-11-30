@@ -863,3 +863,12 @@ test('native next frame is a fixed command and actual statistics are bounded',()
  const parse=s=>parseHostEvent(JSON.stringify({event:'position',playbackStats:s})).playbackStats;
  assert.deepEqual(parse(stats),stats);assert.equal(parse({...stats,playedAudioBuffers:-1}),undefined);assert.equal(parse({...stats,displayedPictures:1.5}),undefined);assert.equal(parse({...stats,decodedVideo:2147483648}),undefined);assert.equal(parse({}),undefined);
 });
+
+
+test('native view presets share a strict mapping without arbitrary crop or ratio strings',()=>{
+ const {normalizeCommand}=require('../native-host');
+ assert.equal(V.nativeViews.length,10);assert.equal(V.nativeViewCode('contain'),0);assert.equal(V.nativeViewCode('aspect-4-3'),1);assert.equal(V.nativeViewCode('crop-16-9'),5);assert.equal(V.nativeViewCode('scale-150'),8);
+ for(const v of ['cover','fill','100:1','__proto__',null])assert.equal(V.nativeViewCode(v),null);
+ for(let i=0;i<10;i++)assert.deepEqual(normalizeCommand('picture-view',i),{name:'picture-view',value:i});
+ for(const v of [-1,10,1.5,'1',NaN,Infinity])assert.equal(normalizeCommand('picture-view',v),null);
+});

@@ -202,15 +202,19 @@
         if(handoff!==marker)return;
         if(name==='audio-track'){$('vpNativeTrackStatus').textContent=result?.ok?'LibVLC: επιλογή αποδεκτή / Selection accepted':'Αποτυχία επιλογής / Track selection rejected';if(!result?.ok&&marker.status)syncNativeTracks(marker,true);}
         if(name==='audio-delay'){$('vpAudioDelayStatus').textContent=result?.ok?'LibVLC: '+value+' ms':'Αποτυχία συγχρονισμού / Audio sync rejected';if(!result?.ok&&Number.isFinite(marker.status?.audioDelayMs))$('vpAudioDelay').value=String(marker.status.audioDelayMs);}
+        if(name==='picture-view'){
+          if(result?.ok)marker.nativeViewAccepted=VP.nativeViews[value];
+          if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say('LibVLC view rejected / Αποτυχία προβολής');}
+        }
         if(name==='picture-adjust'&&!result?.ok)say('LibVLC picture adjustment rejected / Αποτυχία ρύθμισης εικόνας');
-        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.commands.length=0;break;}}
+        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.commands.length=0;break;}}
       }
     }finally{marker.dispatching=false;}
   }
   function nativeCommand(name,value){
     const marker=handoff;if(!marker?.session)return;
     const queue=marker.commands,last=queue[queue.length-1];
-    if(last?.name===name&&['seek','volume','audio-level','audio-delay','audio-track','picture-adjust','rate','subtitle-sync'].includes(name))last.value=value;
+    if(last?.name===name&&['seek','volume','audio-level','audio-delay','audio-track','picture-adjust','picture-view','rate','subtitle-sync'].includes(name))last.value=value;
     else if(queue.length<8)queue.push({name,value});
     else{say('Native command queue full');return false;}
     drainNativeCommands(marker);return true;
@@ -517,6 +521,12 @@
     const value=VP.packPictureAdjust(pic);
     if(value!==null)nativeCommand('picture-adjust',value);
   }
+  function setNativeView(value){
+    const marker=handoff,code=VP.nativeViewCode(value);
+    if(marker?.engine!=='libvlc'||!marker.session||code===null)return false;
+    if(!nativeCommand('picture-view',code))return false;
+    marker.nativeView=value;return true;
+  }
   function applyPicture() {
     const css = VP.pictureCss(pic, video.clientWidth, video.clientHeight);
     video.style.filter = css.filter; video.style.transform = css.transform;
@@ -725,11 +735,16 @@
     for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?'Chromium subtitle style only / Μόνο ενσωματωμένοι υπότιτλοι Chromium':'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
-      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame','vpFrameNext'].includes(id));
+      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame','vpFrameNext','vpViewMode'].includes(id));
       control.disabled=unsupported;
       if(unsupported){if(!control.hasAttribute('data-native-title'))control.setAttribute('data-native-title',control.title||'');control.title='Διαθέσιμο μόνο στον ενσωματωμένο player / Chromium only';}
       else if(control.hasAttribute('data-native-title')){control.title=control.getAttribute('data-native-title');control.removeAttribute('data-native-title');}
     }
+    const nativeView=!!handoff?.session&&handoff.engine==='libvlc',view=$('vpViewMode');
+    for(const o of view.querySelectorAll('[data-native-view]'))o.hidden=o.disabled=!nativeView;
+    for(const o of view.querySelectorAll('[data-chromium-view]'))o.hidden=o.disabled=!!handoff;
+    const wanted=nativeView?(handoff.nativeView||'contain'):(pic.view||'contain');
+    if(view.value!==wanted)view.value=wanted;
     syncNativeTracks(handoff);
     const audioSync=$('vpAudioSync'),enabled=!!handoff?.session&&handoff.engine==='libvlc';
     audioSync.hidden=!enabled;
@@ -1164,7 +1179,7 @@
     });
     $('vpSnap').addEventListener('click',()=>snapshot(false));
     $('vpCopyFrame').addEventListener('click',()=>snapshot(true));
-    $('vpViewMode').addEventListener('change',()=>{pic.view=$('vpViewMode').value;applyPicture();});
+    $('vpViewMode').addEventListener('change',()=>{const v=$('vpViewMode').value;if(handoff){if(!setNativeView(v))$('vpViewMode').value=handoff.nativeView||'contain';return;}if(['contain','cover','fill'].includes(v)){pic.view=v;applyPicture();}});
     $('vpZoom').addEventListener('input',()=>{pic.zoom=Number($('vpZoom').value)/100;applyPicture();});
     $('vpPip').addEventListener('click',async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else if(!handoff&&video.videoWidth&&document.pictureInPictureEnabled)await video.requestPictureInPicture();else say('PiP unavailable / Μη διαθέσιμο');}catch{say('PiP unavailable / Μη διαθέσιμο');}});
     $('vpInfo').addEventListener('click', fileInfo);
@@ -1230,7 +1245,7 @@
     $('vpRot').addEventListener('click', () => { pic.rotate = (pic.rotate + 90) % 360; applyPicture(); });
     $('vpFlipH').addEventListener('click', () => { pic.flipH = !pic.flipH; applyPicture(); });
     $('vpFlipV').addEventListener('click', () => { pic.flipV = !pic.flipV; applyPicture(); });
-    $('vpPicReset').addEventListener('click', () => { pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }; $('vpBright').value = $('vpContrast').value = $('vpSat').value = '100';$('vpZoom').value='100';$('vpViewMode').value='contain'; if(handoff)sendNativePicture();applyPicture(); });
+    $('vpPicReset').addEventListener('click', () => { pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }; $('vpBright').value = $('vpContrast').value = $('vpSat').value = '100';$('vpZoom').value='100';$('vpViewMode').value='contain'; if(handoff){sendNativePicture();setNativeView('contain');}applyPicture(); });
     $('vpRepeat').value = get('waveframe.video.repeat', 'off'); $('vpRepeat').addEventListener('change', () => put('waveframe.video.repeat', $('vpRepeat').value));
     aria(); document.addEventListener('waveframe:language-changed', aria);
 
