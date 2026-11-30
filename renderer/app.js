@@ -323,7 +323,7 @@ class AudioEngine {
 
   seekTo(fraction) {
     const el = this.activeEl;
-    if (el.duration) el.currentTime = fraction * el.duration;
+    if (el.duration) {if(this.pendingTransition?.automatic)this.cancelCrossfade(true);el.currentTime = fraction * el.duration;}
   }
 
   setVolume(v) {
@@ -437,6 +437,14 @@ class AudioEngine {
     this.slots.forEach((s) => { s.el.preservesPitch = on; });
   }
 
+  releaseSlotMedia(slot){
+    if(!slot)return;
+    const url=slot.objectUrl,hadSource=slot.item||url||slot.el.getAttribute('src');
+    slot.el.pause();slot.objectUrl=null;slot.item=null;slot.name='';
+    if(hadSource){slot.el.removeAttribute('src');slot.el.load();}
+    if(url)URL.revokeObjectURL(url);
+  }
+
   cancelCrossfade(notify=false){
     ++this.transitionEpoch;
     clearTimeout(this.transitionTimer);this.transitionTimer=null;
@@ -446,12 +454,12 @@ class AudioEngine {
     this.slots.forEach((slot,i)=>{
       slot.gain.gain.cancelScheduledValues(now);
       slot.gain.gain.setValueAtTime(i===this.activeSlot?1:0,now);
-      if(i!==this.activeSlot)slot.el.pause();
+      if(i!==this.activeSlot)this.releaseSlotMedia(slot);
     });
     if(notify&&pending?.onReady)pending.onReady(this.slots[this.activeSlot],false);
   }
 
-  switchTrack(loader, onReady) {
+  switchTrack(loader, onReady,{automatic=false}={}) {
     this.ensureGraph();
     this.cancelCrossfade();
     const epoch=this.transitionEpoch,prevSlotIndex=this.activeSlot;
@@ -477,24 +485,25 @@ class AudioEngine {
       });
       return;
     }
-    this.pendingTransition={onReady};
+    this.pendingTransition={onReady,automatic};
     // Never commit a rejected or superseded play promise.
     Promise.resolve(nextSlot.el.play()).then(()=>{
       if(epoch!==this.transitionEpoch)return;
       this.pendingTransition=null;
       const at=this.ctx.currentTime;
+      const fade=automatic?(prevSlot.el.ended?0:WaveframeAudio.remainingFade(dur,prevSlot.el.duration,prevSlot.el.currentTime,prevSlot.el.playbackRate)):dur;
       nextSlot.gain.gain.cancelScheduledValues(at);
       nextSlot.gain.gain.setValueAtTime(0,at);
-      nextSlot.gain.gain.linearRampToValueAtTime(1,at+dur);
+      nextSlot.gain.gain.linearRampToValueAtTime(1,at+fade);
       prevSlot.gain.gain.cancelScheduledValues(at);
       prevSlot.gain.gain.setValueAtTime(1,at);
-      prevSlot.gain.gain.linearRampToValueAtTime(0,at+dur);
+      prevSlot.gain.gain.linearRampToValueAtTime(0,at+fade);
       this.activeSlot=nextSlotIndex;
       this.transitionTimer=setTimeout(()=>{
         if(epoch===this.transitionEpoch&&this.activeSlot!==prevSlotIndex){
-          prevSlot.el.pause();this.transitionTimer=null;
+          this.releaseSlotMedia(prevSlot);this.transitionTimer=null;
         }
-      },dur*1000+50);
+      },fade*1000+50);
       if(onReady)onReady(nextSlot,true);
     },()=>{
       if(epoch!==this.transitionEpoch)return;
@@ -1555,7 +1564,7 @@ if ('mediaSession' in navigator) {
 }
 // One history entry per loaded item, based on actually played media
 // ranges rather than the seek position. No new timer or audio graph.
-const countedPlays=new WeakMap();
+const countedPlays=new WeakMap(),autoFadeAttempted=new WeakMap();
 engine.slots.forEach((s) => {
   const countListen=(ended=false)=>{
     if(s!==engine.slots[engine.activeSlot]||!s.item||(!ended&&s.el.paused)||s.el.seeking||countedPlays.get(s)===s.item)return;
@@ -1563,8 +1572,8 @@ engine.slots.forEach((s) => {
     if(!OpsisPlayHistory.listened(seconds,s.el.duration))return;
     countedPlays.set(s,s.item);notePlay(s.item);
   };
-  s.el.addEventListener('emptied',()=>countedPlays.delete(s));
-  s.el.addEventListener('timeupdate',()=>countListen());
+  s.el.addEventListener('emptied',()=>{countedPlays.delete(s);autoFadeAttempted.delete(s);});
+  s.el.addEventListener('timeupdate',()=>{countListen();maybeAutoCrossfade(s);});
   s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('play', syncPlayButton);
   s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
@@ -1577,6 +1586,7 @@ engine.slots.forEach((s) => {
 });
 function onTrackEnded() {
   if (sleepWantsStopAtEnd()) return;
+  if(engine.pendingTransition?.automatic)return; // existing candidate owns the advance
   if (repeatOn && playlist.length === 1) { playTrackAt(currentTrackIndex); return; }
   goNext();
 }
@@ -1647,9 +1657,18 @@ async function analyzeLoudness(item) {
   return item.normGain;
 }
 
-function playTrackAt(index) {
+function maybeAutoCrossfade(slot){
+  const el=slot.el,item=slot.item;
+  if(slot!==engine.slots[engine.activeSlot]||!item||playlist[currentTrackIndex]!==item||el.paused||el.seeking||el.ended||engine.pendingTransition||engine.pendingLiveStart||engine.transitionTimer!==null||SLEEP_STEPS[sleepStep]==='end'||autoFadeAttempted.get(slot)===item||!(item.file||item.path))return;
+  if(!WaveframeAudio.autoFadeDue(el.duration,el.currentTime,el.playbackRate,engine.crossfadeSeconds))return;
+  const index=nextMusicIndex(true),next=playlist[index];
+  if(index<0||!next||next===item||!(next.file||next.path))return;
+  autoFadeAttempted.set(slot,item);
+  playTrackAt(index,{automaticFrom:slot});
+}
+function playTrackAt(index,{automaticFrom=null}={}) {
   if (index < 0 || index >= playlist.length) return;
-  const item = playlist[index];
+  const item = playlist[index],previous=automaticFrom?.item;
   return engine.runAfterVideoPark(()=>{
   currentTrackIndex = playlist.indexOf(item);
   if(item.path&&!musicArtCache.has(item)&&!noArtwork.has(item))void enrichTrackMetadata(item,true);
@@ -1669,8 +1688,9 @@ function playTrackAt(index) {
     showLoudnessInfo(selected);
     if(selected&&ok)requestLoudness(selected);
     updateTrackNameUi();syncPlayButton();renderPlaylist();
-  });
-  },()=>playlist.includes(item));
+    if(automaticFrom&&!ok&&slot.el.ended)onTrackEnded();
+  },{automatic:!!automaticFrom});
+  },()=>playlist.includes(item)&&(!automaticFrom||(engine.slots[engine.activeSlot]===automaticFrom&&automaticFrom.item===previous&&!automaticFrom.el.paused&&!automaticFrom.el.seeking&&SLEEP_STEPS[sleepStep]!=='end')));
 }
 function showLoudnessInfo(item) {
   const el = document.getElementById('loudnessInfo');
@@ -1681,13 +1701,16 @@ function showLoudnessInfo(item) {
   el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1))
     + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '');
 }
+function nextMusicIndex(automatic=false){
+  if(!playlist.length)return -1;
+  if(shuffleOn){
+    if(automatic){if(playlist.length<2)return -1;const n=Math.floor(Math.random()*(playlist.length-1));return n>=currentTrackIndex?n+1:n;}
+    return Math.floor(Math.random()*playlist.length);
+  }
+  const next=currentTrackIndex+1;return next<playlist.length?next:repeatOn?0:-1;
+}
 function goNext() {
-  if (playlist.length === 0) return;
-  let next;
-  if (shuffleOn) next = Math.floor(Math.random() * playlist.length);
-  else { next = currentTrackIndex + 1; if (next >= playlist.length) next = repeatOn ? 0 : -1; }
-  if (next === -1) return;
-  playTrackAt(next);
+  const next=nextMusicIndex();if(next>=0)playTrackAt(next);
 }
 function goPrev() {
   if (playlist.length === 0) return;
@@ -2152,7 +2175,7 @@ function renderPlaylist(persist=true) {
       else if(wasSelected)currentTrackIndex=-1;
       else if(idx<currentTrackIndex)currentTrackIndex--;
       // Release a removed file even if a paused crossfade slot still holds it.
-      for(const slot of engine.slots)if(slot.item===removed){slot.el.pause();slot.el.removeAttribute('src');slot.el.load();if(slot.objectUrl)URL.revokeObjectURL(slot.objectUrl);slot.objectUrl=null;slot.item=null;slot.name='';}
+      for(const slot of engine.slots)if(slot.item===removed)engine.releaseSlotMedia(slot);
       updateTrackNameUi();syncPlayButton();
       renderPlaylist();
     });
@@ -3427,7 +3450,7 @@ window.__selfTest = async function () {
     check('no native stop uses synchronous fast path',starts===2);
     // Exercise the real transition methods without opening an audio device.
     const fake=Object.create(AudioEngine.prototype);
-    const makeSlot=()=>({el:{paused:false,pause(){this.paused=true;},play(){this.paused=false;return new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject;});}},gain:{gain:{cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}}}});
+    const makeSlot=()=>({el:{paused:false,getAttribute(){return null;},removeAttribute(){},load(){},pause(){this.paused=true;},play(){this.paused=false;return new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject;});}},gain:{gain:{cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}}}});
     Object.assign(fake,{slots:[makeSlot(),makeSlot()],activeSlot:0,crossfadeSeconds:1,transitionEpoch:0,transitionTimer:null,pendingTransition:null,ctx:{currentTime:0},state:{tempo:1,preservePitch:true},resume(){}});
     let committed=0,rejected=0;
     const ready=(_,ok)=>ok?committed++:rejected++;
@@ -3603,6 +3626,30 @@ window.__selfTest = async function () {
     await new Promise(r=>setTimeout(r,400));
     check('zero wet amount releases optional processor',!engine.reverbNode&&engine.state.reverb);
     engine.setReverb(false);engine.setEffectAmount('reverb',100);
+    // Real local audio automatic crossfade and inactive decoder cleanup.
+    {
+      const old={list:playlist,index:currentTrackIndex,fade:engine.crossfadeSeconds,muted:engine.state.muted,mediaMuted:engine.slots.map(s=>s.el.muted),shuffle:shuffleOn,repeat:repeatOn};
+      const rate=8000,count=rate*4,bytes=new Uint8Array(44+count*2),view=new DataView(bytes.buffer);
+      const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i);};
+      ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,count*2,true);
+      const wait=async(fn,ms=6000)=>{const end=performance.now()+ms;while(performance.now()<end){if(fn())return true;await new Promise(r=>setTimeout(r,25));}return !!fn();};
+      try{
+        engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));
+        engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);engine.crossfadeSeconds=1.5;shuffleOn=false;repeatOn=false;setSleepStep(0);
+        playlist=['crossfade-a.wav','crossfade-b.wav'].map(name=>({name,file:new File([bytes],name,{type:'audio/wav'})}));currentTrackIndex=-1;renderPlaylist(false);showTab('player');
+        const first=playlist[0],second=playlist[1];playTrackAt(0);
+        const ready=await wait(()=>engine.slots[engine.activeSlot].item===first&&!engine.pendingTransition&&!engine.activeEl.paused&&engine.activeEl.readyState>=2);
+        check('automatic crossfade fixture actually plays first track',ready);
+        if(ready){
+          const previous=engine.slots[engine.activeSlot];
+          const overlapped=await wait(()=>engine.slots[engine.activeSlot].item===second&&!engine.pendingTransition&&engine.transitionTimer!==null&&previous.item===first&&!previous.el.ended&&!previous.el.paused);
+          check('automatic crossfade starts next real track before previous EOF',overlapped,previous.el.currentTime);
+          check('completed crossfade releases previous decoder and object URL',await wait(()=>engine.slots[engine.activeSlot].item===second&&engine.transitionTimer===null&&!previous.objectUrl&&!previous.item&&!previous.el.getAttribute('src')));
+        }
+      }finally{
+        engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));playlist=old.list;currentTrackIndex=old.index;engine.crossfadeSeconds=old.fade;engine.setMuted(old.muted);engine.slots.forEach((s,i)=>s.el.muted=old.mediaMuted[i]);shuffleOn=old.shuffle;repeatOn=old.repeat;renderPlaylist(false);updateTrackNameUi();syncPlayButton();
+      }
+    }
     // bug audit: names from files / backups are text, never markup
     const savedList = playlist, savedIdx = currentTrackIndex;
     playlist = [{ name: '<b id="xss-probe">bold</b>', picture: '" onerror="1' }]; currentTrackIndex = -1;
@@ -3675,7 +3722,7 @@ window.__resourceSoak=async function(requestedCycles=20){
   }catch(e){check('audio soak threw',false,e?.stack||e);}
   finally{
     engine.pauseActive();engine.stopAlternateSources();
-    for(const slot of engine.slots){slot.el.removeAttribute('src');slot.el.load();if(slot.objectUrl)URL.revokeObjectURL(slot.objectUrl);slot.objectUrl=null;slot.item=null;slot.name='';}
+    for(const slot of engine.slots)engine.releaseSlotMedia(slot);
     check('audio soak final cleanup',engine.transitionTimer===null&&engine.slots.every(s=>s.el.paused&&!s.objectUrl&&!s.item));
     playlist=old.list;currentTrackIndex=old.index;engine.crossfadeSeconds=old.crossfade;engine.setNormalizationEnabled(old.normalize);engine.setMuted(old.muted);engine.slots.forEach((s,i)=>s.el.muted=old.mediaMuted[i]);renderPlaylist();updateTrackNameUi();syncPlayButton();
     const previousBg=Backgrounds.getMode();Backgrounds.setMode('equalizer');showTab('player');invalidateVisual();syncHueSchedule();

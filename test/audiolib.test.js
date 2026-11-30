@@ -232,3 +232,17 @@ test('video DSP config activates only selected supported effects, respects exter
  assert.equal(A.videoFxConfig(state,false).active,false);
  assert.equal(A.videoFxConfig({masterEnabled:true,compressor:true,reverb:true},true).active,false);
 });
+
+
+test('automatic crossfade respects playback rate, short tracks and remaining time',()=>{
+ const A=require('../renderer/audiolib');
+ assert.equal(A.autoFadeDue(60,55,1,5),true);
+ assert.equal(A.autoFadeDue(60,54,1,5),false);
+ assert.equal(A.autoFadeDue(60,50,2,5),true);
+ assert.equal(A.autoFadeDue(4,1,1,20),false);
+ assert.equal(A.autoFadeDue(4,2,1,20),true);
+ for(const row of [[60,60,1,5],[60,59.99,1,5],[Infinity,10,1,5],[60,55,1,0],[60,55,0,5]])assert.equal(A.autoFadeDue(...row),false);
+ assert.equal(A.remainingFade(5,60,58,2),1);
+ assert.equal(A.remainingFade(5,60,60,1),0);
+ assert.equal(A.remainingFade(60,100,0,1),30);
+});

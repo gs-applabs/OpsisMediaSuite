@@ -202,6 +202,18 @@
     const bass=enabled?n(state?.bassBoost,-12,12):0,presence=enabled?presenceParams(state?.presence).gain:0,balance=enabled?balanceValue(state?.balance):0;
     return {eq,bass,presence,balance,active:eq.some(x=>x!==0)||bass!==0||presence!==0||balance!==0};
   }
+  // Fade duration is in wall-clock seconds, not media time. Limit automatic
+  // overlap to the latter half of short tracks; never chain from a seek/EOF.
+  function autoFadeDue(duration,position,rate,seconds){
+    if(![duration,position,rate,seconds].every(Number.isFinite)||duration<=0||position<0||position>=duration||rate<=0||seconds<=0)return false;
+    const remaining=(duration-position)/rate,window=Math.min(30,seconds,duration/(2*rate));
+    return remaining>.08&&remaining<=window;
+  }
+  function remainingFade(seconds,duration,position,rate){
+    const requested=Math.max(0,Math.min(30,Number(seconds)||0));
+    if(![duration,position,rate].every(Number.isFinite)||duration<=0||position<0||rate<=0)return requested;
+    return Math.max(0,Math.min(requested,(duration-position)/rate));
+  }
   function routeBypass(mode,defaultIsFxSound) { return mode==='external'||(mode==='auto'&&defaultIsFxSound===true); }
-  return { truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  return { autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });
