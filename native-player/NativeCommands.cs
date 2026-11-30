@@ -73,13 +73,15 @@ internal static class NativeCommands
         int n=(int)value,b=n>>16,c=(n>>8)&255,s=n&255;
         if(b<50||b>150||c<50||c>150||s>200)return false;
         bool active=b!=100||c!=100||s!=100;
-        player.SetAdjustInt(VideoAdjustOption.Enable,active?1:0);
-        if(!active)return player.AdjustInt(VideoAdjustOption.Enable)==0;
+        // VLC 3 lib/video.c: the enable getter uses find_sub_source_by_name
+        // (sub-source, not video-filter). It cannot verify the adjust filter.
+        // Set parameters before enabling, reset parameters before disabling.
+        // ACK checks actual parameter readback; rendered pixels are a separate gate.
         player.SetAdjustFloat(VideoAdjustOption.Brightness,b/100f);
         player.SetAdjustFloat(VideoAdjustOption.Contrast,c/100f);
         player.SetAdjustFloat(VideoAdjustOption.Saturation,s/100f);
-        return player.AdjustInt(VideoAdjustOption.Enable)!=0
-            &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Brightness)-b/100f)<.001f
+        player.SetAdjustInt(VideoAdjustOption.Enable,active?1:0);
+        return Math.Abs(player.AdjustFloat(VideoAdjustOption.Brightness)-b/100f)<.001f
             &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Contrast)-c/100f)<.001f
             &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Saturation)-s/100f)<.001f;
     }

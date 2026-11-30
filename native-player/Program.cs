@@ -60,7 +60,7 @@ internal static class Program
 #if CODEC_CI_TEST
         if(args[0]=="--lav-selftest") { try { return DirectShowHost.LavSelfTest(args[1]); } catch(Exception ex) { Console.Error.WriteLine(ex.ToString()); return 7; } }
 #endif
-        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
+        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-picture" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
         try {
             if(args[0]=="--mf-play"||args[0]=="--mf-play-selftest"){ApplicationConfiguration.Initialize();return MediaFoundationPlayback.Run(args[1],resume,args[0]=="--mf-play-selftest");}
             if (args[0] == "--mf-selftest") return MediaFoundationProbe.Run(args[1],true);
@@ -73,7 +73,10 @@ internal static class Program
             // this is not an OS sandbox for hostile bitstreams.
             bool audioControlTest=args[0]=="--selftest-audio-control";
             // Real audio output for volume/mute verification; dummy cannot report controls.
-            using var vlc = audioControlTest
+            bool pictureTest=args[0]=="--selftest-picture";
+            using var vlc = pictureTest
+                ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--aout=dummy","--avcodec-hw=none")
+                : audioControlTest
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--avcodec-hw=none")
                 : selftest
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--aout=dummy","--avcodec-hw="+(decoder=="auto"?"any":decoder))
@@ -86,6 +89,7 @@ internal static class Program
             if (args[0]=="--selftest-sub") return SelfTestSubtitle(player,media,sidecar!);
             if(args[0]=="--selftest-control")return SelfTestControl(player,media);
             if(audioControlTest)return SelfTestAudioControl(player,media);
+            if(pictureTest)return SelfTestPicture(player,media);
             if(args[0]=="--selftest-pipe")return SelfTestPipe(player,media);
             if (selftest) return SelfTest(player, media);
             ApplicationConfiguration.Initialize();
@@ -155,6 +159,46 @@ internal static class Program
         bool pictureVerified=pictureChanged&&pictureInvalid&&pictureReset;
         Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset}));
         player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified?0:5;
+    }
+    // Real VLC snapshots of a constant-color fixture: parameter readback
+    // alone does not establish that the video filter changed rendered pixels.
+    private static int SelfTestPicture(MediaPlayer player,Media media){
+        string dir=Path.Combine(Path.GetTempPath(),"opsis-picture-test-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try{
+            if(!player.Play(media))return 3;
+            var clock=Stopwatch.StartNew();
+            while(clock.ElapsedMilliseconds<8000&&(!player.IsPlaying||player.VoutCount==0||player.Time<250))Thread.Sleep(50);
+            if(!player.IsPlaying||player.VoutCount==0)return 4;
+            double? Capture(string name){
+                string file=Path.Combine(dir,name+".png");
+                Thread.Sleep(500);
+                if(!player.TakeSnapshot(0,file,0,0))return null;
+                var wait=Stopwatch.StartNew();
+                while(wait.ElapsedMilliseconds<3000){
+                    try{
+                        using var bitmap=new Bitmap(file);
+                        double sum=0;int samples=0;
+                        for(int y=bitmap.Height/4;y<bitmap.Height*3/4;y+=8)
+                            for(int x=bitmap.Width/4;x<bitmap.Width*3/4;x+=8){
+                                Color p=bitmap.GetPixel(x,y);sum+=(p.R+p.G+p.B)/3.0;samples++;
+                            }
+                        if(samples>0)return sum/samples;
+                    }catch(IOException){}catch(ArgumentException){}
+                    Thread.Sleep(50);
+                }
+                return null;
+            }
+            double? before=Capture("neutral");
+            bool applied=NativeCommands.Apply(new NativeCommands.Command(1,"picture-adjust",140*65536+100*256+100),player,media);
+            double? after=Capture("bright");
+            bool reset=NativeCommands.Apply(new NativeCommands.Command(2,"picture-adjust",100*65536+100*256+100),player,media);
+            double? restored=Capture("reset");
+            bool pixels=before.HasValue&&after.HasValue&&restored.HasValue&&after.Value-before.Value>12&&Math.Abs(restored.Value-before.Value)<5;
+            bool ok=applied&&reset&&pixels;
+            Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",applied,reset,before,after,restored,pixels,ok,physicalDisplayVerified=false}));
+            return ok?0:6;
+        }finally{player.Stop();try{Directory.Delete(dir,true);}catch{}}
     }
     private static int SelfTestAudioControl(MediaPlayer player,Media media){
         if(!player.Play(media))return 3;

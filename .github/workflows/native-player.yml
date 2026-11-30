@@ -88,6 +88,15 @@ jobs:
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'native command timeout' }
           Get-Content control-result.json,control-error.log
           if ($p.ExitCode -ne 0) { throw "native command test failed: $($p.ExitCode)" }
+      - name: Real LibVLC picture adjustment and neutral reset (snapshot pixels)
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i color=c=gray:size=320x180:rate=25:duration=25 -c:v libx264 -pix_fmt yuv420p picture-fixture.mp4
+          if ($LASTEXITCODE) { throw 'picture fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-picture', ('"' + (Resolve-Path picture-fixture.mp4).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput picture-result.json -RedirectStandardError picture-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'picture snapshot timeout' }
+          Get-Content picture-result.json,picture-error.log
+          if ($p.ExitCode -ne 0) { throw 'LibVLC actual picture pixel test failed' }
       - name: Real redirected native pipe commands and acknowledgments
         run: node test/native-pipe-fixture.js
       - name: Real LibVLC external synchronized SRT
@@ -166,6 +175,8 @@ jobs:
             pipe-result.json
             directshow-pipe-result.json
             control-error.log
+            picture-result.json
+            picture-error.log
             audio-control-result.json
             output-module-result.json
             output-module-error.log

@@ -171,7 +171,7 @@
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){stopNative();syncTime();syncTransport();say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       nativePoll=setTimeout(poll,1000);
     };
-    if(engine==='libvlc')sendNativePicture();
+    if(engine==='libvlc'&&[pic.brightness,pic.contrast,pic.saturation].some(v=>v!==100))sendNativePicture();
     syncNativeSubtitle();poll();return true;
   }
   // Serialize transport commands per handoff instead of silently dropping fast clicks.
