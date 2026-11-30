@@ -74,6 +74,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   vpNativeCommand:(session,name,value)=>ipcRenderer.invoke('vp:native-command',session,name,value),
   vpCodecInventory: (refresh=false) => ipcRenderer.invoke('vp:codec-inventory',refresh===true),
   vpOpenSource: (p) => ipcRenderer.invoke('vp:open-source', p),
+  vpProbe: (p) => ipcRenderer.invoke('vp:probe', p),
   vpReleaseSource: (p) => ipcRenderer.invoke('vp:release-source', p),
   vpPick: (kind) => ipcRenderer.invoke('vp:pick', kind),
   vpSubsFor: (p,languages) => ipcRenderer.invoke('vp:subs-for', p,languages),

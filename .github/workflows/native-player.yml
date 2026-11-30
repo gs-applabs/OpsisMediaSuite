@@ -117,6 +117,21 @@ jobs:
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'MF playback timeout' }
           Get-Content mf-play-result.json,mf-play-error.log
           if ($p.ExitCode -ne 0) { throw "MF playback test failed: $($p.ExitCode)" }
+      - name: Real LibVLC audio output control (strict endpoint gate)
+        shell: pwsh
+        run: |
+          $inventory = Get-Content audio-endpoint-result.json -Raw | ConvertFrom-Json
+          $active = @($inventory.rows | Where-Object { $_.state -eq 1 })
+          if ($active.Count -eq 0) {
+            @{engine='libvlc'; audioVerified=$false; blocker='no-active-render-endpoint'} | ConvertTo-Json -Compress | Set-Content audio-control-result.json
+            throw 'BLOCKED: no active Windows render endpoint; native output NOT certified'
+          }
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=15 -f lavfi -i sine=frequency=440:duration=15 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest audio-control.mp4
+          if ($LASTEXITCODE) { throw 'audio control fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-audio-control', ('"' + (Resolve-Path audio-control.mp4).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput audio-control-result.json -RedirectStandardError audio-control-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'audio control timeout' }
+          Get-Content audio-control-result.json,audio-control-error.log
+          if ($p.ExitCode -ne 0) { throw "native real output control failed: $($p.ExitCode)" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -135,6 +150,8 @@ jobs:
             pipe-result.json
             directshow-pipe-result.json
             control-error.log
+            audio-control-result.json
+            audio-control-error.log
             external-sub-result.json
             external-sub-error.log
             directshow-result.json

@@ -97,6 +97,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
       remember(p);return true;
     }finally{mediaConsentBusy=false;}
   }
+  // Player grants and converter grants are intentionally separate. Probing a
+  // selected player source must not need a converter grant or grant conversion.
+  let playerProbeBusy=false;
+  ipcMain.handle('vp:probe',async(e,value)=>{
+    const p=allowedFile(value,PLAY_EXTS);
+    if(!trusted(e)||!p||!approved.has(p)||playerProbeBusy)return null;
+    playerProbeBusy=true;
+    try{
+      const ff=await resolveFfmpegPath();
+      if(!ff||!trusted(e)||!approved.has(p)||allowedFile(p,PLAY_EXTS)!==p)return null;
+      const result=await require('./conv-video').probeVideo(ff,p);
+      return trusted(e)&&approved.has(p)&&allowedFile(p,PLAY_EXTS)===p?result:null;
+    }catch{return null;}finally{playerProbeBusy=false;}
+  });
   const nativeHost=createNativeHost({app,extensions:PLAY_EXTS,authorize});
   const dspBridge=createDspBridge({app});
   ipcMain.handle('audio:dsp-available',e=>trusted(e)&&dspBridge.available());
@@ -716,6 +730,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
           const unauthorized = await js(`fetch('wfmedia://f/' + encodeURIComponent(${JSON.stringify(unapproved)})).then(r => r.status).catch(() => 'blocked')`);
           check('wfmedia rejects an unapproved media path', unauthorized === 404 || unauthorized === 'blocked', String(unauthorized));
           check('video existence IPC refuses unapproved local media',await js(`waveframe.vpExists([${JSON.stringify(unapproved)}]).then(r=>r[0]===false)`));
+          check('player probe rejects unapproved media',await js(`waveframe.vpProbe(${JSON.stringify(unapproved)}).then(r=>r===null)`));
+          check('player approved media probe returns actual audio codec independently of converter grants',await js(`waveframe.vpProbe(${JSON.stringify(file)}).then(r=>r?.video?.codec==='vp8'&&r.audio?.some(a=>a.codec==='vorbis'))`));
           const guard = await js("fetch('wfmedia://f/' + encodeURIComponent('C:\\Windows\\System32\\drivers\\etc\\hosts')).then((r) => r.status).catch(() => 'blocked')");
           check('wfmedia: refuses files that are not media / subtitles', guard === 404 || guard === 'blocked', String(guard));
           // MP4 is a separate required capability; a successful WebM fixture is not proof of H.264 playback.
@@ -769,7 +785,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
               }
               if(ac3Built){
                 remember(allowedFile(ac3,PLAY_EXTS));
-                const info=await require('./conv-video').probeVideo(ff,ac3);
+                const info=await js(`waveframe.vpProbe(${JSON.stringify(ac3)})`);
                 check('real AC-3 fixture has identified audio stream',Array.isArray(info?.audio)&&info.audio.some(a=>a.codec==='ac3'));
                 await js("WaveframeVideoPlayer.open("+JSON.stringify(ac3)+");1");
                 const result=await until("(()=>{const v=document.getElementById('vpVideo'),n=document.getElementById('vpAudioNotice');return Number(v.webkitAudioDecodedByteCount)>0||n.dataset.state==='missing-decode'||!!v.error})()",15000);
@@ -993,7 +1009,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     return r.filePaths.slice(0,20).map(p=>allowedFile(p,new Set(['m3u','m3u8']))).filter(Boolean).map(M3U.readM3uFile).filter(Boolean);
   });
 
-  return { selfTest,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||playlistExportBusy||!!batchState?.running };
+  return { selfTest,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||playerProbeBusy||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||playlistExportBusy||!!batchState?.running };
 }
 
 module.exports = { init, registerScheme, decodeText, siblingSubtitles, VIDEO_EXTS, AUDIO_EXTS, SUB_EXTS, IMG_EXTS };

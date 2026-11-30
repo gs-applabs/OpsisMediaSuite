@@ -542,7 +542,7 @@
   }
   async function fileInfo() {
     const it = current(); if (!it) return;
-    const p = VP.isUrl(it) ? null : await api.vidProbe(it).catch(() => null);
+    const p = VP.isUrl(it) ? null : await api.vpProbe(it).catch(() => null);
     if (it !== current()) return;
     const lines = [VP.titleOf(it), 'Playback engine: ' + (playbackEngine || '—')];
     if (video.videoWidth) lines.push(`${video.videoWidth}×${video.videoHeight} · ${VP.clock(video.duration * 1000)}`);
@@ -647,12 +647,13 @@
     if(Number.isFinite(decoded)&&decoded>0){if(!$('vpAudioNotice').hidden)showAudioNotice('decoded');return;}
     if(el.paused||el.muted||el.volume===0||el.currentTime<2||decoded!==0||audioProbeEpoch===g)return;
     audioProbeEpoch=g;
-    const info=VP.isUrl(p)?null:await api.vidProbe(p).catch(()=>null);
+    const info=VP.isUrl(p)?null:await api.vpProbe(p).catch(()=>null);
     if(g!==generation||el!==video||handoff||parked)return;
-    if(el.paused||el.muted||el.volume===0){audioProbeEpoch=-1;return;}
+    // A short file may finish while FFmpeg is probing. Preserve its diagnosis,
+    // but never start a fallback for a paused/ended or muted source.
     const state=VP.audioDecodeState(el.webkitAudioDecodedByteCount,info);
     showAudioNotice(state,info);
-    if(state==='missing-decode'&&$('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
+    if(state==='missing-decode'&&!el.paused&&!el.ended&&!el.muted&&el.volume>0&&$('vpNativeFallback').checked&&!$('vpNative').hidden)await nativeHandoff('libvlc',p,g);
   }
   async function toggleVideoFullscreen() {
     const stage=$('vpStage');
@@ -804,7 +805,7 @@
       const lines=['Backend / Μηχανισμός: '+(playbackEngine||'—')];
       if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'));}
       else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
-      if(p&&!VP.isUrl(p)){const info=await api.vidProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
+      if(p&&!VP.isUrl(p)){const info=await api.vpProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
       const endpoints=await api.audioEndpoints().catch(()=>null);if(g!==generation||el!==video)return;
       if(endpoints&&Array.isArray(endpoints.rows)){
         const active=endpoints.rows.filter(row=>row.state===1);

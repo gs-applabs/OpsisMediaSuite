@@ -53,7 +53,7 @@ internal static class Program
 #if CODEC_CI_TEST
         if(args[0]=="--lav-selftest") { try { return DirectShowHost.LavSelfTest(args[1]); } catch(Exception ex) { Console.Error.WriteLine(ex.ToString()); return 7; } }
 #endif
-        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
+        if(args[0]!="--open" && args[0]!="--embed" && args[0]!="--selftest" && args[0]!="--selftest-sub" && args[0]!="--selftest-control" && args[0]!="--selftest-audio-control" && args[0]!="--selftest-pipe" && args[0]!="--directshow" && args[0]!="--directshow-selftest" && args[0]!="--directshow-pipe" && args[0]!="--mf-selftest" && args[0]!="--mf-audio-selftest" && args[0]!="--mf-play" && args[0]!="--mf-play-selftest")return 2;
         try {
             if(args[0]=="--mf-play"||args[0]=="--mf-play-selftest"){ApplicationConfiguration.Initialize();return MediaFoundationPlayback.Run(args[1],resume,args[0]=="--mf-play-selftest");}
             if (args[0] == "--mf-selftest") return MediaFoundationProbe.Run(args[1],true);
@@ -64,13 +64,18 @@ internal static class Program
             bool selftest = args[0] == "--selftest" || args[0]=="--selftest-sub" || args[0]=="--selftest-control" || args[0]=="--selftest-pipe";
             // No remote URL or caller-supplied VLC arguments. Separate process;
             // this is not an OS sandbox for hostile bitstreams.
-            using var vlc = selftest
+            bool audioControlTest=args[0]=="--selftest-audio-control";
+            // Real audio output for volume/mute verification; dummy cannot report controls.
+            using var vlc = audioControlTest
+                ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--avcodec-hw=none")
+                : selftest
                 ? new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--vout=dummy","--aout=dummy","--avcodec-hw="+(decoder=="auto"?"any":decoder))
                 : new LibVLC("--no-video-title-show","--no-sub-autodetect-file","--avcodec-hw="+(decoder=="auto"?"any":decoder));
             using var player = new MediaPlayer(vlc);
             using var media = new Media(vlc, args[1], FromType.FromPath);
             if (args[0]=="--selftest-sub") return SelfTestSubtitle(player,media,sidecar!);
             if(args[0]=="--selftest-control")return SelfTestControl(player,media);
+            if(audioControlTest)return SelfTestAudioControl(player,media);
             if(args[0]=="--selftest-pipe")return SelfTestPipe(player,media);
             if (selftest) return SelfTest(player, media);
             ApplicationConfiguration.Initialize();
@@ -110,9 +115,17 @@ internal static class Program
         bool accepted=pause!=null&&seek!=null&&invalid!=null&&NativeCommands.Apply(pause,player,media)&&NativeCommands.Apply(seek,player,media)&&!NativeCommands.Apply(invalid,player,media);
         clock.Restart();while(clock.ElapsedMilliseconds<2500&&Math.Abs(player.Time-1500)>300)Thread.Sleep(50);
         bool position=Math.Abs(player.Time-1500)<=300;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time}));
+        player.Stop();return accepted&&position?0:5;
+    }
+    private static int SelfTestAudioControl(MediaPlayer player,Media media){
+        if(!player.Play(media))return 3;
+        var clock=Stopwatch.StartNew();
+        while(clock.ElapsedMilliseconds<8000&&(!player.IsPlaying||player.Time<200))Thread.Sleep(50);
+        if(!player.IsPlaying)return 4;
         // LibVLC audio output can initialize asynchronously. Inspect every
         // actual setter/readback, not a short-circuited boolean expression.
-        // Keep the strict gate even if the CI dummy output cannot report volume.
+        // Real Windows audio output is required; no dummy or synthetic readback.
         var audioChecks=new List<object>();
         bool AudioCheck(int id,string name,int value,int expectedVolume,bool expectedMute){
             bool applied=NativeCommands.Apply(new NativeCommands.Command(id,name,value),player,media);
@@ -130,8 +143,8 @@ internal static class Program
         bool a5=AudioCheck(8,"audio-level",62,62,false);
         bool rejected=!NativeCommands.Apply(new NativeCommands.Command(9,"audio-level",101),player,media);
         bool audioVerified=a1&&a2&&a3&&a4&&a5&&rejected;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioVerified,audioChecks,invalidRejected=rejected}));
-        player.Stop();return accepted&&position&&audioVerified?0:5;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",output="system-default",audioVerified,audioChecks,invalidRejected=rejected}));
+        player.Stop();return audioVerified?0:5;
     }
     private static int SelfTestSubtitle(MediaPlayer player,Media media,string subtitle){
         if(!player.Play(media))return 3;
