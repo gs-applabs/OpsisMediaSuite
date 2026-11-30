@@ -330,5 +330,17 @@
     // Empty probe results alone do not prove an audio-free container.
     return probe.video&&probe.video.codec?'no-stream':'unknown';
   }
-  return { audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  // Three percentage values encoded in a single bounded integer so a
+  // slider update/reset travels atomically through the existing native pipe.
+  function packPictureAdjust(p){
+    const b=p?.brightness,c=p?.contrast,s=p?.saturation;
+    if(![b,c,s].every(Number.isInteger)||b<50||b>150||c<50||c>150||s<0||s>200)return null;
+    return b*65536+c*256+s;
+  }
+  function unpackPictureAdjust(value){
+    if(!Number.isInteger(value)||value<0||value>0xffffff)return null;
+    const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
+    return packPictureAdjust(p)===value?p:null;
+  }
+  return { packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

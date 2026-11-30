@@ -798,3 +798,13 @@ test('native audio sync is signed bounded milliseconds and reads actual host sta
  assert.equal(parseHostEvent(JSON.stringify({event:'position',audioDelayMs:-150})).audioDelayMs,-150);
  assert.equal(parseHostEvent(JSON.stringify({event:'position',audioDelayMs:10001})).audioDelayMs,undefined);
 });
+
+
+test('native picture adjustment uses a single bounded validated command',()=>{
+ const {normalizeCommand}=require('../native-host');
+ const p={brightness:120,contrast:110,saturation:90};const value=V.packPictureAdjust(p);
+ assert.equal(value,120*65536+110*256+90);assert.deepEqual(V.unpackPictureAdjust(value),p);
+ assert.deepEqual(normalizeCommand('picture-adjust',value),{name:'picture-adjust',value});
+ for(const bad of [0,-1,0x1000000,151*65536+100*256+100,100*65536+100*256+201,value+.5,'123'])assert.equal(normalizeCommand('picture-adjust',bad),null);
+ assert.equal(V.packPictureAdjust({...p,brightness:49}),null);
+});

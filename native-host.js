@@ -38,10 +38,11 @@ function createLineFramer(onLine,max=1024){
 }
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute'].includes(name))return {name};
- if(!['seek','volume','audio-level','audio-toggle','audio-delay','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
- const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
+ if(!['seek','volume','audio-level','audio-toggle','audio-delay','picture-adjust','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
+ const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'picture-adjust':[0,0xffffff],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
  if(value<bounds[0]||value>bounds[1])return null;
  if(['audio-level','audio-toggle','audio-delay'].includes(name)&&!Number.isInteger(value))return null;
+ if(name==='picture-adjust'&&!VP.unpackPictureAdjust(value))return null;
  return {name,value:name==='rate'?value:Math.round(value)};
 }
 function nativeAudioOutput(value){return ['auto','mmdevice','directsound','waveout'].includes(value)?value:null;}
@@ -145,7 +146,7 @@ function createNativeHost({app,extensions,authorize}){
  }
  function command(session,name,value){
   const cmd=normalizeCommand(name,value);if(!cmd||state.session!==session||!['libvlc','directshow','media-foundation'].includes(state.engine)||state.phase!=='playing'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
-  if(['subtitle-delay','audio-delay'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
+  if(['subtitle-delay','audio-delay','picture-adjust'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
   return sendCommand(cmd);
  }
  function sendCommand(cmd){

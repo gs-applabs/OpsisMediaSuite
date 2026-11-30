@@ -19,7 +19,7 @@ internal static class NativeCommands
             string cmd=name.GetString()??"";double value=0;
             bool hasValue=r.TryGetProperty("value",out var v);
             if(hasValue&&(v.ValueKind!=JsonValueKind.Number||!v.TryGetDouble(out value)||!double.IsFinite(value)))return new(n,"invalid",0);
-            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
+            if((cmd=="seek"||cmd=="volume"||cmd=="audio-level"||cmd=="audio-toggle"||cmd=="audio-delay"||cmd=="picture-adjust"||cmd=="rate"||cmd=="subtitle-delay"||cmd=="subtitle-replace"||cmd=="viewport")&&!hasValue)return new(n,"invalid",0);
             return new(n,cmd,value);
         }catch{return new(0,"invalid",0);}
     }
@@ -45,6 +45,7 @@ internal static class NativeCommands
                     if(!double.IsFinite(c.Value)||Math.Abs(c.Value)>10000||c.Value!=Math.Truncate(c.Value)||player.AudioTrack<0)return false;
                     long audioDelay=(long)c.Value*1000;
                     return player.SetAudioDelay(audioDelay)&&player.AudioDelay==audioDelay;
+                case "picture-adjust":return ApplyPicture(player,c.Value);
                 case "rate":return c.Value>=.5&&c.Value<=4&&player.SetRate((float)c.Value)==0;
                 // LibVLC expects microseconds. The renderer sends an absolute
                 // offset in milliseconds relative to the already-exported SRT.
@@ -65,6 +66,22 @@ internal static class NativeCommands
                 default:return false;
             }
         }catch{return false;}
+    }
+    // Reuse VLC's own adjust filter; neutral settings release it.
+    internal static bool ApplyPicture(MediaPlayer player,double value){
+        if(!double.IsFinite(value)||value!=Math.Truncate(value)||value<0||value>0xffffff)return false;
+        int n=(int)value,b=n>>16,c=(n>>8)&255,s=n&255;
+        if(b<50||b>150||c<50||c>150||s>200)return false;
+        bool active=b!=100||c!=100||s!=100;
+        player.SetAdjustInt(VideoAdjustOption.Enable,active?1:0);
+        if(!active)return player.AdjustInt(VideoAdjustOption.Enable)==0;
+        player.SetAdjustFloat(VideoAdjustOption.Brightness,b/100f);
+        player.SetAdjustFloat(VideoAdjustOption.Contrast,c/100f);
+        player.SetAdjustFloat(VideoAdjustOption.Saturation,s/100f);
+        return player.AdjustInt(VideoAdjustOption.Enable)!=0
+            &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Brightness)-b/100f)<.001f
+            &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Contrast)-c/100f)<.001f
+            &&Math.Abs(player.AdjustFloat(VideoAdjustOption.Saturation)-s/100f)<.001f;
     }
     internal static bool ValidAudio(double value,int min)=>double.IsFinite(value)&&value>=min&&value<=100&&value==Math.Truncate(value);
     internal static void Ack(Command c,bool ok){Console.WriteLine(JsonSerializer.Serialize(new{@event="ack",id=c.Id,ok}));Console.Out.Flush();}

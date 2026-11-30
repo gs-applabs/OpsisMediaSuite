@@ -148,8 +148,12 @@ internal static class Program
         bool delayReset=AudioDelay("{\"id\":6,\"name\":\"audio-delay\",\"value\":0}",0);
         bool delayRejected=!NativeCommands.Apply(new NativeCommands.Command(7,"audio-delay",10001),player,media);
         bool audioDelayVerified=delayPositive&&delayNegative&&delayReset&&delayRejected;
-        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected}));
-        player.Stop();return accepted&&position&&audioDelayVerified?0:5;
+        bool pictureChanged=NativeCommands.Apply(new NativeCommands.Command(8,"picture-adjust",120*65536+110*256+90),player,media);
+        bool pictureInvalid=!NativeCommands.Apply(new NativeCommands.Command(9,"picture-adjust",151*65536+100*256+100),player,media);
+        bool pictureReset=NativeCommands.Apply(new NativeCommands.Command(10,"picture-adjust",100*65536+100*256+100),player,media);
+        bool pictureVerified=pictureChanged&&pictureInvalid&&pictureReset;
+        Console.WriteLine(JsonSerializer.Serialize(new{engine="libvlc",controlAccepted=accepted,seekVerified=position,positionMs=player.Time,audioDelayVerified,delayPositive,delayNegative,delayReset,delayRejected,pictureVerified,pictureChanged,pictureInvalid,pictureReset}));
+        player.Stop();return accepted&&position&&audioDelayVerified&&pictureVerified?0:5;
     }
     private static int SelfTestAudioControl(MediaPlayer player,Media media){
         if(!player.Play(media))return 3;
