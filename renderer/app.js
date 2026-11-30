@@ -538,12 +538,13 @@ class AudioEngine {
   }
 
   setNormalizationEnabled(on) {
-    this.state.normalizationEnabled = on;
+    this.state.normalizationEnabled = !!on;
+    this.setNormalizationGain(this.normalizationGain);
   }
   setNormalizationGain(linearGain) {
-    this.normalizationGain=linearGain;
+    this.normalizationGain=Number.isFinite(linearGain)&&linearGain>=0?Math.min(WaveframeAudio.dbToLinear(12),linearGain):1;
     if(!this.ctx)return;
-    const target = this.state.normalizationEnabled ? linearGain : 1;
+    const target = this.state.normalizationEnabled ? this.normalizationGain : 1;
     this.normGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
   }
   setPresence(value) {
@@ -1664,10 +1665,15 @@ async function analyzeLoudness(item) {
     const analysisCtx = new OfflineAudioContext(1, 1, 44100);
     const buffer = await analysisCtx.decodeAudioData(arrayBuf);
     const m = measureLoudness(buffer);
-    item.normGain = m.gain; item.lufs = m.lufs; item.normGainDb = m.gainDb;delete item.normStatus;
-    item.truePeak = await measureTruePeak(buffer);
+    const peak = await measureTruePeak(buffer);
+    const plan=WaveframeAudio.normalizationPlan(m.lufs,peak);
+    // Publish the complete result only once both analyses finish, so a
+    // concurrent track switch cannot consume an uncapped provisional gain.
+    Object.assign(item,{normGain:plan.gain,lufs:m.lufs,normGainDb:plan.gainDb,truePeak:peak,normRequestedDb:plan.requestedDb,normPeakLimited:plan.peakLimited});
+    delete item.normStatus;
   } catch {
     item.normGain = 1;item.normStatus='unavailable';
+    delete item.lufs;delete item.normGainDb;delete item.truePeak;delete item.normRequestedDb;delete item.normPeakLimited;
   }
   return item.normGain;
 }
@@ -1723,7 +1729,8 @@ function showLoudnessInfo(item) {
   if (!item || !Number.isFinite(item.lufs)) { el.textContent = t('enhance.loudnessNone'); return; }
   const sign = item.normGainDb > 0 ? '+' : '';
   el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1))
-    + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '');
+    + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '')
+    + (item.normPeakLimited?' · '+(document.documentElement.lang==='el'?'Περιορισμός κορυφής':'Peak limited'):'');
 }
 function nextMusicIndex(automatic=false){
   if(!playlist.length)return -1;
@@ -3617,6 +3624,21 @@ window.__selfTest = async function () {
     const m = measureLoudness(buf);
     check('block-wise true peak equals the whole-buffer value', Math.abs((await measureTruePeak(buf)) - WaveframeAudio.truePeakDb(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)))) < 0.05);
     check('measureLoudness on an AudioBuffer', Math.abs(m.lufs + 23) < 0.15 && Math.abs(m.gainDb - 5) < 0.15, `${m.lufs.toFixed(2)} LUFS, gain ${m.gainDb.toFixed(2)} dB`);
+    // Quiet material with one near-full-scale transient must not receive the
+    // same positive LUFS gain as a constant quiet tone.
+    for(let c=0;c<buf.numberOfChannels;c++)buf.getChannelData(c)[fs*3]=.99;
+    const transient=measureLoudness(buf),transientPeak=await measureTruePeak(buf);
+    const capped=WaveframeAudio.normalizationPlan(transient.lufs,transientPeak);
+    check('measured true peak limits positive LUFS gain on real AudioBuffer',capped.peakLimited&&capped.requestedDb>0&&transientPeak+capped.gainDb<=-1+1e-8,JSON.stringify(capped));
+    const previousNormalization=engine.state.normalizationEnabled,previousGain=engine.normalizationGain;
+    try{
+      engine.setNormalizationEnabled(true);engine.setNormalizationGain(capped.gain);
+      check('live normalization stores measured capped gain',engine.normalizationGain===capped.gain);
+      engine.setNormalizationEnabled(false);
+      check('disabled normalization retains selected gain for later use',engine.normalizationGain===capped.gain&&!engine.state.normalizationEnabled);
+      engine.setNormalizationGain(NaN);
+      check('invalid normalization gain returns to unity',engine.normalizationGain===1);
+    }finally{engine.setNormalizationGain(previousGain);engine.setNormalizationEnabled(previousNormalization);}
     // sleep timer cycle
     setSleepStep(1); check('sleep timer arms (15 min)', SLEEP_STEPS[sleepStep] === 15 && !!sleepTick && document.getElementById('btnSleep').classList.contains('active'));
     setSleepStep(0); check('sleep timer disarms and restores volume', !sleepTick && engine.sleepFactor === 1);

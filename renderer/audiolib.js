@@ -109,6 +109,15 @@
     return count?lufs(sum/count):-Infinity;
   }
 
+  // Use measured source true peak to limit LUFS gain before EQ, mixing and
+  // downstream effects. This is source headroom, not a final output ceiling.
+  function normalizationPlan(lufs,peak){
+    const requestedDb=lufsToGainDb(lufs,-18,12);
+    const verified=Number.isFinite(peak)||peak===-Infinity;
+    const gainDb=Number.isFinite(peak)?Math.min(requestedDb,-1-peak):verified?requestedDb:Math.min(0,requestedDb);
+    return {requestedDb,gainDb,gain:dbToLinear(gainDb),peakLimited:gainDb<requestedDb,peakVerified:verified};
+  }
+
   /** Linear gain that moves a track at `lufs` to `targetLufs`, limited to ±clampDb (default ±12 dB). */
   function lufsToGainDb(lufs, targetLufs = -18, clampDb = 12) {
     if (!Number.isFinite(lufs)) return 0;
@@ -215,5 +224,5 @@
     return Math.max(0,Math.min(requested,(duration-position)/rate));
   }
   function routeBypass(mode,defaultIsFxSound) { return mode==='external'||(mode==='auto'&&defaultIsFxSound===true); }
-  return { autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  return { normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });

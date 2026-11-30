@@ -246,3 +246,14 @@ test('automatic crossfade respects playback rate, short tracks and remaining tim
  assert.equal(A.remainingFade(5,60,60,1),0);
  assert.equal(A.remainingFade(60,100,0,1),30);
 });
+
+
+test('normalization headroom uses measured true peak without changing the LUFS target',()=>{
+ const quiet=lib.normalizationPlan(-23,-20);assert.equal(quiet.requestedDb,5);assert.equal(quiet.gainDb,5);assert.equal(quiet.peakLimited,false);
+ const transient=lib.normalizationPlan(-23,-.1);assert.equal(transient.requestedDb,5);assert.ok(Math.abs(transient.gainDb+.9)<1e-12);assert.ok(transient.peakLimited);assert.ok(Math.abs(transient.gain-lib.dbToLinear(-.9))<1e-12);
+ const loud=lib.normalizationPlan(-10,-.1);assert.equal(loud.gainDb,-8);assert.equal(loud.peakLimited,false);
+ const clipped=lib.normalizationPlan(-20,2);assert.equal(clipped.gainDb,-3);
+ assert.equal(lib.normalizationPlan(-Infinity,-Infinity).gain,1);
+ assert.equal(lib.normalizationPlan(-30,NaN).gain,1);assert.equal(lib.normalizationPlan(-30,NaN).peakVerified,false);
+ assert.equal(lib.normalizationPlan(-10,NaN).gainDb,-8);
+});
