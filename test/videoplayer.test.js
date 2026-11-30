@@ -1167,3 +1167,17 @@ test('embedded subtitle container routing and track dispositions are bounded',()
  assert.deepEqual(track,{index:5,codec:'mov_text',language:'el',title:'Greek',default:true,forced:true,hearingImpaired:true});
  assert.equal(parseTracks('{"streams":[{"index":1},{"index":1}]}'),null);
 });
+
+test('native styled ASS is bounded, preserves tags and falls back on transformed timing',()=>{
+ const {prepareNativeSubtitle}=require('../native-host');
+ const text="[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,24,&H0000FFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:12.00,Default,,0,0,0,,{\\i1}Ελληνικός υπότιτλος{\\i0}\n";
+ const body=V.styledSubtitle(text,'ass');assert.ok(body);assert.match(body,/Style: Default/);assert.ok(body.includes('{\\i1}'));
+ const initial={track:{ext:'ass'},text,delay:0,scale:1,fps:0};
+ assert.deepEqual(V.nativeSubtitlePayload(initial),{kind:'replace',body:{format:'ass',text:body}});
+ assert.equal(typeof V.nativeSubtitlePayload({...initial,scale:.96}).body,'string');
+ assert.equal(prepareNativeSubtitle({format:'ass',text:text+'[Fonts]\\nfontname: hidden'}),null);
+ assert.equal(prepareNativeSubtitle({format:'exe',text}),null);
+ assert.deepEqual(prepareNativeSubtitle({format:'ass',text}),{format:'ass',text:body});
+ const base={...initial,format:'srt',delay:1,transferred:true,accepted:true,requested:0};
+ assert.equal(V.nativeSubtitlePlan(base,initial).kind,'replace');
+});

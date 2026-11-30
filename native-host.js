@@ -9,6 +9,12 @@ function prepareSubtitle(text){
  if(!body||Buffer.byteLength(body,'utf8')>5*1024*1024)return null;
  return body;
 }
+function prepareNativeSubtitle(value){
+ if(typeof value==='string'){const text=prepareSubtitle(value);return text?{format:'srt',text}:null;}
+ if(!value||typeof value!=='object'||Array.isArray(value)||!['ass','ssa'].includes(value.format)||typeof value.text!=='string'||Buffer.byteLength(value.text,'utf8')>5*1024*1024)return null;
+ const text=VP.styledSubtitle(value.text,value.format);
+ return text&&Buffer.byteLength(text,'utf8')<=5*1024*1024?{format:value.format,text}:null;
+}
 const {spawn,execFile}=require('node:child_process');
 const {allowedFile,localPath}=require('./local-media-policy');
 const HOST_FRAME_LIMIT=8192;
@@ -138,8 +144,8 @@ function createNativeHost({app,extensions,authorize}){
    let scratch=null,sidecar=null;
    const cleanup=()=>{if(subtitleSession?.token===token)subtitleSession=null;if(scratch){try{fs.rmSync(scratch,{recursive:true,force:true});}catch{}scratch=null;}};
    if(engine==='libvlc'){
-     const body=subtitleText===null?'':prepareSubtitle(subtitleText);if(body===null)return {ok:false,code:'bad-subtitle'};
-     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.srt');fs.writeFileSync(sidecar,body,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(body,'utf8'),snapshotRevision:0,snapshotBusy:false};}
+     const prepared=subtitleText===null?{format:'srt',text:''}:prepareNativeSubtitle(subtitleText);if(!prepared)return {ok:false,code:'bad-subtitle'};
+     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.'+prepared.format);fs.writeFileSync(sidecar,prepared.text,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(prepared.text,'utf8'),snapshotRevision:0,snapshotBusy:false};}
      catch{cleanup();return {ok:false,code:'subtitle-temp-failed'};}
    }
    state={phase:'starting',engine,decoderRequested:decode,audioOutputRequested:audioOutput,embedded:embedding!==null,positionMs:pos,durationMs:0,session:token,subtitleTransferred:engine==='libvlc'&&subtitleText!==null};
@@ -222,11 +228,11 @@ function createNativeHost({app,extensions,authorize}){
   if(!s||s.token!==session||state.session!==session||state.phase!=='playing'||state.engine!=='libvlc'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
   if(pending)return Promise.resolve({ok:false,code:'busy'});
   if(text===null)return sendCommand({name:'subtitle-off'});
-  const body=prepareSubtitle(text);if(!body)return Promise.resolve({ok:false,code:'bad-subtitle'});
-  const bytes=Buffer.byteLength(body,'utf8');
+  const prepared=prepareNativeSubtitle(text);if(!prepared)return Promise.resolve({ok:false,code:'bad-subtitle'});
+  const bytes=Buffer.byteLength(prepared.text,'utf8');
   if(s.revision>=24||s.bytes+bytes>32*1024*1024)return Promise.resolve({ok:false,code:'subtitle-session-limit'});
   const revision=++s.revision;
-  try{fs.writeFileSync(path.join(s.dir,'revision-'+revision+'.srt'),body,{encoding:'utf8',flag:'wx',mode:0o600});s.bytes+=bytes;}
+  try{fs.writeFileSync(path.join(s.dir,'revision-'+revision+'.'+prepared.format),prepared.text,{encoding:'utf8',flag:'wx',mode:0o600});s.bytes+=bytes;}
   catch{return Promise.resolve({ok:false,code:'subtitle-temp-failed'});}
   // Retain every staged revision until exit: LibVLC may still read it.
   return sendCommand({name:'subtitle-replace',value:revision});
@@ -246,4 +252,4 @@ function createNativeHost({app,extensions,authorize}){
  if(typeof app.on==='function')app.on('before-quit',stop);
  return {available,status,open,stop,command,snapshot,replaceSubtitle,updateViewport,audioEndpoints,busy:()=>!!child||opening};
 }
-module.exports={createNativeHost,validSnapshotPng,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};
+module.exports={prepareNativeSubtitle,createNativeHost,validSnapshotPng,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};

@@ -897,6 +897,18 @@ function init({ getMainWin, resolveFfmpegPath }) {
             await js("document.getElementById('vpCloseMedia').click();1").catch(()=>{});
             const stopped=await nativeHost.stop();
             check('packaged native transition releases host on cleanup',stopped&&!nativeHost.busy());
+            if(stopped){
+              const styled="[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,24,&H0000FFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:12.00,Default,,0,0,0,,{\\i1}Ελληνικός υπότιτλος{\\i0}\n";
+              try{
+                const opened=await nativeHost.open(transitionFile,'libvlc',1000,{format:'ass',text:styled},null,'none');
+                const selected=opened.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack>=0&&s.playbackStats?.decodedVideo>0)",6000);
+                check('actual LibVLC accepts and selects styled ASS sidecar',opened.ok&&opened.subtitleAccepted===true&&selected,JSON.stringify(nativeHost.status()));
+                if(opened.ok){
+                  const swapped=await nativeHost.replaceSubtitle(opened.session,'1\n00:00:00,500 --> 00:00:12,000\nΑπλό κείμενο\n');
+                  check('styled session accepts numbered SRT replacement',swapped.ok,JSON.stringify(swapped));
+                }
+              }finally{check('styled native session stops cleanly',await nativeHost.stop());}
+            }
           }
         }
       }

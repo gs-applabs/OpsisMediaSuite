@@ -17,7 +17,7 @@ internal static class Program
         } catch { return false; }
     }
 
-    internal static bool SafeSubtitle(string file)=>SafeLocal(file,new HashSet<string>(StringComparer.OrdinalIgnoreCase){".srt"})&&new FileInfo(file).Length<=5*1024*1024;
+    internal static bool SafeSubtitle(string file)=>SafeLocal(file,new HashSet<string>(StringComparer.OrdinalIgnoreCase){".srt",".ass",".ssa"})&&new FileInfo(file).Length<=5*1024*1024;
 
     [STAThread]
     private static int Main(string[] args)

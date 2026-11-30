@@ -82,7 +82,10 @@ internal static class NativeCommands
                 case "subtitle-replace":
                     // Only numbered files in the session's initial sidecar directory.
                     if(sessionSidecar==null||c.Value<1||c.Value>24||c.Value!=Math.Truncate(c.Value))return false;
-                    var file=Path.Combine(Path.GetDirectoryName(sessionSidecar)!,"revision-"+((int)c.Value).ToString(System.Globalization.CultureInfo.InvariantCulture)+".srt");
+                    var stem=Path.Combine(Path.GetDirectoryName(sessionSidecar)!,"revision-"+((int)c.Value).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    var candidates=new[]{stem+".srt",stem+".ass",stem+".ssa"}.Where(File.Exists).ToArray();
+                    if(candidates.Length!=1)return false;
+                    var file=candidates[0];
                     if(!Program.SafeSubtitle(file)||new FileInfo(file).Length==0)return false;
                     if(!player.AddSlave(MediaSlaveType.Subtitle,new Uri(file).AbsoluteUri,true))return false;
                     player.SetSpuDelay(0);

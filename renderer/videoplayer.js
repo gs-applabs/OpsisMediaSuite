@@ -152,7 +152,7 @@
     const initialSubtitle={track:sub,text:sub?.text,scale:subScale,fps:subFps,delay:subDelay};
     const payload=engine==='libvlc'?VP.nativeSubtitlePayload(initialSubtitle):{kind:'off',body:null};
     const text=payload.body;
-    marker.subtitle={...initialSubtitle,transferred:!!text,requested:0};
+    marker.subtitle={...initialSubtitle,format:text?.format||'srt',transferred:!!text,requested:0};
     marker.subtitleDesired=marker.subtitle;
     const decode=engine==='libvlc'?$('vpNativeDecode').value:'auto';
     const audioOutput=engine==='libvlc'?$('vpNativeAudioOutput').value:'auto';
@@ -185,7 +185,7 @@
     syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&(!marker.subtitle.accepted||payload.kind==='clipped'))marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
-    say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
+    say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · '+(text?.format?'ASS/SSA styling accepted':(['ass','ssa'].includes(sub?.ext)?'ASS/SSA → plain SRT (timing or unsupported script)':'synced subtitle accepted')):' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
     const poll=async()=>{
       if(handoff!==marker)return;
       const s=await api.vpNativeStatus().catch(()=>null);
@@ -233,11 +233,11 @@
           if(replace){
             const payload=VP.nativeSubtitlePayload(next);
             result=payload.kind==='invalid'?{ok:false,code:'no-valid-cues'}:await api.vpNativeSubtitle(marker.session,payload.body).catch(()=>null);
-            if(result?.ok)marker.subtitle={...next,transferred:!!payload.body,clipped:payload.kind==='clipped',accepted:true,requested:0};
+            if(result?.ok)marker.subtitle={...next,format:payload.body?.format||'srt',transferred:!!payload.body,clipped:payload.kind==='clipped',accepted:true,requested:0};
           }
           if(handoff!==marker)return;
           if(!result?.ok&&marker.subtitleDesired===next)marker.subtitleDesired=null;
-          if(marker.subtitleDesired===next||!result?.ok)say(result?.ok?'LibVLC subtitle update accepted / Ελέγξτε την εμφάνιση':'Subtitle update failed: '+(result?.code||'unavailable'));
+          if(marker.subtitleDesired===next||!result?.ok)say(result?.ok?'LibVLC subtitle update accepted · '+(['ass','ssa'].includes(next.track?.ext)?(['ass','ssa'].includes(marker.subtitle.format)?'ASS/SSA styles':'plain SRT fallback'):'Ελέγξτε την εμφάνιση'):'Subtitle update failed: '+(result?.code||'unavailable'));
         }else result=await api.vpNativeCommand(marker.session,name,value).catch(()=>null);
         if(handoff!==marker)return;
         if(name==='audio-track'){$('vpNativeTrackStatus').textContent=result?.ok?'LibVLC: επιλογή αποδεκτή / Selection accepted':'Αποτυχία επιλογής / Track selection rejected';if(!result?.ok&&marker.status)syncNativeTracks(marker,true);}

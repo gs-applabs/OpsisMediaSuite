@@ -559,11 +559,39 @@
     if(same&&(!next.track||base.accepted&&(base.transferred||base.clipped))&&delta===base.requested)return {kind:'unchanged'};
     // Negative absolute shifts can clip or remove cues. Re-export rather
     // than ask VLC to interpret negative timestamps differently from Chromium.
-    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&next.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000)return {kind:'offset',delta};
+    // Resetting plain-text fallback to original timing must restore styles.
+    const styled=['ass','ssa'].includes(next.track?.ext);
+    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&next.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000&&(!styled||base.format==='ass'||base.format==='ssa'||next.delay!==0))return {kind:'offset',delta};
     return {kind:'replace'};
+  }
+  // Preserve native ASS/SSA styling for bounded, ordinary scripts only.
+  // Never pass attached fonts/graphics or arbitrary sections to the host.
+  function styledSubtitle(text,format){
+    if(!['ass','ssa'].includes(format)||typeof text!=='string'||text.length>5*1024*1024||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text))return null;
+    const sections=new Set(['script info','v4+ styles','v4 styles','events']);
+    const info=/^(?:Title|Original Script|Original Translation|Original Editing|Original Timing|ScriptType|Collisions|PlayResX|PlayResY|PlayDepth|Timer|WrapStyle|ScaledBorderAndShadow|YCbCr Matrix|Script Updated By|Update Details|Synch Point|ScriptType|LayoutResX|LayoutResY):/i;
+    let section='',styles=0,events=0,seen=new Set(),out=[];
+    for(const line of text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n')){
+      const s=line.trim();if(!s||s.startsWith(';'))continue;
+      if(s.length>16384)return null;
+      const header=/^\[([^\]]+)\]$/.exec(s);
+      if(header){section=header[1].toLowerCase();if(!sections.has(section)||seen.has(section))return null;seen.add(section);out.push(s);continue;}
+      if(section==='script info'){if(!info.test(s))return null;}
+      else if(section==='v4+ styles'||section==='v4 styles'){if(/^Style:/i.test(s)){if(++styles>256)return null;}else if(!/^Format:/i.test(s))return null;}
+      else if(section==='events'){if(/^Dialogue:/i.test(s)){if(++events>LIMITS.cues)return null;}else if(!/^Format:/i.test(s)&&!/^Comment:/i.test(s))return null;}
+      else return null;
+      out.push(s);
+    }
+    const body=out.join('\n')+'\n';
+    return seen.has('script info')&&seen.has('events')&&styles>0&&events>0&&subtitleToVtt(body,format,0).cues===events?body:null;
   }
   function nativeSubtitlePayload(next){
     if(!next.track)return {kind:'off',body:null};
+    const format=next.track.ext;
+    if(next.delay===0&&next.scale===1&&['ass','ssa'].includes(format)){
+      const body=styledSubtitle(next.text,format);
+      if(body)return {kind:'replace',body:{format,text:body}};
+    }
     const shifted=subtitleToVtt(next.text,next.track.ext,next.delay*1000,next.scale,next.fps);
     const body=exportSubtitles(shifted.entries,'srt');
     if(body)return {kind:'replace',body};
@@ -590,5 +618,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
