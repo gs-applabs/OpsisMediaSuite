@@ -323,7 +323,10 @@ class AudioEngine {
 
   seekTo(fraction) {
     const el = this.activeEl;
-    if (el.duration) {if(this.pendingTransition?.automatic)this.cancelCrossfade(true);el.currentTime = fraction * el.duration;}
+    if(Number.isFinite(el.duration)&&el.duration>0&&Number.isFinite(fraction)){
+      if(this.pendingTransition?.automatic)this.cancelCrossfade(true);
+      el.currentTime=Math.max(0,Math.min(1,fraction))*el.duration;
+    }
   }
 
   setVolume(v) {
@@ -456,7 +459,15 @@ class AudioEngine {
       slot.gain.gain.setValueAtTime(i===this.activeSlot?1:0,now);
       if(i!==this.activeSlot)this.releaseSlotMedia(slot);
     });
-    if(notify&&pending?.onReady)pending.onReady(this.slots[this.activeSlot],false);
+    if(notify&&pending?.onReady)pending.onReady(this.slots[this.activeSlot],false,'cancelled');
+  }
+
+  rejectCrossfade(epoch,reason){
+    if(epoch!==this.transitionEpoch||!this.pendingTransition)return false;
+    const pending=this.pendingTransition;
+    this.cancelCrossfade();
+    pending.onReady?.(this.slots[this.activeSlot],false,reason);
+    return true;
   }
 
   switchTrack(loader, onReady,{automatic=false}={}) {
@@ -486,9 +497,14 @@ class AudioEngine {
       return;
     }
     this.pendingTransition={onReady,automatic};
+    // A stalled automatic candidate must not hold EOF ownership forever.
+    // Reuse the existing transition timer; replace it with fade cleanup
+    // only after the actual play promise resolves.
+    if(automatic)this.transitionTimer=setTimeout(()=>this.rejectCrossfade(epoch,'timeout'),5000);
     // Never commit a rejected or superseded play promise.
     Promise.resolve(nextSlot.el.play()).then(()=>{
       if(epoch!==this.transitionEpoch)return;
+      clearTimeout(this.transitionTimer);this.transitionTimer=null;
       this.pendingTransition=null;
       const at=this.ctx.currentTime;
       const fade=automatic?(prevSlot.el.ended?0:WaveframeAudio.remainingFade(dur,prevSlot.el.duration,prevSlot.el.currentTime,prevSlot.el.playbackRate)):dur;
@@ -505,11 +521,7 @@ class AudioEngine {
         }
       },fade*1000+50);
       if(onReady)onReady(nextSlot,true);
-    },()=>{
-      if(epoch!==this.transitionEpoch)return;
-      this.cancelCrossfade();
-      if(onReady)onReady(prevSlot,false);
-    });
+    },()=>this.rejectCrossfade(epoch,'failed'));
   }
 
   setEqBand(index, db) {
@@ -1574,6 +1586,9 @@ engine.slots.forEach((s) => {
   };
   s.el.addEventListener('emptied',()=>{countedPlays.delete(s);autoFadeAttempted.delete(s);});
   s.el.addEventListener('timeupdate',()=>{countListen();maybeAutoCrossfade(s);});
+  s.el.addEventListener('seeked',()=>{
+    if(!WaveframeAudio.autoFadeDue(s.el.duration,s.el.currentTime,s.el.playbackRate,engine.crossfadeSeconds))autoFadeAttempted.delete(s);
+  });
   s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('play', syncPlayButton);
   s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
@@ -1670,7 +1685,9 @@ function playTrackAt(index,{automaticFrom=null}={}) {
   if (index < 0 || index >= playlist.length) return;
   const item = playlist[index],previous=automaticFrom?.item;
   return engine.runAfterVideoPark(()=>{
-  currentTrackIndex = playlist.indexOf(item);
+  // Keep the displayed/current item aligned with the actual active slot
+  // during automatic overlap preparation, not the unconfirmed candidate.
+  if(!automaticFrom)currentTrackIndex = playlist.indexOf(item);
   if(item.path&&!musicArtCache.has(item)&&!noArtwork.has(item))void enrichTrackMetadata(item,true);
   engine.switchTrack((slotIndex) => {
     const slot=engine.slots[slotIndex],old=slot.objectUrl;
@@ -1680,7 +1697,7 @@ function playTrackAt(index,{automaticFrom=null}={}) {
     slot.el.load();
     if(old)URL.revokeObjectURL(old);
     slot.item=item;slot.name=item.name;
-  },(slot,ok)=>{
+  },(slot,ok,reason)=>{
     // On failed or cancelled crossfade keep the previous active track.
     const selected=ok?item:slot.item;
     currentTrackIndex=playlist.indexOf(selected);
@@ -1688,7 +1705,14 @@ function playTrackAt(index,{automaticFrom=null}={}) {
     showLoudnessInfo(selected);
     if(selected&&ok)requestLoudness(selected);
     updateTrackNameUi();syncPlayButton();renderPlaylist();
-    if(automaticFrom&&!ok&&slot.el.ended)onTrackEnded();
+    // Explicit pause/seek/removal/sleep cancellation must never restart
+    // playback from inside the cancellation callback. If the candidate
+    // actually failed at EOF, retry that same item once via direct playback.
+    if(automaticFrom&&!ok&&reason!=='cancelled'&&slot.el.ended){
+      if(sleepWantsStopAtEnd())return;
+      const retry=playlist.indexOf(item);
+      if(retry>=0)playTrackAt(retry);else onTrackEnded();
+    }
   },{automatic:!!automaticFrom});
   },()=>playlist.includes(item)&&(!automaticFrom||(engine.slots[engine.activeSlot]===automaticFrom&&automaticFrom.item===previous&&!automaticFrom.el.paused&&!automaticFrom.el.seeking&&SLEEP_STEPS[sleepStep]!=='end')));
 }
@@ -1758,6 +1782,10 @@ function fireSleep() {
 function setSleepStep(step) {
   sleepStep = step; stopSleepTick();
   const s = SLEEP_STEPS[sleepStep];
+  if(s==='end'&&engine.pendingTransition?.automatic){
+    engine.cancelCrossfade(true);
+    if(engine.activeEl.ended){fireSleep();return;}
+  }
   if (typeof s === 'number' && s > 0) {
     sleepEndAt = Date.now() + s * 60000;
     sleepTick = setInterval(() => {
@@ -3474,6 +3502,21 @@ window.__selfTest = async function () {
     fake.slots[fake.activeSlot].el.resolve();await Promise.resolve();
     check('confirmed direct playback commits once',direct.length===2&&direct[1]===true&&!fake.pendingTransition);
     fake.pauseActive();
+    // Controlled pending-play regression uses the real production
+    // transition methods and explicitly invokes the timeout path.
+    fake.crossfadeSeconds=1;fake.slots[fake.activeSlot].el.paused=false;
+    const automatic=[];fake.switchTrack(()=>{},(slot,ok,reason)=>automatic.push({slot,ok,reason}),{automatic:true});
+    const oldEpoch=fake.transitionEpoch,late=fake.slots[1-fake.activeSlot].el.resolve;
+    check('automatic candidate owns bounded existing transition timer',fake.pendingTransition?.automatic===true&&fake.transitionTimer!==null);
+    check('automatic timeout releases pending candidate and restores old slot',fake.rejectCrossfade(oldEpoch,'timeout')&&fake.transitionTimer===null&&!fake.pendingTransition&&automatic.length===1&&automatic[0].reason==='timeout'&&automatic[0].slot===fake.slots[fake.activeSlot]);
+    late();await Promise.resolve();
+    check('late automatic completion cannot commit after timeout',automatic.length===1&&!fake.pendingTransition&&fake.transitionTimer===null);
+    fake.slots[fake.activeSlot].el.paused=false;
+    fake.switchTrack(()=>{},(slot,ok,reason)=>automatic.push({slot,ok,reason}),{automatic:true});
+    const cancelled=fake.slots[1-fake.activeSlot].el.resolve;
+    fake.cancelCrossfade(true);cancelled();await Promise.resolve();
+    check('explicit automatic cancellation is distinct from failure and cannot commit',automatic.length===2&&automatic[1].reason==='cancelled'&&!fake.pendingTransition&&fake.transitionTimer===null);
+    fake.pauseActive();
     check('disabled effects allocate no heavy processor',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode);
     await new Promise(r=>setTimeout(r,200));
     const tone=engine.toneStages;
@@ -3645,8 +3688,17 @@ window.__selfTest = async function () {
           const overlapped=await wait(()=>engine.slots[engine.activeSlot].item===second&&!engine.pendingTransition&&engine.transitionTimer!==null&&previous.item===first&&!previous.el.ended&&!previous.el.paused);
           check('automatic crossfade starts next real track before previous EOF',overlapped,previous.el.currentTime);
           check('completed crossfade releases previous decoder and object URL',await wait(()=>engine.slots[engine.activeSlot].item===second&&engine.transitionTimer===null&&!previous.objectUrl&&!previous.item&&!previous.el.getAttribute('src')));
+          // Real end-of-track sleep must suppress otherwise eligible auto fade.
+          engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));
+          setSleepStep(6);playTrackAt(0);
+          const sleepingReady=await wait(()=>engine.slots[engine.activeSlot].item===first&&!engine.pendingTransition&&!engine.activeEl.paused&&engine.activeEl.readyState>=2);
+          if(sleepingReady){
+            const stopped=await wait(()=>sleepStep===0&&engine.activeEl.ended&&engine.activeEl.paused);
+            check('end-of-track sleep stops real first track without automatic advance',stopped&&currentTrackIndex===0&&engine.slots[engine.activeSlot].item===first&&engine.slots[1-engine.activeSlot].item==null&&!engine.pendingTransition&&engine.transitionTimer===null);
+          }else check('end-of-track sleep fixture starts',false);
         }
       }finally{
+        setSleepStep(0);
         engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));playlist=old.list;currentTrackIndex=old.index;engine.crossfadeSeconds=old.fade;engine.setMuted(old.muted);engine.slots.forEach((s,i)=>s.el.muted=old.mediaMuted[i]);shuffleOn=old.shuffle;repeatOn=old.repeat;renderPlaylist(false);updateTrackNameUi();syncPlayButton();
       }
     }
