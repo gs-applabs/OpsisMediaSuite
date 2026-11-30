@@ -278,7 +278,8 @@ function createWindow() {
           // Use real generated media and actual flyout DOM controls, not IPC mocks.
           const js=source=>win.webContents.executeJavaScript(source);
           const until=async(source,ms=6000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await js(source))return true;await new Promise(r=>setTimeout(r,50));}return false;};
-          await js("(()=>{engine.pauseActive();engine.stopAlternateSources();engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);shuffleOn=false;repeatOn=false;playlist=[];currentTrackIndex=-1;const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
+          flyoutCheck('flyout fixture uses exactly two common audio occurrences',await js("currentMixedRows().length===2&&currentMixedRows().every(r=>r.kind==='audio')&&mixedMode==='off'"));
           flyoutCheck('flyout fixture actually plays decoded audio',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused&&engine.activeEl.duration>20"));
           await js("document.getElementById('btnMediaFlyout').click();true");
           await new Promise(r=>setTimeout(r,100));
@@ -304,7 +305,7 @@ function createWindow() {
             await fj("document.getElementById('playpause').click();true");
             flyoutCheck('flyout resumes actual audio',await until("!engine.activeEl.paused"));
             await fj("document.getElementById('next').click();true");
-            flyoutCheck('flyout next changes selected decoded track',await until("currentTrackIndex===1&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));
+            flyoutCheck('flyout next changes selected decoded track',await until("currentTrackIndex===1&&engine.slots[engine.activeSlot].item===playlist[1]&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));
             await waitFlyout("document.getElementById('title').textContent==='rc-flyout-b'");
             await fj("document.getElementById('prev').click();true");
             flyoutCheck('flyout previous selects original track',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));

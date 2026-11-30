@@ -8,7 +8,7 @@
   const VIDEO = ['mp4', 'm4v', 'mkv', 'webm', 'mov', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'ogv', '3gp'];
   const AUDIO = ['mp3', 'wav', 'flac', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'wma', 'aiff', 'aif'];
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 4];
-  const LIMITS = { recent: 30, playlist: 2000, bookmarks: 2000, resume: 2000, cues: 20000 };
+  const LIMITS = { recent: 30, playlist: 2000, mixed: 4000, bookmarks: 2000, resume: 2000, cues: 20000 };
 
   const extOf = (p) => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(String(p || '')); return m ? m[1].toLowerCase() : ''; };
   const kindOf = (p) => (VIDEO.includes(extOf(p)) ? 'video' : AUDIO.includes(extOf(p)) ? 'audio' : /^https?:\/\//i.test(String(p || '')) ? 'video' : '');
@@ -308,7 +308,7 @@
   }
   function sourceSelection(paths,overrides=new Map(),allowUrls=false,urlFallback='video'){
     const rows=[];
-    for(const raw of Array.isArray(paths)?paths.slice(0,LIMITS.playlist):[]){
+    for(const raw of Array.isArray(paths)?paths.slice(0,LIMITS.mixed):[]){
       if(!playable(raw))continue;
       if(isUrl(raw)){
         if(!allowUrls)continue;
@@ -332,7 +332,7 @@
       for(const p of list.items.slice(0,5000)){
         if(!playable(p)||isUrl(p)&&!clipboardUrl(p)||!isUrl(p)&&!['audio','video'].includes(kindOf(p)))continue;
         paths.push(p);
-        if(paths.length===LIMITS.playlist)return paths;
+        if(paths.length===LIMITS.mixed)return paths;
       }
     }
     return paths;

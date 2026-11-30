@@ -1068,7 +1068,7 @@ test('common M3U import preserves mixed order and repeats, rejects unsupported r
  const refs=V.mixedPlaylistPaths([{items:[a,'C:/x.exe',v,a,'file:///C:/x.mp4']},null,{items:[u,'https://user:pass@example.test/a.mp3']}]);
  assert.deepEqual(refs,[a,v,a,u]);
  assert.deepEqual(V.sourceSelection(refs,new Map(),true,'audio').rows.map(r=>r.kind),['audio','video','audio','audio']);
- assert.equal(V.mixedPlaylistPaths([{items:Array(5000).fill(a)},{items:[v]}]).length,V.LIMITS.playlist);
+ assert.equal(V.mixedPlaylistPaths([{items:Array(5000).fill(a)},{items:[v]}]).length,V.LIMITS.mixed);
  assert.deepEqual(V.mixedPlaylistPaths([{items:null},...Array(19).fill(null),{items:[v]}]),[]);
  const fs=require('node:fs'),path=require('node:path');
  const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
@@ -1109,4 +1109,15 @@ test('saved list preflight rejects invalid or oversized old arrays without silen
  assert.equal(V.savedListPlan(Array(2001).fill('C:/a.mp4')),null);
  const q=V.mixedSnapshot([{kind:'video',source:'C:/a.mp4'}],'file');
  assert.equal(V.savedListPlan(q).mode,'file');
+});
+
+test('full 4000-item mixed M3U roundtrip remains bounded',()=>{
+ const M=require('../m3u'),a='C:/music/a.mp3',b='C:/video/b.mp4';
+ const refs=Array.from({length:V.LIMITS.mixed},(_,i)=>i%2?a:b);
+ const parsed=M.parseM3u(M.serializeM3u(refs),'C:/');
+ assert.deepEqual(parsed.items,refs);
+ const plan=V.sourceSelection(V.mixedPlaylistPaths([parsed]));
+ assert.equal(plan.audio.length,V.LIMITS.playlist);
+ assert.equal(plan.video.length,V.LIMITS.playlist);
+ assert.throws(()=>M.serializeM3u([...refs,a]));
 });

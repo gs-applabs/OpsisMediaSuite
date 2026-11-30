@@ -1093,7 +1093,22 @@ function init({ getMainWin, resolveFfmpegPath }) {
               check('mixed audio returns to original canvas in shared stage',await js("commonMediaStageVisible('player')&&commonStage.contains(canvas)&&commonVideoSurface.hidden&&document.querySelectorAll('#visualizer').length===1"));
             }
           }
-          await js("mixedActive=false;engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));document.getElementById('vpCloseMedia').click();syncCommonTransport();1");
+          // Independent real DOM saved-list transaction with approved WAV/WebM fixtures.
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('list');document.getElementById('mixedQueuePanel').open=true;return true})()");
+          check('named mixed queue fixture admitted without autoplay',await js("openSelectedMedia("+JSON.stringify(selection)+",{autoplay:false})")===true);
+          const named='opsis-ci-mixed-list';
+          await js("document.getElementById('vpSavePl').click();inputModalField.value="+JSON.stringify(named)+";inputModalOk.click();1");
+          check('real common save button persists ordered typed named list',await until("(()=>{const q=readCommonSavedLists()?.["+JSON.stringify(named)+"];return q?.mode==='list'&&q.rows.map(r=>r.kind).join()==='audio,video,audio'})()",5000));
+          await js("(()=>{document.getElementById('mixedQueueClear').click();inputModalOk.click();return 1})()");
+          check('confirmed common clear removes both projections without deleting source files',await until("currentMixedRows().length===0&&!currentOsMedia().playing",5000)&&selection.every(p=>fs.existsSync(p)));
+          await js("(()=>{const sel=document.getElementById('vpPlSelect');sel.value="+JSON.stringify(named)+";sel.dispatchEvent(new Event('change'));document.getElementById('vpPlLoad').click();return 1})()");
+          check('real common append restores exact ordered sources without autoplay',await until("currentMixedRows().map(r=>r.kind==='audio'?r.source.path:r.source).join('|')==="+JSON.stringify(selection.join('|'))+"&&!currentOsMedia().playing",5000));
+          const beforeReplace=await js("currentMixedRows().map(r=>r.id).join('|')");
+          await js("setMixedMode('off');document.getElementById('mixedQueueReplace').click();inputModalOk.click();1");
+          check('confirmed replace restores saved mode and creates distinct queue occurrences',await until("mixedMode==='list'&&currentMixedRows().length===3&&currentMixedRows().map(r=>r.id).join('|')!=="+JSON.stringify(beforeReplace)+"&&!currentOsMedia().playing",5000));
+          await js("document.getElementById('vpPlDelete').click();inputModalOk.click();1");
+          check('deleting named list leaves live queue intact',await until("!Object.hasOwn(readCommonSavedLists(),"+JSON.stringify(named)+")&&currentMixedRows().length===3",5000));
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');return 1})()");
         }
       }
     } catch (e) { check('media self-test threw', false, e && e.stack || e); }
