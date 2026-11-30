@@ -165,6 +165,7 @@
       if(ok&&wasPlaying)void resumeChromium();return false;
     }
     clearChapters();marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;
+    if(r.initialStatus?.session===marker.session){marker.status=r.initialStatus;marker.audioState=VP.nativeAudioState(engine,marker.status,marker.audioState);}
     // Keep Chromium alive only until native open is acknowledged. Its
     // decoded buffers, source lease, TextTrack and WebAudio graph are not
     // needed while a native engine owns playback. Preserve subSrc/editor data.

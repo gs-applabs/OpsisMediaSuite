@@ -511,7 +511,9 @@ internal static class Program
         private readonly ComboBox audio = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=170 };
         private readonly ComboBox subtitle = new() { DropDownStyle=ComboBoxStyle.DropDownList, Width=170 };
         private readonly System.Windows.Forms.Timer timer = new() { Interval=250 };
-        private bool updating, seeking, closing,ready,resumed;
+        private bool updating, seeking, closing,ready,resumed,startupSubtitleAttached;
+        private bool? startupSubtitleAccepted;
+        private long startupAt,resumeTarget;
         private readonly int initialVolume;
         private readonly bool initialMuted;
         private int initialAudioAttempts,lastAudible;
@@ -553,7 +555,7 @@ internal static class Program
             seek.MouseDown+=(_,_)=>seeking=true;seek.MouseUp+=(_,_)=>{seeking=false;if(player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             seek.Scroll+=(_,_)=>{if(!seeking&&player.IsSeekable&&player.Length>0)player.Time=player.Length*seek.Value/1000;};
             timer.Tick+=(_,_)=>RefreshState();
-            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;NativeCommands.ApplyInitialAudio(player,initialVolume,initialMuted);if(!player.Play(media)){HostEvent("error",0,0);Close();return;}timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
+            Shown+=(_,_)=>{if(viewport!=null&&!viewport.Attach(Handle)){HostEvent("error",0,0);Close();return;}player.Hwnd=video.Handle;NativeCommands.ApplyInitialAudio(player,initialVolume,initialMuted);if(!player.Play(media)){HostEvent("error",0,0);Close();return;}startupAt=Environment.TickCount64;timer.Start();if(Console.IsInputRedirected)Task.Run(ReadCommands);};
             FormClosing+=(_,_)=>{if(closing)return;closing=true;viewport?.Hide();timer.Stop();HostEvent("closed",player.Time,player.Length);player.Stop();};
         }
         private void ReadCommands(){
@@ -594,9 +596,32 @@ internal static class Program
             if(viewport!=null&&!viewport.Tick()){HostEvent("error",player.Time,player.Length);Close();return;}
             if(player.State==VLCState.Error){HostEvent("error",player.Time,player.Length);Close();return;}
             RefreshInitialAudio();
-            if(!resumed&&player.IsSeekable&&player.Length>0){resumed=true;if(resume>0)player.Time=Math.Min(resume,Math.Max(0,player.Length-500));}
-            if(!ready&&player.IsPlaying&&player.Time>=0){ready=true;bool? accepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);ReportPlayer("ready",player,media,accepted,viewport==null?fullscreen.Active:null,initialAudioState);lastReport=Environment.TickCount64;}
-            else if(ready&&Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;ReportPlayer("position",player,media,null,viewport==null?fullscreen.Active:null,initialAudioState);}
+            if(!ready){
+                // LibVLC can report Playing before the decoder has produced
+                // anything. Do not expose transport while startup/sidecar/seek
+                // can still reset the clock. Reuse the existing UI timer.
+                if(Environment.TickCount64-startupAt>=15000){HostEvent("error",player.Time,player.Length);Close();return;}
+                var decoded=media.Statistics;
+                bool inputReady=(player.IsPlaying||player.State==VLCState.Paused)&&player.Time>=0&&(decoded.DecodedVideo>0||decoded.DecodedAudio>0);
+                if(inputReady){
+                    if(!startupSubtitleAttached){
+                        startupSubtitleAttached=true;
+                        startupSubtitleAccepted=sidecar==null||new FileInfo(sidecar).Length==0?null:player.AddSlave(MediaSlaveType.Subtitle,new Uri(sidecar).AbsoluteUri,true);
+                        // Let the input process the slave before restoring time.
+                        return;
+                    }
+                    if(!resumed){
+                        if(resume>0){
+                            if(!player.IsSeekable||player.Length<=0)return;
+                            resumeTarget=Math.Min(resume,Math.Max(0,player.Length-500));
+                            player.Time=resumeTarget;resumed=true;return;
+                        }
+                        resumed=true;
+                    }
+                    if(resume>0&&(player.Time<Math.Max(0,resumeTarget-500)||player.Time>resumeTarget+1500))return;
+                    ready=true;ReportPlayer("ready",player,media,startupSubtitleAccepted,viewport==null?fullscreen.Active:null,initialAudioState);lastReport=Environment.TickCount64;
+                }
+            }else if(Environment.TickCount64-lastReport>=1000){lastReport=Environment.TickCount64;ReportPlayer("position",player,media,null,viewport==null?fullscreen.Active:null,initialAudioState);}
             time.Text=Clock(player.Time)+" / "+Clock(player.Length);
             seek.Enabled=player.IsSeekable&&player.Length>0;
             if(!seeking&&seek.Enabled)seek.Value=(int)Math.Clamp(player.Time*1000d/player.Length,0,1000);

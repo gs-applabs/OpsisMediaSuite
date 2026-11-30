@@ -832,10 +832,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
               const nativeReady=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics();return d.nativeActive&&!d.session&&!d.ticket&&!d.fx&&!d.saveTimer&&!d.chromiumSubtitleTrack&&!document.getElementById('vpVideo').getAttribute('src')&&d.subtitleEditorCues===1})()",18000);
               check('real native handoff releases Chromium source, ticket, cues and audio graph',nativeReady,JSON.stringify(nativeHost.status()));
               if(nativeReady){
-                await js("WaveframeVideoPlayer.mediaCommand('pause');1");
-                const paused=await until("waveframe.vpNativeStatus().then(s=>s.phase==='playing'&&s.playing===false&&s.durationMs>0)",6000);
+                const initial=nativeHost.status();
+                check('LibVLC ready follows actual decode and restored initial position',initial.playbackStats?.decodedVideo>0&&initial.positionMs>=1500&&initial.durationMs>=29000,JSON.stringify(initial));
+                const pauseQueued=await js("WaveframeVideoPlayer.mediaCommand('pause')");
+                check('native pause accepted by renderer transport queue',pauseQueued===true);
+                const paused=pauseQueued===true&&await until("waveframe.vpNativeStatus().then(s=>s.phase==='playing'&&s.playing===false&&s.durationMs>0)",6000);
                 check('native pause acknowledged by real host status',paused);
                 const sought=await js("WaveframeVideoPlayer.mediaCommand('seek',200)");
+                check('native seek accepted by renderer transport queue',sought===true);
                 const seekVerified=sought&&await until("waveframe.vpNativeStatus().then(s=>Math.abs(s.positionMs-6000)<500&&s.playing===false)",6000);
                 check('native seek uses actual host position',seekVerified,JSON.stringify(nativeHost.status()));
                 const audioState=nativeHost.status();

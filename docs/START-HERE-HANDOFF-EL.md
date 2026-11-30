@@ -19,6 +19,9 @@
 ## R14 — closure first
 Διάβασε πρώτα R14 P0–P11 στο Master Roadmap. Όλα τα παλιά scope διατηρούνται. Κλείσιμο ανά feature με πραγματικό evidence, ανεξάρτητες εργασίες μόνο σε εξωτερικό blocker. PH0: επιβεβαίωση αντικατάστασης φωτογραφίας με μη αποθηκευμένες αλλαγές, saved signature μόνο σε πραγματική επιτυχία export. P1 μικτή queue/transport/stage επόμενο, όχι ολοκληρωμένο. Native endpoint BLOCKED επιβεβαιωμένο στα logs. Νέο CI εκκρεμεί.
 
+## R14.1 — P0 installed native regression
+R14 General/packaged/DSP/Worklet/K-Lite/RAR/plugin/subtitles PASS, installer lifecycle FAIL (141792670519: pause/seek actual host). Fix LibVLC early ready and initial resume ordering, initial validated status, strict additional installed tests. Exact-SHA CI pending; do not mark fixed/certified until retest. P1 mixed queue remains next after P0.
+
 ## Πηγή αλήθειας
 - Repo: https://github.com/gs-applabs/OpsisMediaSuite
 - Draft PR #3: https://github.com/gs-applabs/OpsisMediaSuite/pull/3
