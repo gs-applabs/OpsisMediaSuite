@@ -878,6 +878,10 @@ test('native subtitle planning retries unaccepted tracks and preserves clipped-c
  const track={},base={track,text:'one',scale:1,fps:0,delay:0,transferred:true,accepted:true,requested:0};
  assert.deepEqual(V.nativeSubtitlePlan(base,{...base}),{kind:'unchanged'});
  assert.deepEqual(V.nativeSubtitlePlan(base,{...base,delay:1.25}),{kind:'offset',delta:1250});
+ assert.deepEqual(V.nativeSubtitlePlan(base,{...base,delay:-1}),{kind:'replace'});
+ const clipped={...base,delay:-20,transferred:false,clipped:true,accepted:true};
+ assert.deepEqual(V.nativeSubtitlePlan(clipped,{...clipped}),{kind:'unchanged'});
+ assert.deepEqual(V.nativeSubtitlePlan(clipped,{...clipped,delay:0}),{kind:'replace'});
  assert.deepEqual(V.nativeSubtitlePlan({...base,accepted:false},{...base}),{kind:'replace'});
  assert.deepEqual(V.nativeSubtitlePlan({...base,delay:-1},{...base,delay:0}),{kind:'replace'});
  assert.deepEqual(V.nativeSubtitlePlan(base,{...base,scale:1.01}),{kind:'replace'});
@@ -943,4 +947,16 @@ test('native video-only or unconfirmed audio does not overwrite the retained vol
  assert.equal(V.nativeAudioState('media-foundation',{volume:100,muted:false,initialAudioState:'pending'},initial),initial);
  assert.deepEqual(V.nativeAudioState('directshow',{volume:37,muted:false,initialAudioState:'verified'},initial),{volume:37,muted:false});
  assert.equal(V.nativeAudioState('libvlc',{audioTrack:1,initialAudioState:'verified',volume:101,muted:false},initial),initial);
+});
+
+
+test('native subtitle payload distinguishes clipped valid cues from invalid files and explicit off',()=>{
+ const track={ext:'srt'},text='1\n00:00:01,000 --> 00:00:03,000\nΚαλημέρα';
+ const next={track,text,delay:0,scale:1,fps:0};
+ assert.equal(V.nativeSubtitlePayload(next).kind,'replace');
+ const partial=V.nativeSubtitlePayload({...next,delay:-2});assert.equal(partial.kind,'replace');assert.match(partial.body,/00:00:00,000 --> 00:00:01,000/);
+ assert.deepEqual(V.nativeSubtitlePayload({...next,delay:-3}),{kind:'clipped',body:null});
+ assert.deepEqual(V.nativeSubtitlePayload({...next,text:'invalid'}),{kind:'invalid',body:null});
+ assert.deepEqual(V.nativeSubtitlePayload({...next,track:null}),{kind:'off',body:null});
+ const {parseHostEvent}=require('../native-host');assert.equal(parseHostEvent(JSON.stringify({event:'position',subtitleTrack:-1})).subtitleTrack,-1);assert.equal(parseHostEvent(JSON.stringify({event:'position',subtitleTrack:'1'})).subtitleTrack,undefined);
 });

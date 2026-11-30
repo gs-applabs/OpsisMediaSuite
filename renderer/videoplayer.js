@@ -135,8 +135,10 @@
     $('vpNativeStop').hidden=false;
     say(engine+' — opening native player…');
     const sub=subSrc[subSel];
-    const text=engine==='libvlc'&&sub?VP.exportSubtitles(VP.subtitleToVtt(sub.text,sub.ext,subDelay*1000,subScale,subFps).entries,'srt'):null;
-    marker.subtitle={track:sub,text:sub?.text,scale:subScale,fps:subFps,delay:subDelay,transferred:!!text,requested:0};
+    const initialSubtitle={track:sub,text:sub?.text,scale:subScale,fps:subFps,delay:subDelay};
+    const payload=engine==='libvlc'?VP.nativeSubtitlePayload(initialSubtitle):{kind:'off',body:null};
+    const text=payload.body;
+    marker.subtitle={...initialSubtitle,transferred:!!text,requested:0};
     marker.subtitleDesired=marker.subtitle;
     const decode=engine==='libvlc'?$('vpNativeDecode').value:'auto';
     const audioOutput=engine==='libvlc'?$('vpNativeAudioOutput').value:'auto';
@@ -167,7 +169,7 @@
     if(marker.embedded)$('vpFrame').classList.add('has-media');
     syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
-    if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&!marker.subtitle.accepted)marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
+    if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&(!marker.subtitle.accepted||payload.kind==='clipped'))marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
     say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
     const poll=async()=>{
       if(handoff!==marker)return;
@@ -203,9 +205,9 @@
             result=await api.vpNativeCommand(marker.session,'subtitle-delay',plan.delta).catch(()=>null);
             if(result?.ok)base.requested=plan.delta;
           }else{
-            const body=next.track?VP.exportSubtitles(VP.subtitleToVtt(next.text,next.track.ext,next.delay*1000,next.scale,next.fps).entries,'srt'):null;
-            result=next.track&&!body?{ok:false,code:'no-valid-cues'}:await api.vpNativeSubtitle(marker.session,body).catch(()=>null);
-            if(result?.ok)marker.subtitle={...next,transferred:!!body,accepted:!!body,requested:0};
+            const payload=VP.nativeSubtitlePayload(next);
+            result=payload.kind==='invalid'?{ok:false,code:'no-valid-cues'}:await api.vpNativeSubtitle(marker.session,payload.body).catch(()=>null);
+            if(result?.ok)marker.subtitle={...next,transferred:!!payload.body,clipped:payload.kind==='clipped',accepted:true,requested:0};
           }
           if(handoff!==marker)return;
           if(!result?.ok&&marker.subtitleDesired===next)marker.subtitleDesired=null;
@@ -393,12 +395,13 @@
       nativeSubtitleTrack.mode = 'disabled';
     }
     const selectedCue=cueIndex();
-    $('vpSubCue').textContent='';rawCues=[];
-    if (subSel < 0 || !subSrc[subSel]) {editorSource=null;fillCuePage();return;}
-    const s = subSrc[subSel];
+    if (subSel < 0 || !subSrc[subSel]) {editorSource=null;rawCues=[];fillCuePage();return;}
+    const s = subSrc[subSel],previous=editorSource;
     editorSource=VP.subtitleEditorSource(editorSource,s,subFps);
     rawCues=editorSource.entries;
-    fillCuePage(Math.max(0,selectedCue));
+    // Delay and scale affect rendered timing, not the unshifted editor.
+    // Keep the existing cue list and unsaved editor fields intact.
+    if(previous!==editorSource||(!$('vpSubCue').options.length&&rawCues.length))fillCuePage(Math.max(0,selectedCue));
     // Native playback owns subtitle rendering. The editor remains usable,
     // but do not allocate another set of Chromium VTTCue objects or parse
     // shifted text that the native queue will export independently.

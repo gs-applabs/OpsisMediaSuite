@@ -377,9 +377,20 @@
   }
   function nativeSubtitlePlan(base,next){
     const same=sameNativeSubtitle(base,next),delta=Math.round((next.delay-base.delay)*1000);
-    if(same&&(!next.track||base.transferred&&base.accepted)&&delta===base.requested)return {kind:'unchanged'};
-    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000)return {kind:'offset',delta};
+    if(same&&(!next.track||base.accepted&&(base.transferred||base.clipped))&&delta===base.requested)return {kind:'unchanged'};
+    // Negative absolute shifts can clip or remove cues. Re-export rather
+    // than ask VLC to interpret negative timestamps differently from Chromium.
+    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&next.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000)return {kind:'offset',delta};
     return {kind:'replace'};
+  }
+  function nativeSubtitlePayload(next){
+    if(!next.track)return {kind:'off',body:null};
+    const shifted=subtitleToVtt(next.text,next.track.ext,next.delay*1000,next.scale,next.fps);
+    const body=exportSubtitles(shifted.entries,'srt');
+    if(body)return {kind:'replace',body};
+    // A valid source with every cue clipped is not an invalid subtitle.
+    const original=subtitleToVtt(next.text,next.track.ext,0,1,next.fps);
+    return original.cues>0?{kind:'clipped',body:null}:{kind:'invalid',body:null};
   }
   function nativeQueueLost(marker){
     marker.commands.length=0;
@@ -400,5 +411,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
