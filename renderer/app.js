@@ -1553,19 +1553,23 @@ if ('mediaSession' in navigator) {
     try{navigator.mediaSession.setActionHandler(name,()=>routeMediaCommand(action));}catch{}
   }
 }
-// One history entry per loaded item, only after it was really listened to.
+// One history entry per loaded item, based on actually played media
+// ranges rather than the seek position. No new timer or audio graph.
 const countedPlays=new WeakMap();
 engine.slots.forEach((s) => {
-  s.el.addEventListener('emptied',()=>countedPlays.delete(s));
-  s.el.addEventListener('timeupdate',()=>{
-    if(s!==engine.slots[engine.activeSlot]||!s.item||s.el.paused||countedPlays.get(s)===s.item||!OpsisPlayHistory.listened(s.el.currentTime,s.el.duration))return;
+  const countListen=(ended=false)=>{
+    if(s!==engine.slots[engine.activeSlot]||!s.item||(!ended&&s.el.paused)||s.el.seeking||countedPlays.get(s)===s.item)return;
+    const seconds=OpsisPlayHistory.playedSeconds(s.el.played,s.el.duration);
+    if(!OpsisPlayHistory.listened(seconds,s.el.duration))return;
     countedPlays.set(s,s.item);notePlay(s.item);
-  });
+  };
+  s.el.addEventListener('emptied',()=>countedPlays.delete(s));
+  s.el.addEventListener('timeupdate',()=>countListen());
   s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('play', syncPlayButton);
   s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('pause', syncPlayButton);
-  s.el.addEventListener('ended', () => { syncPlayButton();if (engine.activeSlot === engine.slots.indexOf(s)) onTrackEnded(); });
+  s.el.addEventListener('ended', () => { countListen(true);syncPlayButton();if (engine.activeSlot === engine.slots.indexOf(s)) onTrackEnded(); });
   s.el.addEventListener('error', () => {
     if (!s.el.src || engine.activeSlot !== engine.slots.indexOf(s)) return;
     showAlertDialog(t('player.loadErrorTitle'), t('player.loadErrorMsg'));
@@ -3356,6 +3360,37 @@ window.__selfTest = async function () {
       musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
       playlistSearch.value=oldSearch;playlistDuplicates.checked=oldDuplicates;
       playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);
+    }
+    // Real Chromium TimeRanges regression: seek alone must not count as
+    // listening. Use an isolated, muted synthetic WAV, then release it.
+    {
+      const rate=8000,count=rate*4,bytes=new Uint8Array(44+count*2),view=new DataView(bytes.buffer);
+      const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i);};
+      ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,count*2,true);
+      const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'})),el=new Audio();
+      el.muted=true;el.preload='auto';
+      const wait=async(fn,ms=5000)=>{const end=performance.now()+ms;while(performance.now()<end){if(fn())return true;await new Promise(r=>setTimeout(r,40));}return !!fn();};
+      const eligible=()=>OpsisPlayHistory.listened(OpsisPlayHistory.playedSeconds(el.played,el.duration),el.duration);
+      try{
+        el.src=url;
+        const loaded=await wait(()=>el.readyState>=2&&Math.abs(el.duration-4)<.1);
+        check('history fixture decodes real WAV',loaded);
+        if(loaded){
+          el.currentTime=3;
+          const sought=await wait(()=>!el.seeking&&Math.abs(el.currentTime-3)<.1);
+          check('history ignores seek beyond listening threshold',sought&&!eligible());
+          await el.play();
+          const progressed=await wait(()=>el.currentTime>3.1);
+          el.pause();
+          check('history rejects short playback after a large seek',progressed&&!eligible());
+          el.currentTime=0;
+          await wait(()=>!el.seeking&&el.currentTime<.1);
+          await el.play();
+          const counted=await wait(eligible,5000);
+          el.pause();
+          check('history counts actual played ranges after sufficient playback',counted,OpsisPlayHistory.playedSeconds(el.played,el.duration));
+        }
+      }finally{el.pause();el.removeAttribute('src');el.load();URL.revokeObjectURL(url);}
     }
     const seen=[];let failTail=true;
     const loader=createLazyLoader(async name=>{seen.push(name);if(name==='tail'&&failTail){failTail=false;throw Error('fixture');}});

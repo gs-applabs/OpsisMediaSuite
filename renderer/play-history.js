@@ -34,6 +34,24 @@ function listened(seconds,duration){
  if(!Number.isFinite(seconds)||seconds<=0)return false;
  return seconds>=(Number.isFinite(duration)&&duration>0?Math.min(MIN_SECONDS,duration/2):MIN_SECONDS);
 }
+// HTMLMediaElement.played reports actual covered ranges, unlike currentTime
+// which jumps on a seek. Count their union, not the current position, and
+// never count a range twice. Bound work for extremely fragmented playback.
+function playedSeconds(ranges,duration){
+ const count=ranges?.length;
+ if(!Number.isSafeInteger(count)||count<=0)return 0;
+ const limit=Number.isFinite(duration)&&duration>0?duration:Infinity;
+ let total=0,end=0;
+ try{
+  for(let i=0;i<Math.min(count,4096);i++){
+   const a=ranges.start(i),b=ranges.end(i);
+   if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<a)return 0;
+   const start=Math.min(limit,Math.max(a,end)),stop=Math.min(limit,b);
+   if(stop>start){total+=stop-start;end=stop;}
+  }
+ }catch{return 0;}
+ return total;
+}
 // Items without a local path key cannot be tracked, so they belong to no collection.
 function matches(history,key,view,now){
  if(!validKey(key)||!VIEWS.includes(view))return false;
@@ -42,6 +60,6 @@ function matches(history,key,view,now){
  if(!e)return false;
  return view==='most'?e[0]>=MOST_PLAYS:Number.isSafeInteger(now)&&now>=e[1]&&now-e[1]<=RECENT_MS;
 }
-const api={MAX_ENTRIES,VIEWS,valid,parse,serialize,record,listened,matches};
+const api={MAX_ENTRIES,VIEWS,valid,parse,serialize,record,listened,playedSeconds,matches};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisPlayHistory=api;
 })(typeof window!=='undefined'?window:globalThis);
