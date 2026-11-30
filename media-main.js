@@ -906,6 +906,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 if(opened.ok){
                   const swapped=await nativeHost.replaceSubtitle(opened.session,'1\n00:00:00,500 --> 00:00:12,000\nΑπλό κείμενο\n');
                   check('styled session accepts numbered SRT replacement',swapped.ok,JSON.stringify(swapped));
+                  const rowsReady=await until("waveframe.vpNativeStatus().then(s=>s.subtitleTracks?.length>0)",5000);
+                  const rows=nativeHost.status().subtitleTracks||[],id=rows[0]?.id;
+                  check('real LibVLC subtitle track inventory has bounded session ids',rowsReady&&rows.length<=16&&Number.isInteger(id),JSON.stringify(rows));
+                  const invalid=await nativeHost.command(opened.session,'subtitle-track',2147483647);
+                  check('unknown native subtitle track rejected before command',invalid.ok===false&&invalid.code==='unknown-subtitle-track');
+                  if(Number.isInteger(id)){
+                    const off=await nativeHost.command(opened.session,'subtitle-track',-1);
+                    check('real native subtitle off confirmed',off.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1)",5000));
+                    const on=await nativeHost.command(opened.session,'subtitle-track',id);
+                    check('real native subtitle selection confirmed by host readback',on.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack==="+id+")",5000));
+                  }
                 }
               }finally{check('styled native session stops cleanly',await nativeHost.stop());}
             }

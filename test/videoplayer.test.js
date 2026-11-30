@@ -1181,3 +1181,14 @@ test('native styled ASS is bounded, preserves tags and falls back on transformed
  const base={...initial,format:'srt',delay:1,transferred:true,accepted:true,requested:0};
  assert.equal(V.nativeSubtitlePlan(base,initial).kind,'replace');
 });
+
+test('native subtitle track commands accept only integer session identifiers or off',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ assert.deepEqual(normalizeCommand('subtitle-track',-1),{name:'subtitle-track',value:-1});
+ assert.deepEqual(normalizeCommand('subtitle-track',42),{name:'subtitle-track',value:42});
+ for(const value of [-2,1.5,2147483648,'1',null])assert.equal(normalizeCommand('subtitle-track',value),null);
+ const report=rows=>parseHostEvent(JSON.stringify({event:'position',subtitleTrack:2,subtitleTracks:rows}));
+ assert.deepEqual(report([{id:2,name:'Greek'}]).subtitleTracks,[{id:2,name:'Greek'}]);
+ assert.equal(report([{id:2,name:'Greek'},{id:2,name:'duplicate'}]).subtitleTracks,undefined);
+ assert.equal(report(Array.from({length:17},(_,id)=>({id,name:'track'}))).subtitleTracks,undefined);
+});
