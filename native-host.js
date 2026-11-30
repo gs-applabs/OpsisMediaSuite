@@ -21,11 +21,18 @@ function normalizeAudioTracks(rows){
  }
  return out;
 }
+function normalizePlaybackStats(value){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const fields=['decodedVideo','displayedPictures','lostPictures','decodedAudio','playedAudioBuffers','lostAudioBuffers'];
+ const out={};
+ for(const key of fields){const n=value[key];if(!Number.isInteger(n)||n<0||n>2147483647)return null;out[key]=n;}
+ return out;
+}
 function parseHostEvent(line){
  if(typeof line!=='string'||line.length>HOST_FRAME_LIMIT)return null;
  try{const r=JSON.parse(line);if(!['ready','position','closed','error'].includes(r.event))return null;
- const n=Number(r.positionMs),duration=Number(r.durationMs),audioTracks=normalizeAudioTracks(r.audioTracks);
- return {event:r.event,...(typeof r.playing==='boolean'?{playing:r.playing}:{}),...(typeof r.muted==='boolean'?{muted:r.muted}:{}),...(Number.isFinite(r.volume)?{volume:r.volume<0?null:Math.min(100,r.volume)}:{}), ...(Number.isFinite(r.audioDelayMs)&&Math.abs(r.audioDelayMs)<=10000?{audioDelayMs:r.audioDelayMs}:{}), ...(typeof r.fullscreen==='boolean'?{fullscreen:r.fullscreen}:{}), ...(audioTracks!==null?{audioTracks}:{}), ...(Number.isInteger(r.audioTrack)&&r.audioTrack>=-1&&r.audioTrack<=2147483647?{audioTrack:r.audioTrack}:{}), ...(typeof r.audioTracksTruncated==='boolean'?{audioTracksTruncated:r.audioTracksTruncated}:{}), ...(['pending','verified','unconfirmed','no-selected-track','user-override'].includes(r.initialAudioState)?{initialAudioState:r.initialAudioState}:{}), ...(typeof r.subtitleAccepted==='boolean'?{subtitleAccepted:r.subtitleAccepted}:{}),positionMs:Number.isFinite(n)&&n>=0?Math.min(n,360000000):0,durationMs:Number.isFinite(duration)&&duration>=0?Math.min(duration,360000000):0};
+ const n=Number(r.positionMs),duration=Number(r.durationMs),audioTracks=normalizeAudioTracks(r.audioTracks),playbackStats=normalizePlaybackStats(r.playbackStats);
+ return {event:r.event,...(typeof r.playing==='boolean'?{playing:r.playing}:{}),...(typeof r.muted==='boolean'?{muted:r.muted}:{}),...(Number.isFinite(r.volume)?{volume:r.volume<0?null:Math.min(100,r.volume)}:{}), ...(Number.isFinite(r.audioDelayMs)&&Math.abs(r.audioDelayMs)<=10000?{audioDelayMs:r.audioDelayMs}:{}), ...(typeof r.fullscreen==='boolean'?{fullscreen:r.fullscreen}:{}), ...(audioTracks!==null?{audioTracks}:{}), ...(playbackStats!==null?{playbackStats}:{}), ...(Number.isInteger(r.audioTrack)&&r.audioTrack>=-1&&r.audioTrack<=2147483647?{audioTrack:r.audioTrack}:{}), ...(typeof r.audioTracksTruncated==='boolean'?{audioTracksTruncated:r.audioTracksTruncated}:{}), ...(['pending','verified','unconfirmed','no-selected-track','user-override'].includes(r.initialAudioState)?{initialAudioState:r.initialAudioState}:{}), ...(typeof r.subtitleAccepted==='boolean'?{subtitleAccepted:r.subtitleAccepted}:{}),positionMs:Number.isFinite(n)&&n>=0?Math.min(n,360000000):0,durationMs:Number.isFinite(duration)&&duration>=0?Math.min(duration,360000000):0};
  }catch{return null;}
 }
 // Preserve valid frames after an oversized or fragmented line; never retain an unbounded line.
@@ -54,7 +61,7 @@ function validSnapshotPng(b){
  return w>0&&h>0&&w*h<=16000000&&b.subarray(-12).equals(Buffer.from([0,0,0,0,73,69,78,68,174,66,96,130]));
 }
 function normalizeCommand(name,value){
- if(['toggle','pause','play','mute','fullscreen-toggle'].includes(name))return {name};
+ if(['toggle','pause','play','mute','fullscreen-toggle','frame-next'].includes(name))return {name};
  if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
  const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'audio-track':[0,2147483647],'picture-adjust':[0,0xffffff],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
  if(value<bounds[0]||value>bounds[1])return null;
@@ -150,7 +157,7 @@ function createNativeHost({app,extensions,authorize}){
       const event=parseHostEvent(line);if(!event)return;
       if(event.event==='ready'&&state.phase!=='starting')return;
       if(event.event==='position'&&state.phase!=='playing')return;
-      const fields={};for(const k of ['playing','muted','volume','audioDelayMs','fullscreen','audioTracks','audioTrack','audioTracksTruncated','initialAudioState'])if(Object.hasOwn(event,k))fields[k]=event[k];state={...state,...fields};
+      const fields={};for(const k of ['playing','muted','volume','audioDelayMs','fullscreen','audioTracks','audioTrack','audioTracksTruncated','initialAudioState','playbackStats'])if(Object.hasOwn(event,k))fields[k]=event[k];state={...state,...fields};
       if(event.event==='ready'){state={...state,phase:'playing',positionMs:event.positionMs,durationMs:event.durationMs,subtitleAccepted:event.subtitleAccepted??null};finish({ok:true,engine,decoderRequested:state.decoderRequested,audioOutputRequested:state.audioOutputRequested,embedded:state.embedded,status:'ready',session:token,subtitleAccepted:state.subtitleAccepted});}
       else if(event.event==='position'&&state.phase==='playing')state={...state,positionMs:event.positionMs,durationMs:event.durationMs};
       else if(event.event==='closed'){state={...state,phase:'closed',positionMs:event.positionMs,durationMs:event.durationMs};finishCommand({ok:false,code:'native-closed'});finish({ok:false,code:'native-closed'});}
@@ -164,7 +171,7 @@ function createNativeHost({app,extensions,authorize}){
  function command(session,name,value){
   const cmd=normalizeCommand(name,value);if(!cmd||state.session!==session||!['libvlc','directshow','media-foundation'].includes(state.engine)||state.phase!=='playing'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
   if(name==='fullscreen-toggle'&&(state.engine!=='libvlc'||state.embedded))return Promise.resolve({ok:false,code:'unsupported-engine'});
-  if(['subtitle-delay','audio-delay','audio-track','picture-adjust'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
+  if(['subtitle-delay','audio-delay','audio-track','picture-adjust','frame-next'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
   if(name==='audio-track'&&!state.audioTracks?.some(t=>t.id===value))return Promise.resolve({ok:false,code:'unknown-audio-track'});
   return sendCommand(cmd);
  }

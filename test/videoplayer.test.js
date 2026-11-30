@@ -851,3 +851,13 @@ test('native snapshot accepts only bounded complete PNG and internal commands ca
  assert.equal(validSnapshotPng(Buffer.from('not PNG')),false);
  assert.equal(normalizeCommand('snapshot',1),null);
 });
+
+
+test('native next frame is a fixed command and actual statistics are bounded',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ assert.deepEqual(normalizeCommand('frame-next'),{name:'frame-next'});
+ assert.equal(normalizeCommand('frame-prev'),null);
+ const stats={decodedVideo:50,displayedPictures:47,lostPictures:3,decodedAudio:60,playedAudioBuffers:59,lostAudioBuffers:1};
+ const parse=s=>parseHostEvent(JSON.stringify({event:'position',playbackStats:s})).playbackStats;
+ assert.deepEqual(parse(stats),stats);assert.equal(parse({...stats,playedAudioBuffers:-1}),undefined);assert.equal(parse({...stats,displayedPictures:1.5}),undefined);assert.equal(parse({...stats,decodedVideo:2147483648}),undefined);assert.equal(parse({}),undefined);
+});

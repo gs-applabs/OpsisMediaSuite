@@ -49,6 +49,10 @@ internal static class NativeCommands
                     if(!double.IsFinite(c.Value)||c.Value!=Math.Truncate(c.Value)||c.Value<0||c.Value>int.MaxValue)return false;
                     int track=(int)c.Value;
                     return player.AudioTrackDescription.Any(t=>t.Id==track)&&player.SetAudioTrack(track);
+                case "frame-next":
+                    if(player.VoutCount==0||(player.State!=VLCState.Playing&&player.State!=VLCState.Paused))return false;
+                    // VLC input owns frame advancement; no guessed FPS or seek.
+                    player.NextFrame();return true;
                 case "picture-adjust":return ApplyPicture(player,c.Value);
                 case "rate":return c.Value>=.5&&c.Value<=4&&player.SetRate((float)c.Value)==0;
                 // LibVLC expects microseconds. The renderer sends an absolute

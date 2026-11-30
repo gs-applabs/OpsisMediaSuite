@@ -527,7 +527,10 @@
     const n = VP.nextIndex($('vpRepeat').value, idx, list.length);
     if (n === idx && n >= 0) { video.currentTime = 0; void resumeChromium(); } else if (n >= 0) playAt(n);
   }
-  function stepFrame(d) { if (!Number.isFinite(video.duration)) {say('Frame stepping unavailable / Μη διαθέσιμο καρέ');return;} video.pause(); seekTo(video.currentTime + d / 25); }
+  function stepFrame(d) {
+    if(handoff){if(d===1&&handoff.engine==='libvlc'&&handoff.session)nativeCommand('frame-next');else say('Native previous frame unavailable / Μη διαθέσιμο προηγούμενο καρέ');return;}
+    if (!Number.isFinite(video.duration)) {say('Frame stepping unavailable / Μη διαθέσιμο καρέ');return;} video.pause(); seekTo(video.currentTime + d / 25);
+  }
   function toggleAB() {
     ab = VP.abStep(ab, video.currentTime);
     if (ab.stage === 'a') say(fmt(t('vp.abA'), { time: VP.clock(ab.a * 1000) }));
@@ -544,6 +547,9 @@
       snapshotBusy=true;marker.snapshotInFlight=true;
       try{
         const r=await api.vpNativeSnapshot(marker.session);
+        // The native capture is complete; do not hold playback commands
+        // while a user considers the save dialog or writes to the clipboard.
+        marker.snapshotInFlight=false;if(handoff===marker)drainNativeCommands(marker);
         if(handoff!==marker||generation!==g||source!==current())return;
         if(!r?.ok){say('LibVLC snapshot failed / Αποτυχία στιγμιότυπου: '+(r?.code||'unknown'));return;}
         if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?'Frame copied / Το καρέ αντιγράφηκε':'Clipboard unavailable / Μη διαθέσιμο πρόχειρο');}
@@ -718,7 +724,7 @@
     for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?'Chromium subtitle style only / Μόνο ενσωματωμένοι υπότιτλοι Chromium':'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
-      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame'].includes(id));
+      const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame','vpFrameNext'].includes(id));
       control.disabled=unsupported;
       if(unsupported){if(!control.hasAttribute('data-native-title'))control.setAttribute('data-native-title',control.title||'');control.title='Διαθέσιμο μόνο στον ενσωματωμένο player / Chromium only';}
       else if(control.hasAttribute('data-native-title')){control.title=control.getAttribute('data-native-title');control.removeAttribute('data-native-title');}
@@ -846,7 +852,11 @@
     });
     $('vpPlaybackStats').addEventListener('click',async()=>{
       const lines=['Backend: '+(playbackEngine||'—')];
-      if(handoff){lines.push('Native frame counters unavailable / Μη διαθέσιμοι μετρητές native');}
+      if(handoff){
+        const s=handoff.status?.playbackStats;
+        if(s)lines.push('Decoded video blocks: '+s.decodedVideo,'Displayed frames: '+s.displayedPictures,'Lost frames: '+s.lostPictures,'Decoded audio blocks: '+s.decodedAudio,'Played audio buffers: '+s.playedAudioBuffers,'Lost audio buffers: '+s.lostAudioBuffers,'Audio buffers do not prove physical speaker output.');
+        else lines.push('Native frame counters unavailable / Μη διαθέσιμοι μετρητές native');
+      }
       else if(video.getAttribute('src')&&typeof video.getVideoPlaybackQuality==='function'){
         const q=video.getVideoPlaybackQuality();lines.push('Decoded/displayed frame counter: '+q.totalVideoFrames,'Dropped frames: '+q.droppedVideoFrames,'Resolution: '+video.videoWidth+' × '+video.videoHeight,'Audio decoded bytes: '+(video.webkitAudioDecodedByteCount??'unavailable'),'Volume: '+Math.round(video.volume*100)+'%','Muted: '+video.muted,'Audio FX context: '+(fx?.ctx?.state||'direct'));
       }else lines.push('No active video / Δεν υπάρχει ενεργό βίντεο');
@@ -1249,6 +1259,7 @@
       if(handoff){
         if(k.toLowerCase()==='f'){void toggleVideoFullscreen();e.preventDefault();return;}
         if(k.toLowerCase()==='s'&&handoff.engine==='libvlc'){void snapshot(false);e.preventDefault();return;}
+        if(k==='.'&&handoff.engine==='libvlc'){stepFrame(1);e.preventDefault();return;}
         const command=VP.nativeShortcut(k,handoff.status,e.shiftKey);
         if(command){if(command.name==='mute')$('vpMute').click();else if(command.name==='volume'){const value=handoff.status?.muted?(k==='ArrowUp'?5:0):command.value;if(value>0)lastAudibleVolume=value/100;nativeCommand('audio-level',value);}else nativeCommand(command.name,command.value);e.preventDefault();}
         return;
