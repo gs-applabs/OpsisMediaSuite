@@ -382,6 +382,11 @@
   // Never serialize File objects, object URLs, artwork, or native tickets.
   const mixedModes=['off','list','file','shuffle'];
   const validMixedId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
+  // A file's persisted resume position is path-based; live parked state
+  // (unsaved subtitles, position, FX) belongs to one queue occurrence.
+  function parkedOccurrence(state,path,id){
+    return !!state&&validMixedId(id)&&state.id===id&&state.path===path;
+  }
   function validMixedSnapshot(value){
     if(!value||value.version!==2||!mixedModes.includes(value.mode)||!Array.isArray(value.rows)||value.rows.length>100000)return false;
     let videos=0,identified=0;const ids=new Set();
@@ -569,5 +574,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

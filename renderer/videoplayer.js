@@ -107,7 +107,7 @@
       return nativeStopping||(nativeStopUnconfirmed?stopNative():true);
     }
     if(!built||!current()||(!session&&!handoff&&!video.getAttribute('src')&&!playbackEngine&&idx<0))return nativeStopping||(nativeStopUnconfirmed?stopNative():true);
-    parked={path:current(),owner:'audio',seconds:handoff?Number(handoff.status?.positionMs||0)/1000:video.currentTime||0,fx:$('vpFx').getAttribute('aria-pressed')==='true'};
+    parked={path:current(),id:mixedVideoIdentity(list.length)[idx],owner:'audio',seconds:handoff?Number(handoff.status?.positionMs||0)/1000:video.currentTime||0,fx:$('vpFx').getAttribute('aria-pressed')==='true'};
     // Keep the selected subtitle and unsaved edits; release only the playback machinery.
     saveResume();++generation;const stopped=stopNative();releaseTicket();disposeSession();playbackEngine=null;resumePath=null;
     replaceVideo();
@@ -142,7 +142,7 @@
     if(session?.state==='opening'){say('Wait for media to open / Αναμονή ανοίγματος βίντεο');return false;}
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const wasPlaying=!video.paused;
-    const resume=VP.handoffResumeMs(parked?.path===p?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
+    const resume=VP.handoffResumeMs(VP.parkedOccurrence(parked,p,mixedVideoIdentity(list.length)[idx])?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
     saveResume();video.pause();
     const initialAudio={volume:Math.round(video.volume*100),muted:video.muted};
     const marker={p,g,resumeMs:resume,session:null,commands:[],dispatching:false,audioState:initialAudio};handoff=marker;syncBackendControls();
@@ -304,7 +304,7 @@
     const duration=marker.status?.durationMs,position=VP.playbackPositionMs(marker.status?.positionMs,duration);
     const seconds=rewind?0:position!==null?position/1000:marker.resumeMs/1000;
     const stopped=stopNative();
-    parked={path:marker.p,owner:'video',seconds:Number.isFinite(seconds)?seconds:0,fx:false};
+    parked={path:marker.p,id:mixedVideoIdentity(list.length)[idx],owner:'video',seconds:Number.isFinite(seconds)?seconds:0,fx:false};
     if(rewind&&duration>0)checkpoint(marker.p,0,duration,true);
     syncTime();syncTransport();return stopped;
   }
@@ -339,7 +339,7 @@
     const g = ++generation;autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
     disposeSession(); playbackEngine=null;
     resumePath = null; ab = { stage: 'off', a: 0, b: 0 }; seeking = false;
-    idx = i; const p = list[i],resumeParked=parked?.path===p?parked:null;
+    idx = i; const p = list[i],resumeParked=VP.parkedOccurrence(parked,p,mixedVideoIdentity(list.length)[idx])?parked:null;
     parked=null;
     if(!resumeParked)clearSubs();
     // A media element bound to Web Audio remains bound even after bypass. Replace
@@ -683,7 +683,8 @@
     await showAlertDialog(t('vp.info'), lines.join('\n'));
   }
   // OS media commands reuse the same transport and native command queue.
-  // A parked/closed video never takes media keys away from music.
+  // A video parked for music releases ownership; a stopped native video
+  // retains its own controls until another source explicitly takes over.
   function mediaState(){
     if(!built||!current())return null;
     if(parked)return parked.owner==='video'?{title:VP.titleOf(current()),source:current(),occurrenceId:mixedVideoIds[idx],playing:false,ready:false,parked:true}:null;
@@ -1290,13 +1291,14 @@
     $('vpNativeEmbed').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation,true));
     $('vpNativeStop').addEventListener('click',async()=>{
       const old=handoff;if(!old)return;
-      const p=old.p,g=generation,index=idx,epoch=mixedEpoch;
-      const audio=old.audioState?{...old.audioState}:null;
+      const p=old.p,g=generation,index=idx,epoch=mixedEpoch,id=mixedVideoIdentity(list.length)[idx];
       const ok=await parkNative(old,false);
-      if(!ok||g!==generation||epoch!==mixedEpoch||current()!==p||handoff||parked?.owner!=='video')return;
+      if(!ok||g!==generation||epoch!==mixedEpoch||current()!==p||handoff||parked?.owner!=='video'||!VP.parkedOccurrence(parked,p,id)||mixedVideoIds[idx]!==id)return;
       // Preserve the intended native gain/mute, including silent sources.
       // No native/Chromium overlap before stop ACK, no stale audio fallback.
-      await playAt(index,false,true,audio);
+      // stopNative has already restored the confirmed gain on the media
+      // element; also honor an explicit volume edit while waiting for ACK.
+      await playAt(index,false,true,{volume:Math.round(video.volume*100),muted:video.muted});
     });
     const outputPref=get('waveframe.video.nativeAudioOutput','auto');
     $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';

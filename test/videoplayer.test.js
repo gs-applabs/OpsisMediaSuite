@@ -1131,3 +1131,13 @@ test('codec inventory failure reasons are bounded and do not disclose raw messag
  assert.equal(f({code:1,message:'private registry path'}),'registry-query-failed');
  assert.equal(f(null),'invalid-json');
 });
+
+test('live parked video state is scoped to an exact queue occurrence, not just its path',()=>{
+ const path='C:/repeat.mp4',id='1'.repeat(32),other='2'.repeat(32);
+ const state={path,id,seconds:6,owner:'video'};
+ assert.equal(V.parkedOccurrence(state,path,id),true);
+ assert.equal(V.parkedOccurrence(state,path,other),false);
+ assert.equal(V.parkedOccurrence(state,'C:/other.mp4',id),false);
+ assert.equal(V.parkedOccurrence({path},path,undefined),false);
+ assert.equal(V.parkedOccurrence(null,path,id),false);
+});
