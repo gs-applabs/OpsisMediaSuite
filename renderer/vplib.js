@@ -343,6 +343,13 @@
   // source-pixel-relative in VLC, not Chromium's fit-relative CSS zoom.
   const nativeViews=Object.freeze(['contain','aspect-4-3','aspect-16-9','aspect-21-9','crop-4-3','crop-16-9','crop-21-9','scale-100','scale-150','scale-200']);
   function nativeViewCode(value){const i=nativeViews.indexOf(value);return i<0?null:i;}
+  // One selected editor source only; never cache the whole subtitle library.
+  function subtitleEditorSource(previous,track,fps){
+    if(!track)return null;
+    if(previous&&previous.track===track&&previous.text===track.text&&previous.ext===track.ext&&previous.fps===fps)return previous;
+    const parsed=subtitleToVtt(track.text,track.ext,0,1,fps);
+    return {track,text:track.text,ext:track.ext,fps,entries:parsed.entries,needsFps:parsed.needsFps===true};
+  }
   // A selected but unaccepted subtitle must not be treated as installed.
   function sameNativeSubtitle(a,b){
     return !!a&&!!b&&a.track===b.track&&a.text===b.text&&a.scale===b.scale&&a.fps===b.fps;
@@ -372,5 +379,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

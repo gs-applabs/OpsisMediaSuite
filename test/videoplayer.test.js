@@ -906,3 +906,15 @@ test('native completion status is a strict boolean, never inferred from pause or
  assert.equal(parse({}).ended,undefined);assert.equal(parse({ended:false}).ended,false);assert.equal(parse({ended:true}).ended,true);
  for(const ended of ['true',1,null,{}])assert.equal(parse({ended}).ended,undefined);
 });
+
+
+test('subtitle editor source caches only the selected unshifted cue set and invalidates on edits or FPS changes',()=>{
+ const s={text:'1\n00:00:02,000 --> 00:00:04,000\nΚαλημέρα',ext:'srt'};
+ const first=V.subtitleEditorSource(null,s,0);assert.equal(first.entries.length,1);assert.equal(first.entries[0].start,2);
+ assert.equal(V.subtitleEditorSource(first,s,0),first);
+ s.text=s.text.replace('Καλημέρα','Καλησπέρα');const edited=V.subtitleEditorSource(first,s,0);assert.notEqual(edited,first);assert.equal(edited.entries[0].text,'Καλησπέρα');
+ assert.notEqual(V.subtitleEditorSource(edited,s,25),edited);
+ assert.notEqual(V.subtitleEditorSource(edited,{...s},0),edited);
+ assert.equal(V.subtitleEditorSource(edited,null,0),null);
+ const micro={text:'{25}{50}Greek',ext:'sub'};assert.equal(V.subtitleEditorSource(null,micro,0).needsFps,true);assert.equal(V.subtitleEditorSource(null,micro,25).entries[0].start,1);
+});

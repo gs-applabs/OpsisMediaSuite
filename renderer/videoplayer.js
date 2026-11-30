@@ -156,7 +156,13 @@
       say(engine+' — '+(r?.code||'unavailable')+(!ok?' · Native stop not confirmed':''));
       if(ok&&wasPlaying)void resumeChromium();return false;
     }
-    marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;syncBackendControls();publishMediaState();
+    marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;
+    // Keep Chromium alive only until native open is acknowledged. Its
+    // decoded buffers, source lease, TextTrack and WebAudio graph are not
+    // needed while a native engine owns playback. Preserve subSrc/editor data.
+    resumePath=null;disposeSession();releaseTicket();replaceVideo();
+    if(marker.embedded)$('vpFrame').classList.add('has-media');
+    syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&!marker.subtitle.accepted)marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
     say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · synced subtitle accepted':' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
@@ -246,6 +252,7 @@
     clearViewport();
     if(!handoff)return nativeStopping||(nativeStopUnconfirmed?requestNativeStop(generation):true);
     const old=handoff;
+    if(old.session)$('vpFrame').classList.remove('has-media');
     if(old.status?.durationMs>0)checkpoint(old.p,old.status.positionMs,old.status.durationMs,true);
     if(Number.isFinite(old.status?.volume)){video.volume=Math.max(0,Math.min(1,old.status.volume/100));if(video.volume>0)lastAudibleVolume=video.volume;video.muted=old.status.muted===true||video.volume===0;}
     handoff=null;clearTimeout(nativePoll);nativePoll=null;playbackEngine=null;$('vpNativeStop').hidden=true;syncBackendControls();
@@ -353,7 +360,7 @@
     subSrc.forEach((s, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = s.name; sel.append(o); });
     sel.value = String(subSel);
   }
-  let rawCues=[],editUndo=null,cuePage=0;
+  let rawCues=[],editorSource=null,editUndo=null,cuePage=0;
   const CUE_PAGE=500;
   function cueIndex(){return $('vpSubCue').selectedIndex<0?-1:cuePage*CUE_PAGE+$('vpSubCue').selectedIndex;}
   function fillCuePage(index=0){const pages=$('vpSubCuePage'),sel=$('vpSubCue');pages.textContent='';sel.textContent='';const count=Math.ceil(rawCues.length/CUE_PAGE);cuePage=Math.max(0,Math.min(count-1,Math.floor(Math.max(0,index)/CUE_PAGE)));for(let page=0;page<count;page++){const o=document.createElement('option');o.value=String(page);o.textContent=(page*CUE_PAGE+1)+'–'+Math.min((page+1)*CUE_PAGE,rawCues.length);pages.append(o);}pages.value=String(cuePage);pages.disabled=count<=1;for(let i=cuePage*CUE_PAGE;i<Math.min(rawCues.length,(cuePage+1)*CUE_PAGE);i++){const c=rawCues[i],o=document.createElement('option');o.value=String(c.start);o.textContent=(i+1)+' · '+VP.clock(c.start*1000)+' · '+c.text.replace(/<[^>]*>/g,'').slice(0,65);sel.append(o);}if(sel.options.length)sel.selectedIndex=Math.max(0,Math.min(sel.options.length-1,index-cuePage*CUE_PAGE));showCueEditor();}
@@ -369,10 +376,16 @@
     }
     const selectedCue=cueIndex();
     $('vpSubCue').textContent='';rawCues=[];
-    if (subSel < 0 || !subSrc[subSel]) {fillCuePage();return;}
-    const s = subSrc[subSel], r = VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps);
-    rawCues=VP.subtitleToVtt(s.text,s.ext,0,1,subFps).entries;
+    if (subSel < 0 || !subSrc[subSel]) {editorSource=null;fillCuePage();return;}
+    const s = subSrc[subSel];
+    editorSource=VP.subtitleEditorSource(editorSource,s,subFps);
+    rawCues=editorSource.entries;
     fillCuePage(Math.max(0,selectedCue));
+    // Native playback owns subtitle rendering. The editor remains usable,
+    // but do not allocate another set of Chromium VTTCue objects or parse
+    // shifted text that the native queue will export independently.
+    if(handoff?.session){if(!rawCues.length)say(editorSource.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty'));return;}
+    const r=VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps);
     if (!r.cues) { say(r.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty')); return; }
     if (!nativeSubtitleTrack) nativeSubtitleTrack = video.addTextTrack('subtitles','OPSIS subtitles');
     // Hidden mode allows cues to be populated before native rendering begins.
@@ -1334,7 +1347,7 @@
       if(video&&!video.paused)video.pause();
     },
     parkForAudio,
-    diagnostics(){return {streamRetry:!!retryTimer,streamRetryCount:retryCount,videoSleep:!!videoSleep,parked:!!parked,session:!!session,ticket:!!activeTicket,fx:!!fx,fxProcessors:fx?.nodes?.length||0,fxRoute:fx?.gate?.target||null,fxContext:fx?.ctx?.state||null,saveTimer:!!saveTimer,nativeStopping:!!nativeStopping,nativeStopUnconfirmed,selected:idx};},
+    diagnostics(){return {streamRetry:!!retryTimer,streamRetryCount:retryCount,videoSleep:!!videoSleep,parked:!!parked,session:!!session,ticket:!!activeTicket,fx:!!fx,fxProcessors:fx?.nodes?.length||0,fxRoute:fx?.gate?.target||null,fxContext:fx?.ctx?.state||null,saveTimer:!!saveTimer,nativeActive:!!handoff?.session,subtitleEditorCues:rawCues.length,chromiumSubtitleTrack:!!nativeSubtitleTrack,nativeStopping:!!nativeStopping,nativeStopUnconfirmed,selected:idx};},
     get playing() { return !!(built&&(handoff||video&&!video.paused)); },
   };
   build();
