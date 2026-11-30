@@ -860,12 +860,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 check('reset after clipped cues restores actual native subtitle selection',await until("waveframe.vpNativeStatus().then(s=>Number.isInteger(s.subtitleTrack)&&s.subtitleTrack>=0)",6000));
                 await js("document.getElementById('vpSubEditText').value='Διορθωμένος υπότιτλος';document.getElementById('vpSubEditApply').click();1");
                 check('native subtitle editor retains edited cue without Chromium text track',await js("WaveframeVideoPlayer.diagnostics().subtitleEditorCues===1&&!WaveframeVideoPlayer.diagnostics().chromiumSubtitleTrack&&document.getElementById('vpSubEditText').value==='Διορθωμένος υπότιτλος'"));
-                await js("document.getElementById('vpNativeStop').click();1");
+                // Deliberately different inactive music gain must not leak into
+                // the native-to-Chromium return, even on a silent video.
+                await js("engine.setVolume(.81);engine.setMuted(false);document.getElementById('vpNativeStop').click();1");
                 const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.currentTime>=5.4&&Array.from(v.textTracks).some(t=>t.mode==='showing'&&t.cues?.[0]?.text==='Διορθωμένος υπότιτλος')})()",18000);
                 check('real return to Chromium restores native position and edited Greek cue',returned&&!nativeHost.busy(),JSON.stringify(nativeHost.status()));
                 check('return from silent native source preserves 37 percent and mute',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&v.muted===true})()"));
                 await js("document.getElementById('vpMute').click();1");
                 check('unmute after native return restores 37 percent',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&!v.muted})()"));
+                check('native return remains common video owner at restored gain',await js("(()=>{const a=mixedAudioState();return a?.owner==='video'&&a.volume===37&&!a.muted})()"));
               }
             }
           }finally{
@@ -938,7 +941,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const rejected=await js("WaveframeVp.subtitleToVtt('<!DOCTYPE tt [<!ENTITY x SYSTEM \"file:///C:/test\">]><tt><body><p begin=\"1s\" end=\"2s\">&x;</p></body></tt>','ttml',0)");
       check('TTML rejects DTD and external entity input',rejected.cues===0);
       const codecReport = await inventory();
-      check('Windows codec inventory returns bounded registry metadata', process.platform !== 'win32' || (codecReport.status==='ok' && Array.isArray(codecReport.packs) && Array.isArray(codecReport.filters) && Array.isArray(codecReport.transforms)), JSON.stringify({status:codecReport.status,arch:codecReport.arch,packs:codecReport.packs.length,filters:codecReport.filters.length,transforms:codecReport.transforms.length}));
+      check('Windows codec inventory returns bounded registry metadata', process.platform !== 'win32' || (codecReport.status==='ok' && Array.isArray(codecReport.packs) && Array.isArray(codecReport.filters) && Array.isArray(codecReport.transforms)), JSON.stringify({status:codecReport.status,reason:codecReport.reason||null,arch:codecReport.arch,packs:codecReport.packs.length,filters:codecReport.filters.length,transforms:codecReport.transforms.length}));
       /* photo editor */
       const { nativeImage } = require('electron');
       const W = 64, H = 48, buf = Buffer.alloc(W * H * 4);

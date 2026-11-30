@@ -101,8 +101,13 @@
   function clearQueue(){stop();mixedReset('video');list=[];idx=-1;renderList();renderBookmarks();}
   function parkForAudio(){
     cancelStreamRetry();
-    if(!built||!current()||parked||(!session&&!handoff&&!video.getAttribute('src')&&!playbackEngine&&idx<0))return nativeStopping||(nativeStopUnconfirmed?stopNative():true);
-    parked={path:current(),seconds:handoff?Number(handoff.status?.positionMs||0)/1000:video.currentTime||0,fx:$('vpFx').getAttribute('aria-pressed')==='true'};
+    if(parked){
+      // A video parked for music must not claim the common controls.
+      parked.owner='audio';publishMediaState();
+      return nativeStopping||(nativeStopUnconfirmed?stopNative():true);
+    }
+    if(!built||!current()||(!session&&!handoff&&!video.getAttribute('src')&&!playbackEngine&&idx<0))return nativeStopping||(nativeStopUnconfirmed?stopNative():true);
+    parked={path:current(),owner:'audio',seconds:handoff?Number(handoff.status?.positionMs||0)/1000:video.currentTime||0,fx:$('vpFx').getAttribute('aria-pressed')==='true'};
     // Keep the selected subtitle and unsaved edits; release only the playback machinery.
     saveResume();++generation;const stopped=stopNative();releaseTicket();disposeSession();playbackEngine=null;resumePath=null;
     replaceVideo();
@@ -299,7 +304,7 @@
     const duration=marker.status?.durationMs,position=VP.playbackPositionMs(marker.status?.positionMs,duration);
     const seconds=rewind?0:position!==null?position/1000:marker.resumeMs/1000;
     const stopped=stopNative();
-    parked={path:marker.p,seconds:Number.isFinite(seconds)?seconds:0,fx:false};
+    parked={path:marker.p,owner:'video',seconds:Number.isFinite(seconds)?seconds:0,fx:false};
     if(rewind&&duration>0)checkpoint(marker.p,0,duration,true);
     syncTime();syncTransport();return stopped;
   }
@@ -320,7 +325,14 @@
   async function playAt(i,retrying=false,suppressNative=false,initialAudio=null) {
     cancelStreamRetry(!retrying);
     if (i < 0 || i >= list.length) return;
-    if(!retrying){++mixedEpoch;if(!initialAudio){const prior=mixedAudioState();if(prior?.owner==='audio')initialAudio=prior;}}
+    if(!retrying){
+      ++mixedEpoch;
+      if(!initialAudio){
+        const prior=mixedAudioState();
+        // Native return / parked video resume is not a switch from audio.
+        if(prior?.owner==='audio'&&parked?.owner!=='video')initialAudio=prior;
+      }
+    }
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
     if(initialAudio&&Number.isFinite(initialAudio.volume)){video.volume=Math.max(0,Math.min(100,initialAudio.volume))/100;video.muted=initialAudio.muted===true||video.volume===0;if(video.volume>0)lastAudibleVolume=video.volume;$('vpVolume').value=String(video.muted?0:Math.round(video.volume*100));}
@@ -673,7 +685,9 @@
   // OS media commands reuse the same transport and native command queue.
   // A parked/closed video never takes media keys away from music.
   function mediaState(){
-    if(!built||!current()||parked||(!handoff&&!(session&&playbackEngine)))return null;
+    if(!built||!current())return null;
+    if(parked)return parked.owner==='video'?{title:VP.titleOf(current()),source:current(),occurrenceId:mixedVideoIds[idx],playing:false,ready:false,parked:true}:null;
+    if(!handoff&&!(session&&playbackEngine))return null;
     return {title:VP.titleOf(current()),source:current(),occurrenceId:mixedVideoIds[idx],playing:handoff?handoff.status?.playing===true:!video.paused&&!video.ended,ready:handoff?!!handoff.status:!!video.readyState};
   }
   let osMediaSignature='';
@@ -684,6 +698,7 @@
   }
   function mediaProgress(){
     if(!mediaState())return null;
+    if(parked)return {remaining:remainingTime,duration:0,position:parked.seconds,volume:video.volume*100,muted:video.muted};
     const s=handoff?.status;
     return handoff?{remaining:remainingTime,duration:(s?.durationMs||0)/1000,position:(s?.positionMs||0)/1000,volume:handoff.audioState?.volume,muted:handoff.audioState?.muted===true||handoff.audioState?.volume===0}:{remaining:remainingTime,duration:video.duration,position:video.currentTime,volume:video.volume*100,muted:video.muted};
   }
@@ -693,8 +708,9 @@
     if(action==='stop'){$('vpStop').click();return true;}
     if(action==='mute'){$('vpMute').click();return true;}
     if(action==='volume'&&Number.isInteger(value)&&value>=0&&value<=100){if(handoff){if(!nativeCommand('audio-level',value))return false;if(value>0)lastAudibleVolume=value/100;$('vpVolume').value=String(value);return true;}$('vpVolume').value=String(value);$('vpVolume').dispatchEvent(new Event('input'));$('vpVolume').dispatchEvent(new Event('change'));return true;}
-    if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000){const p=mediaProgress();if(!p||!Number.isFinite(p.duration)||p.duration<=0)return false;if(handoff)return nativeCommand('seek',Math.round(p.duration*value))===true;seekTo(p.duration*value/1000);return true;}
+    if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000){if(parked)return false;const p=mediaProgress();if(!p||!Number.isFinite(p.duration)||p.duration<=0)return false;if(handoff)return nativeCommand('seek',Math.round(p.duration*value))===true;seekTo(p.duration*value/1000);return true;}
     if(!['play','pause','playpause'].includes(action))return false;
+    if(parked){if(action!=='pause')void playAt(idx);return true;}
     // External explicit play/pause must not toggle a stale status snapshot.
     if(handoff)return nativeCommand(action==='playpause'?'toggle':action)===true;
     if(action==='playpause'){$('vpPlay').click();return true;}
@@ -1273,11 +1289,14 @@
     $('vpAudioTryNative').addEventListener('click',async()=>{const p=current(),g=generation;if(!p||VP.isUrl(p)||handoff)return;const ok=await nativeHandoff('libvlc',p,g);if(ok&&g===generation)showAudioNotice('native');});
     $('vpNativeEmbed').addEventListener('click',()=>nativeHandoff('libvlc',current(),generation,true));
     $('vpNativeStop').addEventListener('click',async()=>{
-      const old=handoff;if(!old)return;const p=old.p,g=generation,index=idx;
-      const ok=await parkNative(old,false);if(!ok||g!==generation||current()!==p||handoff)return;
-      // Preserve source identity and subtitle edits while moving back to the
-      // embedded player. No native/Chromium overlap before stop ACK.
-      await playAt(index,false,true);
+      const old=handoff;if(!old)return;
+      const p=old.p,g=generation,index=idx,epoch=mixedEpoch;
+      const audio=old.audioState?{...old.audioState}:null;
+      const ok=await parkNative(old,false);
+      if(!ok||g!==generation||epoch!==mixedEpoch||current()!==p||handoff||parked?.owner!=='video')return;
+      // Preserve the intended native gain/mute, including silent sources.
+      // No native/Chromium overlap before stop ACK, no stale audio fallback.
+      await playAt(index,false,true,audio);
     });
     const outputPref=get('waveframe.video.nativeAudioOutput','auto');
     $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';

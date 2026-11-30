@@ -1121,3 +1121,13 @@ test('full 4000-item mixed M3U roundtrip remains bounded',()=>{
  assert.equal(plan.video.length,V.LIMITS.playlist);
  assert.throws(()=>M.serializeM3u([...refs,a]));
 });
+
+test('codec inventory failure reasons are bounded and do not disclose raw messages',()=>{
+ const {inventoryFailure:f}=require('../codec-inventory');
+ assert.equal(f({killed:true,message:'private path'}),'timeout');
+ assert.equal(f({code:'ENOENT'}),'powershell-missing');
+ assert.equal(f({code:'EACCES'}),'access-denied');
+ assert.equal(f({code:'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'}),'output-limit');
+ assert.equal(f({code:1,message:'private registry path'}),'registry-query-failed');
+ assert.equal(f(null),'invalid-json');
+});
