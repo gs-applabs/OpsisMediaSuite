@@ -1094,3 +1094,12 @@ test('identified mixed snapshots preserve duplicate occurrence IDs and accept ol
  assert.deepEqual(V.playlistPermutation([v,'C:/a.mp4',v],'title'),[1,0,2]);
  assert.deepEqual(V.playlistPermutation([v,v],'move',1,0),[1,0]);
 });
+
+test('saved mixed lists preserve typed occurrences and legacy video arrays',()=>{
+ const snapshot=V.mixedSnapshot([{kind:'audio',source:{name:'sound',path:'C:/a.mp4',url:null}},{kind:'video',source:'C:/b.mp4'},{kind:'audio',source:{name:'sound',path:'C:/a.mp4',url:null}}],'list');
+ const old=['C:/old.mp4','C:/old.mp4'];
+ assert.equal(V.validSavedLists({old,mixed:snapshot}),true);
+ assert.deepEqual(V.savedListPlan(snapshot).rows,[{kind:'audio',path:'C:/a.mp4'},{kind:'video',path:'C:/b.mp4'},{kind:'audio',path:'C:/a.mp4'}]);
+ assert.deepEqual(V.savedListPlan(old).video,old);
+ assert.equal(V.validSavedLists({bad:{version:2,rows:[{kind:'video',source:'C:/x.exe'}],mode:'off'}}),false);
+});

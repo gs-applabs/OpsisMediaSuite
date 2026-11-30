@@ -823,7 +823,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           remember(allowedFile(transitionFile,PLAY_EXTS));
           fs.writeFileSync(path.join(dir,'native-transition.srt'),'1\n00:00:01,000 --> 00:00:10,000\nΕλληνικός υπότιτλος\n','utf8');
           try{
-            await js("showTab('video');document.getElementById('vpNativeFallback').checked=false;document.getElementById('vpRepeat').value='off';WaveframeVideoPlayer.open("+JSON.stringify(transitionFile)+");1");
+            await js("showTab('video');document.getElementById('vpNativeFallback').checked=false;setMixedMode('off');WaveframeVideoPlayer.open("+JSON.stringify(transitionFile)+");1");
             const chromium=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&v.readyState>=2&&v.duration>=29&&d.subtitleEditorCues===1})()",15000);
             check('transition starts with actual Chromium source and Greek cue',chromium);
             if(chromium){
@@ -1072,6 +1072,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           const mixedIndices=await js("currentMixedRows().slice(-3).map(r=>[r.kind,r.index,r.kind==='audio'?r.source.path:r.source])");
           check('mixed queue keeps exact source order and duplicate audio occurrences',mixedIndices.length===3&&mixedIndices.map(x=>x[0]).join()==='audio,video,audio'&&mixedIndices[0][1]!==mixedIndices[2][1]&&mixedIndices.map(x=>x[2]).join('|')===selection.join('|'),JSON.stringify(mixedIndices));
           check('mixed queue commits complete ordered sources as one versioned value',await js("(()=>{const q=JSON.parse(localStorage.getItem(MIXED_KEY));return q.version===2&&q.rows.slice(-3).map(r=>r.kind==='audio'?r.source.path:r.source).join('|')==="+JSON.stringify(selection.join('|'))+"})()"));
+          check('single shared controls also visible before mixed playback',await js("!document.getElementById('mixedTransport').hidden&&document.getElementById('btnPlay').getClientRects().length===0"));
           check('mixed occurrences have unique persisted identities',await js("(()=>{const ids=currentMixedRows().slice(-3).map(r=>r.id),q=JSON.parse(localStorage.getItem(MIXED_KEY));return ids.every(WaveframeVp.validMixedId)&&new Set(ids).size===3&&q.rows.slice(-3).map(r=>r.id).join()===ids.join()})()"));
           if(sound){
             check('mixed editor preserves identity of moved repeated file',await js("(()=>{const rows=currentMixedRows(),n=rows.length,id=rows[n-1].id;return reorderMixedQueue('move',n-1,n-3)&&currentMixedRows()[n-3].id===id&&reorderMixedQueue('move',n-3,n-1)&&currentMixedRows()[n-1].id===id})()"));

@@ -44,7 +44,7 @@ const WaveframeBackup = (() => {
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
     'waveframe.video.bookmarks': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.path === 'string' && Number.isFinite(item.ms)),
-    'waveframe.video.playlists': (item) => isRecord(item) && Object.values(item).every(strings),
+    'waveframe.video.playlists': item => isRecord(item)&&mixedLib().validSavedLists(item),
     'waveframe.video.recent': strings,
     'waveframe.video.queue': strings,
     'waveframe.video.resume': (item) => isRecord(item) && Object.values(item).every(v=>Number.isFinite(v)&&v>=0),

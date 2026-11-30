@@ -312,3 +312,10 @@ test('canonical queue import reconstructs mirrors, and old partial backup replac
  assert.equal(m.get(a),incoming);assert.deepEqual(JSON.parse(m.get(v)),['C:/old.mp4']);assert.deepEqual(JSON.parse(m.get(k)),{version:1,order:[],mode:'list'});
  assert.equal(B.sanitize({[k]:JSON.stringify({...snapshot,rows:[{kind:'video',source:'C:/bad.exe'}]})}),null);
 });
+
+test('backup accepts mixed and legacy named playlists but rejects malformed sources',()=>{
+ const B=require('../renderer/backup'),key='waveframe.video.playlists';
+ const mixed={version:2,mode:'off',rows:[{kind:'audio',source:{path:'C:/music.mp3',url:null,name:'music'}},{kind:'video',source:'C:/movie.mp4'}]};
+ assert.ok(B.sanitize({[key]:JSON.stringify({legacy:['C:/old.mp4'],mixed})}));
+ assert.equal(B.sanitize({[key]:JSON.stringify({mixed:{...mixed,rows:[{kind:'video',source:'C:/evil.exe'}]}})}),null);
+});

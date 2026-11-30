@@ -116,7 +116,7 @@
       </section>
       <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
         <div id="mixedNow" class="track-name"></div>
-        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><span id="mixedTime">0:00 / 0:00</span></div>
+        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button></div>
         <div class="transport">
           <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
           <button type="button" id="mixedQueuePlay" class="play-btn" aria-label="Play">▶</button>
@@ -130,6 +130,15 @@
       <details id="mixedQueuePanel" class="mixed-queue-panel">
         <summary><span data-i18n="player.playlist">Λίστα αναπαραγωγής</span> <span id="mixedQueueCount"></span></summary>
         <div class="vp-bar"><button type="button" class="small-btn" id="mixedQueueSort" data-i18n="vp.mixedSort">Ταξινόμηση A–Z</button><button type="button" class="small-btn" id="mixedQueueImport" data-i18n="vp.importM3u">Εισαγωγή M3U</button><button type="button" class="small-btn" id="mixedQueueExport" data-i18n="vp.mixedExport">Εξαγωγή M3U</button></div>
+        <div class="vp-bar vp-row">
+          <button type="button" class="small-btn" id="mixedQueueClear" data-i18n="vp.clear">Εκκαθάριση</button>
+          <button type="button" class="small-btn" id="vpSavePl" data-i18n="vp.savePl">Αποθήκευση λίστας</button>
+          <button type="button" class="small-btn" id="vpImportM3u"><span data-i18n="vp.importM3u">Εισαγωγή M3U</span> · <span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span></button>
+          <label class="vp-inline"><span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span><select id="vpPlSelect"></select></label>
+          <button type="button" class="small-btn" id="vpPlLoad">Append / Προσθήκη</button>
+          <button type="button" class="small-btn" id="mixedQueueReplace">Replace / Αντικατάσταση</button>
+          <button type="button" class="small-btn" id="vpPlDelete" data-i18n="vp.delete">Διαγραφή</button>
+        </div>
         <ol id="mixedQueueRows" class="vp-list"></ol>
         <p id="mixedQueueSaveStatus" class="hint" role="status" aria-live="polite"></p>
       </details>
@@ -435,15 +444,8 @@
             <ul class="vp-list" id="vpList"></ul>
             <div class="vp-bar vp-row">
               <button class="small-btn" id="vpClear" data-i18n="vp.clear">Εκκαθάριση</button>
-              <button class="small-btn" id="vpSavePl" data-i18n="vp.savePl">Αποθήκευση λίστας</button>
-              <button class="small-btn" id="vpImportM3u" data-i18n="vp.importM3u">Εισαγωγή M3U</button><button class="small-btn" id="vpExportM3u">Export M3U / Εξαγωγή M3U</button>
+              <button class="small-btn" id="vpExportM3u">Export M3U / Εξαγωγή M3U</button>
             </div><div class="vp-bar vp-row"><button class="small-btn" id="vpSort">Sort A–Z / Ταξινόμηση</button><button class="small-btn" id="vpMoveUp" aria-label="Move current up / Μετακίνηση πάνω">↑</button><button class="small-btn" id="vpMoveDown" aria-label="Move current down / Μετακίνηση κάτω">↓</button><button class="small-btn" id="vpReveal">Show in folder / Στον φάκελο</button><button class="small-btn" id="vpCopyPath">Copy path / Αντιγραφή διαδρομής</button>
-            </div>
-            <div class="vp-bar vp-row">
-              <label class="vp-inline"><span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span>
-                <select id="vpPlSelect"></select></label>
-              <button class="small-btn" id="vpPlLoad" data-i18n="vp.load">Φόρτωση</button>
-              <button class="small-btn" id="vpPlDelete" data-i18n="vp.delete">Διαγραφή</button>
             </div>
             <div class="vp-bar vp-row">
               <label class="vp-inline"><span data-i18n="vp.recent">Πρόσφατα</span>
