@@ -73,9 +73,21 @@
       </button>
       <button class="small-btn media-open-btn" id="vpOpen" type="button" data-i18n="vp.openFiles">Άνοιγμα αρχείων</button>
       </nav>
+      <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
+        <div id="mixedNow" class="track-name"></div>
+        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><span id="mixedTime">0:00 / 0:00</span></div>
+        <div class="transport">
+          <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
+          <button type="button" id="mixedQueuePlay" class="play-btn" aria-label="Play">▶</button>
+          <button type="button" id="mixedQueueNext" data-i18n-aria="vp.next" aria-label="Next">⏭</button>
+          <button type="button" id="mixedStop" data-i18n-aria="vp.stop" aria-label="Stop">⏹</button>
+          <button type="button" id="mixedMute" aria-label="Mute">🔊</button>
+          <input id="mixedVolume" type="range" min="0" max="100" value="80" data-i18n-aria="vp.volume" aria-label="Volume">
+          <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
+        </div>
+      </section>
       <details id="mixedQueuePanel" class="mixed-queue-panel">
-        <summary>Λίστα μουσικής και βίντεο / Music and video queue <span id="mixedQueueCount"></span></summary>
-        <div class="vp-bar"><button type="button" class="small-btn" id="mixedQueuePrev" data-i18n="vp.prev">Προηγούμενο</button><button type="button" class="small-btn" id="mixedQueueNext" data-i18n="vp.next">Επόμενο</button><button type="button" class="small-btn" id="mixedQueuePlay">▶ / ⏸</button></div>
+        <summary><span data-i18n="player.playlist">Λίστα αναπαραγωγής</span> <span id="mixedQueueCount"></span></summary>
         <ol id="mixedQueueRows" class="vp-list"></ol>
       </details>
 
@@ -297,7 +309,7 @@
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.speed">Ταχύτητα</span>
                     <select id="vpSpeed"></select></label>
-                  <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span>
+                  <label class="vp-inline legacy-video-repeat"><span data-i18n="vp.repeat">Επανάληψη</span>
                     <select id="vpRepeat">
                       <option value="off" data-i18n="vp.repeatOff">Καμία</option>
                       <option value="list" data-i18n="vp.repeatList">Λίστα</option>

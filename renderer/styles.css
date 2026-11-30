@@ -270,6 +270,12 @@ body { display: flex; flex-direction: column; }
 .media-mode-nav[hidden] { display:none; }
 .mixed-queue-panel { margin:0 0 12px; padding:6px 10px; border:1px solid var(--panel-border); border-radius:8px; }
 .mixed-queue-panel[hidden] { display:none; }
+/* Mixed session owns the visible shared transport. Specialist controls
+   remain mounted for compatibility and parity tests, not visible duplicates. */
+.mixed-session #btnPrev,.mixed-session #btnPlay,.mixed-session #btnNext,.mixed-session #btnShuffle,.mixed-session #btnRepeat,.mixed-session #btnMute,.mixed-session #volume,.mixed-session #seek,.mixed-session #timeLabel,
+.mixed-session #vpPrev,.mixed-session #vpPlay,.mixed-session #vpNext,.mixed-session #vpStop,.mixed-session #vpMute,.mixed-session #vpVolume,.mixed-session #vpSeek,.mixed-session .legacy-video-repeat { display:none; }
+#mixedTransport .transport { flex-wrap:wrap; }
+#mixedTransport #mixedVolume { max-width:110px; min-width:60px; }
 .mixed-queue-panel summary { cursor:pointer; }
 .mixed-queue-panel .vp-list { max-height:220px; overflow:auto; margin:4px 0; padding:0; }
 .mixed-queue-panel .vp-name { text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

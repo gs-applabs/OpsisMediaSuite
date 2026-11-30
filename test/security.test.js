@@ -291,3 +291,11 @@ test('global finder scope is included in backup with strict category validation'
  for(const scope of ['','player','enhance','converter','video','photo','settings'])assert.deepEqual(B.sanitize({[key]:scope}),{[key]:scope});
  assert.equal(B.sanitize({[key]:'invalid-tab'}),null);
 });
+
+
+test('mixed order backup accepts versioned slots and repeat mode but rejects malformed or oversized data',()=>{
+ const B=require('../renderer/backup'),key='waveframe.mixedQueueOrder';
+ const good={[key]:JSON.stringify({version:1,order:['audio','video','audio'],mode:'shuffle'})};
+ assert.deepEqual(B.sanitize(good),good);
+ for(const row of [{version:2,order:[]},{version:1,order:['file']},{version:1,order:[],mode:'invalid'},{version:1,order:Array(100001).fill('audio')}])assert.equal(B.sanitize({[key]:JSON.stringify(row)}),null);
+});

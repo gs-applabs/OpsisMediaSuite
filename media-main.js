@@ -1053,6 +1053,35 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('confirmed photo close releases preview surface',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",3000));
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
+      // Real mixed playback on the same renderer/engine; retain deliberate repeats.
+      if(ff&&fs.existsSync(path.join(dir,'clip.webm'))){
+        const mixedAudio=path.join(dir,'mixed-sequence.wav'),mixedVideo=path.join(dir,'clip.webm');
+        const made=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','sine=frequency=330:duration=8','-c:a','pcm_s16le',mixedAudio],{timeout:30000},err=>res(!err)));
+        check('mixed audio fixture generated',made);
+        if(made){
+          remember(allowedFile(mixedVideo,PLAY_EXTS));remember(allowedFile(mixedAudio,PLAY_EXTS));
+          const selection=[mixedAudio,mixedVideo,mixedAudio];
+          await js("showTab('player');mixedMode='off';setSleepStep(0);1");
+          check('mixed import starts first admitted audio occurrence',await js("openSelectedMedia("+JSON.stringify(selection)+")")===true);
+          const sound=await until("engine.slots[engine.activeSlot].item?.path==="+JSON.stringify(mixedAudio)+"&&!engine.activeEl.paused&&engine.activeEl.currentTime>.1&&Number(engine.activeEl.webkitAudioDecodedByteCount)>0",12000);
+          check('mixed queue first audio actually decodes',sound);
+          const mixedIndices=await js("currentMixedRows().slice(-3).map(r=>[r.kind,r.index,r.kind==='audio'?r.source.path:r.source])");
+          check('mixed queue keeps exact source order and duplicate audio occurrences',mixedIndices.length===3&&mixedIndices.map(x=>x[0]).join()==='audio,video,audio'&&mixedIndices[0][1]!==mixedIndices[2][1]&&mixedIndices.map(x=>x[2]).join('|')===selection.join('|'),JSON.stringify(mixedIndices));
+          if(sound){
+            await js("document.getElementById('mixedVolume').value='37';document.getElementById('mixedVolume').dispatchEvent(new Event('input'));engine.activeEl.currentTime=engine.activeEl.duration-.1;1");
+            const switched=await until("document.getElementById('tab-video').classList.contains('active')&&document.getElementById('vpVideo').videoWidth===320&&!document.getElementById('vpVideo').paused&&document.getElementById('vpVideo').currentTime>.1",15000);
+            check('mixed audio EOF automatically opens and decodes video',switched);
+            if(switched){
+              check('common transport visible and legacy video play hidden',await js("!document.getElementById('mixedTransport').hidden&&document.getElementById('mixedQueuePlay').getClientRects().length>0&&document.getElementById('vpPlay').getClientRects().length===0"));
+              check('common volume carried into video',await js("Math.abs(document.getElementById('vpVideo').volume-.37)<.01"));
+              await js("document.getElementById('mixedQueueNext').click();1");
+              check('mixed next returns to distinct second audio occurrence',await until("document.getElementById('tab-player').classList.contains('active')&&currentTrackIndex==="+mixedIndices[2][1]+"&&engine.slots[engine.activeSlot].item?.path==="+JSON.stringify(mixedAudio)+"&&!engine.activeEl.paused&&engine.activeEl.currentTime>.1",15000));
+              check('mixed transition releases video ticket and session',await js("!WaveframeVideoPlayer.diagnostics().ticket&&!WaveframeVideoPlayer.diagnostics().session"));
+            }
+          }
+          await js("mixedActive=false;engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));document.getElementById('vpCloseMedia').click();syncCommonTransport();1");
+        }
+      }
     } catch (e) { check('media self-test threw', false, e && e.stack || e); }
     try {
       /* layout of the three new areas in all 20 languages, at 100 % and 150 % zoom: no overlapping controls, no clipped button text, no sideways scroll */

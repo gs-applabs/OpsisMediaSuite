@@ -312,11 +312,13 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     try{if(s&&s===session&&playbackEngine==='chromium')await s.play();else await el.play();return g===generation&&el===video;}catch{return false;}
   }
-  async function playAt(i,retrying=false,suppressNative=false) {
+  async function playAt(i,retrying=false,suppressNative=false,initialAudio=null) {
     cancelStreamRetry(!retrying);
     if (i < 0 || i >= list.length) return;
+    if(!retrying)++mixedEpoch;
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
+    if(initialAudio&&Number.isFinite(initialAudio.volume)){video.volume=Math.max(0,Math.min(100,initialAudio.volume))/100;video.muted=initialAudio.muted===true||video.volume===0;if(video.volume>0)lastAudibleVolume=video.volume;$('vpVolume').value=String(video.muted?0:Math.round(video.volume*100));}
     const g = ++generation;autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
     disposeSession(); playbackEngine=null;
     resumePath = null; ab = { stage: 'off', a: 0, b: 0 }; seeking = false;
@@ -355,7 +357,7 @@
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
   }
-  const next = (d) => { if(advanceMixed('video',idx,d,$('vpRepeat').value==='shuffle'?'shuffle':'list')!==null)return; if (list.length) playAt((idx + d + list.length) % list.length); };
+  const next = (d) => { if(advanceMixed('video',idx,d,mixedMode==='file'?'off':mixedMode)!==null)return; if (list.length) playAt((idx + d + list.length) % list.length); };
 
   /* ---------------- resume ---------------- */
   function checkpoint(file,pos,duration,force=false){
@@ -605,7 +607,7 @@
   }
   function handlePlaybackEnd(marker=null) {
     if(marker&&handoff!==marker)return true;
-    const mode=$('vpRepeat').value;
+    const mode=mixedActive?mixedMode:$('vpRepeat').value;
     if(!stopAfter&&mode!=='file'){
       const mixed=advanceMixed('video',idx,1,mode);
       if(mixed!==null){if(!mixed&&marker)parkNative(marker,true);return mixed||!!marker;}
@@ -1414,7 +1416,7 @@
   window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
     queueSnapshot:()=>({items:list.slice(),selected:idx}),
-    playQueueIndex(i){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i);return true;},
+    playQueueIndex(i,audioState=null){if(!Number.isInteger(i)||i<0||i>=list.length)return false;void playAt(i,false,false,audioState);return true;},
     show() { build(); },
     open(p) { build(); addPaths([p], true); },
     enqueue(paths, play=false) { build(); return addPaths(paths, play===true); },
