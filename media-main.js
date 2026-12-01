@@ -1267,7 +1267,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('photo recipe copied without exporting or changing source pixels on disk',await js("!document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeReady')")&&fs.readFileSync(png).equals(originalPhotoBytes));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
       check('recipe survives closing source document but paste is disabled while empty',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phRecipePaste').disabled&&!document.getElementById('phRecipeClear').disabled",3000));
-      const recipeDest=path.join(dir,'recipe-destination.png'),recipeBytes=nativeImage.createFromBitmap(Buffer.alloc(32*24*4,100),{width:32,height:24}).toPNG();fs.writeFileSync(recipeDest,recipeBytes);approveImage(recipeDest);
+      // Electron nativeImage consumes premultiplied BGRA. Use opaque midtone
+      // pixels: RGB=alpha=100 decodes to saturated white and cannot brighten.
+      const recipeDest=path.join(dir,'recipe-destination.png'),recipeBitmap=Buffer.alloc(32*24*4,80);
+      for(let i=3;i<recipeBitmap.length;i+=4)recipeBitmap[i]=255;
+      const recipeBytes=nativeImage.createFromBitmap(recipeBitmap,{width:32,height:24}).toPNG();fs.writeFileSync(recipeDest,recipeBytes);approveImage(recipeDest);
       await js("WaveframePhotoUi.open("+JSON.stringify(recipeDest)+")");
       const destReady=await until("document.getElementById('phCanvas').width===32&&!document.getElementById('phRecipePaste').disabled",3000);
       check('photo recipe available on another real image',destReady);
@@ -1275,9 +1279,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await until("document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24",3000);
       const recipePixel="Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(5,5,1,1).data).join(',')";
       const beforeRecipe=await js(recipePixel);
+      check('recipe destination fixture has actual opaque midtone pixels',beforeRecipe==='80,80,80,255',beforeRecipe);
       await js("document.getElementById('phRecipePaste').click();1");
       const pasted=await until("document.getElementById('ph_exposure').value==='1'&&document.getElementById('phCrop').value==='1:1'&&document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24&&"+recipePixel+"!=="+JSON.stringify(beforeRecipe),3000);
-      check('photo recipe changes rendered pixels and preserves destination geometry',pasted);
+      check('photo recipe changes rendered pixels and preserves destination geometry',pasted,JSON.stringify({before:beforeRecipe,after:await js(recipePixel),crop:await js("document.getElementById('phCrop').value"),exposure:await js("document.getElementById('ph_exposure').value")}));
       await js("document.getElementById('phRecipePaste').click();document.getElementById('phUndo').click();1");
       check('repeated recipe paste is a no-op; one undo restores original adjustments and crop',await until("Number(document.getElementById('ph_exposure').value)===0&&document.getElementById('phCrop').value==='1:1'&&"+recipePixel+"==="+JSON.stringify(beforeRecipe),3000));
       await js("document.getElementById('phRedo').click();document.getElementById('phRecipeClear').click();1");
