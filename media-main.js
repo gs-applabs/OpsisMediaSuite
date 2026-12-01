@@ -924,6 +924,72 @@ function init({ getMainWin, resolveFfmpegPath }) {
                   }
                 }
               }finally{check('styled native session stops cleanly',await nativeHost.stop());}
+              // Original synthetic PGS bitmap, no external content or download.
+              // Black frame + white rectangle makes real bitmap compositing
+              // measurable independently of fonts, language and audio devices.
+              const u16=n=>{const b=Buffer.alloc(2);b.writeUInt16BE(n);return b;};
+              const u24=n=>Buffer.from([n>>16&255,n>>8&255,n&255]);
+              const segment=(pts,type,body)=>{const head=Buffer.alloc(13);head.write('PG');head.writeUInt32BE(pts,2);head[10]=type;head.writeUInt16BE(body.length,11);return Buffer.concat([head,body]);};
+              const display=(pts,num,show)=>{
+                const pack=(...b)=>Buffer.concat(b);
+                let pcs=pack(u16(320),u16(180),Buffer.from([0x10]),u16(num),Buffer.from([show?0x80:0,0,0,show?1:0]));
+                if(show)pcs=pack(pcs,u16(0),Buffer.from([0,0]),u16(120),u16(125));
+                const parts=[segment(pts,0x16,pcs)];
+                if(show){
+                  const rle=Buffer.concat(Array.from({length:24},()=>Buffer.from([0,0xc0,80,1,0,0])));
+                  parts.push(segment(pts,0x17,pack(Buffer.from([1,0]),u16(120),u16(125),u16(80),u16(24))),
+                    segment(pts,0x14,Buffer.from([0,0,0,16,128,128,0,1,235,128,128,255])),
+                    segment(pts,0x15,pack(u16(0),Buffer.from([0,0xc0]),u24(rle.length+4),u16(80),u16(24),rle)));
+                }
+                parts.push(segment(pts,0x80,Buffer.alloc(0)));return Buffer.concat(parts);
+              };
+              const sup=path.join(dir,'bitmap-fixture.sup'),bitmap=path.join(dir,'bitmap-fixture.mkv');
+              fs.writeFileSync(sup,Buffer.concat([display(90000,0,true),display(2520000,1,false)]));
+              const builtBitmap=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','color=c=black:s=320x180:r=25:d=30','-i',sup,'-map','0:v','-map','1:s','-map','1:s','-c:v','libx264','-c:s:0','copy','-c:s:1','dvdsub','-metadata:s:s:0','language=eng','-metadata:s:s:1','language=gre',bitmap],{timeout:60000},err=>res(!err)));
+              const safeBitmap=builtBitmap?allowedFile(bitmap,PLAY_EXTS):null;
+              check('real synthetic PGS and VobSub MKV fixture generated',!!safeBitmap);
+              if(safeBitmap){
+                remember(safeBitmap);
+                const probe=await resolveProbe(ff),tracks=probe?await probeEmbedded(probe,safeBitmap):null;
+                check('PGS and DVD subtitle streams identified but not offered as text extraction',tracks?.length===2&&tracks.some(t=>t.codec==='hdmv_pgs_subtitle')&&tracks.some(t=>t.codec==='dvd_subtitle')&&tracks.every(t=>!canExtract(t)),JSON.stringify(tracks));
+                try{
+                  const opened=await nativeHost.open(safeBitmap,'libvlc',0,null,null,'none');
+                  const ready=opened.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTracks?.length===2&&s.playbackStats?.decodedVideo>0)",6000);
+                  const ids=(nativeHost.status().subtitleTracks||[]).map(t=>t.id);
+                  check('LibVLC exposes two actual bitmap subtitle tracks',ready&&ids.length===2,JSON.stringify(ids));
+                  if(ready){
+                    const whitePixels=async()=>{
+                      const snap=await nativeHost.snapshot(opened.session);
+                      if(!snap.ok)return null;
+                      const img=require('electron').nativeImage.createFromBuffer(Buffer.from(snap.bytes));
+                      if(img.isEmpty())return null;
+                      const pixels=img.toBitmap();let white=0;
+                      for(let j=0;j<pixels.length;j+=4)if(pixels[j]>180&&pixels[j+1]>180&&pixels[j+2]>180)white++;
+                      return white;
+                    };
+                    const capture=async (visible)=>{
+                      let count=null;
+                      for(let attempt=0;attempt<5;attempt++){
+                        count=await whitePixels();if(count!==null&&(visible?count>500:count<50))break;
+                        await new Promise(r=>setTimeout(r,200));
+                      }
+                      return count;
+                    };
+                    for(const id of ids){
+                      const result=await nativeHost.command(opened.session,'subtitle-track',id);
+                      const selected=result.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack==="+id+")",5000);
+                      const sought=selected&&await nativeHost.command(opened.session,'seek',0);
+                      const moving=sought?.ok&&await until("waveframe.vpNativeStatus().then(s=>s.positionMs>=1500&&s.positionMs<10000&&s.playbackStats?.decodedVideo>0)",8000);
+                      const white=moving?await capture(true):null;
+                      check('actual bitmap subtitle rendered pixels for native track '+id,white!==null&&white>500,JSON.stringify({selected,moving,white}));
+                    }
+                    const off=await nativeHost.command(opened.session,'subtitle-track',-1);
+                    const disabled=off.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1)",5000);
+                    const black=disabled?await capture(false):null;
+                    check('native bitmap subtitles off removes rendered white pixels',black!==null&&black<50,JSON.stringify({disabled,white:black}));
+                  }
+                }finally{check('bitmap native session stops cleanly',await nativeHost.stop());}
+              }
             }
           }
         }
