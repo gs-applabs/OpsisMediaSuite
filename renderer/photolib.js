@@ -402,8 +402,28 @@
     const p=clampParams(params);
     return Object.fromEntries(RECIPE_KEYS.map(k=>[k,p[k]]));
   }
+  function validRecipe(recipe){
+    return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
+  }
+  const MAX_RECIPES=24;
+  const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
+  function validRecipeLibrary(rows){
+    if(!Array.isArray(rows)||rows.length>MAX_RECIPES)return false;
+    const seen=new Set();
+    return rows.every(row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==2||!Object.hasOwn(row,'name')||!Object.hasOwn(row,'recipe'))return false;
+      const name=row.name;
+      if(typeof name!=='string'||!name.trim()||name!==name.trim()||name!==name.normalize('NFC')||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||!validRecipe(row.recipe))return false;
+      const key=recipeNameKey(name);if(seen.has(key))return false;seen.add(key);return true;
+    });
+  }
+  function parseRecipeLibrary(raw){
+    if(raw===null)return [];
+    if(typeof raw!=='string'||raw.length>128*1024)return null;
+    try{const rows=JSON.parse(raw);return validRecipeLibrary(rows)?rows:null;}catch{return null;}
+  }
   function applyRecipe(params,recipe){
-    if(!recipe||typeof recipe!=='object'||Array.isArray(recipe)||Object.keys(recipe).length!==RECIPE_KEYS.length||!RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])||recipe.white<=recipe.black)return null;
+    if(!validRecipe(recipe))return null;
     const next={...params};
     for(const k of RECIPE_KEYS)next[k]=recipe[k];
     return next;
@@ -523,5 +543,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

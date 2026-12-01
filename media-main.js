@@ -1283,6 +1283,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phRedo').click();document.getElementById('phRecipeClear').click();1");
       check('recipe clear does not undo current edits',await js("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeEmpty')"));
       check('photo recipe leaves both source files untouched',fs.readFileSync(png).equals(originalPhotoBytes)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("(()=>{document.getElementById('phRecipeLibrary').open=true;document.getElementById('phRecipeName').value='R16.6 look';document.getElementById('phRecipeSaveNamed').click();return 1})()");
+      check('named recipe saved locally with no geometry or file data',await js("(()=>{const rows=JSON.parse(localStorage.getItem('waveframe.photo.recipes'));return rows.length===1&&rows[0].name==='R16.6 look'&&rows[0].recipe.exposure===1&&!Object.hasOwn(rows[0].recipe,'rotate')&&document.getElementById('phRecipeSelect').value==='R16.6 look'})()"));
+      await js("document.getElementById('phRecipeName').value='r16.6 LOOK';document.getElementById('phRecipeSaveNamed').click();1");
+      check('duplicate recipe name rejected without replacing stored look',await js("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1&&document.getElementById('phRecipeLibraryStatus').textContent===t('ph.recipeNameInvalid')"));
+      await js("document.getElementById('phUndo').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('named recipe applies through shared undoable editor',await until("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phCrop').value==='1:1'",3000));
+      check('settings backup contains only validated named recipes',await js("JSON.parse(collectBackupData()['waveframe.photo.recipes'])[0].name==='R16.6 look'"));
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalCancel').click();1");
+      check('named recipe delete cancellation preserves stored data',await until("!document.getElementById('phRecipeDeleteNamed').disabled&&JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1",3000));
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalOk').click();1");
+      check('confirmed recipe deletion updates local storage without changing edit',await until("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===0&&document.getElementById('phRecipeApplyNamed').disabled&&Number(document.getElementById('ph_exposure').value)===1",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
       await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");

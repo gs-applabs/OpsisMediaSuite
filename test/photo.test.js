@@ -400,3 +400,10 @@ test('photo session recipe snapshots appearance only and preserves destination g
  const h=P.createHistory({params:dest,cropKey:'free'});h.push({params:applied,cropKey:'free'});assert.deepEqual(h.undo().params,dest);assert.deepEqual(h.redo().params,applied);
  assert.equal(P.applyRecipe(dest,{...recipe,exposure:99}),null);assert.equal(P.applyRecipe(dest,{...recipe,path:'x'}),null);assert.equal(P.applyRecipe(dest,{...recipe,white:1,black:2}),null);assert.equal(P.applyRecipe(dest,{...recipe,exposure:'1'}),null);assert.equal(P.applyRecipe(dest,null),null);
 });
+
+test('named photo recipe library validates strict bounded local and backup data',()=>{
+ const recipe=P.captureRecipe({...P.defaults(),exposure:1});const row={name:'Ηλιοβασίλεμα',recipe},rows=[row];
+ assert.ok(P.validRecipeLibrary(rows));assert.deepEqual(P.parseRecipeLibrary(JSON.stringify(rows)),rows);assert.deepEqual(P.parseRecipeLibrary(null),[]);assert.equal(P.parseRecipeLibrary('{'),null);assert.equal(P.parseRecipeLibrary(' '.repeat(129*1024)),null);
+ for(const invalid of [[{...row,name:' '}],[{...row,name:'x'.repeat(81)}],[{...row,name:'a\nb'}],[{...row,source:'private.png'}],[row,{...row,name:'ΗΛΙΟΒΑΣΊΛΕΜΑ'}],Array.from({length:25},(_,i)=>({...row,name:String(i)})),[{...row,recipe:{...recipe,rotate:90}}]])assert.equal(P.validRecipeLibrary(invalid),false);
+ const B=require('../renderer/backup');assert.deepEqual(B.sanitize({'waveframe.photo.recipes':JSON.stringify(rows)}),{'waveframe.photo.recipes':JSON.stringify(rows)});assert.equal(B.sanitize({'waveframe.photo.recipes':JSON.stringify([{...row,source:'private.png'}])}),null);
+});

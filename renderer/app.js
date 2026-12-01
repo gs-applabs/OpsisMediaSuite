@@ -1104,7 +1104,8 @@ function reportTabLoad(tab,error){
   void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);
 }
 function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
-function loadPhoto() { return loadScripts('photo', ['photolib.js', 'photo.js']); }
+function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
+function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['photo.js'])); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
 function initFeatureGuide(){
  const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
@@ -3267,6 +3268,8 @@ async function runBackup(importing){
   backupUiBusy=true;els.btnBackupExport.disabled=els.btnBackupImport.disabled=true;
   let reloading=false;
   try{
+    // Load only pure photo schema/math for explicit settings backup, not the editor.
+    await loadPhotoMath();
     const result=importing?await window.waveframe.importSettings():await window.waveframe.exportSettings(collectBackupData());
     if(result?.canceled)return;
     if(!result?.ok){els.backupStatus.textContent=result?.error||t('settings.backupError');return;}

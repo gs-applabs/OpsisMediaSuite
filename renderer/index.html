@@ -500,6 +500,12 @@
               <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
             </div>
             <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
+            <details id="phRecipeLibrary">
+              <summary data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</summary>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeName">Όνομα προτύπου</span> <input type="text" id="phRecipeName" maxlength="80" disabled></label><button type="button" class="small-btn" id="phRecipeSaveNamed" disabled data-i18n="ph.recipeSaveNamed">Αποθήκευση προτύπου</button></div>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</span> <select id="phRecipeSelect" disabled></select></label><button type="button" class="small-btn" id="phRecipeApplyNamed" disabled data-i18n="ph.recipeApplyNamed">Εφαρμογή</button><button type="button" class="small-btn" id="phRecipeDeleteNamed" disabled data-i18n="ph.recipeDeleteNamed">Διαγραφή</button></div>
+              <p class="hint" id="phRecipeLibraryStatus" role="status" aria-live="polite"></p>
+            </details>
             <div id="phSliders"></div>
             <details id="phHslControls">
               <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>

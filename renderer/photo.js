@@ -19,6 +19,8 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
+  const RECIPE_LIBRARY_KEY='waveframe.photo.recipes';
+  let recipeLibrary=[],recipeLibraryAvailable=true,recipeLibraryBusy=false,recipeLibraryMessage='';
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
   // Bind consent to the actual document and its effective edit snapshot.
   // Never discard changes made after the prompt or during asynchronous decode.
@@ -44,6 +46,36 @@
     $('phRecipePaste').disabled=!bmp||locked||!sessionRecipe;
     $('phRecipeClear').disabled=locked||!sessionRecipe;
     $('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
+    syncRecipeLibrary();
+  }
+  function selectedRecipe(){return recipeLibrary.find(row=>row.name===$('phRecipeSelect').value);}
+  function syncRecipeLibrary(){
+    const locked=opening||picking||busy||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
+    $('phRecipeName').disabled=locked||!bmp||recipeLibrary.length>=P.MAX_RECIPES;
+    $('phRecipeSaveNamed').disabled=locked||!bmp||recipeLibrary.length>=P.MAX_RECIPES;
+    $('phRecipeSelect').disabled=locked||!recipeLibrary.length;
+    $('phRecipeApplyNamed').disabled=locked||!bmp||!selectedRecipe();
+    $('phRecipeDeleteNamed').disabled=locked||!selectedRecipe();
+    $('phRecipeLibraryStatus').textContent=t(!recipeLibraryAvailable?'ph.recipeLibraryError':recipeLibraryMessage||'ph.recipeLibraryHint');
+  }
+  function renderRecipeLibrary(selected=$('phRecipeSelect').value){
+    const select=$('phRecipeSelect');select.replaceChildren();
+    const empty=document.createElement('option');empty.value='';empty.textContent=t('ph.recipeChoose');select.append(empty);
+    for(const row of recipeLibrary){const o=document.createElement('option');o.value=row.name;o.textContent=row.name;select.append(o);}
+    select.value=recipeLibrary.some(r=>r.name===selected)?selected:'';syncRecipeLibrary();
+  }
+  function loadRecipeLibrary(){
+    try{const rows=P.parseRecipeLibrary(localStorage.getItem(RECIPE_LIBRARY_KEY));recipeLibraryAvailable=rows!==null;recipeLibrary=rows||[];}catch{recipeLibraryAvailable=false;}
+    renderRecipeLibrary();
+  }
+  function persistRecipeLibrary(rows){
+    if(!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY)||!P.validRecipeLibrary(rows))return false;
+    try{localStorage.setItem(RECIPE_LIBRARY_KEY,JSON.stringify(rows));recipeLibrary=rows;return true;}catch{return false;}
+  }
+  function pasteAppearance(recipe){
+    if(!bmp||busy||opening||picking)return;
+    const next=P.applyRecipe(params,recipe);if(!next||P.editSignature(next,cropKey)===P.editSignature(params,cropKey))return;
+    checkpoint();params=next;syncSliders();checkpoint();schedule();
   }
   function syncDocumentControls(){
     const empty=!bmp;
@@ -86,7 +118,28 @@
       if(p)await openPath(p);
     });
     $('phRecipeCopy').addEventListener('click',()=>{if(!bmp||busy||opening||picking)return;sessionRecipe=P.captureRecipe(params);syncActions();});
-    $('phRecipePaste').addEventListener('click',()=>{if(!bmp||busy||opening||picking||!sessionRecipe)return;const next=P.applyRecipe(params,sessionRecipe);if(!next||P.editSignature(next,cropKey)===P.editSignature(params,cropKey))return;checkpoint();params=next;syncSliders();checkpoint();schedule();});
+    $('phRecipePaste').addEventListener('click',()=>{if(sessionRecipe)pasteAppearance(sessionRecipe);});
+    $('phRecipeSelect').addEventListener('change',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
+    $('phRecipeName').addEventListener('input',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
+    $('phRecipeSaveNamed').addEventListener('click',()=>{
+      if($('phRecipeSaveNamed').disabled||!bmp)return;
+      const name=$('phRecipeName').value.trim().normalize('NFC'),next=[...recipeLibrary,{name,recipe:P.captureRecipe(params)}];
+      if(!P.validRecipeLibrary(next)){recipeLibraryMessage='ph.recipeNameInvalid';syncRecipeLibrary();return;}
+      if(!persistRecipeLibrary(next)){recipeLibraryMessage='ph.recipeLibraryError';syncRecipeLibrary();return;}
+      $('phRecipeName').value='';recipeLibraryMessage='ph.recipeSaved';renderRecipeLibrary(name);
+    });
+    $('phRecipeApplyNamed').addEventListener('click',()=>{if(!$('phRecipeApplyNamed').disabled)pasteAppearance(selectedRecipe()?.recipe);});
+    $('phRecipeDeleteNamed').addEventListener('click',async()=>{
+      if($('phRecipeDeleteNamed').disabled)return;
+      const row=selectedRecipe();if(!row)return;
+      recipeLibraryBusy=true;syncRecipeLibrary();
+      try{
+        if(!await showConfirmDialog(t('ph.recipeLibrary'),t('ph.recipeDeleteConfirm')+' '+row.name))return;
+        if(!persistRecipeLibrary(recipeLibrary.filter(r=>r!==row))){recipeLibraryMessage='ph.recipeLibraryError';return;}
+        recipeLibraryMessage='';renderRecipeLibrary('');
+      }finally{recipeLibraryBusy=false;syncRecipeLibrary();}
+    });
+    loadRecipeLibrary();
     $('phRecipeClear').addEventListener('click',()=>{if(busy||opening||picking)return;sessionRecipe=null;syncActions();});
     $('phLookApply').addEventListener('click',()=>{if(!orig||busy)return;params={...P.applyLook(params,$('phLook').value,Number($('phLookStrength').value)),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH};syncSliders();checkpoint();schedule();});
     $('phAuto').addEventListener('click', () => { if (!preview) return; params = {...P.applyAuto(preview,params),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH}; syncSliders(); checkpoint(); schedule(); });
@@ -135,7 +188,7 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');syncActions();if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');renderRecipeLibrary();syncActions();if(orig)schedule(); });
     syncDocumentControls();
   }
 
