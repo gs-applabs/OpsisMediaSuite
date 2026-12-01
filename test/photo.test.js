@@ -407,3 +407,13 @@ test('named photo recipe library validates strict bounded local and backup data'
  for(const invalid of [[{...row,name:' '}],[{...row,name:'x'.repeat(81)}],[{...row,name:'a\nb'}],[{...row,source:'private.png'}],[row,{...row,name:'ΗΛΙΟΒΑΣΊΛΕΜΑ'}],Array.from({length:25},(_,i)=>({...row,name:String(i)})),[{...row,recipe:{...recipe,rotate:90}}]])assert.equal(P.validRecipeLibrary(invalid),false);
  const B=require('../renderer/backup');assert.deepEqual(B.sanitize({'waveframe.photo.recipes':JSON.stringify(rows)}),{'waveframe.photo.recipes':JSON.stringify(rows)});assert.equal(B.sanitize({'waveframe.photo.recipes':JSON.stringify([{...row,source:'private.png'}])}),null);
 });
+
+test('recipe groups partition all appearance keys, apply only chosen groups and reject invalid masks',()=>{
+ const source={...P.defaults(),exposure:1,black:20,white:200,saturation:40,hslBlueSat:12,grain:60,grainSize:3},recipe=P.captureRecipe(source);
+ const groups=Object.values(P.RECIPE_GROUPS).flat();assert.equal(groups.length,44);assert.equal(new Set(groups).size,44);assert.deepEqual([...groups].sort(),Object.keys(recipe).sort());
+ const dest={...P.defaults(),exposure:-.5,saturation:-20,grain:10,rotate:90,crop:{x:.1,y:.1,w:.8,h:.8}};
+ const tone=P.applyRecipe(dest,recipe,['tone']);assert.equal(tone.exposure,1);assert.equal(tone.black,20);assert.equal(tone.white,200);assert.equal(tone.saturation,-20);assert.equal(tone.grain,10);assert.equal(tone.rotate,90);assert.deepEqual(tone.crop,dest.crop);
+ const color=P.applyRecipe(dest,recipe,['color','detail']);assert.equal(color.exposure,-.5);assert.equal(color.saturation,40);assert.equal(color.hslBlueSat,12);assert.equal(color.grain,60);assert.equal(color.grainSize,3);assert.equal(dest.saturation,-20);
+ for(const mask of [[],['tone','tone'],['rotate'],['__proto__'],null,'tone'])assert.equal(P.applyRecipe(dest,recipe,mask),null);
+ assert.deepEqual(P.applyRecipe(dest,recipe),P.applyRecipe(dest,recipe,Object.keys(P.RECIPE_GROUPS)));
+});

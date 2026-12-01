@@ -1295,6 +1295,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phUndo').click();document.getElementById('phRecipeApplyNamed').click();1");
       check('named recipe applies through shared undoable editor',await until("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phCrop').value==='1:1'",3000));
       check('settings backup contains only validated named recipes',await js("JSON.parse(collectBackupData()['waveframe.photo.recipes'])[0].name==='R16.6 look'"));
+      // Apply only a tone group from the stored recipe, retaining an
+      // independently edited color setting and destination crop.
+      await js("(()=>{const s=document.getElementById('ph_saturation');s.value='35';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));const e=document.getElementById('ph_exposure');e.value='0';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));for(const g of ['color','detail']){const c=document.getElementById('phRecipeGroup_'+g);c.checked=false;c.dispatchEvent(new Event('change'));}document.getElementById('phRecipeApplyNamed').click();return 1})()");
+      check('selective named recipe applies tone without changing color or crop',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===35&&document.getElementById('phCrop').value==='1:1'",3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('selective recipe undo restores only applied group',await until("Number(document.getElementById('ph_exposure').value)===0&&Number(document.getElementById('ph_saturation').value)===35",3000));
+      await js("(()=>{document.getElementById('phRecipeCopy').click();const c=document.getElementById('phRecipeGroup_tone');c.checked=false;c.dispatchEvent(new Event('change'));return 1})()");
+      check('empty recipe mask disables both paste and named apply',await js("document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeApplyNamed').disabled&&document.getElementById('phRecipeGroupStatus').textContent===t('ph.recipeGroupNone')"));
+      await js("document.getElementById('phRecipeGroupAll').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('all groups restore full recipe without geometry or source writes',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===0&&document.getElementById('phCrop').value==='1:1'&&['tone','color','detail'].every(g=>document.getElementById('phRecipeGroup_'+g).checked)",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("document.getElementById('phRecipeClear').click();1");
       await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalCancel').click();1");
       check('named recipe delete cancellation preserves stored data',await until("!document.getElementById('phRecipeDeleteNamed').disabled&&JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1",3000));
       await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalOk').click();1");

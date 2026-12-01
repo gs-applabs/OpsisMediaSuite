@@ -500,6 +500,14 @@
               <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
             </div>
             <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeGroupTitle">
+              <span id="phRecipeGroupTitle" data-i18n="ph.recipeGroups">Ομάδες εφαρμογής</span>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_tone" checked> <span data-i18n="ph.recipeTone">Τόνοι και φως</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_color" checked> <span data-i18n="ph.recipeColor">Χρώμα και HSL</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_detail" checked> <span data-i18n="ph.recipeDetail">Λεπτομέρεια και εφέ</span></label>
+              <button type="button" class="small-btn" id="phRecipeGroupAll" data-i18n="ph.recipeAll">Όλες</button>
+            </div>
+            <p class="hint" id="phRecipeGroupStatus" role="status" aria-live="polite"></p>
             <details id="phRecipeLibrary">
               <summary data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</summary>
               <div class="vp-bar"><label><span data-i18n="ph.recipeName">Όνομα προτύπου</span> <input type="text" id="phRecipeName" maxlength="80" disabled></label><button type="button" class="small-btn" id="phRecipeSaveNamed" disabled data-i18n="ph.recipeSaveNamed">Αποθήκευση προτύπου</button></div>

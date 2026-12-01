@@ -422,10 +422,18 @@
     if(typeof raw!=='string'||raw.length>128*1024)return null;
     try{const rows=JSON.parse(raw);return validRecipeLibrary(rows)?rows:null;}catch{return null;}
   }
-  function applyRecipe(params,recipe){
-    if(!validRecipe(recipe))return null;
+  // Keep the full persisted recipe schema unchanged; the mask is a transient
+  // application choice. Black/white levels are deliberately inseparable.
+  const RECIPE_GROUPS=Object.freeze({
+    tone:Object.freeze(['exposure','contrast','highlights','shadows','black','white','gamma','curveShadows','curveMidtones','curveHighlights']),
+    color:Object.freeze(['saturation','temperature','tint','vibrance','sepia','red','green','blue','hue',...Object.keys(HSL_RANGE)]),
+    detail:Object.freeze(['sharpen','denoise','clarity','dehaze','grain','grainSize','vignette'])
+  });
+  const ALL_RECIPE_GROUPS=Object.freeze(Object.keys(RECIPE_GROUPS));
+  function applyRecipe(params,recipe,groups=ALL_RECIPE_GROUPS){
+    if(!validRecipe(recipe)||!Array.isArray(groups)||!groups.length||groups.length>ALL_RECIPE_GROUPS.length||new Set(groups).size!==groups.length||!groups.every(g=>typeof g==='string'&&Object.hasOwn(RECIPE_GROUPS,g)))return null;
     const next={...params};
-    for(const k of RECIPE_KEYS)next[k]=recipe[k];
+    for(const group of groups)for(const k of RECIPE_GROUPS[group])next[k]=recipe[k];
     return next;
   }
   function createHistory(initial,limit=60) {
@@ -543,5 +551,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
