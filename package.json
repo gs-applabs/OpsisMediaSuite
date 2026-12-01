@@ -142,5 +142,14 @@
       "icon": "icon.ico",
       "artifactName": "OpsisMediaSuite-${version}.${ext}"
     }
+  },
+  "overrides": {
+    "cross-spawn": "7.1.0",
+    "app-builder-lib": {
+      "minimatch": "11.0.4"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.4"
+    }
   }
 }
