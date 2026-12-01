@@ -389,3 +389,14 @@ test('transactional image replacement budgets both decoded bitmaps and compresse
  assert.equal(P.replacementBudget(64,48,-1),false);
  assert.equal(P.replacementBudget(64,48,P.LIMITS.maxFileBytes+1),false);
 });
+
+test('photo session recipe snapshots appearance only and preserves destination geometry',()=>{
+ const source={...P.defaults(),exposure:1,contrast:24,hslBlueSat:-30,grain:12,rotate:90,flipH:true,straighten:4,crop:{x:.1,y:.1,w:.8,h:.8},anchorX:20,path:'private.png'};
+ const recipe=P.captureRecipe(source);source.exposure=-1;
+ assert.equal(recipe.exposure,1);assert.equal(recipe.hslBlueSat,-30);assert.equal(recipe.grain,12);
+ for(const k of ['rotate','flipH','flipV','straighten','crop','anchorX','path'])assert.equal(Object.hasOwn(recipe,k),false);
+ const dest={...P.defaults(),rotate:270,flipV:true,straighten:-2,anchorX:80,freeW:60,crop:{x:0,y:0,w:.5,h:.5}};
+ const applied=P.applyRecipe(dest,recipe);assert.equal(applied.exposure,1);assert.equal(applied.hslBlueSat,-30);assert.equal(applied.rotate,270);assert.equal(applied.flipV,true);assert.equal(applied.straighten,-2);assert.equal(applied.anchorX,80);assert.equal(applied.freeW,60);assert.deepEqual(applied.crop,dest.crop);assert.equal(dest.exposure,0);
+ const h=P.createHistory({params:dest,cropKey:'free'});h.push({params:applied,cropKey:'free'});assert.deepEqual(h.undo().params,dest);assert.deepEqual(h.redo().params,applied);
+ assert.equal(P.applyRecipe(dest,{...recipe,exposure:99}),null);assert.equal(P.applyRecipe(dest,{...recipe,path:'x'}),null);assert.equal(P.applyRecipe(dest,{...recipe,white:1,black:2}),null);assert.equal(P.applyRecipe(dest,{...recipe,exposure:'1'}),null);assert.equal(P.applyRecipe(dest,null),null);
+});

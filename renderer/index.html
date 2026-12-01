@@ -494,6 +494,12 @@
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeState">
+              <button type="button" class="small-btn" id="phRecipeCopy" disabled data-i18n="ph.recipeCopy">Αντιγραφή ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
+            </div>
+            <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
             <div id="phSliders"></div>
             <details id="phHslControls">
               <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>

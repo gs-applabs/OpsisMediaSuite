@@ -1259,6 +1259,32 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phCloseMedia').click();1");
       check('clean photo closes immediately without discard confirmation',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled",3000));
       check('photo close resets document-dependent actions',await js("['phSave','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
+      // Real two-document recipe test: source and destination are distinct
+      // physical PNGs, with independent geometry and immutable source bytes.
+      await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
+      await until("document.getElementById('phCanvas').width===64&&!document.getElementById('phRecipeCopy').disabled",3000);
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('phRotR').click();document.getElementById('phRecipeCopy').click();return 1})()");
+      check('photo recipe copied without exporting or changing source pixels on disk',await js("!document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeReady')")&&fs.readFileSync(png).equals(originalPhotoBytes));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      check('recipe survives closing source document but paste is disabled while empty',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phRecipePaste').disabled&&!document.getElementById('phRecipeClear').disabled",3000));
+      const recipeDest=path.join(dir,'recipe-destination.png'),recipeBytes=nativeImage.createFromBitmap(Buffer.alloc(32*24*4,100),{width:32,height:24}).toPNG();fs.writeFileSync(recipeDest,recipeBytes);approveImage(recipeDest);
+      await js("WaveframePhotoUi.open("+JSON.stringify(recipeDest)+")");
+      const destReady=await until("document.getElementById('phCanvas').width===32&&!document.getElementById('phRecipePaste').disabled",3000);
+      check('photo recipe available on another real image',destReady);
+      await js("document.getElementById('phCrop').value='1:1';document.getElementById('phCrop').dispatchEvent(new Event('change'));1");
+      await until("document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24",3000);
+      const recipePixel="Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(5,5,1,1).data).join(',')";
+      const beforeRecipe=await js(recipePixel);
+      await js("document.getElementById('phRecipePaste').click();1");
+      const pasted=await until("document.getElementById('ph_exposure').value==='1'&&document.getElementById('phCrop').value==='1:1'&&document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24&&"+recipePixel+"!=="+JSON.stringify(beforeRecipe),3000);
+      check('photo recipe changes rendered pixels and preserves destination geometry',pasted);
+      await js("document.getElementById('phRecipePaste').click();document.getElementById('phUndo').click();1");
+      check('repeated recipe paste is a no-op; one undo restores original adjustments and crop',await until("Number(document.getElementById('ph_exposure').value)===0&&document.getElementById('phCrop').value==='1:1'&&"+recipePixel+"==="+JSON.stringify(beforeRecipe),3000));
+      await js("document.getElementById('phRedo').click();document.getElementById('phRecipeClear').click();1");
+      check('recipe clear does not undo current edits',await js("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeEmpty')"));
+      check('photo recipe leaves both source files untouched',fs.readFileSync(png).equals(originalPhotoBytes)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.

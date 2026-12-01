@@ -18,7 +18,7 @@
   let openGeneration = 0,opening=false,picking=false,exportController=null,exportPhase='idle',captureToken=null,captureDate=null;
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
-  let savedSignature=P.editSignature(params,cropKey);
+  let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
   // Bind consent to the actual document and its effective edit snapshot.
   // Never discard changes made after the prompt or during asynchronous decode.
@@ -40,6 +40,10 @@
     const locked=opening||picking||busy;
     $('phOpen').disabled=locked;
     $('phSave').disabled=$('phCloseMedia').disabled=!bmp||locked;
+    $('phRecipeCopy').disabled=!bmp||locked;
+    $('phRecipePaste').disabled=!bmp||locked||!sessionRecipe;
+    $('phRecipeClear').disabled=locked||!sessionRecipe;
+    $('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
   }
   function syncDocumentControls(){
     const empty=!bmp;
@@ -81,6 +85,9 @@
       finally{picking=false;syncActions();}
       if(p)await openPath(p);
     });
+    $('phRecipeCopy').addEventListener('click',()=>{if(!bmp||busy||opening||picking)return;sessionRecipe=P.captureRecipe(params);syncActions();});
+    $('phRecipePaste').addEventListener('click',()=>{if(!bmp||busy||opening||picking||!sessionRecipe)return;const next=P.applyRecipe(params,sessionRecipe);if(!next||P.editSignature(next,cropKey)===P.editSignature(params,cropKey))return;checkpoint();params=next;syncSliders();checkpoint();schedule();});
+    $('phRecipeClear').addEventListener('click',()=>{if(busy||opening||picking)return;sessionRecipe=null;syncActions();});
     $('phLookApply').addEventListener('click',()=>{if(!orig||busy)return;params={...P.applyLook(params,$('phLook').value,Number($('phLookStrength').value)),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH};syncSliders();checkpoint();schedule();});
     $('phAuto').addEventListener('click', () => { if (!preview) return; params = {...P.applyAuto(preview,params),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH}; syncSliders(); checkpoint(); schedule(); });
     $('phReset').addEventListener('click', () => { params = P.defaults(); cropKey = 'none'; $('phCrop').value = 'none'; syncCrop();syncSliders(); checkpoint(); schedule(); });
@@ -128,7 +135,7 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');syncActions();if(orig)schedule(); });
     syncDocumentControls();
   }
 
