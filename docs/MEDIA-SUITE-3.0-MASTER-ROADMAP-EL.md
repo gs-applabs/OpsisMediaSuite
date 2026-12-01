@@ -7,6 +7,11 @@ R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην π
 
 
 
+
+### R16.0 — P2 native audio track readback and occurrence-local restoration (01/12/2026)
+- Frozen R15.7 fd64ee8 general 46575633010, packaged 46575633128, K-Lite 46575633017, installer 46575633036 lifecycle job 142397277155 and rc-security 142402233243 PASS. Native 46575633004 failed strict physical endpoint; not waived. Independent photo PR7 R15.9 c1b0b2e stays frozen with general/packaged/installer in progress at inspection. No transfer of CI certification to R16.0.
+- Reuse the existing LibVLC track inventory and request queue plus R15.7 complete-inventory matcher for audio. Confirm explicit audio track only through subsequent actual host status, not setter ACK; bounded existing poll, no new timer. Retain confirmed unique-name choice for the same occurrence through native re-entry; ambiguous/partial/unknown track defaults to current LibVLC selection rather than requesting -1. Clear on new source occurrence through existing clearSubs path. Disable audio delay when no selected track; localized three messages in all 20 dictionaries. Pure regression and syntax checks passed before commit; actual audio-track restore across real Windows sessions and physical endpoint still require independent tests, Chromium cannot guarantee equivalent track. No new dependency or release.
+
 ## R14 — Δεσμευτική σειρά ολοκλήρωσης (30/11/2026)
 
 Η R14 υπερισχύει των προηγούμενων σειρών U0–U6/PH0–PH4 μόνο στην εκτέλεση. Διατηρούνται όλες οι 16 ομάδες, OV-01–25, PH requirements, upstream matrices και acceptance gates. Όχι forks. Καμία νέα προαιρετική λειτουργία όσο το αντίστοιχο subsystem έχει ανολοκλήρωτο core. Ενεργό PR #3, όχι master.

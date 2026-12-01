@@ -1,4 +1,9 @@
 # START HERE — OPSIS Media Suite 3.0.0
+
+### R16.0 — P2 native audio track readback and occurrence-local restoration (01/12/2026)
+- Frozen R15.7 fd64ee8 general 46575633010, packaged 46575633128, K-Lite 46575633017, installer 46575633036 lifecycle job 142397277155 and rc-security 142402233243 PASS. Native 46575633004 failed strict physical endpoint; not waived. Independent photo PR7 R15.9 c1b0b2e stays frozen with general/packaged/installer in progress at inspection. No transfer of CI certification to R16.0.
+- Reuse the existing LibVLC track inventory and request queue plus R15.7 complete-inventory matcher for audio. Confirm explicit audio track only through subsequent actual host status, not setter ACK; bounded existing poll, no new timer. Retain confirmed unique-name choice for the same occurrence through native re-entry; ambiguous/partial/unknown track defaults to current LibVLC selection rather than requesting -1. Clear on new source occurrence through existing clearSubs path. Disable audio delay when no selected track; localized three messages in all 20 dictionaries. Pure regression and syntax checks passed before commit; actual audio-track restore across real Windows sessions and physical endpoint still require independent tests, Chromium cannot guarantee equivalent track. No new dependency or release.
+
 28 Νοεμβρίου 2026 • R6-01.3 / 03.2 — ΔΙΟΡΘΩΣΗ ΕΞΑΓΩΓΗΣ ΚΑΙ BACKUP
 
 ## ΠΡΩΤΗ ΠΡΟΤΕΡΑΙΟΤΗΤΑ R13 — Unified Media Player (30/11/2026)
