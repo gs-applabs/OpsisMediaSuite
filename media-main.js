@@ -1087,6 +1087,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);
       check('photo open enables real document controls',loaded&&await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>!document.getElementById(id).disabled)"));
+      await js("(()=>{const q=document.getElementById('featureGuideQuery');q.focus();q.value='Film grain';q.dispatchEvent(new Event('input'));const b=document.querySelector('#featureGuideResults button');if(b)b.click();return 1})()");
+      check('finder focuses enabled photo grain control without changing pixels',await until("document.activeElement?.id==='ph_grain'&&document.getElementById('ph_grain').value==='0'&&document.getElementById('featureGuidePopover').hidden",5000));
+      await js("(()=>{const q=document.getElementById('featureGuideQuery');q.value='';return 1})()");
       const before = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       await js("(() => { const s = document.getElementById('ph_exposure'); s.value = '1'; s.dispatchEvent(new Event('input')); return 1; })()");
       await new Promise((r) => setTimeout(r, 300));
@@ -1198,7 +1201,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const originalPhotoBytes=fs.readFileSync(png);
       const badPhoto=path.join(dir,'oversized-photo.png'),badBytes=Buffer.from(originalPhotoBytes);badBytes.writeUInt32BE(100000,16);fs.writeFileSync(badPhoto,badBytes);approveImage(badPhoto);
       await js("WaveframePhotoUi.open("+JSON.stringify(badPhoto)+")");
-      check('oversized replacement rejected without closing current document',await js("document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('phCanvas').width===64&&document.getElementById('phInfo').textContent===t('ph.tooLarge')&&!document.getElementById('phSave').disabled"));
+      // Opening the preceding clean document schedules its first paint.
+      // Observe the actual canvas readiness before judging the replacement.
+      const badPreserved=await until("document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('phCanvas').width===64&&document.getElementById('phInfo').textContent===t('ph.tooLarge')&&!document.getElementById('phSave').disabled",3000);
+      check('oversized replacement rejected without closing current document',badPreserved,await js("JSON.stringify({media:document.getElementById('phDrop').classList.contains('has-media'),width:document.getElementById('phCanvas').width,info:document.getElementById('phInfo').textContent,expected:t('ph.tooLarge'),saveDisabled:document.getElementById('phSave').disabled})") );
       await js("(()=>{document.getElementById('phSave').click();document.getElementById('phCancelExport').click();return 1})()");
       check('photo export cancellation restores actions without writing source',await until("document.getElementById('phCancelExport').hidden&&!document.getElementById('phSave').disabled&&!document.getElementById('phOpen').disabled&&document.getElementById('phInfo').textContent.includes('Export cancelled')",4000)&&fs.readFileSync(png).equals(originalPhotoBytes));
       await js("document.getElementById('phCloseMedia').click();1");

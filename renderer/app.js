@@ -1137,7 +1137,11 @@ function initFeatureGuide(){
   if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
   const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
-  const dest=visible?target:document.querySelector('.tab-btn[data-tab="'+row.tab+'"]');
+  // A disabled photo control needs an open document first. Keep its visual
+  // highlight but focus the actual prerequisite, never run it automatically.
+  const photoOpen= row.tab==='photo'&&target?.disabled&&!document.getElementById('phDrop').classList.contains('has-media')?document.getElementById('phOpen'):null;
+  const tabButton=document.querySelector('.tab-btn[data-tab="'+row.tab+'"]');
+  const dest=visible&&!target.disabled?target:photoOpen&&!photoOpen.disabled?photoOpen:tabButton;
   dest?.scrollIntoView({block:'nearest'});dest?.focus({preventScroll:true});
   if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
   else if(row.target)await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);
@@ -4043,9 +4047,9 @@ window.__selfTest = async function () {
     if(photoMatches.length===1){
       photoMatches[0].click();
       const until=Date.now()+5000;
-      while(Date.now()<until&&document.activeElement?.id!=='ph_grain')await new Promise(r=>setTimeout(r,40));
-      const control=document.getElementById('ph_grain');
-      check('finder opens photo and focuses actual generated grain slider without applying effect',document.getElementById('tab-photo').classList.contains('active')&&document.activeElement===control&&control?.value==='0'&&popover.hidden);
+      while(Date.now()<until&&!['ph_grain','phOpen'].includes(document.activeElement?.id))await new Promise(r=>setTimeout(r,40));
+      const control=document.getElementById('ph_grain'),hasPhoto=document.getElementById('phDrop').classList.contains('has-media');
+      check('finder focuses enabled grain slider or empty-document open prerequisite without applying effect',document.getElementById('tab-photo').classList.contains('active')&&document.activeElement===(hasPhoto?control:document.getElementById('phOpen'))&&control?.value==='0'&&control?.disabled===!hasPhoto&&popover.hidden);
     }
     showTab('player');finder.value='';
     check('sleep button present', !!document.getElementById('btnSleep'));
