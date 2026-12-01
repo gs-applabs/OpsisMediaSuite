@@ -1181,10 +1181,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("void WaveframePhotoUi.open("+JSON.stringify(png)+");1");
       await js("document.getElementById('inputModalCancel').click();1");
       check('photo replacement cancellation preserves unsaved edits and original preview',dirtyPixel&&await js(colorPixel)===retainedPixel&&await js("document.getElementById('ph_exposure').value==='1'"));
+      // Exercise stale confirmation through the real modal and edit controls.
+      await js("void WaveframePhotoUi.open("+JSON.stringify(png)+");1");
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1.5';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('inputModalOk').click();return 1})()");
+      check('stale replacement consent preserves newer edits',await until("!document.getElementById('phOpen').disabled&&document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('ph_exposure').value==='1.5'",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalCancel').click();1");
       check('photo close cancellation retains open image',await js("document.getElementById('phDrop').classList.contains('has-media')"));
+      await js("document.getElementById('phCloseMedia').click();(()=>{const s=document.getElementById('ph_exposure');s.value='0.5';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('inputModalOk').click()})();1");
+      check('stale close consent preserves newer edits',await until("!document.getElementById('phOpen').disabled&&document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0.5",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
       check('confirmed photo close releases preview surface',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",3000));
+      await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
+      check('clean photo reopens with neutral edits',await until("document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0",3000));
+      await js("document.getElementById('phCloseMedia').click();1");
+      check('clean photo closes immediately without discard confirmation',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled",3000));
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.

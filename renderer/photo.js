@@ -20,7 +20,13 @@
 
   let savedSignature=P.editSignature(params,cropKey);
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
-  async function allowReplace(){if(!hasUnsavedEdits())return true;const gr=document.documentElement.lang==='el';return showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?');}
+  // Bind consent to the actual document and its effective edit snapshot.
+  // Never discard changes made after the prompt or during asynchronous decode.
+  function documentGuard(){
+    const source=bmp,signature=P.editSignature(params,cropKey);
+    return ()=>{const ok=bmp===source&&P.editSignature(params,cropKey)===signature;if(!ok)info(t('ph.editsChanged'));return ok;};
+  }
+  async function allowReplace(guard){if(!hasUnsavedEdits())return guard();const gr=document.documentElement.lang==='el';return await showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?')&&guard();}
   let history=P.createHistory({params,cropKey}),view={scale:1,x:0,y:0},pan=null;
   function updateViewport(){
     const c=$('phCanvas'),box=$('phDrop');
@@ -92,10 +98,13 @@
     $('phCancelExport').addEventListener('click',()=>{if(exportPhase==='processing')exportController?.abort();});
     $('phCloseMedia').addEventListener('click',async()=>{
       if(!bmp||busy||opening||picking)return;
-      const current=bmp;
-      const greek=document.documentElement.lang==='el';
-      if(!await showConfirmDialog(greek?'Κλείσιμο φωτογραφίας':'Close photo',greek?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Το αρχικό αρχείο δεν επηρεάζεται.':'Unsaved edits will be discarded. The original file is unaffected.'))return;
-      if(bmp===current&&!busy&&!opening&&!picking)releasePhoto();
+      if(!hasUnsavedEdits()){releasePhoto();return;}
+      const guard=documentGuard(),greek=document.documentElement.lang==='el';
+      opening=true;$('phOpen').disabled=true;
+      try{
+        const confirmed=await showConfirmDialog(greek?'Κλείσιμο φωτογραφίας':'Close photo',greek?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Το αρχικό αρχείο δεν επηρεάζεται.':'Unsaved edits will be discarded. The original file is unaffected.');
+        if(confirmed&&guard())releasePhoto();
+      }finally{opening=false;$('phOpen').disabled=false;}
     });
     $('phResize').addEventListener('change',exportSize);
     const drop = $('phDrop');
@@ -139,23 +148,24 @@
   async function openPath(p) {
     if (busy||opening||picking) return;
     opening=true;$('phOpen').disabled=true;
-    const generation = ++openGeneration;
+    const generation = ++openGeneration,guard=documentGuard();
     try{
-      if(!await allowReplace()||generation!==openGeneration)return;
+      if(!await allowReplace(guard)||generation!==openGeneration)return;
       info(t('ph.loading'));
       const r = await api.photoRead(p).catch(() => null);
       if (generation !== openGeneration || busy) return;
       if (!r || r.error) { info(r && r.error === 'too-large' ? t('ph.tooLarge') : t('ph.cantOpen')); return; }
-      await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate);
+      if(!guard())return;
+      await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard);
     }finally{opening=false;$('phOpen').disabled=false;}
   }
 
   async function openBlob(blob,nm){
     if(busy||opening||picking)return;
     opening=true;$('phOpen').disabled=true;
-    try{const generation=++openGeneration;if(!await allowReplace()||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true);}finally{opening=false;$('phOpen').disabled=false;}
+    try{const generation=++openGeneration,guard=documentGuard();if(!await allowReplace(guard)||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true,guard);}finally{opening=false;$('phOpen').disabled=false;}
   }
-  async function decodeBlob(blob, nm, generation, token=null,date=null,fromDrop=false) {
+  async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard) {
     if (busy) return;
     if (blob.size > P.LIMITS.maxFileBytes) { info(t('ph.tooLarge')); return; }
     let candidate=null;
@@ -170,14 +180,17 @@
         token=result?.captureToken;date=result?.captureDate;
       }
       const b = candidate=await createImageBitmap(blob, { imageOrientation: 'from-image' });
-      if (generation !== openGeneration || busy) return;
+      if (generation !== openGeneration || busy || !guard()) return;
       if (!P.validImageSize(b.width,b.height)) { info(t('ph.tooLarge')); return; }
       // Build preview before replacing the current document.
       const sz = P.previewSize(b.width, b.height);
       const c = document.createElement('canvas'); c.width = sz.width; c.height = sz.height;
-      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, sz.width, sz.height);
-      const d = g.getImageData(0, 0, sz.width, sz.height);
-      c.width=0;c.height=0;
+      let d;
+      try{
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, sz.width, sz.height);
+        d = g.getImageData(0, 0, sz.width, sz.height);
+      }finally{c.width=0;c.height=0;}
+      if(!guard())return;
       const previous=bmp;bmp=b;candidate=null;previous?.close();resetViewport();
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
