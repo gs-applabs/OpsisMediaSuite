@@ -631,9 +631,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
             await js("document.getElementById('vpVideo').pause();1");
             for(const [id,marker] of [['vpAudioStatus','Decoded audio bytes:'],['vpPlaybackStats','Resolution:'],['vpInfo','Playback engine:'],['vpResourceDiagnostics','Working set total:'],['vpGpuDiagnostics','GPU capabilities'],['vpCodecs','Active engine']]){
               await js("document.getElementById("+JSON.stringify(id)+").click();1");
-              const seen=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes("+JSON.stringify(marker)+")",15000);
+              // Registry inventory may legitimately take two bounded 20s attempts.
+              const seen=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes("+JSON.stringify(marker)+")",id==='vpCodecs'?45000:15000);
               check('real video diagnostic button '+id,seen);
-              await js("if(document.getElementById('inputModalOverlay').classList.contains('open'))document.getElementById('inputModalOk').click();1");
+              if(seen)await js("document.getElementById('inputModalOk').click();1");
+              if(id==='vpCodecs')check('codec diagnostics settles and releases its busy state',await until("!document.getElementById('vpCodecs').disabled&&!document.getElementById('inputModalOverlay').classList.contains('open')",5000));
             }
           }
           const hasCues = await until("(() => {const v=document.getElementById('vpVideo');return Array.from(v.textTracks).some(tr=>tr.mode==='showing' && tr.cues && tr.cues.length===1);})()",6000);
@@ -661,9 +663,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
           const aReady=await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-1)<.1",4000);
           await js("document.getElementById('vpAB').click();document.getElementById('vpVideo').currentTime=3;1");
           const bReady=await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-3)<.1",4000);
-          await js("WaveframeVideoUi.clearItems();document.getElementById('vpAB').click();document.getElementById('vpABExport').click();inputModalOk.click();1");
+          await js("WaveframeVideoUi.clearItems();document.getElementById('vpAB').click();document.getElementById('vpABExport').click();1");
+          const abDialog=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes('MKV stream-copy cut')",3000);
+          check('A-B transfer opens its own confirmation, not a stale diagnostics dialog',abDialog);
+          if(abDialog)await js("inputModalOk.click();1");
           const transferred=await until("document.getElementById('tab-converter').classList.contains('active')&&document.getElementById('vidOperation').value==='remux'&&Math.abs(Number(document.getElementById('vidTrimStart').value)-1)<.1&&Math.abs(Number(document.getElementById('vidTrimEnd').value)-3)<.1&&!WaveframeVideoUi.busy()",4000);
-          check('approved decoded video A-B dialog transfers range without starting conversion',aReady&&bReady&&transferred);
+          check('approved decoded video A-B dialog transfers range without starting conversion',aReady&&bReady&&abDialog&&transferred);
           await js("WaveframeVideoUi.clearItems();showTab('video');document.getElementById('vpAB').click();1");
           // Real HTTP transfer through the same provider client and real IPC/UI.
           // Only the self-test injects a fixture transport; production uses fixed HTTPS origins.
