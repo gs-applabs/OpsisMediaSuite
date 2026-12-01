@@ -1216,3 +1216,16 @@ test('native subtitle restore waits for a complete inventory without guessing ID
  assert.deepEqual(V.nativeTrackRestoreStep({kind:'off'},{},1),{id:-1,matched:true});
  assert.deepEqual(V.nativeTrackRestoreStep({kind:'unavailable'},{},1),{id:-1,matched:false});
 });
+
+
+test('native audio track restoration waits for full inventory and never requests mute or off fallback',()=>{
+ const status={audioTrack:2,audioTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]};
+ const pref=V.nativeAudioTrackPreference(status);
+ const partial={audioTracks:[{id:9,name:'Greek'}]},full={audioTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]};
+ assert.equal(V.nativeAudioTrackRestoreStep(pref,partial,1),null);
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,full,2),{id:9,matched:true});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,partial,5),{id:null,matched:false});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,{...full,audioTracksTruncated:true},5),{id:null,matched:false});
+ assert.deepEqual(V.nativeAudioTrackPreference({audioTrack:-1}),{kind:'unavailable'});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep({kind:'unavailable'},full,1),{id:null,matched:false});
+});
