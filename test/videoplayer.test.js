@@ -1203,3 +1203,16 @@ test('native subtitle preference restores only uniquely matching complete invent
  assert.deepEqual(V.restoreNativeTrack({kind:'off'},{}),{id:-1,matched:true});
  assert.deepEqual(V.nativeTrackPreference({subtitleTrack:1,subtitleTracks:[{id:1,name:'same'},{id:2,name:'same'}]}),{kind:'unavailable'});
 });
+
+
+test('native subtitle restore waits for a complete inventory without guessing IDs',()=>{
+ const pref=V.nativeTrackPreference({subtitleTrack:2,subtitleTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]});
+ const partial={subtitleTracks:[{id:9,name:'Greek'}]};
+ const full={subtitleTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]};
+ for(let poll=1;poll<5;poll++)assert.equal(V.nativeTrackRestoreStep(pref,partial,poll),null);
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,full,3),{id:9,matched:true});
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,partial,5),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,{...full,subtitleTracksTruncated:true},5),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackRestoreStep({kind:'off'},{},1),{id:-1,matched:true});
+ assert.deepEqual(V.nativeTrackRestoreStep({kind:'unavailable'},{},1),{id:-1,matched:false});
+});

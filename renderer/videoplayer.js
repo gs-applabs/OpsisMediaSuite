@@ -222,16 +222,19 @@
       }
     }
     const restore=marker.restoreSubtitle;if(!restore||marker.directSubtitleRequest||marker.directSubtitleConfirm)return;
-    if(restore.preference.kind==='track'&&!status.subtitleTracks?.length&&++restore.polls<5)return;
-    marker.restoreSubtitle=null;
-    const choice=VP.restoreNativeTrack(restore.preference,status);
-    requestDirectSubtitle(marker,choice.id,true,choice.matched);
+    const choice=VP.nativeTrackRestoreStep(restore.preference,status,++restore.polls);
+    if(!choice)return;
+    // Do not consume the restore intent if the existing bounded queue is full.
+    if(requestDirectSubtitle(marker,choice.id,true,choice.matched))marker.restoreSubtitle=null;
+    else if(restore.polls>=10){marker.restoreSubtitle=null;$('vpNativeSubtitleStatus').textContent=t('vp.nativeSubRejected');}
   }
   function requestDirectSubtitle(marker,id,restore=false,matched=true){
     if(marker!==handoff||marker.directSubtitleRequest||marker.directSubtitleConfirm)return false;
     const previous=!!marker.directSubtitle;
-    marker.directSubtitle=true;marker.directSubtitleRequest={id,previous,restore,matched};
-    if(nativeCommand('subtitle-track',id)){$('vpNativeSubtitleStatus').textContent='…';syncNativeSubtitleTracks(marker);return true;}
+    marker.directSubtitle=true;
+    const request={id,previous,restore,matched};
+    marker.directSubtitleRequest=request;
+    if(nativeCommand('subtitle-track',id,request)){$('vpNativeSubtitleStatus').textContent='…';syncNativeSubtitleTracks(marker);return true;}
     marker.directSubtitle=previous;marker.directSubtitleRequest=null;syncNativeSubtitleTracks(marker,true);return false;
   }
   function selectEditorSubtitle(){
@@ -243,7 +246,9 @@
     if(marker.dispatching||marker.viewportInFlight||marker.snapshotInFlight)return;marker.dispatching=true;
     try{
       while(handoff===marker&&marker.commands.length){
-        const {name,value}=marker.commands.shift();
+        const {name,value,request:queuedRequest}=marker.commands.shift();
+        // Editor selection may supersede a queued native track request before dispatch.
+        if(name==='subtitle-track'&&(!queuedRequest||marker.directSubtitleRequest!==queuedRequest))continue;
         let result;
         if(name==='subtitle-sync'){
           const base=marker.subtitle,next=value;
@@ -275,14 +280,17 @@
         if(handoff!==marker)return;
         if(name==='subtitle-track'){
           const request=marker.directSubtitleRequest;
-          if(result?.ok){marker.subtitle.accepted=false;marker.subtitleDesired=null;}
-          if(request&&request.id===value){
+          // A successful stale command changed native state, but it must not
+          // overwrite a newer editor or direct selection's desired state.
+          if(result?.ok)marker.subtitle.accepted=false;
+          if(request&&request===queuedRequest){
+            if(result?.ok)marker.subtitleDesired=null;
             if(!result?.ok)marker.directSubtitle=request.previous;
             else marker.directSubtitleConfirm={id:value,restore:request.restore,matched:request.matched,polls:0};
             marker.directSubtitleRequest=null;
+            $('vpNativeSubtitleStatus').textContent=result?.ok?'…':t('vp.nativeSubRejected');
+            if(!result?.ok)syncNativeSubtitleTracks(marker,true);
           }
-          $('vpNativeSubtitleStatus').textContent=result?.ok?'…':t('vp.nativeSubRejected');
-          if(!result?.ok)syncNativeSubtitleTracks(marker,true);
         }
         if(name==='audio-track'){$('vpNativeTrackStatus').textContent=result?.ok?'LibVLC: επιλογή αποδεκτή / Selection accepted':'Αποτυχία επιλογής / Track selection rejected';if(!result?.ok&&marker.status)syncNativeTracks(marker,true);}
         if(name==='audio-delay'){$('vpAudioDelayStatus').textContent=result?.ok?'LibVLC: '+value+' ms':'Αποτυχία συγχρονισμού / Audio sync rejected';if(!result?.ok&&Number.isFinite(marker.status?.audioDelayMs))$('vpAudioDelay').value=String(marker.status.audioDelayMs);}
@@ -302,11 +310,11 @@
       }
     }finally{marker.dispatching=false;}
   }
-  function nativeCommand(name,value){
+  function nativeCommand(name,value,request){
     const marker=handoff;if(!marker?.session)return;
     const queue=marker.commands,last=queue[queue.length-1];
     if(last?.name===name&&['seek','volume','audio-level','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','rate','subtitle-sync'].includes(name))last.value=value;
-    else if(queue.length<8)queue.push({name,value});
+    else if(queue.length<8)queue.push({name,value,request});
     else{say('Native command queue full');return false;}
     drainNativeCommands(marker);return true;
   }
