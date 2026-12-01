@@ -376,3 +376,16 @@ test('photo edit signature tracks effective edits, crop placement and undo to sa
  assert.notEqual(P.editSignature({...p,freeW:80,anchorX:20},'free'),P.editSignature({...p,freeW:80,anchorX:80},'free'));
  const h=P.createHistory({params:p,cropKey:'none'});h.push({params:{...p,exposure:1},cropKey:'none'});const old=h.undo();assert.equal(P.editSignature(old.params,old.cropKey),base);
 });
+
+
+test('transactional image replacement budgets both decoded bitmaps and compressed copies',()=>{
+ const huge={width:8000,height:10000},small={width:64,height:48};
+ assert.equal(P.replacementBudget(64,48,1000),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,huge),false);
+ assert.equal(P.replacementBudget(64,48,1000,huge),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,small),true);
+ assert.equal(P.replacementBudget(100000,100000,1000),false);
+ assert.equal(P.replacementBudget(64,48,-1),false);
+ assert.equal(P.replacementBudget(64,48,P.LIMITS.maxFileBytes+1),false);
+});

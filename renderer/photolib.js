@@ -489,6 +489,17 @@
     }
     return null;
   }
+  // Replacement is transactional: old and candidate bitmaps coexist until
+  // the candidate preview is ready. Account for both plus encoded copies
+  // and bounded preview surfaces, using the existing conservative work cap.
+  // This is an estimate, not a guarantee of decoder/OS allocation.
+  function replacementBudget(width,height,encodedBytes,previous=null){
+    if(!validImageSize(width,height)||!Number.isSafeInteger(encodedBytes)||encodedBytes<0||encodedBytes>LIMITS.maxFileBytes)return false;
+    if(previous&&!validImageSize(previous.width,previous.height))return false;
+    const old=previous?previous.width*previous.height*4:0;
+    const previews=4*4*LIMITS.previewEdge*LIMITS.previewEdge;
+    return old+width*height*4+encodedBytes*2+previews<=LIMITS.exportWorkBytes;
+  }
   function validImageSize(w,h){return Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&w*h<=LIMITS.maxPixels&&Math.max(w,h)<=32768;}
   const EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'avif'];
   const OUT_FORMATS = { jpeg: { mime: 'image/jpeg', ext: 'jpg' }, png: { mime: 'image/png', ext: 'png' }, webp: { mime: 'image/webp', ext: 'webp' } };
@@ -499,5 +510,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

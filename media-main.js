@@ -1083,8 +1083,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       approveImage(png);
       await js("document.querySelector('.tab-btn[data-tab=\"photo\"]').click(); loadPhoto().then(() => 1)");
       await until("!!window.WaveframePhotoUi", 8000);
+      check('empty photo editor disables document-dependent actions',await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);
+      check('photo open enables real document controls',loaded&&await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>!document.getElementById(id).disabled)"));
       const before = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       await js("(() => { const s = document.getElementById('ph_exposure'); s.value = '1'; s.dispatchEvent(new Event('input')); return 1; })()");
       await new Promise((r) => setTimeout(r, 300));
@@ -1193,8 +1195,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('confirmed photo close releases preview surface',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",3000));
       await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
       check('clean photo reopens with neutral edits',await until("document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0",3000));
+      const originalPhotoBytes=fs.readFileSync(png);
+      const badPhoto=path.join(dir,'oversized-photo.png'),badBytes=Buffer.from(originalPhotoBytes);badBytes.writeUInt32BE(100000,16);fs.writeFileSync(badPhoto,badBytes);approveImage(badPhoto);
+      await js("WaveframePhotoUi.open("+JSON.stringify(badPhoto)+")");
+      check('oversized replacement rejected without closing current document',await js("document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('phCanvas').width===64&&document.getElementById('phInfo').textContent===t('ph.tooLarge')&&!document.getElementById('phSave').disabled"));
+      await js("(()=>{document.getElementById('phSave').click();document.getElementById('phCancelExport').click();return 1})()");
+      check('photo export cancellation restores actions without writing source',await until("document.getElementById('phCancelExport').hidden&&!document.getElementById('phSave').disabled&&!document.getElementById('phOpen').disabled&&document.getElementById('phInfo').textContent.includes('Export cancelled')",4000)&&fs.readFileSync(png).equals(originalPhotoBytes));
       await js("document.getElementById('phCloseMedia').click();1");
       check('clean photo closes immediately without discard confirmation',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled",3000));
+      check('photo close resets document-dependent actions',await js("['phSave','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.
