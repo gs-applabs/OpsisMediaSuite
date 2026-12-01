@@ -1,0 +1,82 @@
+name: R16.2 dependency security resolution (test only)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/r16-2-dependency-resolution.yml'
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Resolve only scoped patched development dependencies (no lifecycle scripts)
+        shell: pwsh
+        run: |
+          Copy-Item package-lock.json "$env:RUNNER_TEMP/opsis-before-lock.json"
+          node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.overrides={...p.overrides,'cross-spawn':'7.1.0','app-builder-lib':{...p.overrides?.['app-builder-lib'],minimatch:'11.0.4'},'@electron/universal':{...p.overrides?.['@electron/universal'],minimatch:'11.0.4'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          if ($LASTEXITCODE) { throw 'manifest edit failed' }
+          npm install --package-lock-only --ignore-scripts --no-audit --fund=false --registry=https://registry.npmjs.org
+          if ($LASTEXITCODE) { throw 'npm lock resolution failed' }
+      - name: Report exact registry-generated lock delta and integrity
+        shell: pwsh
+        run: |
+          $code = @'
+          const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+          const before=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/opsis-before-lock.json','utf8'));
+          const raw=fs.readFileSync('package-lock.json','utf8'),after=JSON.parse(raw);
+          for(const [k,v] of Object.entries(after.packages)){
+            if(k && v.resolved && (!v.resolved.startsWith('https://registry.npmjs.org/')||!v.integrity))throw Error('Unexpected lock origin/integrity '+k);
+            if(JSON.stringify(before.packages[k])!==JSON.stringify(v))console.log('LOCK_SET '+JSON.stringify([k,v]));
+          }
+          for(const k of Object.keys(before.packages))if(!Object.hasOwn(after.packages,k))console.log('LOCK_REMOVE '+JSON.stringify(k));
+          assert.deepEqual(before.packages[''].dependencies,after.packages[''].dependencies);
+          assert.deepEqual(before.packages[''].devDependencies,after.packages[''].devDependencies);
+          console.log('LOCK_SHA256 '+crypto.createHash('sha256').update(raw).digest('hex'));
+          console.log('MANIFEST_SHA256 '+crypto.createHash('sha256').update(fs.readFileSync('package.json')).digest('hex'));
+          for(const [k,v] of Object.entries(after.packages)){
+            if(k.endsWith('/cross-spawn'))assert.equal(v.version,'7.1.0');
+            if(k.endsWith('/minimatch')){const major=Number(v.version.split('.')[0]);assert.ok(major<7||major===11&&v.version==='11.0.4',k+' '+v.version);}
+          }
+          '@
+          node -e $code
+          if ($LASTEXITCODE) { throw 'dependency integrity or version gate failed' }
+      - name: Preserve generated manifest and lock for reviewed commit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r16-2-registry-generated-lock
+          path: |
+            package.json
+            package-lock.json
+          if-no-files-found: error
+      - name: Full dependency audit (including moderate)
+        run: npm audit --audit-level=moderate
+      - name: Reproduce resolved install without lifecycle scripts
+        run: npm ci --ignore-scripts --no-audit --fund=false
+      - name: Verify actual installed module APIs in their dependent contexts
+        shell: pwsh
+        run: |
+          $code = @'
+          const assert=require('node:assert/strict'),{createRequire}=require('node:module'),path=require('node:path');
+          for(const owner of ['app-builder-lib','@electron/universal']){
+            const r=createRequire(path.resolve('node_modules',owner,'package.json')),m=r('minimatch');
+            assert.equal(typeof m.Minimatch,'function');assert.equal(typeof m.minimatch,'function');
+            assert.equal(new m.Minimatch('**/*.{js,json}',{dot:true}).match('renderer/app.js'),true);
+            assert.equal(new m.Minimatch('!**/*.exe').match('renderer/app.js'),true);
+            assert.equal(new m.Minimatch('**/*.exe').match('renderer/app.js'),false);
+            console.log('PASS minimatch API '+owner);
+          }
+          const cp=require('cross-spawn');const result=cp.sync(process.execPath,['-e','process.stdout.write("ops")'],{encoding:'utf8'});
+          assert.equal(result.status,0);assert.equal(result.stdout,'ops');console.log('PASS cross-spawn executable smoke');
+          '@
+          node -e $code
+          if ($LASTEXITCODE) { throw 'module compatibility failed' }
