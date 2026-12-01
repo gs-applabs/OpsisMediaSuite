@@ -939,6 +939,55 @@ function init({ getMainWin, resolveFfmpegPath }) {
                   }
                 }
               }finally{check('styled native session stops cleanly',await nativeHost.stop());}
+              // Dedicated production renderer -> native host -> Chromium -> native
+              // round trip. Silent AAC streams distinguish track identity without
+              // asking a VM to certify physical loudspeaker output.
+              const multiAudio=path.join(dir,'native-dual-audio.mp4');
+              const madeMultiAudio=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','testsrc2=size=160x90:rate=15:duration=45','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-map','0:v','-map','1:a','-map','2:a','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=ell','-metadata:s:a:0','handler_name=English','-metadata:s:a:1','handler_name=Greek','-disposition:a:0','default','-disposition:a:1','0','-t','45','-movflags','+faststart',multiAudio],{timeout:60000},err=>res(!err)));
+              const allowedMultiAudio=madeMultiAudio?allowedFile(multiAudio,PLAY_EXTS):null;
+              check('real two-track AAC MP4 fixture generated',!!allowedMultiAudio);
+              if(allowedMultiAudio){
+                remember(allowedMultiAudio);
+                try{
+                  await js("showTab('video');setMixedMode('off');document.getElementById('vpNativeFallback').checked=false;WaveframeVideoPlayer.open("+JSON.stringify(multiAudio)+");1");
+                  const chromiumReady=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&!d.nativeActive&&v.readyState>=2&&v.videoWidth===160&&v.duration>=44})()",15000);
+                  check('dual-audio source starts in actual Chromium player',chromiumReady);
+                  if(chromiumReady){
+                    await js("(()=>{const v=document.getElementById('vpVideo');v.pause();v.currentTime=1;v.muted=true;return 1})()");
+                    await until("!document.getElementById('vpVideo').seeking",3000);
+                    await js("document.getElementById('vpNativeDecode').value='none';document.getElementById('vpNative').click();1");
+                    const readyAudio=await until("WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeAudioTrack').options.length===2",18000);
+                    const firstAudio=nativeHost.status();
+                    const rows=firstAudio.audioTracks||[];
+                    const choice=rows.find(r=>r.id!==firstAudio.audioTrack&&rows.filter(x=>x.name===r.name).length===1);
+                    check('actual two named audio tracks exposed in renderer',readyAudio&&rows.length===2&&!!choice&&firstAudio.audioTracksTruncated!==true,JSON.stringify({selected:firstAudio.audioTrack,rows,readyAudio}));
+                    if(readyAudio&&choice){
+                      // Do not infer success from the setter ACK. Both the
+                      // native status and the translated UI readback must agree.
+                      await js("(()=>{const a=document.getElementById('vpNativeAudioTrack');a.value="+JSON.stringify(String(choice.id))+";a.dispatchEvent(new Event('change'));return 1})()");
+                      const confirmed=await until("waveframe.vpNativeStatus().then(s=>s.audioTrack==="+choice.id+"&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",12000);
+                      check('actual native audio selection confirmed by host readback and UI',confirmed,JSON.stringify(nativeHost.status()));
+                      const rejected=await nativeHost.command(firstAudio.session,'audio-track',2147483647);
+                      check('unknown native audio track rejected before command',rejected?.ok===false&&rejected.code==='unknown-audio-track');
+                      if(confirmed){
+                        await js("document.getElementById('vpNativeStop').click();1");
+                        const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.videoWidth===160})()",18000);
+                        check('dual-audio native return releases old host',returned&&!nativeHost.busy());
+                        if(returned){
+                          await js("document.getElementById('vpVideo').pause();document.getElementById('vpNative').click();1");
+                          const name=JSON.stringify(choice.name),oldSession=JSON.stringify(firstAudio.session);
+                          const restored=await until("waveframe.vpNativeStatus().then(s=>s.session!=="+oldSession+"&&s.audioTracks?.find(r=>r.id===s.audioTrack)?.name==="+name+"&&WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",22000);
+                          check('audio intent restored by unique name in a real new LibVLC session',restored,JSON.stringify({oldSession:firstAudio.session,expected:choice.name,current:nativeHost.status()}));
+                        }
+                      }
+                    }
+                  }
+                }finally{
+                  await js("document.getElementById('vpCloseMedia').click();1").catch(()=>{});
+                  const clean=await nativeHost.stop();
+                  check('dual-audio session cleanup releases real native host',clean&&!nativeHost.busy());
+                }
+              }
               // Original synthetic PGS bitmap, no external content or download.
               // Black frame + white rectangle makes real bitmap compositing
               // measurable independently of fonts, language and audio devices.
