@@ -13,6 +13,8 @@
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
   let session = null, playbackEngine = null,fxClosing=null,parked=null;
+  // Transient only: scoped to current queue occurrence by clearSubs().
+  let directSubPreference=null;
   let lastAudibleVolume = 1, audioProbeEpoch = -1, autoNativeSuppressedEpoch=-1;
   let ab = { stage: 'off', a: 0, b: 0 }, pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }, stopAfter = false;
   let generation = 0, subRevision = 0, resumePath = null, eventController = null, activeTicket = null, nativeSubtitleTrack = null;
@@ -150,7 +152,9 @@
     say(engine+' — opening native player…');
     const sub=subSrc[subSel];
     const initialSubtitle={track:sub,text:sub?.text,scale:subScale,fps:subFps,delay:subDelay};
-    const payload=engine==='libvlc'?VP.nativeSubtitlePayload(initialSubtitle):{kind:'off',body:null};
+    marker.directSubtitle=engine==='libvlc'&&!!directSubPreference;
+    marker.restoreSubtitle=marker.directSubtitle?{preference:directSubPreference,polls:0}:null;
+    const payload=engine==='libvlc'&&!marker.directSubtitle?VP.nativeSubtitlePayload(initialSubtitle):{kind:'off',body:null};
     const text=payload.body;
     marker.subtitle={...initialSubtitle,format:text?.format||'srt',transferred:!!text,requested:0};
     marker.subtitleDesired=marker.subtitle;
@@ -194,7 +198,7 @@
         const force=s.ended===true&&!marker.endHandled||s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;syncChapterSelection(marker);marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;restoreDirectSubtitle(marker,s);syncChapterSelection(marker);marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){parkNative(marker,false);say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
@@ -204,6 +208,35 @@
     };
     if(engine==='libvlc'&&[pic.brightness,pic.contrast,pic.saturation].some(v=>v!==100))sendNativePicture();
     syncNativeSubtitle();poll();return true;
+  }
+  function restoreDirectSubtitle(marker,status){
+    const confirm=marker.directSubtitleConfirm;
+    if(confirm){
+      if(status.subtitleTrack===confirm.id){
+        if(!confirm.restore)directSubPreference=VP.nativeTrackPreference(status);
+        marker.directSubtitleConfirm=null;
+        $('vpNativeSubtitleStatus').textContent=t(confirm.matched===false?'vp.nativeSubMissing':'vp.nativeSubAccepted');
+      }else if(++confirm.polls>=5){
+        if(!confirm.restore)directSubPreference={kind:'unavailable'};
+        marker.directSubtitleConfirm=null;$('vpNativeSubtitleStatus').textContent=t('vp.nativeSubRejected');
+      }
+    }
+    const restore=marker.restoreSubtitle;if(!restore||marker.directSubtitleRequest||marker.directSubtitleConfirm)return;
+    if(restore.preference.kind==='track'&&!status.subtitleTracks?.length&&++restore.polls<5)return;
+    marker.restoreSubtitle=null;
+    const choice=VP.restoreNativeTrack(restore.preference,status);
+    requestDirectSubtitle(marker,choice.id,true,choice.matched);
+  }
+  function requestDirectSubtitle(marker,id,restore=false,matched=true){
+    if(marker!==handoff||marker.directSubtitleRequest||marker.directSubtitleConfirm)return false;
+    const previous=!!marker.directSubtitle;
+    marker.directSubtitle=true;marker.directSubtitleRequest={id,previous,restore,matched};
+    if(nativeCommand('subtitle-track',id)){$('vpNativeSubtitleStatus').textContent='…';syncNativeSubtitleTracks(marker);return true;}
+    marker.directSubtitle=previous;marker.directSubtitleRequest=null;syncNativeSubtitleTracks(marker,true);return false;
+  }
+  function selectEditorSubtitle(){
+    directSubPreference=null;
+    if(handoff?.directSubtitle){handoff.directSubtitle=false;handoff.restoreSubtitle=null;handoff.directSubtitleRequest=null;handoff.directSubtitleConfirm=null;handoff.subtitleDesired=null;handoff.subtitle.accepted=false;}
   }
   // Serialize transport commands per handoff instead of silently dropping fast clicks.
   async function drainNativeCommands(marker){
@@ -245,9 +278,10 @@
           if(result?.ok){marker.subtitle.accepted=false;marker.subtitleDesired=null;}
           if(request&&request.id===value){
             if(!result?.ok)marker.directSubtitle=request.previous;
+            else marker.directSubtitleConfirm={id:value,restore:request.restore,matched:request.matched,polls:0};
             marker.directSubtitleRequest=null;
           }
-          $('vpNativeSubtitleStatus').textContent=t(result?.ok?'vp.nativeSubAccepted':'vp.nativeSubRejected');
+          $('vpNativeSubtitleStatus').textContent=result?.ok?'…':t('vp.nativeSubRejected');
           if(!result?.ok)syncNativeSubtitleTracks(marker,true);
         }
         if(name==='audio-track'){$('vpNativeTrackStatus').textContent=result?.ok?'LibVLC: επιλογή αποδεκτή / Selection accepted':'Αποτυχία επιλογής / Track selection rejected';if(!result?.ok&&marker.status)syncNativeTracks(marker,true);}
@@ -264,7 +298,7 @@
         }
         if(name==='picture-adjust'&&!result?.ok)say('LibVLC picture adjustment rejected / Αποτυχία ρύθμισης εικόνας');
         if(['audio-level','audio-toggle','volume','mute'].includes(name)&&!result?.ok&&marker.audioState){$('vpVolume').value=String(marker.audioState.muted?0:marker.audioState.volume);if(marker.audioState.volume>0)lastAudibleVolume=marker.audioState.volume/100;syncTransport();}
-        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.directSubtitleRequest=null;const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc'){$('vpViewMode').value=restored;if(marker.deinterlaceRequested!==undefined)$('vpDeinterlaceStatus').textContent='Unconfirmed / Μη επιβεβαιωμένο';}say('Native command interrupted; settings unconfirmed / Οι ρυθμίσεις δεν επιβεβαιώθηκαν');break;}}
+        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.directSubtitleRequest=null;marker.directSubtitleConfirm=null;marker.restoreSubtitle=null;const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc'){$('vpViewMode').value=restored;if(marker.deinterlaceRequested!==undefined)$('vpDeinterlaceStatus').textContent='Unconfirmed / Μη επιβεβαιωμένο';}say('Native command interrupted; settings unconfirmed / Οι ρυθμίσεις δεν επιβεβαιώθηκαν');break;}}
       }
     }finally{marker.dispatching=false;}
   }
@@ -380,7 +414,7 @@
     video.playbackRate = Number($('vpSpeed').value) || 1;
     renderList(); renderBookmarks();
     put(K.recent, VP.pushRecent(get(K.recent, []), p)); fillRecent();
-    say(fmt(t('vp.playing'), { name: VP.titleOf(p) }));
+    say(fmt(t('vp.playing'), { name: VP.titleOf(p) })+(directSubPreference&&directSubPreference.kind!=='off'?' · '+t('vp.nativeSubMissing'):''));
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
@@ -425,7 +459,7 @@
   let syncAnchor=null,autoSuggestion=null;
   function clearSuggestion(){autoSuggestion=null;$('vpSubApplySync').disabled=true;$('vpSubAutoStatus').textContent='';}
   function clearAnchors(){clearSuggestion();syncAnchor=null;$('vpSubAnchorStatus').textContent='';}
-  function clearSubs() { $('vpSubEmbeddedTracks').textContent='';$('vpSubEmbeddedExtract').disabled=true;$('vpSubEmbeddedStatus').textContent=''; if(!$('vpSubAutoCancel').disabled)api.vpSubAutoCancel().catch(()=>{});clearAnchors(); $('vpSubQuery').value='';$('vpSubResults').textContent='';$('vpSubDownload').disabled=true;$('vpSubCue').textContent='';$('vpSubDelayExact').value='0'; ++subRevision; subSrc = []; subSel = -1;editUndo=null;$('vpSubEditStatus').textContent=''; subDelay = 0; subScale=1;subFps=0;$('vpSubFps').value='1';$('vpMicroFps').value='0'; $('vpSubDelay').textContent = '0 s'; rebuildTrack(); fillSubSelect(); }
+  function clearSubs() { directSubPreference=null;$('vpSubEmbeddedTracks').textContent='';$('vpSubEmbeddedExtract').disabled=true;$('vpSubEmbeddedStatus').textContent=''; if(!$('vpSubAutoCancel').disabled)api.vpSubAutoCancel().catch(()=>{});clearAnchors(); $('vpSubQuery').value='';$('vpSubResults').textContent='';$('vpSubDownload').disabled=true;$('vpSubCue').textContent='';$('vpSubDelayExact').value='0'; ++subRevision; subSrc = []; subSel = -1;editUndo=null;$('vpSubEditStatus').textContent=''; subDelay = 0; subScale=1;subFps=0;$('vpSubFps').value='1';$('vpMicroFps').value='0'; $('vpSubDelay').textContent = '0 s'; rebuildTrack(); fillSubSelect(); }
   function fillSubSelect() {
     const sel = $('vpSubTrack'); sel.textContent = '';
     const off = document.createElement('option'); off.value = '-1'; off.textContent = t('vp.subOff'); sel.append(off);
@@ -457,6 +491,7 @@
     // Native playback owns subtitle rendering. The editor remains usable,
     // but do not allocate another set of Chromium VTTCue objects or parse
     // shifted text that the native queue will export independently.
+    if(directSubPreference&&!handoff?.session)return;
     if(handoff?.session){if(!rawCues.length)say(editorSource.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty'));return;}
     const r=VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps);
     if (!r.cues) { say(r.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty')); return; }
@@ -484,7 +519,7 @@
   async function loadSiblingSubs(p, g, revision) {
     const found = await api.vpSubsFor(p,VP.subtitleLanguages(get(K.subs,{})?.languages)).catch(() => []);
     if (generation !== g || current() !== p || !Array.isArray(found) || !found.length) return;
-    const manual = subRevision !== revision;
+    const manual = subRevision !== revision||!!directSubPreference||!!handoff?.directSubtitle;
     for (const s of found) if (subSrc.length < 24 && !subSrc.some(x => x.name === s.name && x.text === s.text)) subSrc.push(s);
     if (!manual) subSel = preferredIndex();
     fillSubSelect(); if (!manual) rebuildTrack();
@@ -497,7 +532,7 @@
     attachSubtitle(f);
   }
   function attachSubtitle(f){
-    if(handoff?.directSubtitle){handoff.directSubtitle=false;handoff.directSubtitleRequest=null;handoff.subtitleDesired=null;handoff.subtitle.accepted=false;}
+    selectEditorSubtitle();
     clearAnchors();
     const old = subSrc.findIndex(s => s.name === f.name && s.text === f.text);
     if (old >= 0) subSel = old;
@@ -852,9 +887,9 @@
       for(const row of rows){const o=document.createElement('option');o.value=String(row.id);o.textContent=row.name;select.append(o);}
       select.dataset.signature=signature;
     }
-    select.disabled=!rows.length||!!marker.directSubtitleRequest;
+    select.disabled=!rows.length||!!marker.directSubtitleRequest||!!marker.directSubtitleConfirm||!!marker.restoreSubtitle;
     if(force||(!marker.dispatching&&!marker.commands.some(c=>c.name==='subtitle-track')))select.value=Number.isInteger(marker.status?.subtitleTrack)?String(marker.status.subtitleTrack):'';
-    $('vpNativeSubtitleText').disabled=!!marker.directSubtitleRequest||!marker.directSubtitle||!subSrc[subSel];
+    $('vpNativeSubtitleText').disabled=!!marker.directSubtitleRequest||!!marker.directSubtitleConfirm||!!marker.restoreSubtitle||!marker.directSubtitle||!subSrc[subSel];
     if(marker.status?.subtitleTracksTruncated&&!status.textContent)status.textContent=t('vp.nativeSubTruncated');
   }
   function syncBackendControls(){
@@ -1043,16 +1078,13 @@
     $('vpNativeSubtitleTrack').addEventListener('change',()=>{
       const marker=handoff,raw=$('vpNativeSubtitleTrack').value,id=Number(raw);
       if(!raw||marker?.engine!=='libvlc'||(id!==-1&&!marker.status?.subtitleTracks?.some(t=>t.id===id)))return;
-      if(marker.directSubtitleRequest)return;
-      const previous=!!marker.directSubtitle;marker.directSubtitle=true;marker.directSubtitleRequest={id,previous};
-      if(nativeCommand('subtitle-track',id)){$('vpNativeSubtitleStatus').textContent='…';syncNativeSubtitleTracks(marker);}
-      else{marker.directSubtitle=previous;marker.directSubtitleRequest=null;syncNativeSubtitleTracks(marker,true);}
+      requestDirectSubtitle(marker,id);
     });
     $('vpNativeSubtitleText').addEventListener('click',()=>{
       const marker=handoff;if(!marker?.directSubtitle||!subSrc[subSel])return;
-      marker.directSubtitle=false;marker.directSubtitleRequest=null;marker.subtitleDesired=null;marker.subtitle.accepted=false;syncNativeSubtitle();syncNativeSubtitleTracks(marker);
+      selectEditorSubtitle();syncNativeSubtitle();syncNativeSubtitleTracks(marker);
     });
-    $('vpSubTrack').addEventListener('change', () => { clearAnchors();++subRevision; subSel = Number($('vpSubTrack').value);if(handoff?.directSubtitle){handoff.directSubtitle=false;handoff.directSubtitleRequest=null;handoff.subtitleDesired=null;handoff.subtitle.accepted=false;} rebuildTrack(); });
+    $('vpSubTrack').addEventListener('change', () => { clearAnchors();++subRevision; subSel = Number($('vpSubTrack').value);selectEditorSubtitle(); rebuildTrack(); });
     $('vpSubLoad').addEventListener('click', loadSubFile);
     $('vpSubPreferredLanguage').addEventListener('change',()=>{const lang=$('vpSubPreferredLanguage').value;put(K.subs,{...get(K.subs,{}),languages:VP.subtitleLanguages([lang,'el','en'])});});
     let searchGeneration=0,resultsProvider=null;

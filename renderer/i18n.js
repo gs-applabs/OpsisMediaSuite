@@ -3,6 +3,7 @@
 const I18N = {
   el: {
     'vp.codecScanning': "Σάρωση codecs…",
+    'vp.nativeSubMissing': "Η native ροή δεν είναι διαθέσιμη εδώ. Επιλέξτε υπότιτλο ή επιστρέψτε στο LibVLC.",
     'vp.nativeSubTrack': "Ροή υποτίτλων LibVLC",
     'vp.nativeSubEditor': "Υπότιτλος επεξεργαστή",
     'vp.nativeSubDirect': "Ενεργή native ροή. Οι αλλαγές κειμένου εφαρμόζονται μετά την επιλογή του επεξεργαστή.",
@@ -615,6 +616,7 @@ const I18N = {
   },
   en: {
     'vp.codecScanning': "Scanning codecs…",
+    'vp.nativeSubMissing': "Native track unavailable here. Select an editor subtitle or return to LibVLC.",
     'vp.nativeSubTrack': "LibVLC subtitle track",
     'vp.nativeSubEditor': "Editor subtitle",
     'vp.nativeSubDirect': "Native track active. Text changes apply after selecting the editor subtitle.",
@@ -1226,6 +1228,7 @@ const I18N = {
   },
   fr: {
     'vp.codecScanning': "Analyse des codecs…",
+    'vp.nativeSubMissing': "Piste native indisponible ici. Choisissez un sous-titre ou revenez à LibVLC.",
     'vp.nativeSubTrack': "Piste de sous-titres LibVLC",
     'vp.nativeSubEditor': "Sous-titre de l’éditeur",
     'vp.nativeSubDirect': "Piste native active. Sélectionnez le sous-titre édité pour appliquer les modifications.",
@@ -1759,6 +1762,7 @@ const I18N = {
   },
   de: {
     'vp.codecScanning': "Codecs werden gesucht…",
+    'vp.nativeSubMissing': "Native Spur hier nicht verfügbar. Untertitel wählen oder zu LibVLC zurückkehren.",
     'vp.nativeSubTrack': "LibVLC-Untertitelspur",
     'vp.nativeSubEditor': "Editor-Untertitel",
     'vp.nativeSubDirect': "Native Spur aktiv. Textänderungen nach Auswahl des Editor-Untertitels.",
@@ -2292,6 +2296,7 @@ const I18N = {
   },
   es: {
     'vp.codecScanning': "Buscando códecs…",
+    'vp.nativeSubMissing': "Pista nativa no disponible. Elija un subtítulo o vuelva a LibVLC.",
     'vp.nativeSubTrack': "Pista de subtítulos LibVLC",
     'vp.nativeSubEditor': "Subtítulo del editor",
     'vp.nativeSubDirect': "Pista nativa activa. Seleccione el subtítulo del editor para aplicar cambios.",
@@ -2825,6 +2830,7 @@ const I18N = {
   },
   it: {
     'vp.codecScanning': "Ricerca codec…",
+    'vp.nativeSubMissing': "Traccia nativa non disponibile. Scegli un sottotitolo o torna a LibVLC.",
     'vp.nativeSubTrack': "Traccia sottotitoli LibVLC",
     'vp.nativeSubEditor': "Sottotitolo dell’editor",
     'vp.nativeSubDirect': "Traccia nativa attiva. Seleziona il sottotitolo dell’editor per applicare le modifiche.",
@@ -3358,6 +3364,7 @@ const I18N = {
   },
   pt: {
     'vp.codecScanning': "A procurar codecs…",
+    'vp.nativeSubMissing': "Faixa nativa indisponível. Escolha uma legenda ou volte ao LibVLC.",
     'vp.nativeSubTrack': "Faixa de legendas LibVLC",
     'vp.nativeSubEditor': "Legenda do editor",
     'vp.nativeSubDirect': "Faixa nativa ativa. Selecione a legenda do editor para aplicar alterações.",
@@ -3891,6 +3898,7 @@ const I18N = {
   },
   ru: {
     'vp.codecScanning': "Поиск кодеков…",
+    'vp.nativeSubMissing': "Родная дорожка недоступна. Выберите субтитры или вернитесь к LibVLC.",
     'vp.nativeSubTrack': "Дорожка субтитров LibVLC",
     'vp.nativeSubEditor': "Субтитры редактора",
     'vp.nativeSubDirect': "Активна родная дорожка. Для правок выберите субтитры редактора.",
@@ -4424,6 +4432,7 @@ const I18N = {
   },
   tr: {
     'vp.codecScanning': "Codec taranıyor…",
+    'vp.nativeSubMissing': "Yerel parça kullanılamıyor. Altyazı seçin veya LibVLC'ye dönün.",
     'vp.nativeSubTrack': "LibVLC altyazı parçası",
     'vp.nativeSubEditor': "Düzenleyici altyazısı",
     'vp.nativeSubDirect': "Yerel parça etkin. Değişiklikler için düzenleyici altyazısını seçin.",
@@ -4957,6 +4966,7 @@ const I18N = {
   },
   pl: {
     'vp.codecScanning': "Skanowanie kodeków…",
+    'vp.nativeSubMissing': "Ścieżka natywna niedostępna. Wybierz napisy lub wróć do LibVLC.",
     'vp.nativeSubTrack': "Ścieżka napisów LibVLC",
     'vp.nativeSubEditor': "Napisy edytora",
     'vp.nativeSubDirect': "Aktywna ścieżka natywna. Wybierz napisy edytora, aby zastosować zmiany.",
@@ -5490,6 +5500,7 @@ const I18N = {
   },
   nl: {
     'vp.codecScanning': "Codecs scannen…",
+    'vp.nativeSubMissing': "Native spoor niet beschikbaar. Kies ondertitels of keer terug naar LibVLC.",
     'vp.nativeSubTrack': "LibVLC-ondertitelspoor",
     'vp.nativeSubEditor': "Editorondertitel",
     'vp.nativeSubDirect': "Native spoor actief. Kies de editorondertitel om wijzigingen toe te passen.",
@@ -6019,6 +6030,7 @@ const I18N = {
   },
   sv: {
     'vp.codecScanning': "Söker efter kodekar…",
+    'vp.nativeSubMissing': "Inbyggt spår saknas. Välj undertext eller återgå till LibVLC.",
     'vp.nativeSubTrack': "LibVLC-undertextspår",
     'vp.nativeSubEditor': "Redigerarens undertext",
     'vp.nativeSubDirect': "Inbyggt spår aktivt. Välj redigerarens undertext för ändringar.",
@@ -6548,6 +6560,7 @@ const I18N = {
   },
   da: {
     'vp.codecScanning': "Scanner codecs…",
+    'vp.nativeSubMissing': "Oprindeligt spor utilgængeligt. Vælg undertekst eller gå tilbage til LibVLC.",
     'vp.nativeSubTrack': "LibVLC-undertekstspor",
     'vp.nativeSubEditor': "Editorens undertekst",
     'vp.nativeSubDirect': "Oprindeligt spor aktivt. Vælg editorens undertekst for ændringer.",
@@ -7077,6 +7090,7 @@ const I18N = {
   },
   no: {
     'vp.codecScanning': "Skanner kodeker…",
+    'vp.nativeSubMissing': "Innebygd spor utilgjengelig. Velg undertekst eller gå tilbake til LibVLC.",
     'vp.nativeSubTrack': "LibVLC-undertekstspor",
     'vp.nativeSubEditor': "Redigererens undertekst",
     'vp.nativeSubDirect': "Innebygd spor aktivt. Velg redigererens undertekst for endringer.",
@@ -7606,6 +7620,7 @@ const I18N = {
   },
   fi: {
     'vp.codecScanning': "Etsitään koodekkeja…",
+    'vp.nativeSubMissing': "Natiiviraita ei ole käytettävissä. Valitse tekstitys tai palaa LibVLC:hen.",
     'vp.nativeSubTrack': "LibVLC-tekstitysraita",
     'vp.nativeSubEditor': "Muokkaimen tekstitys",
     'vp.nativeSubDirect': "Natiiviraita käytössä. Valitse muokkaimen tekstitys muutoksia varten.",
@@ -8135,6 +8150,7 @@ const I18N = {
   },
   cs: {
     'vp.codecScanning': "Vyhledávání kodeků…",
+    'vp.nativeSubMissing': "Nativní stopa není dostupná. Vyberte titulky nebo se vraťte do LibVLC.",
     'vp.nativeSubTrack': "Stopa titulků LibVLC",
     'vp.nativeSubEditor': "Titulky editoru",
     'vp.nativeSubDirect': "Aktivní nativní stopa. Pro změny vyberte titulky editoru.",
@@ -8664,6 +8680,7 @@ const I18N = {
   },
   sk: {
     'vp.codecScanning': "Vyhľadávanie kodekov…",
+    'vp.nativeSubMissing': "Natívna stopa nie je dostupná. Vyberte titulky alebo sa vráťte do LibVLC.",
     'vp.nativeSubTrack': "Stopa titulkov LibVLC",
     'vp.nativeSubEditor': "Titulky editora",
     'vp.nativeSubDirect': "Aktívna natívna stopa. Pre zmeny vyberte titulky editora.",
@@ -9193,6 +9210,7 @@ const I18N = {
   },
   hu: {
     'vp.codecScanning': "Kodekek keresése…",
+    'vp.nativeSubMissing': "Natív sáv nem érhető el. Válasszon feliratot vagy térjen vissza a LibVLC-hez.",
     'vp.nativeSubTrack': "LibVLC feliratsáv",
     'vp.nativeSubEditor': "Szerkesztő felirata",
     'vp.nativeSubDirect': "Natív sáv aktív. A módosításokhoz válassza a szerkesztő feliratát.",
@@ -9722,6 +9740,7 @@ const I18N = {
   },
   ro: {
     'vp.codecScanning': "Scanare codecuri…",
+    'vp.nativeSubMissing': "Pistă nativă indisponibilă. Alegeți subtitrarea sau reveniți la LibVLC.",
     'vp.nativeSubTrack': "Pistă subtitrări LibVLC",
     'vp.nativeSubEditor': "Subtitrarea editorului",
     'vp.nativeSubDirect': "Pistă nativă activă. Selectați subtitrarea editorului pentru modificări.",
@@ -10251,6 +10270,7 @@ const I18N = {
   },
   uk: {
     'vp.codecScanning': "Пошук кодеків…",
+    'vp.nativeSubMissing': "Нативна доріжка недоступна. Виберіть субтитри або поверніться до LibVLC.",
     'vp.nativeSubTrack': "Доріжка субтитрів LibVLC",
     'vp.nativeSubEditor': "Субтитри редактора",
     'vp.nativeSubDirect': "Активна нативна доріжка. Для змін виберіть субтитри редактора.",

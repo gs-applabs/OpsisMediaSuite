@@ -896,6 +896,21 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 await js("document.getElementById('vpMute').click();1");
                 check('unmute after native return restores 37 percent',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&!v.muted})()"));
                 check('native return remains common video owner at restored gain',await js("(()=>{const a=mixedAudioState();return a?.owner==='video'&&a.volume===37&&!a.muted})()"));
+                await js("document.getElementById('vpNative').click();1");
+                const second=await until("WaveframeVideoPlayer.diagnostics().nativeActive&&document.getElementById('vpNativeSubtitleTrack').options.length>1",18000);
+                check('second LibVLC session exposes native subtitle selector',second);
+                if(second){
+                  await js("(()=>{const s=document.getElementById('vpNativeSubtitleTrack');s.value='-1';s.dispatchEvent(new Event('change'));return 1})()");
+                  const offConfirmed=await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1&&!document.getElementById('vpNativeSubtitleTrack').disabled)",7000);
+                  check('explicit native subtitle off confirmed through renderer control',offConfirmed);
+                  await js("document.getElementById('vpNativeStop').click();1");
+                  const noCue=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return !d.nativeActive&&d.session&&v.readyState>=2&&d.subtitleEditorCues===1&&Array.from(v.textTracks).every(t=>t.mode==='disabled')})()",18000);
+                  check('native off survives Chromium return without losing editor text',noCue);
+                  if(noCue){
+                    await js("(()=>{const s=document.getElementById('vpSubTrack');s.dispatchEvent(new Event('change'));return 1})()");
+                    check('explicit editor selection restores edited cue after native off',await until("Array.from(document.getElementById('vpVideo').textTracks).some(t=>t.mode==='showing'&&t.cues?.[0]?.text==='Διορθωμένος υπότιτλος')",5000));
+                  }
+                }
               }
             }
           }finally{

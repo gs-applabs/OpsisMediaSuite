@@ -585,6 +585,23 @@
     const body=out.join('\n')+'\n';
     return seen.has('script info')&&seen.has('events')&&styles>0&&events>0&&subtitleToVtt(body,format,0).cues===events?body:null;
   }
+  // Session-specific VLC IDs must never be copied into a new session.
+  // Restore only an unambiguous name in an identical, complete inventory.
+  function nativeTrackPreference(status){
+    if(status?.subtitleTrack===-1)return {kind:'off'};
+    const rows=status?.subtitleTracks;
+    if(!Array.isArray(rows)||!rows.length||status.subtitleTracksTruncated)return {kind:'unavailable'};
+    const name=rows.find(r=>r.id===status.subtitleTrack)?.name;
+    if(typeof name!=='string'||!name||rows.filter(r=>r.name===name).length!==1)return {kind:'unavailable'};
+    return {kind:'track',name,names:rows.map(r=>r.name).sort()};
+  }
+  function restoreNativeTrack(pref,status){
+    if(!pref||pref.kind==='off')return {id:-1,matched:pref?.kind==='off'};
+    const rows=status?.subtitleTracks;
+    if(pref.kind!=='track'||!Array.isArray(rows)||status.subtitleTracksTruncated||!Array.isArray(pref.names)||JSON.stringify(rows.map(r=>r.name).sort())!==JSON.stringify(pref.names))return {id:-1,matched:false};
+    const matches=rows.filter(r=>r.name===pref.name);
+    return matches.length===1&&Number.isInteger(matches[0].id)&&matches[0].id>=0?{id:matches[0].id,matched:true}:{id:-1,matched:false};
+  }
   function nativeSubtitlePayload(next){
     if(!next.track)return {kind:'off',body:null};
     const format=next.track.ext;
@@ -618,5 +635,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeTrackPreference,restoreNativeTrack,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

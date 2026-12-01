@@ -1192,3 +1192,14 @@ test('native subtitle track commands accept only integer session identifiers or 
  assert.equal(report([{id:2,name:'Greek'},{id:2,name:'duplicate'}]).subtitleTracks,undefined);
  assert.equal(report(Array.from({length:17},(_,id)=>({id,name:'track'}))).subtitleTracks,undefined);
 });
+
+test('native subtitle preference restores only uniquely matching complete inventory, not stale session ids',()=>{
+ const first={subtitleTrack:2,subtitleTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]};
+ const pref=V.nativeTrackPreference(first);
+ assert.deepEqual(V.restoreNativeTrack(pref,{subtitleTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]}),{id:9,matched:true});
+ assert.deepEqual(V.restoreNativeTrack(pref,{subtitleTracks:[{id:2,name:'English'},{id:1,name:'English'}]}),{id:-1,matched:false});
+ assert.deepEqual(V.restoreNativeTrack(pref,{...first,subtitleTracksTruncated:true}),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackPreference({subtitleTrack:-1}),{kind:'off'});
+ assert.deepEqual(V.restoreNativeTrack({kind:'off'},{}),{id:-1,matched:true});
+ assert.deepEqual(V.nativeTrackPreference({subtitleTrack:1,subtitleTracks:[{id:1,name:'same'},{id:2,name:'same'}]}),{kind:'unavailable'});
+});
