@@ -60,6 +60,7 @@
     $('phRedEyeCount').textContent=count+' / '+P.MAX_RED_EYES;
     $('phOpen').disabled=locked;
     $('phSave').disabled=$('phCloseMedia').disabled=$('phPdf').disabled=!bmp||locked;
+    for(const id of ['phPdfPaper','phPdfOrientation','phPdfMargin','phPdfFit'])$(id).disabled=!bmp||locked;
     $('phRecipeCopy').disabled=!bmp||locked;
     const noGroups=recipeGroups().length===0;
     $('phRecipePaste').disabled=!bmp||locked||!sessionRecipe||noGroups;
@@ -770,6 +771,7 @@
     const exportSignature=P.editSignature(params,cropKey);
     const snapshot = full(), source = bmp, sourceName = name, f = pdf?'jpeg':$('phFormat').value, q = Number($('phQuality').value) / 100, requested=Number($('phResize').value),maxEdge=pdf?Math.min(requested||4096,4096):requested,matte=$('phMatte').value;
     const keepDate=!pdf&&$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
+    const pdfOptions=pdf?{paper:$('phPdfPaper').value,orientation:$('phPdfOrientation').value,margin:Number($('phPdfMargin').value),fit:$('phPdfFit').value}:null;
     if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;syncActions();info(t('ph.tooLarge'));return;}
     const controller=exportController=new AbortController();exportPhase='processing';
     const check=()=>{if(controller.signal.aborted)throw Error('cancelled');};
@@ -778,7 +780,7 @@
     try {
       check();const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);check();
       exportPhase='saving';$('phCancelExport').disabled=true;
-      const r=pdf?await api.photoPdf({name:sourceName,bytes}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
+      const r=pdf?await api.photoPdf({name:sourceName,bytes,options:pdfOptions}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
       if(r?.ok&&!pdf&&bmp===source)savedSignature=exportSignature;
       info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα αρχείου':r?.code==='capture-date-unavailable'?'Capture date unavailable / Μη διαθέσιμη ημερομηνία λήψης':t('ph.saveFailed'));
     }catch(error){info(controller.signal.aborted?'Export cancelled / Ακυρώθηκε η εξαγωγή':t('ph.saveFailed'));}
