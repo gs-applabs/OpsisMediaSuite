@@ -405,6 +405,21 @@
   function validRecipe(recipe){
     return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
   }
+  const GALLERY_LIMIT=48,GALLERY_PAGE=8;
+  function galleryRows(rows){
+    if(!Array.isArray(rows)||rows.length>GALLERY_LIMIT)return null;
+    const seen=new Set(),out=[];
+    for(const row of rows){
+      if(!row||typeof row.path!=='string'||row.path.length>32767||typeof row.name!=='string'||!row.name||row.name.length>255||/[\u0000-\u001f]/.test(row.path+row.name))return null;
+      const key=row.path.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({path:row.path,name:row.name});
+    }
+    return out;
+  }
+  function galleryPage(rows,page){
+    const count=Math.max(1,Math.ceil(rows.length/GALLERY_PAGE));
+    const index=Math.max(0,Math.min(count-1,Number.isInteger(page)?page:0));
+    return {index,count,rows:rows.slice(index*GALLERY_PAGE,(index+1)*GALLERY_PAGE)};
+  }
   const MAX_RECIPES=24;
   const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
   function validRecipeLibrary(rows){
@@ -551,5 +566,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryPage, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

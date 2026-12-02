@@ -19,6 +19,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
+  let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,currentPhotoPath=null;
   const RECIPE_LIBRARY_KEY='waveframe.photo.recipes';
   let recipeLibrary=[],recipeLibraryAvailable=true,recipeLibraryBusy=false,recipeLibraryMessage='';
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
@@ -50,9 +51,44 @@
     $('phRecipeGroupStatus').textContent=t(noGroups?'ph.recipeGroupNone':'ph.recipeGroupHint');
     $('phRecipeClear').disabled=locked||!sessionRecipe;
     $('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
-    syncRecipeLibrary();
+    syncRecipeLibrary();syncGalleryActions();
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
+  function syncGalleryActions(){
+    const locked=opening||picking||busy;
+    $('phGalleryPick').disabled=locked;
+    $('phGalleryClear').disabled=locked||!gallery.length;
+    const page=P.galleryPage(gallery,galleryIndex);
+    $('phGalleryPrev').disabled=locked||page.index===0;
+    $('phGalleryNext').disabled=locked||page.index+1>=page.count;
+    $('phGalleryPage').textContent=gallery.length?String(page.index+1)+' / '+page.count+' · '+gallery.length:'0';
+    $('phGalleryHint').textContent=t(galleryLimited?'ph.galleryLimited':'ph.galleryHint');
+    for(const button of $('phGalleryItems').querySelectorAll('button')){
+      button.disabled=locked;button.setAttribute('aria-pressed',String(gallery[Number(button.dataset.index)]?.path===currentPhotoPath));
+    }
+  }
+  function renderGallery(){
+    const generation=++galleryGeneration,page=P.galleryPage(gallery,galleryIndex);galleryIndex=page.index;
+    const box=$('phGalleryItems');box.replaceChildren();const pending=[];
+    for(const [offset,row] of page.rows.entries()){
+      const button=document.createElement('button');button.type='button';button.className='small-btn';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
+      const img=document.createElement('img');img.width=64;img.height=48;img.alt='';img.hidden=true;
+      const caption=document.createElement('span');caption.textContent=row.name;button.title=row.name;button.append(img,caption);
+      button.addEventListener('click',()=>{if(!button.disabled&&row.path!==currentPhotoPath)void openPath(row.path);});box.append(button);pending.push({row,img});
+    }
+    syncGalleryActions();
+    // Exactly one outstanding thumbnail request for this visible page.
+    void (async()=>{for(const {row,img} of pending){
+      if(generation!==galleryGeneration)return;
+      const src=await api.photoThumbnail(row.path).catch(()=>null);
+      if(generation!==galleryGeneration)return;
+      if(typeof src==='string'&&src.startsWith('data:image/png;base64,')&&src.length<180000){img.src=src;img.hidden=false;}
+    }})();
+  }
+  function setGallery(rows,limited=false){
+    const clean=P.galleryRows(rows);if(!clean)return false;
+    gallery=clean;galleryIndex=0;galleryLimited=limited===true;renderGallery();return true;
+  }
   function selectedRecipe(){return recipeLibrary.find(row=>row.name===$('phRecipeSelect').value);}
   function syncRecipeLibrary(){
     const locked=opening||picking||busy||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
@@ -114,6 +150,19 @@
       control.addEventListener('dblclick',()=>{control.value='0';change();checkpoint();});
     }
     for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?'Ελεύθερη / Free':k; $('phCrop').append(o); }
+    $('phGalleryPick').addEventListener('click',async()=>{
+      if(opening||busy||picking)return;
+      picking=true;syncActions();
+      try{const r=await api.photoGalleryPick();if(r)setGallery(r.rows,r.limited);}catch{info(t('ph.cantOpen'));}
+      finally{picking=false;syncActions();}
+    });
+    $('phGalleryClear').addEventListener('click',async()=>{
+      if(opening||busy||picking)return;
+      picking=true;syncActions();
+      try{if(await api.photoGalleryClear())setGallery([]);}finally{picking=false;syncActions();}
+    });
+    $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
+    $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
     $('phOpen').addEventListener('click', async () => {
       if(opening||busy||picking)return;
       picking=true;syncActions();
@@ -202,7 +251,7 @@
   function syncCaptureDate(){const field=$('phKeepDate');field.disabled=!captureToken||!Object.hasOwn(P.OUT_FORMATS,$('phFormat').value);if(field.disabled)field.checked=false;$('phCaptureDate').textContent=captureDate||'';}
   function releasePhoto(){
     ++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;
-    bmp?.close();bmp=null;orig=null;preview=null;comparing=false;resetViewport();
+    bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;resetViewport();
     captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
@@ -235,14 +284,14 @@
       if (generation !== openGeneration || busy) return;
       if (!r || r.error) { info(r && r.error === 'too-large' ? t('ph.tooLarge') : t('ph.cantOpen')); return; }
       if(!guard())return;
-      await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard);
+      if(await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard))currentPhotoPath=p;
     }finally{opening=false;syncActions();}
   }
 
   async function openBlob(blob,nm){
     if(busy||opening||picking)return;
     opening=true;syncActions();
-    try{const generation=++openGeneration,guard=documentGuard();if(!await allowReplace(guard)||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true,guard);}finally{opening=false;syncActions();}
+    try{const generation=++openGeneration,guard=documentGuard();if(!await allowReplace(guard)||generation!==openGeneration)return;if(await decodeBlob(blob,nm,generation,null,null,true,guard))currentPhotoPath=null;}finally{opening=false;syncActions();}
   }
   async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard) {
     if (busy) return;
@@ -277,7 +326,7 @@
       preview = orig; history=P.createHistory({params,cropKey});savedSignature=P.editSignature(params,cropKey);comparing=false;updateHistory();
       $('phDrop').classList.add('has-media');syncDocumentControls();
       info(fmt(t('ph.opened'), { name, w: b.width, h: b.height, mp: (b.width * b.height / 1e6).toFixed(1) }));
-      schedule();
+      schedule();return true;
     } catch (_) { if (generation === openGeneration && !busy) info(t('ph.cantOpen')); }finally{candidate?.close();}
   }
 
@@ -401,6 +450,6 @@
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }
 
-  window.WaveframePhotoUi = { processExport, encodeExport, show() { build(); }, open: (p) => { build(); return openPath(p); } };
+  window.WaveframePhotoUi = { processExport, encodeExport, setGallery, show() { build(); }, open: (p) => { build(); return openPath(p); } };
   build();
 })();

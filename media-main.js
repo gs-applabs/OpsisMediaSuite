@@ -487,7 +487,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
   const imageGrants=new Set();
   const imageTypes=new Set(IMG_EXTS);
   function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
-  let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false;
+  let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false,thumbnailBusy=false;
+  const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
   function issueCaptureDate(bytes){
     const captureDate=require('./photo-metadata').captureDate(bytes);
@@ -502,6 +503,55 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: IMG_EXTS }] });
       return r.canceled||!trusted(e)?null:approveImage(r.filePaths[0]);
     }finally{imagePickBusy=false;}
+  });
+  // Multi-select is an explicit OS grant; do not enumerate neighboring files.
+  function approveGallery(paths){
+    const P=require('./renderer/photolib'),rows=[],seen=new Set();
+    if(!Array.isArray(paths))return [];
+    for(const candidate of paths.slice(0,P.GALLERY_LIMIT)){
+      const f=allowedFile(candidate,imageTypes);if(!f||seen.has(f.toLowerCase()))continue;
+      seen.add(f.toLowerCase());rows.push({path:approveImage(f),name:path.basename(f)});
+    }
+    galleryGrants.clear();for(const row of rows)galleryGrants.add(row.path);
+    return rows;
+  }
+  ipcMain.handle('photo:gallery-pick',async e=>{
+    if(!trusted(e)||imagePickBusy)return null;
+    imagePickBusy=true;
+    try{
+      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:IMG_EXTS}]});
+      if(r.canceled||!trusted(e))return null;
+      return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT};
+    }finally{imagePickBusy=false;}
+  });
+  ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;galleryGrants.clear();return true;});
+  // Thumbnails have a separate, much smaller budget. NativeImage decodes only
+  // PNG/JPEG here, never arbitrary formats or unknown-size headers. The
+  // existing full editor remains the path for other supported image types.
+  ipcMain.handle('photo:thumbnail',async(e,p)=>{
+    if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
+    const f=allowedFile(p,imageTypes);
+    if(!f||!galleryGrants.has(f)||!imageGrants.has(f)||!['png','jpg','jpeg'].includes(extOf(f)))return null;
+    thumbnailBusy=true;let handle;
+    try{
+      handle=await fs.promises.open(f,'r');const st=await handle.stat();
+      if(!st.isFile()||st.size<16||st.size>8*1024*1024)return null;
+      const header=Buffer.alloc(Math.min(st.size,1024*1024)),n=(await handle.read(header,0,header.length,0)).bytesRead;
+      const h=header.subarray(0,n),png=h.length>=24&&h.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpeg=h[0]===255&&h[1]===216;
+      const d=require('./renderer/photolib').headerSize(h);
+      if(!(png||jpeg)||!d||d.width*d.height>8e6||Math.max(d.width,d.height)>8192)return null;
+      const bytes=Buffer.alloc(st.size);let offset=0;
+      while(offset<bytes.length){const r=await handle.read(bytes,offset,bytes.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
+      const after=await handle.stat();
+      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||!trusted(e)||!galleryGrants.has(f)||!imageGrants.has(f))return null;
+      // Recheck the actual bytes, not just the preceding header read.
+      const actual=require('./renderer/photolib').headerSize(bytes.subarray(0,1024*1024));
+      if(!actual||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
+      const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())return null;
+      const size=image.getSize();if(size.width*size.height>8e6)return null;
+      const ratio=Math.min(1,128/Math.max(size.width,size.height)),thumb=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:'good'}).toPNG();
+      return thumb.length<=128*1024?'data:image/png;base64,'+thumb.toString('base64'):null;
+    }catch{return null;}finally{try{if(handle)await handle.close();}catch{}thumbnailBusy=false;}
   });
   // Browser-authorized dropped File: accept only its bounded header bytes,
   // never a path or a filesystem grant. Use the same date parser/token store.
@@ -1312,6 +1362,26 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('confirmed recipe deletion updates local storage without changing edit',await until("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===0&&document.getElementById('phRecipeApplyNamed').disabled&&Number(document.getElementById('ph_exposure').value)===1",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
       await until("document.getElementById('phCanvas').width===0",3000);
+      // Test the production grant helper and real thumbnail IPC, with a
+      // deterministic preselected list instead of automating the OS dialog.
+      const galleryDenied=await js("waveframe.photoThumbnail("+JSON.stringify(png)+")");check('thumbnail IPC denies a previously opened but non-gallery file',galleryDenied===null);
+      const galleryPaths=[png,recipeDest,...Array.from({length:7},(_,i)=>{const f=path.join(dir,'gallery-'+i+'.png');fs.writeFileSync(f,recipeBytes);return f;})];
+      const galleryRows=approveGallery([...galleryPaths,png]);check('gallery grants deduplicate approved images',galleryRows.length===9);
+      await js("document.getElementById('phGallery').open=true;WaveframePhotoUi.setGallery("+JSON.stringify(galleryRows)+");1");
+      check('gallery loads only first eight actual thumbnail buttons',await until("document.getElementById('phGalleryItems').querySelectorAll('button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      await js("document.getElementById('phGalleryNext').click();1");
+      check('gallery second page shows one item and previous navigation',await until("document.querySelectorAll('#phGalleryItems button').length===1&&!document.getElementById('phGalleryPrev').disabled&&document.getElementById('phGalleryNext').disabled",3000));
+      await js("document.getElementById('phGalleryPrev').click();document.querySelector('#phGalleryItems button').click();1");
+      check('gallery opens approved image through full editor',await until("document.getElementById('phCanvas').width===64&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'",4000));
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.querySelectorAll('#phGalleryItems button')[1].click();return 1})()");
+      await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);
+      await js("document.getElementById('inputModalCancel').click();1");
+      check('gallery navigation cancellation preserves dirty image and active selection',await until("document.getElementById('phCanvas').width===64&&Number(document.getElementById('ph_exposure').value)===1&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&!document.querySelectorAll('#phGalleryItems button')[1].disabled",4000));
+      await js("document.querySelectorAll('#phGalleryItems button')[1].click();1");await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);await js("document.getElementById('inputModalOk').click();1");
+      check('confirmed gallery navigation opens new image and resets edits',await until("document.getElementById('phCanvas').width===32&&Number(document.getElementById('ph_exposure').value)===0&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
+      await js("document.getElementById('phGalleryClear').click();1");
+      check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
+      await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.

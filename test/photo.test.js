@@ -417,3 +417,9 @@ test('recipe groups partition all appearance keys, apply only chosen groups and 
  for(const mask of [[],['tone','tone'],['rotate'],['__proto__'],null,'tone'])assert.equal(P.applyRecipe(dest,recipe,mask),null);
  assert.deepEqual(P.applyRecipe(dest,recipe),P.applyRecipe(dest,recipe,Object.keys(P.RECIPE_GROUPS)));
 });
+
+test('photo gallery validates bounded rows, deduplicates paths and pages without mutation',()=>{
+ const rows=Array.from({length:48},(_,i)=>({path:'C:/photos/'+i+'.png',name:i+'.png'}));
+ assert.equal(P.galleryRows(rows).length,48);assert.equal(P.galleryRows([...rows,rows[0]]),null);assert.equal(P.galleryRows([rows[0],{...rows[0],path:rows[0].path.toUpperCase()}]).length,1);assert.equal(P.galleryRows([{path:'x',name:''}]),null);
+ assert.equal(P.galleryPage(rows,999).index,5);assert.equal(P.galleryPage(rows,5).rows.length,8);assert.equal(P.galleryPage(rows,-1).index,0);assert.equal(P.galleryPage([],0).count,1);assert.equal(rows.length,48);
+});
