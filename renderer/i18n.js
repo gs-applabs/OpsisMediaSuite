@@ -2,6 +2,8 @@
 
 const I18N = {
   el: {
+    'ph.galleryImagePrev': "Προηγούμενη φωτογραφία",
+    'ph.galleryImageNext': "Επόμενη φωτογραφία",
     'ph.batchReport': "Αποτελέσματα ανά φωτογραφία",
     'ph.batchSaved': "Αποθηκεύτηκε",
     'ph.batchExists': "Υπάρχει ήδη",
@@ -666,6 +668,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.galleryImagePrev': "Previous photo",
+    'ph.galleryImageNext': "Next photo",
     'ph.batchReport': "Results per image",
     'ph.batchSaved': "Saved",
     'ph.batchExists': "Already exists",
@@ -1329,6 +1333,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.galleryImagePrev': "Photo précédente",
+    'ph.galleryImageNext': "Photo suivante",
     'ph.batchReport': "Résultats par image",
     'ph.batchSaved': "Enregistré",
     'ph.batchExists': "Existe déjà",
@@ -1914,6 +1920,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.galleryImagePrev': "Vorheriges Foto",
+    'ph.galleryImageNext': "Nächstes Foto",
     'ph.batchReport': "Ergebnisse je Bild",
     'ph.batchSaved': "Gespeichert",
     'ph.batchExists': "Bereits vorhanden",
@@ -2499,6 +2507,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.galleryImagePrev': "Foto anterior",
+    'ph.galleryImageNext': "Foto siguiente",
     'ph.batchReport': "Resultados por imagen",
     'ph.batchSaved': "Guardada",
     'ph.batchExists': "Ya existe",
@@ -3084,6 +3094,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.galleryImagePrev': "Foto precedente",
+    'ph.galleryImageNext': "Foto successiva",
     'ph.batchReport': "Risultati per immagine",
     'ph.batchSaved': "Salvata",
     'ph.batchExists': "Già esistente",
@@ -3669,6 +3681,8 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.galleryImagePrev': "Foto anterior",
+    'ph.galleryImageNext': "Foto seguinte",
     'ph.batchReport': "Resultados por imagem",
     'ph.batchSaved': "Guardada",
     'ph.batchExists': "Já existe",
@@ -4254,6 +4268,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.galleryImagePrev': "Предыдущее фото",
+    'ph.galleryImageNext': "Следующее фото",
     'ph.batchReport': "Результаты по фото",
     'ph.batchSaved': "Сохранено",
     'ph.batchExists': "Уже существует",
@@ -4839,6 +4855,8 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.galleryImagePrev': "Önceki fotoğraf",
+    'ph.galleryImageNext': "Sonraki fotoğraf",
     'ph.batchReport': "Görsel başına sonuçlar",
     'ph.batchSaved': "Kaydedildi",
     'ph.batchExists': "Zaten var",
@@ -5424,6 +5442,8 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.galleryImagePrev': "Poprzednie zdjęcie",
+    'ph.galleryImageNext': "Następne zdjęcie",
     'ph.batchReport': "Wyniki dla obrazu",
     'ph.batchSaved': "Zapisano",
     'ph.batchExists': "Już istnieje",
@@ -6009,6 +6029,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.galleryImagePrev': "Vorige foto",
+    'ph.galleryImageNext': "Volgende foto",
     'ph.batchReport': "Resultaten per afbeelding",
     'ph.batchSaved': "Opgeslagen",
     'ph.batchExists': "Bestaat al",
@@ -6590,6 +6612,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.galleryImagePrev': "Föregående foto",
+    'ph.galleryImageNext': "Nästa foto",
     'ph.batchReport': "Resultat per bild",
     'ph.batchSaved': "Sparad",
     'ph.batchExists': "Finns redan",
@@ -7171,6 +7195,8 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.galleryImagePrev': "Forrige foto",
+    'ph.galleryImageNext': "Næste foto",
     'ph.batchReport': "Resultater pr. billede",
     'ph.batchSaved': "Gemt",
     'ph.batchExists': "Findes allerede",
@@ -7752,6 +7778,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.galleryImagePrev': "Forrige bilde",
+    'ph.galleryImageNext': "Neste bilde",
     'ph.batchReport': "Resultater per bilde",
     'ph.batchSaved': "Lagret",
     'ph.batchExists': "Finnes allerede",
@@ -8333,6 +8361,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.galleryImagePrev': "Edellinen kuva",
+    'ph.galleryImageNext': "Seuraava kuva",
     'ph.batchReport': "Kuvakohtaiset tulokset",
     'ph.batchSaved': "Tallennettu",
     'ph.batchExists': "On jo olemassa",
@@ -8914,6 +8944,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.galleryImagePrev': "Předchozí snímek",
+    'ph.galleryImageNext': "Další snímek",
     'ph.batchReport': "Výsledky jednotlivých snímků",
     'ph.batchSaved': "Uloženo",
     'ph.batchExists': "Již existuje",
@@ -9495,6 +9527,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.galleryImagePrev': "Predchádzajúca snímka",
+    'ph.galleryImageNext': "Nasledujúca snímka",
     'ph.batchReport': "Výsledky jednotlivých snímok",
     'ph.batchSaved': "Uložené",
     'ph.batchExists': "Už existuje",
@@ -10076,6 +10110,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.galleryImagePrev': "Előző fénykép",
+    'ph.galleryImageNext': "Következő fénykép",
     'ph.batchReport': "Képenkénti eredmények",
     'ph.batchSaved': "Mentve",
     'ph.batchExists': "Már létezik",
@@ -10657,6 +10693,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.galleryImagePrev': "Fotografia anterioară",
+    'ph.galleryImageNext': "Fotografia următoare",
     'ph.batchReport': "Rezultate pe imagine",
     'ph.batchSaved': "Salvată",
     'ph.batchExists': "Există deja",
@@ -11238,6 +11276,8 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.galleryImagePrev': "Попереднє фото",
+    'ph.galleryImageNext': "Наступне фото",
     'ph.batchReport': "Результати за фото",
     'ph.batchSaved': "Збережено",
     'ph.batchExists': "Вже існує",
