@@ -494,6 +494,8 @@
               <div class="vp-bar"><label><span data-i18n="ph.galleryFilter">Φίλτρο ονόματος</span> <input type="search" id="phGalleryQuery" maxlength="80" disabled></label><label><span data-i18n="ph.gallerySort">Ταξινόμηση</span> <select id="phGallerySort" disabled><option value="selection" data-i18n="ph.gallerySelection">Σειρά επιλογής</option><option value="nameAsc" data-i18n="ph.galleryNameAsc">Όνομα Α–Ω</option><option value="nameDesc" data-i18n="ph.galleryNameDesc">Όνομα Ω–Α</option></select></label></div>
               <div class="vp-bar" id="phGalleryItems" role="group" data-i18n-aria="ph.gallery"></div>
               <p class="hint" id="phGalleryHint"></p>
+              <div class="vp-bar"><button type="button" class="small-btn" id="phBatchStart" disabled data-i18n="ph.batchStart">Εξαγωγή φιλτραρισμένων με επιλεγμένο πρότυπο</button><button type="button" class="small-btn" id="phBatchCancel" disabled data-i18n="ph.batchCancel">Ακύρωση μαζικής εξαγωγής</button></div>
+              <p class="hint" data-i18n="ph.batchHint">Έως 48 εικόνες, 8 MP / 32 MiB ανά αρχείο. Νέα αρχεία μόνο, χωρίς metadata.</p><p class="hint" id="phBatchStatus" role="status" aria-live="polite"></p>
             </details>
             <p class="hint" id="phClipping"></p>
             <canvas id="phHist" class="ph-hist" width="256" height="64" role="img" data-i18n-aria="ph.histogram" aria-label="Ιστόγραμμα"></canvas>

@@ -437,6 +437,9 @@
     const target=key==='Home'?0:key==='End'?count-1:key==='ArrowLeft'||key==='ArrowUp'?index-1:key==='ArrowRight'||key==='ArrowDown'?index+1:null;
     return target===null?null:Math.max(0,Math.min(count-1,target));
   }
+  function batchInputAllowed(w,h,bytes){
+    return validImageSize(w,h)&&w*h<=8e6&&Math.max(w,h)<=8192&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=32*1024*1024;
+  }
   const MAX_RECIPES=24;
   const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
   function validRecipeLibrary(rows){
@@ -583,5 +586,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, batchInputAllowed, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

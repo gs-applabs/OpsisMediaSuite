@@ -441,3 +441,9 @@ test('gallery keyboard focus navigates filtered rows across pages without wrap',
  assert.equal(P.galleryFocusIndex(9,0,'ArrowUp'),0);
  for(const args of [[0,0,'End'],[49,0,'End'],[9,9,'Home'],[9,0,'Enter'],[9,0,' '],[9,0,'Tab']])assert.equal(P.galleryFocusIndex(...args),null);
 });
+
+
+test('serial photo batch input budget rejects oversized or unknown dimensions',()=>{
+ assert.equal(P.batchInputAllowed(4000,2000,32*1024*1024),true);
+ for(const a of [[4001,2000,100],[8193,1,100],[0,10,100],[10,10,0],[10,10,32*1024*1024+1],[NaN,10,100]])assert.equal(P.batchInputAllowed(...a),false);
+});
