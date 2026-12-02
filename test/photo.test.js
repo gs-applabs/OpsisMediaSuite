@@ -430,3 +430,14 @@ test('gallery filtering is accent-insensitive and natural sorting does not mutat
  assert.deepEqual(P.galleryView(rows,'αλφα','nameDesc').map(r=>r.path),['C:/a10.png','C:/a2.png']);
  assert.deepEqual(P.galleryView(rows,'missing'),[]);assert.deepEqual(P.galleryView(rows,'','selection'),rows);assert.equal(rows[0].name,'Άλφα10.png');
 });
+
+
+test('gallery keyboard focus navigates filtered rows across pages without wrap',()=>{
+ assert.equal(P.galleryFocusIndex(9,7,'ArrowRight'),8);
+ assert.equal(P.galleryFocusIndex(9,8,'ArrowDown'),8);
+ assert.equal(P.galleryFocusIndex(9,8,'ArrowLeft'),7);
+ assert.equal(P.galleryFocusIndex(48,0,'End'),47);
+ assert.equal(P.galleryFocusIndex(48,47,'Home'),0);
+ assert.equal(P.galleryFocusIndex(9,0,'ArrowUp'),0);
+ for(const args of [[0,0,'End'],[49,0,'End'],[9,9,'Home'],[9,0,'Enter'],[9,0,' '],[9,0,'Tab']])assert.equal(P.galleryFocusIndex(...args),null);
+});

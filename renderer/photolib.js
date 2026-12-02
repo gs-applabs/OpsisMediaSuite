@@ -430,6 +430,13 @@
     const index=Math.max(0,Math.min(count-1,Number.isInteger(page)?page:0));
     return {index,count,rows:rows.slice(index*GALLERY_PAGE,(index+1)*GALLERY_PAGE)};
   }
+  // Focus navigation uses the filtered/sorted sequence, not persisted order.
+  // Never wrap or select an image as a side effect of moving keyboard focus.
+  function galleryFocusIndex(count,index,key){
+    if(!Number.isInteger(count)||count<1||count>GALLERY_LIMIT||!Number.isInteger(index)||index<0||index>=count)return null;
+    const target=key==='Home'?0:key==='End'?count-1:key==='ArrowLeft'||key==='ArrowUp'?index-1:key==='ArrowRight'||key==='ArrowDown'?index+1:null;
+    return target===null?null:Math.max(0,Math.min(count-1,target));
+  }
   const MAX_RECIPES=24;
   const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
   function validRecipeLibrary(rows){
@@ -576,5 +583,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
