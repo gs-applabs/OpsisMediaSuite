@@ -498,3 +498,16 @@ test('gallery session ratings combine with filename filter and sort; reject unau
  assert.equal(P.setGalleryRating(ratings,rows,'a',0),true);assert.equal(ratings.has('a'),false);
  assert.equal(P.galleryView(rows,'','selection',ratings,0).length,3);
 });
+
+test('persistent rating library validates digests, limits and deletion',()=>{
+ const key='a'.repeat(64),other='b'.repeat(64);
+ assert.equal(P.parseRatingLibrary(null).size,0);
+ const raw=P.updateRatingLibrary(new Map(),key,5);
+ assert.equal(P.parseRatingLibrary(raw).get(key),5);
+ assert.equal(P.updateRatingLibrary(P.parseRatingLibrary(raw),key,0),'[]');
+ for(const bad of ['{','[["C:/photo.jpg",5]]',JSON.stringify([[key,6]]),JSON.stringify([[key,4],[key,3]])])assert.equal(P.parseRatingLibrary(bad),null);
+ const full=new Map(Array.from({length:P.RATING_LIMIT},(_,i)=>[i.toString(16).padStart(64,'0'),1]));
+ assert.equal(P.updateRatingLibrary(full,other,5),null);
+ assert.equal(P.parseRatingLibrary(P.updateRatingLibrary(full,'0'.repeat(64),3)).size,P.RATING_LIMIT);
+ assert.equal(P.galleryRows([{path:'x',name:'x',ratingKey:key}])[0].ratingKey,key);
+});
