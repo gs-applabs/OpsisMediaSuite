@@ -541,3 +541,21 @@ test('local red-eye correction is spatially bounded, non-destructive and exclude
  assert.equal(Object.hasOwn(P.captureRecipe(p),'redEyes'),false);
  assert.deepEqual(P.applyRecipe(p,P.captureRecipe({exposure:1})).redEyes,[spot]);
 });
+
+test('watermark validates bounded text and stays document-local',()=>{
+  const w={text:'  Δοκιμή  ',position:'br',size:8,opacity:70,color:'#ABCDEF'};
+  const n=P.normalizeWatermark(w);assert.deepEqual(n,{...w,text:'Δοκιμή',color:'#abcdef'});
+  for(const bad of [{...w,text:'a'.repeat(121)},{...w,text:'a\nb'},{...w,position:'other'},{...w,size:Infinity},{...w,color:'url(x)'},{...w,opacity:0}])assert.equal(P.normalizeWatermark(bad),null);
+  assert.deepEqual(P.clampParams({watermark:w}).watermark,n);
+  assert.deepEqual(P.exportReadPlan(100,100,{watermark:w}).params.watermark,n);
+  assert.notEqual(P.editSignature({watermark:w},'none'),P.editSignature({},'none'));
+  assert.equal(Object.hasOwn(P.captureRecipe({watermark:w}),'watermark'),false);
+  assert.deepEqual(P.applyLook({watermark:w},'portrait').watermark,n);
+});
+test('watermark uses bounded existing canvas context and restores state',()=>{
+  const calls=[],ctx={save(){calls.push('save')},restore(){calls.push('restore')},fillText(...args){calls.push(args)}};
+  assert.equal(P.drawWatermark(ctx,200,100,{text:'X',position:'br',size:10,opacity:50,color:'#ffffff'}),true);
+  assert.deepEqual(calls,['save',['X',196.5,96.5,193],'restore']);
+  assert.equal(ctx.globalAlpha,.5);assert.equal(ctx.textAlign,'right');assert.equal(ctx.textBaseline,'bottom');
+  assert.equal(P.drawWatermark(ctx,200,100,null),false);
+});

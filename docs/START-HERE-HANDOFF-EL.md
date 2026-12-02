@@ -592,3 +592,5 @@ R16.20: actual Opsis.UI CSS and MIT homography solver reuse; Photo 17/30 (56.7%)
 R16.21: reused MIT red-eye threshold/neutralization, local manual region correction; Photo 18/30 (60%), suite 60%, new CI pending. No new dependency.
 
 R16.22: R16.21 exact general, packaged and installer PASS. Existing Opsis.UI CSS byte-identical to current upstream. Bounded gallery slideshow reuses existing approved decoder and UI class; Photo 19/30, suite 60.3%, new CI pending.
+
+R16.23: one bounded text/watermark layer via existing Canvas and Opsis.UI; preview/export/undo, 20 locales. Photo 20/30, suite 60.6%, exact CI pending. 80% target remains 48/60.
