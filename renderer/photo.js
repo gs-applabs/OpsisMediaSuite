@@ -171,6 +171,16 @@
     });
     $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
     $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
+    $('phGalleryItems').addEventListener('keydown',e=>{
+      const button=e.target.closest('button[data-index]');
+      if(!button||button.disabled||opening||picking||busy||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+      const rows=visibleGallery(),next=P.galleryFocusIndex(rows.length,Number(button.dataset.index),e.key);
+      if(next===null)return;
+      e.preventDefault();e.stopPropagation();
+      const page=Math.floor(next/P.GALLERY_PAGE);
+      if(page!==galleryIndex){galleryIndex=page;renderGallery();}
+      $('phGalleryItems').querySelector('button[data-index="'+next+'"]')?.focus();
+    });
     $('phOpen').addEventListener('click', async () => {
       if(opening||busy||picking)return;
       picking=true;syncActions();

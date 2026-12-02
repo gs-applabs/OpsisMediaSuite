@@ -1397,6 +1397,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const galleryRows=approveGallery([...galleryPaths,png]);check('gallery grants deduplicate approved images',galleryRows.length===9);
       await js("document.getElementById('phGallery').open=true;WaveframePhotoUi.setGallery("+JSON.stringify(galleryRows)+");1");
       check('gallery loads only first eight actual thumbnail buttons',await until("document.getElementById('phGalleryItems').querySelectorAll('button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      await js("(()=>{const b=document.querySelectorAll('#phGalleryItems button')[7];b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));return 1})()");
+      check('gallery keyboard crosses page boundary without opening photo',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.activeElement?.dataset.index==='8'&&document.activeElement.getAttribute('aria-pressed')==='false'",3000));
+      await js("(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));return 1})()");
+      check('gallery Home returns keyboard focus to first page without activating item',await until("document.querySelectorAll('#phGalleryItems button').length===8&&document.activeElement?.dataset.index==='0'",3000));
       await js("document.getElementById('phGalleryNext').click();1");
       check('gallery second page shows one item and previous navigation',await until("document.querySelectorAll('#phGalleryItems button').length===1&&!document.getElementById('phGalleryPrev').disabled&&document.getElementById('phGalleryNext').disabled",3000));
       await js("document.getElementById('phGalleryPrev').click();document.querySelector('#phGalleryItems button').click();1");
