@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'playlist', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'photo.recipes', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat',
@@ -33,16 +33,19 @@ const WaveframeBackup = (() => {
     for(const k of ['compressor','reverb','exciter'])if(item[k]!==undefined&&typeof item[k]!=='boolean')return false;
     return item.compressorMode===undefined||typeof item.compressorMode==='string';
   }
+  const mixedLib=()=>typeof module!=='undefined'&&module.exports?require('./vplib'):globalThis.WaveframeVp;
   const schemas = {
     'waveframe.playlist': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.name === 'string' &&
       (typeof item.path === 'string' || typeof item.url === 'string')),
+    'waveframe.mixedQueueOrder': data => mixedLib().validMixedSnapshot(data)||isRecord(data)&&data.version===1&&(data.mode===undefined||['off','list','file','shuffle'].includes(data.mode))&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
+    'waveframe.photo.recipes': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).validRecipeLibrary(data),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
     'waveframe.video.bookmarks': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.path === 'string' && Number.isFinite(item.ms)),
-    'waveframe.video.playlists': (item) => isRecord(item) && Object.values(item).every(strings),
+    'waveframe.video.playlists': item => isRecord(item)&&mixedLib().validSavedLists(item),
     'waveframe.video.recent': strings,
     'waveframe.video.queue': strings,
     'waveframe.video.resume': (item) => isRecord(item) && Object.values(item).every(v=>Number.isFinite(v)&&v>=0),
@@ -101,7 +104,25 @@ const WaveframeBackup = (() => {
   // Pending UI/timer/unload saves must not overwrite restored keys.
   const reloadKeys=new Set();
   function restoreForReload(storage,data){
-    const clean=sanitize(data);if(!clean||!restore(storage,clean))return false;
+    const clean=sanitize(data);if(!clean)return false;
+    const key='waveframe.mixedQueueOrder',audio='waveframe.playlist',video='waveframe.video.queue';
+    try{
+      // Importing an old backup must not be masked by a newer canonical queue.
+      // Preserve the omitted type from the canonical projection, not a stale mirror.
+      if(!Object.hasOwn(clean,key)&&(Object.hasOwn(clean,audio)||Object.hasOwn(clean,video))){
+        const prior=mixedLib().mixedProjection(JSON.parse(storage.getItem(key)||'null'));
+        if(prior){
+          if(!Object.hasOwn(clean,audio))clean[audio]=JSON.stringify(prior.audio);
+          if(!Object.hasOwn(clean,video))clean[video]=JSON.stringify(prior.video);
+          clean[key]=JSON.stringify({version:1,order:[],mode:prior.mode});
+        }
+      }
+      if(Object.hasOwn(clean,key)){
+        const canonical=mixedLib().mixedProjection(JSON.parse(clean[key]));
+        if(canonical){clean[audio]=JSON.stringify(canonical.audio);clean[video]=JSON.stringify(canonical.video);}
+      }
+    }catch{return false;}
+    if(!restore(storage,clean))return false;
     for(const key of Object.keys(clean))reloadKeys.add(key);
     return true;
   }

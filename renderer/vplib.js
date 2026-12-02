@@ -6,9 +6,10 @@
   else root.WaveframeVp = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   const VIDEO = ['mp4', 'm4v', 'mkv', 'webm', 'mov', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'ogv', '3gp'];
+  const embeddedSubtitleContainer=p=>!isUrl(p)&&['mkv','webm','mp4','m4v','mov'].includes(extOf(p));
   const AUDIO = ['mp3', 'wav', 'flac', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'wma', 'aiff', 'aif'];
   const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2, 4];
-  const LIMITS = { recent: 30, playlist: 2000, bookmarks: 2000, resume: 2000, cues: 20000 };
+  const LIMITS = { recent: 30, playlist: 2000, mixed: 4000, bookmarks: 2000, resume: 2000, cues: 20000 };
 
   const extOf = (p) => { const m = /\.([A-Za-z0-9]{1,5})$/.exec(String(p || '')); return m ? m[1].toLowerCase() : ''; };
   const kindOf = (p) => (VIDEO.includes(extOf(p)) ? 'video' : AUDIO.includes(extOf(p)) ? 'audio' : /^https?:\/\//i.test(String(p || '')) ? 'video' : '');
@@ -25,11 +26,14 @@
 
   // Track the original index, not the path: duplicate playlist entries
   // must retain the exact active occurrence when sorting or moving.
-  function reorderPlaylist(items,selected,mode,from=selected,to=selected){
+  function playlistPermutation(items,mode,from,to){
     const rows=items.map((value,index)=>({value,index}));
     if(mode==='title')rows.sort((a,b)=>titleOf(a.value).localeCompare(titleOf(b.value),undefined,{numeric:true,sensitivity:'base'})||a.index-b.index);
     else if(mode==='move'&&Number.isInteger(from)&&Number.isInteger(to)&&from>=0&&to>=0&&from<rows.length&&to<rows.length){rows.splice(to,0,rows.splice(from,1)[0]);}
-    return {items:rows.map(r=>r.value),selected:rows.findIndex(r=>r.index===selected)};
+    return rows.map(r=>r.index);
+  }
+  function reorderPlaylist(items,selected,mode,from=selected,to=selected){
+    return queuePermutation(items,selected,playlistPermutation(items,mode,from,to));
   }
   function clipboardUrl(value){
     if(typeof value!=='string'||value.length>2048||/[\x00-\x1f\x7f]/.test(value.trim()))return null;
@@ -190,6 +194,14 @@
     if(scale<.5||scale>2||Math.abs(delay)>3600)return null;
     return {scale,delay};
   }
+  // Preview an actual visible instant of the transformed cue, never seek
+  // a clipped/out-of-range cue or a nonseekable stream.
+  function cuePreviewTime(cue,scale,delay,duration){
+    if(!cue||![cue.start,cue.end,scale,delay,duration].every(Number.isFinite)||scale<.5||scale>2||Math.abs(delay)>3600||cue.start<0||cue.end<=cue.start||duration<=0)return null;
+    const start=Math.max(0,cue.start*scale+delay),end=Math.min(duration,cue.end*scale+delay);
+    if(end<=start)return null;
+    return start+(end-start)/2;
+  }
   function editCue(entries,index,patch){
     if(!Array.isArray(entries)||!Number.isInteger(index)||index<0||index>=entries.length||!patch)return null;
     const {start,end}=patch;
@@ -293,6 +305,161 @@
     return {first,audio,video};
   }
 
+  // Stream inventory, not successful decoding evidence. Only browser-compatible
+  // ambiguous containers can be routed to music; retain native fallback otherwise.
+  const ambiguousLocal=p=>!isUrl(p)&&['mp4','m4v','mov','webm','ogg','oga','opus','m4a'].includes(extOf(p));
+  function streamKind(p,info){
+    const hint=kindOf(p);
+    if(!ambiguousLocal(p)||!info||!Array.isArray(info.audio))return hint;
+    if(info.video&&typeof info.video.codec==='string'&&info.video.codec)return 'video';
+    if(info.video===null&&info.audio.some(a=>a&&typeof a.codec==='string'&&a.codec))return 'audio';
+    return hint;
+  }
+  function sourceSelection(paths,overrides=new Map(),allowUrls=false,urlFallback='video'){
+    const rows=[];
+    for(const raw of Array.isArray(paths)?paths.slice(0,LIMITS.mixed):[]){
+      if(!playable(raw))continue;
+      if(isUrl(raw)){
+        if(!allowUrls)continue;
+        const p=clipboardUrl(raw);if(!p)continue;
+        const ext=extOf(new URL(p).pathname);
+        const kind=AUDIO.includes(ext)?'audio':VIDEO.includes(ext)?'video':urlFallback==='audio'?'audio':'video';
+        rows.push({kind,path:p});
+      }else{
+        const kind=overrides.get(raw)||kindOf(raw);
+        if(['audio','video'].includes(kind))rows.push({kind,path:raw});
+      }
+    }
+    return {rows,first:rows[0]?.kind||'',audio:rows.filter(r=>r.kind==='audio').map(r=>r.path),video:rows.filter(r=>r.kind==='video').map(r=>r.path)};
+  }
+  // Preserve order and repetitions across selected playlists, with a single
+  // batch limit. Admission still goes through sourceSelection and the player.
+  function mixedPlaylistPaths(lists){
+    const paths=[];
+    for(const list of Array.isArray(lists)?lists.slice(0,20):[]){
+      if(!Array.isArray(list?.items))continue;
+      for(const p of list.items.slice(0,5000)){
+        if(!playable(p)||isUrl(p)&&!clipboardUrl(p)||!isUrl(p)&&!['audio','video'].includes(kindOf(p)))continue;
+        paths.push(p);
+        if(paths.length===LIMITS.mixed)return paths;
+      }
+    }
+    return paths;
+  }
+  function admittedOrder(rows,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},order=[];
+    for(const row of rows){if(left[row.kind]>0){left[row.kind]--;order.push(row.kind);}}
+    return order;
+  }
+  // Type slots reference the two existing source stores by occurrence index.
+  // They never deduplicate paths, nor duplicate source data or grant access.
+  function mixedOrder(order,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},out=[];
+    for(const kind of Array.isArray(order)?order:[]){
+      if((kind==='audio'||kind==='video')&&left[kind]>0){out.push(kind);left[kind]--;}
+    }
+    for(const kind of ['audio','video'])for(let i=0;i<left[kind];i++)out.push(kind);
+    return out;
+  }
+  function mixedRows(order,audio,video){
+    const lists={audio,video},index={audio:0,video:0};
+    return mixedOrder(order,audio.length,video.length).map(kind=>{const i=index[kind]++;return {kind,index:i,source:lists[kind][i]};});
+  }
+  // Reorder occurrences, not source strings: identical paths remain distinct.
+  function mixedReorder(rows,mode,from,to,filter='all'){
+    if(filter==='audio'||filter==='video'){
+      const slots=rows.map((r,i)=>r.kind===filter?i:-1).filter(i=>i>=0);
+      if(mode==='move'&&(!slots.includes(from)||!slots.includes(to)))return null;
+      const ordered=mixedReorder(slots.map(i=>rows[i]),mode,slots.indexOf(from),slots.indexOf(to));
+      if(!ordered)return null;
+      const out=rows.slice();slots.forEach((slot,i)=>out[slot]=ordered[i]);return out;
+    }
+    const out=rows.slice();
+    if(mode==='title')return out.sort((a,b)=>String(a.kind==='audio'?a.source.name:titleOf(a.source)).localeCompare(String(b.kind==='audio'?b.source.name:titleOf(b.source)),undefined,{numeric:true,sensitivity:'base'}));
+    if(mode!=='move'||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=out.length||to>=out.length)return null;
+    out.splice(to,0,out.splice(from,1)[0]);return out;
+  }
+  function queuePermutation(items,selected,indices){
+    if(!Array.isArray(indices)||indices.length!==items.length||new Set(indices).size!==items.length||indices.some(i=>!Number.isInteger(i)||i<0||i>=items.length))return null;
+    return {items:indices.map(i=>items[i]),selected:indices.indexOf(selected)};
+  }
+  function removeMixedSlot(order,kind,index){
+    let n=0;return order.filter(k=>k!==kind||n++!==index);
+  }
+  function mixedBatchOrder(paths,audioCount,videoCount){
+    const left={audio:audioCount,video:videoCount},order=[];
+    for(const p of Array.isArray(paths)?paths.slice(0,LIMITS.playlist):[]){
+      if(!playable(p)||isUrl(p))continue;
+      const k=kindOf(p);if(left[k]>0){order.push(k);left[k]--;}
+    }
+    return order;
+  }
+  // V2 stores the ordered source records together in one localStorage value.
+  // Never serialize File objects, object URLs, artwork, or native tickets.
+  const mixedModes=['off','list','file','shuffle'];
+  const validMixedId=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id);
+  // A file's persisted resume position is path-based; live parked state
+  // (unsaved subtitles, position, FX) belongs to one queue occurrence.
+  function parkedOccurrence(state,path,id){
+    return !!state&&validMixedId(id)&&state.id===id&&state.path===path;
+  }
+  function validMixedSnapshot(value){
+    if(!value||value.version!==2||!mixedModes.includes(value.mode)||!Array.isArray(value.rows)||value.rows.length>100000)return false;
+    let videos=0,identified=0;const ids=new Set();
+    for(const row of value.rows){
+      if(!row||typeof row!=='object')return false;
+      if(Object.hasOwn(row,'id')){
+        if(!validMixedId(row.id)||ids.has(row.id))return false;
+        ids.add(row.id);identified++;
+      }
+      if(row.kind==='video'){if(++videos>LIMITS.playlist||!playable(row.source))return false;}
+      else if(row.kind==='audio'){
+        const s=row.source;if(!s||typeof s.name!=='string')return false;
+        if(typeof s.path==='string'&&s.path){
+          if(s.url!==null||/[\x00-\x1f\x7f]/.test(s.path)||/^[\\/]{2}/.test(s.path)||!(/^[a-z]:[\\/]/i.test(s.path)&&!s.path.slice(2).includes(':')||s.path.startsWith('/')))return false;
+        }else if(s.path!==null||typeof s.url!=='string'||!s.url||/[\x00-\x1f\x7f]/.test(s.url)||!clipboardUrl(s.url))return false;
+      }else return false;
+    }
+    // Old V2 snapshots have no IDs. New snapshots must identify every row.
+    return identified===0||identified===value.rows.length;
+  }
+  function mixedSnapshot(rows,mode){
+    const value={version:2,mode,rows:[]};
+    for(const row of rows){
+      const identity=row.id===undefined?{}:{id:row.id};
+      if(row.kind==='video')value.rows.push({...identity,kind:'video',source:row.source});
+      else if(row.kind==='audio'&&(row.source.path||row.source.url))value.rows.push({...identity,kind:'audio',source:{path:row.source.path||null,url:row.source.path?null:row.source.url,name:row.source.name}});
+    }
+    return validMixedSnapshot(value)?value:null;
+  }
+  function mixedProjection(value){
+    if(!validMixedSnapshot(value))return null;
+    const audio=[],video=[],order=[],audioIds=[],videoIds=[];
+    for(const row of value.rows){
+      order.push(row.kind);
+      (row.kind==='audio'?audio:video).push(row.source);
+      (row.kind==='audio'?audioIds:videoIds).push(row.id||null);
+    }
+    return {audio,video,order,audioIds,videoIds,mode:value.mode};
+  }
+  // Named lists reuse the old storage key. Legacy arrays remain readable;
+  // typed snapshots preserve the decoded kind of ambiguous containers.
+  function validSavedLists(value){
+    return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.values(value).every(row=>
+      Array.isArray(row)?row.every(p=>typeof p==='string'):validMixedSnapshot(row)&&row.rows.length<=2*LIMITS.playlist);
+  }
+  function savedListPlan(value){
+    let rows;
+    if(Array.isArray(value)){
+      if(value.length>LIMITS.playlist||!value.every(playable))return null;
+      rows=value.map(path=>({kind:'video',path}));
+    }
+    else if(validMixedSnapshot(value)&&value.rows.length<=2*LIMITS.playlist){
+      rows=value.rows.map(row=>({kind:row.kind,path:row.kind==='video'?row.source:row.source.path||row.source.url}));
+      if(rows.some(row=>!playable(row.path)))return null;
+    }else return null;
+    return {rows,first:rows[0]?.kind||'',audio:rows.filter(r=>r.kind==='audio').map(r=>r.path),video:rows.filter(r=>r.kind==='video').map(r=>r.path),mode:Array.isArray(value)?null:value.mode};
+  }
   // What plays after the current item. mode: off | list | file | shuffle. rnd: a number in [0,1) (injected for tests).
   function nextIndex(mode, idx, len, rnd) {
     if (len <= 0) return -1;
@@ -392,11 +559,74 @@
     if(same&&(!next.track||base.accepted&&(base.transferred||base.clipped))&&delta===base.requested)return {kind:'unchanged'};
     // Negative absolute shifts can clip or remove cues. Re-export rather
     // than ask VLC to interpret negative timestamps differently from Chromium.
-    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&next.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000)return {kind:'offset',delta};
+    // Resetting plain-text fallback to original timing must restore styles.
+    const styled=['ass','ssa'].includes(next.track?.ext);
+    if(same&&next.track&&base.transferred&&base.accepted&&base.delay>=0&&next.delay>=0&&Number.isFinite(delta)&&Math.abs(delta)<=7200000&&(!styled||base.format==='ass'||base.format==='ssa'||next.delay!==0))return {kind:'offset',delta};
     return {kind:'replace'};
+  }
+  // Preserve native ASS/SSA styling for bounded, ordinary scripts only.
+  // Never pass attached fonts/graphics or arbitrary sections to the host.
+  function styledSubtitle(text,format){
+    if(!['ass','ssa'].includes(format)||typeof text!=='string'||text.length>5*1024*1024||/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text))return null;
+    const sections=new Set(['script info','v4+ styles','v4 styles','events']);
+    const info=/^(?:Title|Original Script|Original Translation|Original Editing|Original Timing|ScriptType|Collisions|PlayResX|PlayResY|PlayDepth|Timer|WrapStyle|ScaledBorderAndShadow|YCbCr Matrix|Script Updated By|Update Details|Synch Point|ScriptType|LayoutResX|LayoutResY):/i;
+    let section='',styles=0,events=0,seen=new Set(),out=[];
+    for(const line of text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n')){
+      const s=line.trim();if(!s||s.startsWith(';'))continue;
+      if(s.length>16384)return null;
+      const header=/^\[([^\]]+)\]$/.exec(s);
+      if(header){section=header[1].toLowerCase();if(!sections.has(section)||seen.has(section))return null;seen.add(section);out.push(s);continue;}
+      if(section==='script info'){if(!info.test(s))return null;}
+      else if(section==='v4+ styles'||section==='v4 styles'){if(/^Style:/i.test(s)){if(++styles>256)return null;}else if(!/^Format:/i.test(s))return null;}
+      else if(section==='events'){if(/^Dialogue:/i.test(s)){if(++events>LIMITS.cues)return null;}else if(!/^Format:/i.test(s)&&!/^Comment:/i.test(s))return null;}
+      else return null;
+      out.push(s);
+    }
+    const body=out.join('\n')+'\n';
+    return seen.has('script info')&&seen.has('events')&&styles>0&&events>0&&subtitleToVtt(body,format,0).cues===events?body:null;
+  }
+  // Session-specific VLC IDs must never be copied into a new session.
+  // Restore only an unambiguous name in an identical, complete inventory.
+  function nativeTrackPreference(status){
+    if(status?.subtitleTrack===-1)return {kind:'off'};
+    const rows=status?.subtitleTracks;
+    if(!Array.isArray(rows)||!rows.length||status.subtitleTracksTruncated)return {kind:'unavailable'};
+    const name=rows.find(r=>r.id===status.subtitleTrack)?.name;
+    if(typeof name!=='string'||!name||rows.filter(r=>r.name===name).length!==1)return {kind:'unavailable'};
+    return {kind:'track',name,names:rows.map(r=>r.name).sort()};
+  }
+  function restoreNativeTrack(pref,status){
+    if(!pref||pref.kind==='off')return {id:-1,matched:pref?.kind==='off'};
+    const rows=status?.subtitleTracks;
+    if(pref.kind!=='track'||!Array.isArray(rows)||status.subtitleTracksTruncated||!Array.isArray(pref.names)||JSON.stringify(rows.map(r=>r.name).sort())!==JSON.stringify(pref.names))return {id:-1,matched:false};
+    const matches=rows.filter(r=>r.name===pref.name);
+    return matches.length===1&&Number.isInteger(matches[0].id)&&matches[0].id>=0?{id:matches[0].id,matched:true}:{id:-1,matched:false};
+  }
+  // Track enumeration can arrive incrementally after opening a new native session.
+  // Never guess a session ID from a partial inventory. Wait a bounded number
+  // of existing status polls before requesting the explicit off fallback.
+  function nativeTrackRestoreStep(pref,status,polls,maxPolls=5){
+    const choice=restoreNativeTrack(pref,status);
+    if(pref?.kind==='track'&&!choice.matched&&polls<maxPolls)return null;
+    return choice;
+  }
+  // Reuse the complete-inventory matching contract for audio; unlike
+  // subtitles, an unavailable audio choice must never request track -1.
+  function nativeAudioTrackPreference(status){
+    const pref=nativeTrackPreference({subtitleTrack:status?.audioTrack,subtitleTracks:status?.audioTracks,subtitleTracksTruncated:status?.audioTracksTruncated});
+    return pref.kind==='track'?pref:{kind:'unavailable'};
+  }
+  function nativeAudioTrackRestoreStep(pref,status,polls,maxPolls=5){
+    const choice=nativeTrackRestoreStep(pref,{subtitleTracks:status?.audioTracks,subtitleTracksTruncated:status?.audioTracksTruncated},polls,maxPolls);
+    return choice===null?null:choice.matched&&choice.id>=0?choice:{id:null,matched:false};
   }
   function nativeSubtitlePayload(next){
     if(!next.track)return {kind:'off',body:null};
+    const format=next.track.ext;
+    if(next.delay===0&&next.scale===1&&['ass','ssa'].includes(format)){
+      const body=styledSubtitle(next.text,format);
+      if(body)return {kind:'replace',body:{format,text:body}};
+    }
     const shifted=subtitleToVtt(next.text,next.track.ext,next.delay*1000,next.scale,next.fps);
     const body=exportSubtitles(shifted.entries,'srt');
     if(body)return {kind:'replace',body};
@@ -423,5 +653,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

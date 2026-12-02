@@ -261,6 +261,39 @@ function createWindow() {
       }catch(e){console.error('FAIL experimental Player '+e);app.exit(1);}
     });
   }
+  // Three separate app processes verify migration and restart, not just
+  // a JSON roundtrip. Test-only, non-packaged and isolated temp profile.
+  const queuePhase=process.env.OPSIS_QUEUE_RESTART_TEST;
+  if(!app.isPackaged&&['seed','migrate','restore'].includes(queuePhase)&&
+     process.env.WAVEFRAME_USER_DATA&&path.basename(app.getPath('userData')).startsWith('opsis-queue-restart-')){
+    win.webContents.once('did-finish-load',async()=>{
+      try{
+        const js=source=>win.webContents.executeJavaScript(source);
+        const dir=app.getPath('userData'),expectedFile=path.join(dir,'queue-expected.json');
+        const audio=path.join(dir,'fixture-a.wav'),video=path.join(dir,'fixture-b.mp4');
+        const paths=[audio,video,audio],legacy={name:'fixture-a',path:audio,url:null};
+        if(queuePhase==='seed'){
+          const backup={'waveframe.playlist':JSON.stringify([legacy,legacy]),'waveframe.video.queue':JSON.stringify([video]),'waveframe.mixedQueueOrder':JSON.stringify({version:1,order:['audio','video','audio'],mode:'list'}),'waveframe.video.playlists':JSON.stringify({legacy:[video]})};
+          if(!await js('WaveframeBackup.restoreForReload(localStorage,'+JSON.stringify(backup)+')'))throw Error('legacy seed failed');
+        }else{
+          const state=await js("(()=>{const rows=currentMixedRows(),q=JSON.parse(localStorage.getItem(MIXED_KEY));return {ids:rows.map(r=>r.id),paths:rows.map(r=>r.kind==='audio'?r.source.path:r.source),kinds:rows.map(r=>r.kind),mode:mixedMode,canonical:q,oldAudio:JSON.parse(localStorage.getItem(PLAYLIST_KEY)),oldVideo:JSON.parse(localStorage.getItem(VIDEO_QUEUE_KEY)),lazy:!window.WaveframeVideoPlayer?.queueSnapshot()?.built,playing:currentOsMedia().playing}})()");
+          const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+          if(!same(state.paths,paths)||!same(state.kinds,['audio','video','audio'])||state.mode!=='list'||state.canonical.version!==2||new Set(state.ids).size!==3||!state.ids.every(id=>/^[0-9a-f]{32}$/.test(id))||!same(state.ids,state.canonical.rows.map(r=>r.id))||!same(state.oldAudio.map(r=>r.path),[audio,audio])||!same(state.oldVideo,[video])||!state.lazy||state.playing)throw Error('queue startup migration mismatch');
+          if(queuePhase==='migrate'){
+            if(!await js("(()=>{const all=readCommonSavedLists();if(!Array.isArray(all?.legacy))return false;all.mixed=WaveframeVp.mixedSnapshot(currentMixedRows().map(({id,...r})=>r),mixedMode);return writeCommonSavedLists(all)})()"))throw Error('named list migration failed');
+            fs.writeFileSync(expectedFile,JSON.stringify(state.ids),'utf8');
+          }else{
+            const expected=JSON.parse(fs.readFileSync(expectedFile,'utf8'));
+            if(!same(state.ids,expected))throw Error('occurrence IDs changed on restart');
+            const loaded=await js("(async()=>{const lists=readCommonSavedLists(),plan=WaveframeVp.savedListPlan(lists?.mixed);await loadVideoPlayer();WaveframeVideoPlayer.show();return {ids:currentMixedRows().map(r=>r.id),video:videoSources(),kinds:plan?.rows.map(r=>r.kind),legacy:lists?.legacy,playing:currentOsMedia().playing}})()");
+            if(!same(loaded.ids,expected)||!same(loaded.video,[video])||!same(loaded.kinds,['audio','video','audio'])||!same(loaded.legacy,[video])||loaded.playing)throw Error('lazy video or saved-list restart mismatch');
+          }
+        }
+        win.webContents.session.flushStorageData();
+        console.log('PASS queue restart '+queuePhase);app.exit(0);
+      }catch(e){console.error('FAIL queue restart '+queuePhase+': '+e.message);app.exit(1);}
+    });
+  }
   if (process.env.WAVEFRAME_SELFTEST === '1') {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
@@ -278,7 +311,8 @@ function createWindow() {
           // Use real generated media and actual flyout DOM controls, not IPC mocks.
           const js=source=>win.webContents.executeJavaScript(source);
           const until=async(source,ms=6000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await js(source))return true;await new Promise(r=>setTimeout(r,50));}return false;};
-          await js("(()=>{engine.pauseActive();engine.stopAlternateSources();engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);shuffleOn=false;repeatOn=false;playlist=[];currentTrackIndex=-1;const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
+          flyoutCheck('flyout fixture uses exactly two common audio occurrences',await js("currentMixedRows().length===2&&currentMixedRows().every(r=>r.kind==='audio')&&mixedMode==='off'"));
           flyoutCheck('flyout fixture actually plays decoded audio',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused&&engine.activeEl.duration>20"));
           await js("document.getElementById('btnMediaFlyout').click();true");
           await new Promise(r=>setTimeout(r,100));
@@ -304,7 +338,7 @@ function createWindow() {
             await fj("document.getElementById('playpause').click();true");
             flyoutCheck('flyout resumes actual audio',await until("!engine.activeEl.paused"));
             await fj("document.getElementById('next').click();true");
-            flyoutCheck('flyout next changes selected decoded track',await until("currentTrackIndex===1&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));
+            flyoutCheck('flyout next changes selected decoded track',await until("currentTrackIndex===1&&engine.slots[engine.activeSlot].item===playlist[1]&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));
             await waitFlyout("document.getElementById('title').textContent==='rc-flyout-b'");
             await fj("document.getElementById('prev').click();true");
             flyoutCheck('flyout previous selects original track',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused"));

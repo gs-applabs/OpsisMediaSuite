@@ -18,9 +18,17 @@
   let openGeneration = 0,opening=false,picking=false,exportController=null,exportPhase='idle',captureToken=null,captureDate=null;
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
-  let savedSignature=P.editSignature(params,cropKey);
+  let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
+  const RECIPE_LIBRARY_KEY='waveframe.photo.recipes';
+  let recipeLibrary=[],recipeLibraryAvailable=true,recipeLibraryBusy=false,recipeLibraryMessage='';
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
-  async function allowReplace(){if(!hasUnsavedEdits())return true;const gr=document.documentElement.lang==='el';return showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?');}
+  // Bind consent to the actual document and its effective edit snapshot.
+  // Never discard changes made after the prompt or during asynchronous decode.
+  function documentGuard(){
+    const source=bmp,signature=P.editSignature(params,cropKey);
+    return ()=>{const ok=bmp===source&&P.editSignature(params,cropKey)===signature;if(!ok)info(t('ph.editsChanged'));return ok;};
+  }
+  async function allowReplace(guard){if(!hasUnsavedEdits())return guard();const gr=document.documentElement.lang==='el';return await showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?')&&guard();}
   let history=P.createHistory({params,cropKey}),view={scale:1,x:0,y:0},pan=null;
   function updateViewport(){
     const c=$('phCanvas'),box=$('phDrop');
@@ -29,7 +37,57 @@
     $('phZoomValue').textContent=Math.round(view.scale*100)+'%';c.classList.toggle('zoomed',view.scale>1);
   }
   function resetViewport(){pan=null;view={scale:1,x:0,y:0};$('phZoom').value='100';$('phZoom').disabled=$('phZoomReset').disabled=!bmp;updateViewport();}
-  function updateHistory(){ $('phUndo').disabled=!history.canUndo();$('phRedo').disabled=!history.canRedo(); }
+  function updateHistory(){ $('phUndo').disabled=!orig||!history.canUndo();$('phRedo').disabled=!orig||!history.canRedo(); }
+  function syncActions(){
+    const locked=opening||picking||busy;
+    $('phOpen').disabled=locked;
+    $('phSave').disabled=$('phCloseMedia').disabled=!bmp||locked;
+    $('phRecipeCopy').disabled=!bmp||locked;
+    const noGroups=recipeGroups().length===0;
+    $('phRecipePaste').disabled=!bmp||locked||!sessionRecipe||noGroups;
+    for(const group of Object.keys(P.RECIPE_GROUPS))$('phRecipeGroup_'+group).disabled=locked;
+    $('phRecipeGroupAll').disabled=locked;
+    $('phRecipeGroupStatus').textContent=t(noGroups?'ph.recipeGroupNone':'ph.recipeGroupHint');
+    $('phRecipeClear').disabled=locked||!sessionRecipe;
+    $('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
+    syncRecipeLibrary();
+  }
+  function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
+  function selectedRecipe(){return recipeLibrary.find(row=>row.name===$('phRecipeSelect').value);}
+  function syncRecipeLibrary(){
+    const locked=opening||picking||busy||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
+    $('phRecipeName').disabled=locked||!bmp||recipeLibrary.length>=P.MAX_RECIPES;
+    $('phRecipeSaveNamed').disabled=locked||!bmp||recipeLibrary.length>=P.MAX_RECIPES;
+    $('phRecipeSelect').disabled=locked||!recipeLibrary.length;
+    $('phRecipeApplyNamed').disabled=locked||!bmp||!selectedRecipe()||recipeGroups().length===0;
+    $('phRecipeDeleteNamed').disabled=locked||!selectedRecipe();
+    $('phRecipeLibraryStatus').textContent=t(!recipeLibraryAvailable?'ph.recipeLibraryError':recipeLibraryMessage||'ph.recipeLibraryHint');
+  }
+  function renderRecipeLibrary(selected=$('phRecipeSelect').value){
+    const select=$('phRecipeSelect');select.replaceChildren();
+    const empty=document.createElement('option');empty.value='';empty.textContent=t('ph.recipeChoose');select.append(empty);
+    for(const row of recipeLibrary){const o=document.createElement('option');o.value=row.name;o.textContent=row.name;select.append(o);}
+    select.value=recipeLibrary.some(r=>r.name===selected)?selected:'';syncRecipeLibrary();
+  }
+  function loadRecipeLibrary(){
+    try{const rows=P.parseRecipeLibrary(localStorage.getItem(RECIPE_LIBRARY_KEY));recipeLibraryAvailable=rows!==null;recipeLibrary=rows||[];}catch{recipeLibraryAvailable=false;}
+    renderRecipeLibrary();
+  }
+  function persistRecipeLibrary(rows){
+    if(!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY)||!P.validRecipeLibrary(rows))return false;
+    try{localStorage.setItem(RECIPE_LIBRARY_KEY,JSON.stringify(rows));recipeLibrary=rows;return true;}catch{return false;}
+  }
+  function pasteAppearance(recipe){
+    if(!bmp||busy||opening||picking)return;
+    const next=P.applyRecipe(params,recipe,recipeGroups());if(!next||P.editSignature(next,cropKey)===P.editSignature(params,cropKey))return;
+    checkpoint();params=next;syncSliders();checkpoint();schedule();
+  }
+  function syncDocumentControls(){
+    const empty=!bmp;
+    for(const id of ['phAuto','phLook','phLookStrength','phLookApply','phReset','phCompare','phRotL','phRotR','phFlipH','phFlipV','phCrop','phHistMode','phClipOverlay','phHslBand',...P.HSL_AXES.map(a=>'phHsl'+a),...SLIDERS.map(([key])=>'ph_'+key)])$(id).disabled=empty;
+    $('phCanvas').tabIndex=empty?-1:0;
+    syncCrop();updateHistory();syncActions();
+  }
   function checkpoint(){if(!orig)return;history.push({params,cropKey});updateHistory();}
   function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();schedule();}
   const info = (text) => { $('phInfo').textContent = text || ''; };
@@ -58,12 +116,38 @@
     for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?'Ελεύθερη / Free':k; $('phCrop').append(o); }
     $('phOpen').addEventListener('click', async () => {
       if(opening||busy||picking)return;
-      picking=true;$('phOpen').disabled=true;
+      picking=true;syncActions();
       let p=null;
       try{p=await api.photoPick();}catch{info(t('ph.cantOpen'));}
-      finally{picking=false;$('phOpen').disabled=false;}
+      finally{picking=false;syncActions();}
       if(p)await openPath(p);
     });
+    $('phRecipeCopy').addEventListener('click',()=>{if(!bmp||busy||opening||picking)return;sessionRecipe=P.captureRecipe(params);syncActions();});
+    for(const group of Object.keys(P.RECIPE_GROUPS))$('phRecipeGroup_'+group).addEventListener('change',syncActions);
+    $('phRecipeGroupAll').addEventListener('click',()=>{for(const group of Object.keys(P.RECIPE_GROUPS))$('phRecipeGroup_'+group).checked=true;syncActions();});
+    $('phRecipePaste').addEventListener('click',()=>{if(sessionRecipe)pasteAppearance(sessionRecipe);});
+    $('phRecipeSelect').addEventListener('change',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
+    $('phRecipeName').addEventListener('input',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
+    $('phRecipeSaveNamed').addEventListener('click',()=>{
+      if($('phRecipeSaveNamed').disabled||!bmp)return;
+      const name=$('phRecipeName').value.trim().normalize('NFC'),next=[...recipeLibrary,{name,recipe:P.captureRecipe(params)}];
+      if(!P.validRecipeLibrary(next)){recipeLibraryMessage='ph.recipeNameInvalid';syncRecipeLibrary();return;}
+      if(!persistRecipeLibrary(next)){recipeLibraryMessage='ph.recipeLibraryError';syncRecipeLibrary();return;}
+      $('phRecipeName').value='';recipeLibraryMessage='ph.recipeSaved';renderRecipeLibrary(name);
+    });
+    $('phRecipeApplyNamed').addEventListener('click',()=>{if(!$('phRecipeApplyNamed').disabled)pasteAppearance(selectedRecipe()?.recipe);});
+    $('phRecipeDeleteNamed').addEventListener('click',async()=>{
+      if($('phRecipeDeleteNamed').disabled)return;
+      const row=selectedRecipe();if(!row)return;
+      recipeLibraryBusy=true;syncRecipeLibrary();
+      try{
+        if(!await showConfirmDialog(t('ph.recipeLibrary'),t('ph.recipeDeleteConfirm')+' '+row.name))return;
+        if(!persistRecipeLibrary(recipeLibrary.filter(r=>r!==row))){recipeLibraryMessage='ph.recipeLibraryError';return;}
+        recipeLibraryMessage='';renderRecipeLibrary('');
+      }finally{recipeLibraryBusy=false;syncRecipeLibrary();}
+    });
+    loadRecipeLibrary();
+    $('phRecipeClear').addEventListener('click',()=>{if(busy||opening||picking)return;sessionRecipe=null;syncActions();});
     $('phLookApply').addEventListener('click',()=>{if(!orig||busy)return;params={...P.applyLook(params,$('phLook').value,Number($('phLookStrength').value)),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH};syncSliders();checkpoint();schedule();});
     $('phAuto').addEventListener('click', () => { if (!preview) return; params = {...P.applyAuto(preview,params),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH}; syncSliders(); checkpoint(); schedule(); });
     $('phReset').addEventListener('click', () => { params = P.defaults(); cropKey = 'none'; $('phCrop').value = 'none'; syncCrop();syncSliders(); checkpoint(); schedule(); });
@@ -92,10 +176,13 @@
     $('phCancelExport').addEventListener('click',()=>{if(exportPhase==='processing')exportController?.abort();});
     $('phCloseMedia').addEventListener('click',async()=>{
       if(!bmp||busy||opening||picking)return;
-      const current=bmp;
-      const greek=document.documentElement.lang==='el';
-      if(!await showConfirmDialog(greek?'Κλείσιμο φωτογραφίας':'Close photo',greek?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Το αρχικό αρχείο δεν επηρεάζεται.':'Unsaved edits will be discarded. The original file is unaffected.'))return;
-      if(bmp===current&&!busy&&!opening&&!picking)releasePhoto();
+      if(!hasUnsavedEdits()){releasePhoto();return;}
+      const guard=documentGuard(),greek=document.documentElement.lang==='el';
+      opening=true;syncActions();
+      try{
+        const confirmed=await showConfirmDialog(greek?'Κλείσιμο φωτογραφίας':'Close photo',greek?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Το αρχικό αρχείο δεν επηρεάζεται.':'Unsaved edits will be discarded. The original file is unaffected.');
+        if(confirmed&&guard())releasePhoto();
+      }finally{opening=false;syncActions();}
     });
     $('phResize').addEventListener('change',exportSize);
     const drop = $('phDrop');
@@ -108,22 +195,23 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');renderRecipeLibrary();syncActions();if(orig)schedule(); });
+    syncDocumentControls();
   }
 
   function syncCaptureDate(){const field=$('phKeepDate');field.disabled=!captureToken||!Object.hasOwn(P.OUT_FORMATS,$('phFormat').value);if(field.disabled)field.checked=false;$('phCaptureDate').textContent=captureDate||'';}
   function releasePhoto(){
-    ++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;
+    ++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;
     bmp?.close();bmp=null;orig=null;preview=null;comparing=false;resetViewport();
     captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
     const hist=$('phHist');hist.getContext('2d').clearRect(0,0,hist.width,hist.height);
     $('phDrop').classList.remove('has-media');$('phCloseMedia').disabled=true;$('phClipOverlay').disabled=true;$('phClipOverlay').checked=false;
-    $('phCrop').value='none';syncCrop();syncSliders();updateHistory();
+    $('phCrop').value='none';syncSliders();syncDocumentControls();
     $('phClipping').textContent='';$('phDimensions').textContent='';$('phSave').title='';info('');
   }
-  function syncCrop(){ $('phCropX').value=String(params.anchorX??50);$('phCropY').value=String(params.anchorY??50);$('phCropX').disabled=$('phCropY').disabled=cropKey==='none';$('phFreeW').value=String(params.freeW??100);$('phFreeH').value=String(params.freeH??100);$('phFreeCrop').hidden=cropKey!=='free';$('phFreeW').disabled=$('phFreeH').disabled=cropKey!=='free'; }
+  function syncCrop(){ $('phCropX').value=String(params.anchorX??50);$('phCropY').value=String(params.anchorY??50);$('phCropX').disabled=$('phCropY').disabled=!bmp||cropKey==='none';$('phFreeW').value=String(params.freeW??100);$('phFreeH').value=String(params.freeH??100);$('phFreeCrop').hidden=cropKey!=='free';$('phFreeW').disabled=$('phFreeH').disabled=!bmp||cropKey!=='free'; }
   function syncHsl(){
     const band=$('phHslBand').value;
     for(const axis of P.HSL_AXES){const control=$('phHsl'+axis);control.value=String(params['hsl'+band+axis]??0);control.nextElementSibling.textContent=control.value;}
@@ -138,24 +226,25 @@
 
   async function openPath(p) {
     if (busy||opening||picking) return;
-    opening=true;$('phOpen').disabled=true;
-    const generation = ++openGeneration;
+    opening=true;syncActions();
+    const generation = ++openGeneration,guard=documentGuard();
     try{
-      if(!await allowReplace()||generation!==openGeneration)return;
+      if(!await allowReplace(guard)||generation!==openGeneration)return;
       info(t('ph.loading'));
       const r = await api.photoRead(p).catch(() => null);
       if (generation !== openGeneration || busy) return;
       if (!r || r.error) { info(r && r.error === 'too-large' ? t('ph.tooLarge') : t('ph.cantOpen')); return; }
-      await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate);
-    }finally{opening=false;$('phOpen').disabled=false;}
+      if(!guard())return;
+      await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard);
+    }finally{opening=false;syncActions();}
   }
 
   async function openBlob(blob,nm){
     if(busy||opening||picking)return;
-    opening=true;$('phOpen').disabled=true;
-    try{const generation=++openGeneration;if(!await allowReplace()||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true);}finally{opening=false;$('phOpen').disabled=false;}
+    opening=true;syncActions();
+    try{const generation=++openGeneration,guard=documentGuard();if(!await allowReplace(guard)||generation!==openGeneration)return;await decodeBlob(blob,nm,generation,null,null,true,guard);}finally{opening=false;syncActions();}
   }
-  async function decodeBlob(blob, nm, generation, token=null,date=null,fromDrop=false) {
+  async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard) {
     if (busy) return;
     if (blob.size > P.LIMITS.maxFileBytes) { info(t('ph.tooLarge')); return; }
     let candidate=null;
@@ -163,27 +252,30 @@
       const prefix=new Uint8Array(await blob.slice(0,1024*1024).arrayBuffer());
       const header=P.headerSize(prefix);
       if(generation!==openGeneration||busy)return;
-      if(header&&!P.validImageSize(header.width,header.height)){info(t('ph.tooLarge'));return;}
+      if(header&&!P.replacementBudget(header.width,header.height,blob.size,bmp)){info(t('ph.tooLarge'));return;}
       if(fromDrop){
         const result=await api.photoDateFromBlob(prefix).catch(()=>null);
         if(generation!==openGeneration||busy)return;
         token=result?.captureToken;date=result?.captureDate;
       }
       const b = candidate=await createImageBitmap(blob, { imageOrientation: 'from-image' });
-      if (generation !== openGeneration || busy) return;
-      if (!P.validImageSize(b.width,b.height)) { info(t('ph.tooLarge')); return; }
+      if (generation !== openGeneration || busy || !guard()) return;
+      if (!P.replacementBudget(b.width,b.height,blob.size,bmp)) { info(t('ph.tooLarge')); return; }
       // Build preview before replacing the current document.
       const sz = P.previewSize(b.width, b.height);
       const c = document.createElement('canvas'); c.width = sz.width; c.height = sz.height;
-      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, sz.width, sz.height);
-      const d = g.getImageData(0, 0, sz.width, sz.height);
-      c.width=0;c.height=0;
+      let d;
+      try{
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0, sz.width, sz.height);
+        d = g.getImageData(0, 0, sz.width, sz.height);
+      }finally{c.width=0;c.height=0;}
+      if(!guard())return;
       const previous=bmp;bmp=b;candidate=null;previous?.close();resetViewport();
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };
       preview = orig; history=P.createHistory({params,cropKey});savedSignature=P.editSignature(params,cropKey);comparing=false;updateHistory();
-      $('phDrop').classList.add('has-media');$('phCloseMedia').disabled=false;$('phClipOverlay').disabled=false;
+      $('phDrop').classList.add('has-media');syncDocumentControls();
       info(fmt(t('ph.opened'), { name, w: b.width, h: b.height, mp: (b.width * b.height / 1e6).toFixed(1) }));
       schedule();
     } catch (_) { if (generation === openGeneration && !busy) info(t('ph.cantOpen')); }finally{candidate?.close();}
@@ -200,7 +292,7 @@
 
   let previewDirty=false;
   function photoVisible(){return !document.hidden&&$('tab-photo').classList.contains('active');}
-  function schedule(){previewDirty=true;if(!raf&&photoVisible())raf=requestAnimationFrame(()=>{raf=0;if(photoVisible()&&previewDirty){previewDirty=false;render();}});}
+  function schedule(){if(!orig)return;previewDirty=true;if(!raf&&photoVisible())raf=requestAnimationFrame(()=>{raf=0;if(photoVisible()&&previewDirty){previewDirty=false;render();}});}
   function syncPreviewVisibility(){
     if(!photoVisible()){
       if(raf)cancelAnimationFrame(raf);raf=0;
@@ -280,11 +372,11 @@
   function exportSize(){if(!bmp)return;const s=P.outputSize(bmp.width,bmp.height,full()),o=P.resizeOutput(s.width,s.height,Number($('phResize').value));$('phDimensions').textContent=o.width+' × '+o.height+' px';}
   async function save() {
     if (!bmp || busy || opening || picking) return;
-    busy = true; ++openGeneration;
+    busy = true; ++openGeneration;syncActions();
     const exportSignature=P.editSignature(params,cropKey);
     const snapshot = full(), source = bmp, sourceName = name, f = $('phFormat').value, q = Number($('phQuality').value) / 100, maxEdge=Number($('phResize').value),matte=$('phMatte').value;
     const keepDate=$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
-    if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;info(t('ph.tooLarge'));return;}
+    if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;syncActions();info(t('ph.tooLarge'));return;}
     const controller=exportController=new AbortController();exportPhase='processing';
     const check=()=>{if(controller.signal.aborted)throw Error('cancelled');};
     $('phSave').disabled=true;$('phCancelExport').hidden=false;$('phCancelExport').disabled=false;info(t('ph.processing'));
@@ -306,7 +398,7 @@
       if(r?.ok&&bmp===source)savedSignature=exportSignature;
       info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα αρχείου':r?.code==='capture-date-unavailable'?'Capture date unavailable / Μη διαθέσιμη ημερομηνία λήψης':t('ph.saveFailed'));
     }catch(error){info(controller.signal.aborted?'Export cancelled / Ακυρώθηκε η εξαγωγή':t('ph.saveFailed'));}
-    finally{busy=false;exportController=null;exportPhase='idle';$('phSave').disabled=false;$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
+    finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }
 
   window.WaveframePhotoUi = { processExport, encodeExport, show() { build(); }, open: (p) => { build(); return openPath(p); } };

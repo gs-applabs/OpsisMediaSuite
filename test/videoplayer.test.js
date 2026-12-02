@@ -452,7 +452,7 @@ test('Greek script detection uses parsed dialogue and abstains on short or mixed
 
 test('MKV probe parses subtitle stream language metadata conservatively',()=>{
  const {parseTracks}=require('../subtitle-probe');
- assert.deepEqual(parseTracks(JSON.stringify({streams:[{index:2,codec_name:'subrip',tags:{language:'gre'}},{index:3,codec_name:'hdmv_pgs_subtitle',tags:{language:'eng'}},{index:4,codec_name:'ass'}]})),[{index:2,codec:'subrip',language:'el'},{index:3,codec:'hdmv_pgs_subtitle',language:'eng'},{index:4,codec:'ass',language:''}]);
+ assert.deepEqual(parseTracks(JSON.stringify({streams:[{index:2,codec_name:'subrip',tags:{language:'gre'}},{index:3,codec_name:'hdmv_pgs_subtitle',tags:{language:'eng'}},{index:4,codec_name:'ass'}]})),[{index:2,codec:'subrip',language:'el'},{index:3,codec:'hdmv_pgs_subtitle',language:'eng'},{index:4,codec:'ass',language:''}].map(x=>({...x,title:'',default:false,forced:false,hearingImpaired:false})));
  assert.deepEqual(parseTracks('{"streams":[]}'),[]);
  assert.equal(parseTracks('not json'),null);
  assert.equal(parseTracks('{"streams":[{"index":-1}]}'),null);
@@ -1018,4 +1018,214 @@ test('unified local selection preserves first eligible type, repeats, and per-qu
  assert.deepEqual(V.localSelection(['C:/a.txt','C:/x.mp4:ads',null]),{first:'',audio:[],video:[]});
  assert.equal(V.localSelection(Array(2500).fill(a)).audio.length,V.LIMITS.playlist);
  assert.deepEqual(M.VIDEO_EXTS,V.VIDEO);assert.deepEqual(M.AUDIO_EXTS,V.AUDIO);
+});
+
+
+test('mixed order migrates old queues without deduplication and preserves interleaved admissions',()=>{
+ const a=['a','a','c'],v=['b','b'];
+ assert.deepEqual(V.mixedRows([],a,v).map(r=>r.source),['a','a','c','b','b']);
+ const order=['audio','video','audio','video','audio'];
+ assert.deepEqual(V.mixedRows(order,a,v).map(r=>r.source),['a','b','a','b','c']);
+ assert.deepEqual(V.removeMixedSlot(order,'audio',1),['audio','video','video','audio']);
+ assert.deepEqual(V.mixedRows(V.removeMixedSlot(order,'audio',1),['a','c'],v).map(r=>r.source),['a','b','b','c']);
+ assert.deepEqual(V.mixedBatchOrder(['C:/a.mp3','C:/b.mp4','C:/c.wav','C:/d.mkv'],2,1),['audio','video','audio']);
+ assert.deepEqual(V.mixedOrder(['video','invalid','video','audio'],2,1),['video','audio','audio']);
+});
+
+
+test('canonical mixed snapshot round trips order and repeated occurrences without persisting transient state',()=>{
+ const music={name:'A',path:'C:/music/A.mp3',url:'file:///C:/music/A.mp3',picture:'data:image/png;base64,private'};
+ const rows=[{kind:'audio',source:music},{kind:'video',source:'C:/video/B.mkv'},{kind:'audio',source:music},{kind:'audio',source:{name:'ephemeral',file:{}}}];
+ const value=V.mixedSnapshot(rows,'list');assert.equal(value.version,2);assert.equal(value.rows.length,3);assert.equal(value.rows[0].source.picture,undefined);
+ const restored=V.mixedProjection(JSON.parse(JSON.stringify(value)));assert.deepEqual(restored.order,['audio','video','audio']);assert.equal(restored.audio.length,2);assert.deepEqual(restored.audio[0],restored.audio[1]);assert.equal(restored.mode,'list');
+ assert.equal(V.mixedSnapshot([{kind:'video',source:'C:/bad.exe'}],'off'),null);
+ assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',path:'C:/x.mp3:ads'}}],'off'),null);
+ assert.equal(V.mixedSnapshot([{kind:'audio',source:{name:'bad',url:'javascript:alert(1)'}}],'off'),null);
+});
+
+
+test('mixed editor reorders exact occurrences and validates adapter permutations',()=>{
+ const a={name:'same'},b={name:'same'},video=['C:/x.mp4','C:/x.mp4'];
+ const rows=V.mixedRows(['audio','video','audio','video'],[a,b],video);
+ const moved=V.mixedReorder(rows,'move',2,0);assert.equal(moved[0].source,b);assert.equal(moved[1].source,a);
+ const order=moved.filter(r=>r.kind==='audio').map(r=>r.index);const p=V.queuePermutation([a,b],0,order);assert.equal(p.items[0],b);assert.equal(p.selected,1);
+ assert.equal(V.queuePermutation(video,0,[0,0]),null);assert.equal(V.queuePermutation(video,0,[1,2]),null);
+ assert.equal(V.queuePermutation(video,0,[1,0]).selected,1);
+ assert.equal(V.mixedReorder(rows,'move',-1,0),null);assert.equal(rows[0].source,a);
+});
+
+
+test('common source routing uses approved stream evidence for ambiguous containers and never probes URLs',()=>{
+ const a='C:/cover.m4a',b='C:/audio.mp4',c='C:/movie.webm';
+ const info={video:null,audio:[{codec:'aac'}]};assert.equal(V.streamKind(b,info),'audio');assert.equal(V.streamKind(c,null),'video');
+ assert.equal(V.streamKind(a,{video:{codec:'h264'},audio:[]}), 'video');assert.equal(V.streamKind(b,{video:null,audio:[]}), 'video');
+ const plan=V.sourceSelection([b,c,b],new Map([[b,'audio']]));assert.deepEqual(plan.audio,[b,b]);assert.deepEqual(plan.video,[c]);assert.deepEqual(V.admittedOrder(plan.rows,2,1),['audio','video','audio']);
+ const remote=V.sourceSelection(['https://example.test/a.mp3?x=1','https://example.test/v.mp4','https://example.test/live','https://user:pass@example.test/a.mp3','file:///C:/bad.mp3'],new Map(),true,'audio');assert.deepEqual(remote.rows.map(r=>r.kind),['audio','video','audio']);assert.equal(V.sourceSelection(['https://example.test/a.mp3']).rows.length,0);
+});
+
+test('common M3U import preserves mixed order and repeats, rejects unsupported references, and bounds the batch',()=>{
+ const a='C:/music/a.flac',v='C:/video/b.mkv',u='https://example.test/live';
+ const refs=V.mixedPlaylistPaths([{items:[a,'C:/x.exe',v,a,'file:///C:/x.mp4']},null,{items:[u,'https://user:pass@example.test/a.mp3']}]);
+ assert.deepEqual(refs,[a,v,a,u]);
+ assert.deepEqual(V.sourceSelection(refs,new Map(),true,'audio').rows.map(r=>r.kind),['audio','video','audio','audio']);
+ assert.equal(V.mixedPlaylistPaths([{items:Array(5000).fill(a)},{items:[v]}]).length,V.LIMITS.mixed);
+ assert.deepEqual(V.mixedPlaylistPaths([{items:null},...Array(19).fill(null),{items:[v]}]),[]);
+ const fs=require('node:fs'),path=require('node:path');
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const app=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8');
+ assert.equal((html.match(/id="mixedQueueImport"/g)||[]).length,1);
+ assert.ok(app.includes("pickCommonMedia('playlist')")&&app.includes('mixedPlaylistPaths(lists)')&&app.includes('autoplay:false'));
+});
+
+test('identified mixed snapshots preserve duplicate occurrence IDs and accept old V2 snapshots',()=>{
+ const a={name:'same',path:'C:/a.mp3',url:null},v='C:/b.mp4';
+ const ids=['1','2','3'].map(n=>n.repeat(32));
+ const rows=[{kind:'audio',source:a,id:ids[0]},{kind:'video',source:v,id:ids[1]},{kind:'audio',source:a,id:ids[2]}];
+ const snapshot=V.mixedSnapshot(V.mixedReorder(rows,'move',2,0),'list');
+ assert.equal(snapshot.version,2);
+ const restored=V.mixedProjection(JSON.parse(JSON.stringify(snapshot)));
+ assert.deepEqual(restored.audioIds,[ids[2],ids[0]]);
+ assert.deepEqual(restored.videoIds,[ids[1]]);
+ assert.deepEqual(restored.order,['audio','audio','video']);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map(r=>({...r,id:ids[0]}))}),false);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map((r,i)=>i? r:{kind:r.kind,source:r.source})}),false);
+ assert.equal(V.validMixedSnapshot({...snapshot,rows:snapshot.rows.map(r=>({...r,id:'bad'}))}),false);
+ assert.deepEqual(V.mixedProjection(V.mixedSnapshot(rows.map(({id,...r})=>r),'off')).audioIds,[null,null]);
+ assert.deepEqual(V.playlistPermutation([v,'C:/a.mp4',v],'title'),[1,0,2]);
+ assert.deepEqual(V.playlistPermutation([v,v],'move',1,0),[1,0]);
+});
+
+test('saved mixed lists preserve typed occurrences and legacy video arrays',()=>{
+ const snapshot=V.mixedSnapshot([{kind:'audio',source:{name:'sound',path:'C:/a.mp4',url:null}},{kind:'video',source:'C:/b.mp4'},{kind:'audio',source:{name:'sound',path:'C:/a.mp4',url:null}}],'list');
+ const old=['C:/old.mp4','C:/old.mp4'];
+ assert.equal(V.validSavedLists({old,mixed:snapshot}),true);
+ assert.deepEqual(V.savedListPlan(snapshot).rows,[{kind:'audio',path:'C:/a.mp4'},{kind:'video',path:'C:/b.mp4'},{kind:'audio',path:'C:/a.mp4'}]);
+ assert.deepEqual(V.savedListPlan(old).video,old);
+ assert.equal(V.validSavedLists({bad:{version:2,rows:[{kind:'video',source:'C:/x.exe'}],mode:'off'}}),false);
+});
+
+test('saved list preflight rejects invalid or oversized old arrays without silently discarding entries',()=>{
+ assert.equal(V.savedListPlan(['C:/a.mp4','C:/bad.exe']),null);
+ assert.equal(V.savedListPlan(Array(2001).fill('C:/a.mp4')),null);
+ const q=V.mixedSnapshot([{kind:'video',source:'C:/a.mp4'}],'file');
+ assert.equal(V.savedListPlan(q).mode,'file');
+});
+
+test('full 4000-item mixed M3U roundtrip remains bounded',()=>{
+ const M=require('../m3u'),a='C:/music/a.mp3',b='C:/video/b.mp4';
+ const refs=Array.from({length:V.LIMITS.mixed},(_,i)=>i%2?a:b);
+ const parsed=M.parseM3u(M.serializeM3u(refs),'C:/');
+ assert.deepEqual(parsed.items,refs);
+ const plan=V.sourceSelection(V.mixedPlaylistPaths([parsed]));
+ assert.equal(plan.audio.length,V.LIMITS.playlist);
+ assert.equal(plan.video.length,V.LIMITS.playlist);
+ assert.throws(()=>M.serializeM3u([...refs,a]));
+});
+
+test('codec inventory failure reasons are bounded and do not disclose raw messages',()=>{
+ const {inventoryFailure:f}=require('../codec-inventory');
+ assert.equal(f({killed:true,message:'private path'}),'timeout');
+ assert.equal(f({code:'ENOENT'}),'powershell-missing');
+ assert.equal(f({code:'EACCES'}),'access-denied');
+ assert.equal(f({code:'ERR_CHILD_PROCESS_STDIO_MAXBUFFER'}),'output-limit');
+ assert.equal(f({code:1,message:'private registry path'}),'registry-query-failed');
+ assert.equal(f(null),'invalid-json');
+});
+
+test('live parked video state is scoped to an exact queue occurrence, not just its path',()=>{
+ const path='C:/repeat.mp4',id='1'.repeat(32),other='2'.repeat(32);
+ const state={path,id,seconds:6,owner:'video'};
+ assert.equal(V.parkedOccurrence(state,path,id),true);
+ assert.equal(V.parkedOccurrence(state,path,other),false);
+ assert.equal(V.parkedOccurrence(state,'C:/other.mp4',id),false);
+ assert.equal(V.parkedOccurrence({path},path,undefined),false);
+ assert.equal(V.parkedOccurrence(null,path,id),false);
+});
+
+test('filtered mixed reorder changes only visible type slots and preserves hidden occurrences',()=>{
+ const rows=[{kind:'audio',source:{name:'Z'},id:1},{kind:'video',source:'C:/z.mp4',id:2},{kind:'audio',source:{name:'A'},id:3},{kind:'video',source:'C:/a.mp4',id:4}];
+ assert.deepEqual(V.mixedReorder(rows,'title',undefined,undefined,'audio').map(r=>r.id),[3,2,1,4]);
+ assert.deepEqual(V.mixedReorder(rows,'move',1,3,'video').map(r=>r.id),[1,4,3,2]);
+ assert.equal(V.mixedReorder(rows,'move',0,1,'audio'),null);
+ assert.deepEqual(rows.map(r=>r.id),[1,2,3,4]);
+});
+test('cue preview uses midpoint of visible transformed interval without clamping invisible cues',()=>{
+ const c={start:1,end:3};
+ assert.equal(V.cuePreviewTime(c,1,2,10),4);
+ assert.equal(V.cuePreviewTime(c,1,-2,10),.5);
+ assert.equal(V.cuePreviewTime(c,1,-3,10),null);
+ assert.equal(V.cuePreviewTime(c,2,0,3),2.5);
+ assert.equal(V.cuePreviewTime(c,1,10,5),null);
+ assert.equal(V.cuePreviewTime(c,1,0,Infinity),null);
+});
+
+test('embedded subtitle container routing and track dispositions are bounded',()=>{
+ const {subtitleInput,parseTracks,SUBTITLE_CONTAINERS}=require('../subtitle-probe');
+ for(const ext of SUBTITLE_CONTAINERS){const args=subtitleInput('film.'+ext);assert.ok(args);assert.equal(V.embeddedSubtitleContainer('C:/film.'+ext),true);if(['mp4','m4v','mov'].includes(ext))assert.deepEqual(args.slice(-4),['-enable_drefs','0','-use_absolute_path','0']);}
+ assert.equal(subtitleInput('film.avi'),null);assert.equal(V.embeddedSubtitleContainer('https://example.test/a.mp4'),false);
+ const track=parseTracks(JSON.stringify({streams:[{index:5,codec_name:'mov_text',tags:{language:'gre',title:'Greek'},disposition:{default:1,forced:1,hearing_impaired:1}}]}))[0];
+ assert.deepEqual(track,{index:5,codec:'mov_text',language:'el',title:'Greek',default:true,forced:true,hearingImpaired:true});
+ assert.equal(parseTracks('{"streams":[{"index":1},{"index":1}]}'),null);
+});
+
+test('native styled ASS is bounded, preserves tags and falls back on transformed timing',()=>{
+ const {prepareNativeSubtitle}=require('../native-host');
+ const text="[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,24,&H0000FFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:12.00,Default,,0,0,0,,{\\i1}Ελληνικός υπότιτλος{\\i0}\n";
+ const body=V.styledSubtitle(text,'ass');assert.ok(body);assert.match(body,/Style: Default/);assert.ok(body.includes('{\\i1}'));
+ const initial={track:{ext:'ass'},text,delay:0,scale:1,fps:0};
+ assert.deepEqual(V.nativeSubtitlePayload(initial),{kind:'replace',body:{format:'ass',text:body}});
+ assert.equal(typeof V.nativeSubtitlePayload({...initial,scale:.96}).body,'string');
+ assert.equal(prepareNativeSubtitle({format:'ass',text:text+'[Fonts]\\nfontname: hidden'}),null);
+ assert.equal(prepareNativeSubtitle({format:'exe',text}),null);
+ assert.deepEqual(prepareNativeSubtitle({format:'ass',text}),{format:'ass',text:body});
+ const base={...initial,format:'srt',delay:1,transferred:true,accepted:true,requested:0};
+ assert.equal(V.nativeSubtitlePlan(base,initial).kind,'replace');
+});
+
+test('native subtitle track commands accept only integer session identifiers or off',()=>{
+ const {normalizeCommand,parseHostEvent}=require('../native-host');
+ assert.deepEqual(normalizeCommand('subtitle-track',-1),{name:'subtitle-track',value:-1});
+ assert.deepEqual(normalizeCommand('subtitle-track',42),{name:'subtitle-track',value:42});
+ for(const value of [-2,1.5,2147483648,'1',null])assert.equal(normalizeCommand('subtitle-track',value),null);
+ const report=rows=>parseHostEvent(JSON.stringify({event:'position',subtitleTrack:2,subtitleTracks:rows}));
+ assert.deepEqual(report([{id:2,name:'Greek'}]).subtitleTracks,[{id:2,name:'Greek'}]);
+ assert.equal(report([{id:2,name:'Greek'},{id:2,name:'duplicate'}]).subtitleTracks,undefined);
+ assert.equal(report(Array.from({length:17},(_,id)=>({id,name:'track'}))).subtitleTracks,undefined);
+});
+
+test('native subtitle preference restores only uniquely matching complete inventory, not stale session ids',()=>{
+ const first={subtitleTrack:2,subtitleTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]};
+ const pref=V.nativeTrackPreference(first);
+ assert.deepEqual(V.restoreNativeTrack(pref,{subtitleTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]}),{id:9,matched:true});
+ assert.deepEqual(V.restoreNativeTrack(pref,{subtitleTracks:[{id:2,name:'English'},{id:1,name:'English'}]}),{id:-1,matched:false});
+ assert.deepEqual(V.restoreNativeTrack(pref,{...first,subtitleTracksTruncated:true}),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackPreference({subtitleTrack:-1}),{kind:'off'});
+ assert.deepEqual(V.restoreNativeTrack({kind:'off'},{}),{id:-1,matched:true});
+ assert.deepEqual(V.nativeTrackPreference({subtitleTrack:1,subtitleTracks:[{id:1,name:'same'},{id:2,name:'same'}]}),{kind:'unavailable'});
+});
+
+
+test('native subtitle restore waits for a complete inventory without guessing IDs',()=>{
+ const pref=V.nativeTrackPreference({subtitleTrack:2,subtitleTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]});
+ const partial={subtitleTracks:[{id:9,name:'Greek'}]};
+ const full={subtitleTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]};
+ for(let poll=1;poll<5;poll++)assert.equal(V.nativeTrackRestoreStep(pref,partial,poll),null);
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,full,3),{id:9,matched:true});
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,partial,5),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackRestoreStep(pref,{...full,subtitleTracksTruncated:true},5),{id:-1,matched:false});
+ assert.deepEqual(V.nativeTrackRestoreStep({kind:'off'},{},1),{id:-1,matched:true});
+ assert.deepEqual(V.nativeTrackRestoreStep({kind:'unavailable'},{},1),{id:-1,matched:false});
+});
+
+
+test('native audio track restoration waits for full inventory and never requests mute or off fallback',()=>{
+ const status={audioTrack:2,audioTracks:[{id:1,name:'English'},{id:2,name:'Greek'}]};
+ const pref=V.nativeAudioTrackPreference(status);
+ const partial={audioTracks:[{id:9,name:'Greek'}]},full={audioTracks:[{id:9,name:'Greek'},{id:7,name:'English'}]};
+ assert.equal(V.nativeAudioTrackRestoreStep(pref,partial,1),null);
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,full,2),{id:9,matched:true});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,partial,5),{id:null,matched:false});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep(pref,{...full,audioTracksTruncated:true},5),{id:null,matched:false});
+ assert.deepEqual(V.nativeAudioTrackPreference({audioTrack:-1}),{kind:'unavailable'});
+ assert.deepEqual(V.nativeAudioTrackRestoreStep({kind:'unavailable'},full,1),{id:null,matched:false});
 });

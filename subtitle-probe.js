@@ -3,6 +3,12 @@ const path=require('node:path');
 const {execFile}=require('node:child_process');
 const {localPath}=require('./local-media-policy');
 const GREEK=new Set(['el','ell','gre','gr','greek']);
+const SUBTITLE_CONTAINERS=Object.freeze(['mkv','webm','mp4','m4v','mov']);
+function subtitleInput(file){
+ const ext=path.extname(file).toLowerCase().slice(1);
+ if(!SUBTITLE_CONTAINERS.includes(ext))return null;
+ return ['-protocol_whitelist','file,pipe','-f',['mkv','webm'].includes(ext)?'matroska':'mov',...(['mp4','m4v','mov'].includes(ext)?['-enable_drefs','0','-use_absolute_path','0']:[])];
+}
 function run(exe,args,timeout=3000){
  return new Promise(resolve=>execFile(exe,args,{cwd:path.dirname(exe),windowsHide:true,timeout,maxBuffer:256*1024},(err,stdout)=>resolve(err?null:stdout)));
 }
@@ -21,24 +27,29 @@ function parseTracks(text){
   for(const row of data.streams){
    if(!Number.isSafeInteger(row?.index)||row.index<0||row.index>65535)return null;
    const language=typeof row.tags?.language==='string'?row.tags.language.toLowerCase().split(/[-_]/)[0].slice(0,20):'';
-   tracks.push({index:row.index,codec:typeof row.codec_name==='string'?row.codec_name.slice(0,50):'',language:GREEK.has(language)?'el':language});
+   if(tracks.some(t=>t.index===row.index))return null;
+   const title=typeof row.tags?.title==='string'?row.tags.title.replace(/[\x00-\x1f\x7f]/g,' ').slice(0,120):'';
+   const flags={default:row.disposition?.default===1,forced:row.disposition?.forced===1,hearingImpaired:row.disposition?.hearing_impaired===1};
+   tracks.push({index:row.index,codec:typeof row.codec_name==='string'?row.codec_name.slice(0,50):'',language:GREEK.has(language)?'el':language,title,...flags});
   }
   return tracks;
  }catch{return null;}
 }
-async function probeMkv(exe,file){
- if(!exe||!file||path.extname(file).toLowerCase()!=='.mkv'||localPath(file)!==file)return null;
- // Fixed Matroska demuxer, no arbitrary protocol/format or external URL.
- // Still native parsing of untrusted media, not a sandbox.
- const output=await run(exe,['-v','error','-protocol_whitelist','file,pipe','-f','matroska','-probesize','1048576','-analyzeduration','1000000','-select_streams','s','-show_entries','stream=index,codec_name:stream_tags=language','-of','json','-i',file]);
+async function probeEmbedded(exe,file){
+ if(!exe||typeof file!=='string'||localPath(file)!==file)return null;
+ const input=subtitleInput(file);if(!input)return null;
+ // Fixed allowlisted demuxers, no arbitrary protocol/format or external URL.
+ // MOV external data references explicitly disabled. Not a native sandbox.
+ const output=await run(exe,['-v','error',...input,'-probesize','1048576','-analyzeduration','1000000','-select_streams','s','-show_entries','stream=index,codec_name:stream_tags=language,title:stream_disposition=default,forced,hearing_impaired','-of','json','-i',file]);
  return output===null?null:parseTracks(output);
 }
 const TEXT_CODECS=new Set(['subrip','ass','ssa','webvtt','text','mov_text']);
 function canExtract(track){return !!track&&TEXT_CODECS.has(track.codec)&&Number.isSafeInteger(track.index)&&track.index>=0&&track.index<=65535;}
-async function extractMkv(ffmpeg,file,track){
- if(!ffmpeg||!canExtract(track)||path.extname(file).toLowerCase()!=='.mkv'||localPath(file)!==file)return null;
+async function extractEmbedded(ffmpeg,file,track){
+ if(!ffmpeg||!canExtract(track)||typeof file!=='string'||localPath(file)!==file)return null;
+ const input=subtitleInput(file);if(!input)return null;
  // One explicitly chosen text stream, output only to stdout, bounded by size/time.
- const text=await new Promise(resolve=>execFile(ffmpeg,['-hide_banner','-nostdin','-v','error','-protocol_whitelist','file,pipe','-f','matroska','-i',file,'-map','0:'+track.index,'-vn','-an','-dn','-c:s','srt','-f','srt','pipe:1'],{cwd:path.dirname(ffmpeg),windowsHide:true,timeout:30000,maxBuffer:5*1024*1024},(err,stdout)=>resolve(err?null:stdout)));
+ const text=await new Promise(resolve=>execFile(ffmpeg,['-hide_banner','-nostdin','-v','error',...input,'-i',file,'-map','0:'+track.index,'-vn','-an','-dn','-c:s','srt','-f','srt','pipe:1'],{cwd:path.dirname(ffmpeg),windowsHide:true,timeout:30000,maxBuffer:5*1024*1024},(err,stdout)=>resolve(err?null:stdout)));
  if(!text)return null;
  const body=require('./subtitle-sidecar').canonicalSrt({ext:'srt',text});
  return body?{name:path.basename(file,path.extname(file))+'.embedded-'+track.index+'.srt',ext:'srt',text:body}:null;
@@ -60,4 +71,4 @@ async function probeChapters(exe,file){
  const output=await run(exe,['-v','error','-protocol_whitelist','file,pipe','-f','matroska','-probesize','1048576','-analyzeduration','1000000','-show_entries','chapter=start_time,end_time:chapter_tags=title','-of','json','-i',file]);
  return output===null?null:parseChapters(output);
 }
-module.exports={resolveProbe,parseTracks,probeMkv,canExtract,extractMkv,parseChapters,probeChapters};
+module.exports={SUBTITLE_CONTAINERS,subtitleInput,resolveProbe,parseTracks,probeEmbedded,canExtract,extractEmbedded,parseChapters,probeChapters};

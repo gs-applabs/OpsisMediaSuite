@@ -58,8 +58,10 @@ function readM3uFile(file) {
 }
 // Portable UTF-8 extended M3U, no injected tags or line breaks.
 function serializeM3u(items){
- if(!Array.isArray(items)||items.length>2000)throw Error('playlist-limit');
+ if(!Array.isArray(items)||items.length>4000)throw Error('playlist-limit');
  if(items.some(p=>!validRef(p)||/[\x00-\x1f\x7f]/.test(p)))throw Error('invalid-playlist-entry');
- return '#EXTM3U\r\n'+items.join('\r\n')+'\r\n';
+ const text='#EXTM3U\r\n'+items.join('\r\n')+'\r\n';
+ if(Buffer.byteLength(text,'utf8')>MAX_BYTES)throw Error('playlist-bytes');
+ return text;
 }
 module.exports = { validRef, parseM3u, readM3uFile, serializeM3u };

@@ -376,3 +376,44 @@ test('photo edit signature tracks effective edits, crop placement and undo to sa
  assert.notEqual(P.editSignature({...p,freeW:80,anchorX:20},'free'),P.editSignature({...p,freeW:80,anchorX:80},'free'));
  const h=P.createHistory({params:p,cropKey:'none'});h.push({params:{...p,exposure:1},cropKey:'none'});const old=h.undo();assert.equal(P.editSignature(old.params,old.cropKey),base);
 });
+
+
+test('transactional image replacement budgets both decoded bitmaps and compressed copies',()=>{
+ const huge={width:8000,height:10000},small={width:64,height:48};
+ assert.equal(P.replacementBudget(64,48,1000),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,huge),false);
+ assert.equal(P.replacementBudget(64,48,1000,huge),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,small),true);
+ assert.equal(P.replacementBudget(100000,100000,1000),false);
+ assert.equal(P.replacementBudget(64,48,-1),false);
+ assert.equal(P.replacementBudget(64,48,P.LIMITS.maxFileBytes+1),false);
+});
+
+test('photo session recipe snapshots appearance only and preserves destination geometry',()=>{
+ const source={...P.defaults(),exposure:1,contrast:24,hslBlueSat:-30,grain:12,rotate:90,flipH:true,straighten:4,crop:{x:.1,y:.1,w:.8,h:.8},anchorX:20,path:'private.png'};
+ const recipe=P.captureRecipe(source);source.exposure=-1;
+ assert.equal(recipe.exposure,1);assert.equal(recipe.hslBlueSat,-30);assert.equal(recipe.grain,12);
+ for(const k of ['rotate','flipH','flipV','straighten','crop','anchorX','path'])assert.equal(Object.hasOwn(recipe,k),false);
+ const dest={...P.defaults(),rotate:270,flipV:true,straighten:-2,anchorX:80,freeW:60,crop:{x:0,y:0,w:.5,h:.5}};
+ const applied=P.applyRecipe(dest,recipe);assert.equal(applied.exposure,1);assert.equal(applied.hslBlueSat,-30);assert.equal(applied.rotate,270);assert.equal(applied.flipV,true);assert.equal(applied.straighten,-2);assert.equal(applied.anchorX,80);assert.equal(applied.freeW,60);assert.deepEqual(applied.crop,dest.crop);assert.equal(dest.exposure,0);
+ const h=P.createHistory({params:dest,cropKey:'free'});h.push({params:applied,cropKey:'free'});assert.deepEqual(h.undo().params,dest);assert.deepEqual(h.redo().params,applied);
+ assert.equal(P.applyRecipe(dest,{...recipe,exposure:99}),null);assert.equal(P.applyRecipe(dest,{...recipe,path:'x'}),null);assert.equal(P.applyRecipe(dest,{...recipe,white:1,black:2}),null);assert.equal(P.applyRecipe(dest,{...recipe,exposure:'1'}),null);assert.equal(P.applyRecipe(dest,null),null);
+});
+
+test('named photo recipe library validates strict bounded local and backup data',()=>{
+ const recipe=P.captureRecipe({...P.defaults(),exposure:1});const row={name:'Ηλιοβασίλεμα',recipe},rows=[row];
+ assert.ok(P.validRecipeLibrary(rows));assert.deepEqual(P.parseRecipeLibrary(JSON.stringify(rows)),rows);assert.deepEqual(P.parseRecipeLibrary(null),[]);assert.equal(P.parseRecipeLibrary('{'),null);assert.equal(P.parseRecipeLibrary(' '.repeat(129*1024)),null);
+ for(const invalid of [[{...row,name:' '}],[{...row,name:'x'.repeat(81)}],[{...row,name:'a\nb'}],[{...row,source:'private.png'}],[row,{...row,name:'ΗΛΙΟΒΑΣΊΛΕΜΑ'}],Array.from({length:25},(_,i)=>({...row,name:String(i)})),[{...row,recipe:{...recipe,rotate:90}}]])assert.equal(P.validRecipeLibrary(invalid),false);
+ const B=require('../renderer/backup');assert.deepEqual(B.sanitize({'waveframe.photo.recipes':JSON.stringify(rows)}),{'waveframe.photo.recipes':JSON.stringify(rows)});assert.equal(B.sanitize({'waveframe.photo.recipes':JSON.stringify([{...row,source:'private.png'}])}),null);
+});
+
+test('recipe groups partition all appearance keys, apply only chosen groups and reject invalid masks',()=>{
+ const source={...P.defaults(),exposure:1,black:20,white:200,saturation:40,hslBlueSat:12,grain:60,grainSize:3},recipe=P.captureRecipe(source);
+ const groups=Object.values(P.RECIPE_GROUPS).flat();assert.equal(groups.length,44);assert.equal(new Set(groups).size,44);assert.deepEqual([...groups].sort(),Object.keys(recipe).sort());
+ const dest={...P.defaults(),exposure:-.5,saturation:-20,grain:10,rotate:90,crop:{x:.1,y:.1,w:.8,h:.8}};
+ const tone=P.applyRecipe(dest,recipe,['tone']);assert.equal(tone.exposure,1);assert.equal(tone.black,20);assert.equal(tone.white,200);assert.equal(tone.saturation,-20);assert.equal(tone.grain,10);assert.equal(tone.rotate,90);assert.deepEqual(tone.crop,dest.crop);
+ const color=P.applyRecipe(dest,recipe,['color','detail']);assert.equal(color.exposure,-.5);assert.equal(color.saturation,40);assert.equal(color.hslBlueSat,12);assert.equal(color.grain,60);assert.equal(color.grainSize,3);assert.equal(dest.saturation,-20);
+ for(const mask of [[],['tone','tone'],['rotate'],['__proto__'],null,'tone'])assert.equal(P.applyRecipe(dest,recipe,mask),null);
+ assert.deepEqual(P.applyRecipe(dest,recipe),P.applyRecipe(dest,recipe,Object.keys(P.RECIPE_GROUPS)));
+});

@@ -21,9 +21,10 @@ const zipSubtitles=(...args)=>require('./subtitle-archive.js').zipSubtitles(...a
 const resolve7Zip=(...args)=>require('./subtitle-rar.js').resolve7Zip(...args);
 const withRar=(...args)=>require('./subtitle-rar.js').withRar(...args);
 const resolveProbe=(...args)=>require('./subtitle-probe.js').resolveProbe(...args);
-const probeMkv=(...args)=>require('./subtitle-probe.js').probeMkv(...args);
+const probeEmbedded=(...args)=>require('./subtitle-probe.js').probeEmbedded(...args);
 const canExtract=(...args)=>require('./subtitle-probe.js').canExtract(...args);
-const extractMkv=(...args)=>require('./subtitle-probe.js').extractMkv(...args);
+const embeddedExtensions=()=>new Set(require('./subtitle-probe.js').SUBTITLE_CONTAINERS);
+const extractEmbedded=(...args)=>require('./subtitle-probe.js').extractEmbedded(...args);
 const {createSubdl}=require('./subtitle-subdl.js');
 const {seasonPlan,runSeasonBatch,MAX_BATCH,seasonPage}=require('./subtitle-batch.js');
 const searchProviders=(...args)=>require('./subtitle-multi.js').searchProviders(...args);
@@ -291,7 +292,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     subtitleAuditBusy=true;
     try{
       const exe=embedded===true?await resolveProbe(await resolveFfmpegPath()):null;
-      const embeddedProbe=embedded===true?async p=>exe&&trusted(e)&&approved.has(p)?probeMkv(exe,p):null:null;
+      const embeddedProbe=embedded===true?async p=>exe&&trusted(e)&&approved.has(p)?probeEmbedded(exe,p):null:null;
       return {ok:true,probeAvailable:!!exe,...await auditSubtitles({videos,extensions:new Set(VIDEO_EXTS),approved:p=>trusted(e)&&approved.has(p),decode:decodeText,embeddedProbe})};
     }
     catch{return {ok:false,code:'audit-failed'};}finally{subtitleAuditBusy=false;}
@@ -414,25 +415,25 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }catch{return false;}
   });
   ipcMain.handle('vp:sub-embedded-list',async(e,video)=>{
-    const p=allowedFile(video,new Set(['mkv']));
+    const p=allowedFile(video,embeddedExtensions());
     if(!trusted(e)||embeddedBusy||!p||!approved.has(p))return {ok:false,code:'denied-or-busy'};
     embeddedBusy=true;
     try{const exe=await resolveProbe(await resolveFfmpegPath());
       if(!exe||!trusted(e)||!approved.has(p))return {ok:false,code:'ffprobe-unavailable'};
-      const tracks=await probeMkv(exe,p);
+      const tracks=await probeEmbedded(exe,p);
       return tracks?{ok:true,tracks:tracks.map(t=>({...t,extractable:canExtract(t)}))}:{ok:false,code:'probe-failed'};
     }catch{return {ok:false,code:'probe-failed'};}finally{embeddedBusy=false;}
   });
   ipcMain.handle('vp:sub-embedded-extract',async(e,video,index,save)=>{
-    const p=allowedFile(video,new Set(['mkv']));
+    const p=allowedFile(video,embeddedExtensions());
     if(!trusted(e)||embeddedBusy||!p||!approved.has(p)||!Number.isSafeInteger(index)||index<0||index>65535)return {ok:false,code:'denied-or-busy'};
     embeddedBusy=true;
     try{
       const ff=await resolveFfmpegPath(),exe=await resolveProbe(ff);
       if(!exe||!trusted(e)||!approved.has(p))return {ok:false,code:'ffprobe-unavailable'};
-      const tracks=await probeMkv(exe,p),track=tracks?.find(t=>t.index===index);
-      if(!canExtract(track)||!trusted(e)||!approved.has(p)||allowedFile(p,new Set(['mkv']))!==p)return {ok:false,code:'unsupported-track'};
-      const subtitle=await extractMkv(ff,p,track);
+      const tracks=await probeEmbedded(exe,p),track=tracks?.find(t=>t.index===index);
+      if(!canExtract(track)||!trusted(e)||!approved.has(p)||allowedFile(p,embeddedExtensions())!==p)return {ok:false,code:'unsupported-track'};
+      const subtitle=await extractEmbedded(ff,p,track);
       if(!subtitle||!trusted(e))return {ok:false,code:'extract-failed'};
       const saved=save===true?await saveDownloaded(e,p,subtitle,track.language):null;
       return {ok:true,subtitle,saved};
@@ -596,6 +597,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           check('shared local entry accepts the real WebM fixture',await js(`openSelectedMedia([${JSON.stringify(file)}])`)===true);
           const ok = await until("(() => { const v = document.getElementById('vpVideo'); return v && v.readyState >= 2 && v.videoWidth === 320; })()", 15000);
           check('shared local entry activates the actual video surface',ok&&await js("document.getElementById('tab-video').classList.contains('active')&&document.querySelectorAll('#vpOpen').length===1"));
+          check('common queue includes actual admitted WebM occurrence',await js("currentMixedRows().some(r=>r.kind==='video'&&r.source==="+JSON.stringify(file)+")"));
           const info = await js("(() => { const v = document.getElementById('vpVideo'); return JSON.stringify({ w: v.videoWidth, h: v.videoHeight, dur: Math.round(v.duration * 10) / 10, err: v.error && v.error.code, media: document.getElementById('vpFrame').classList.contains('has-media'), tracks: v.textTracks.length }); })()");
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
           if(ok){
@@ -629,9 +631,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
             await js("document.getElementById('vpVideo').pause();1");
             for(const [id,marker] of [['vpAudioStatus','Decoded audio bytes:'],['vpPlaybackStats','Resolution:'],['vpInfo','Playback engine:'],['vpResourceDiagnostics','Working set total:'],['vpGpuDiagnostics','GPU capabilities'],['vpCodecs','Active engine']]){
               await js("document.getElementById("+JSON.stringify(id)+").click();1");
-              const seen=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes("+JSON.stringify(marker)+")",15000);
+              // Registry inventory may legitimately take two bounded 20s attempts.
+              const seen=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes("+JSON.stringify(marker)+")",id==='vpCodecs'?45000:15000);
               check('real video diagnostic button '+id,seen);
-              await js("if(document.getElementById('inputModalOverlay').classList.contains('open'))document.getElementById('inputModalOk').click();1");
+              if(seen)await js("document.getElementById('inputModalOk').click();1");
+              if(id==='vpCodecs')check('codec diagnostics settles and releases its busy state',await until("!document.getElementById('vpCodecs').disabled&&!document.getElementById('inputModalOverlay').classList.contains('open')",5000));
             }
           }
           const hasCues = await until("(() => {const v=document.getElementById('vpVideo');return Array.from(v.textTracks).some(tr=>tr.mode==='showing' && tr.cues && tr.cues.length===1);})()",6000);
@@ -642,6 +646,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
           check('subtitle off clears active cues',await js("Array.from(document.getElementById('vpVideo').textTracks).every(tr=>tr.mode==='disabled')"),'off');
           await js("document.getElementById('vpSubTrack').value='0';document.getElementById('vpSubTrack').dispatchEvent(new Event('change'));1");
           check('subtitle selection restores one track and cue',await until("Array.from(document.getElementById('vpVideo').textTracks).filter(tr=>tr.mode==='showing' && tr.cues?.length===1).length===1",3000),'on');
+          await js("document.getElementById('vpVideo').pause();document.getElementById('vpSubPlus').click();document.getElementById('vpSubPreviewCue').click();1");
+          check('actual cue preview seeks to shifted Greek subtitle without resuming playback',await until("(()=>{const v=document.getElementById('vpVideo');return v.paused&&!v.seeking&&Array.from(v.textTracks).some(t=>t.mode==='showing'&&Array.from(t.activeCues||[]).some(c=>c.text==='Καλημέρα'&&Math.abs(v.currentTime-(c.startTime+c.endTime)/2)<.15))})()",5000));
+          await js("document.getElementById('vpSubReset').click();1");
           check('subtitle delay buttons change actual WebVTT cue timestamps and reset',await js("(()=>{const v=document.getElementById('vpVideo'),cue=()=>Array.from(v.textTracks).find(t=>t.mode==='showing')?.cues?.[0]?.startTime;const base=cue();document.getElementById('vpSubPlus').click();const shifted=cue();document.getElementById('vpSubMinus').click();const restored=cue();document.getElementById('vpSubReset').click();return Number.isFinite(base)&&Math.abs(shifted-base-.5)<.001&&Math.abs(restored-base)<.001&&Math.abs(cue()-base)<.001})()"));
           check('subtitle size and colour change rendered cue style',await js("(()=>{const v=document.getElementById('vpVideo'),s=document.getElementById('vpSubSize'),c=document.getElementById('vpSubColor'),oldS=s.value,oldC=c.value;s.value='24';s.dispatchEvent(new Event('input'));c.value='#ffcc00';c.dispatchEvent(new Event('input'));const ok=getComputedStyle(v).getPropertyValue('--vp-sub-size').trim()==='150'&&getComputedStyle(v).getPropertyValue('--vp-sub-color').trim()==='#ffcc00';s.value=oldS;s.dispatchEvent(new Event('input'));c.value=oldC;c.dispatchEvent(new Event('input'));return ok})()"));
           check('online subtitle settings toggle actual panel visibility',await js("(()=>{const p=document.getElementById('vpSubOnline'),b=document.getElementById('vpSubOnlineToggle');if(!p.hidden)b.click();b.click();const shown=!p.hidden&&p.getClientRects().length>0;b.click();return shown&&p.hidden&&p.getClientRects().length===0})()"));
@@ -656,9 +663,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
           const aReady=await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-1)<.1",4000);
           await js("document.getElementById('vpAB').click();document.getElementById('vpVideo').currentTime=3;1");
           const bReady=await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-3)<.1",4000);
-          await js("WaveframeVideoUi.clearItems();document.getElementById('vpAB').click();document.getElementById('vpABExport').click();inputModalOk.click();1");
+          await js("WaveframeVideoUi.clearItems();document.getElementById('vpAB').click();document.getElementById('vpABExport').click();1");
+          const abDialog=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes('MKV stream-copy cut')",3000);
+          check('A-B transfer opens its own confirmation, not a stale diagnostics dialog',abDialog);
+          if(abDialog)await js("inputModalOk.click();1");
           const transferred=await until("document.getElementById('tab-converter').classList.contains('active')&&document.getElementById('vidOperation').value==='remux'&&Math.abs(Number(document.getElementById('vidTrimStart').value)-1)<.1&&Math.abs(Number(document.getElementById('vidTrimEnd').value)-3)<.1&&!WaveframeVideoUi.busy()",4000);
-          check('approved decoded video A-B dialog transfers range without starting conversion',aReady&&bReady&&transferred);
+          check('approved decoded video A-B dialog transfers range without starting conversion',aReady&&bReady&&abDialog&&transferred);
           await js("WaveframeVideoUi.clearItems();showTab('video');document.getElementById('vpAB').click();1");
           // Real HTTP transfer through the same provider client and real IPC/UI.
           // Only the self-test injects a fixture transport; production uses fixed HTTPS origins.
@@ -752,9 +762,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
             const mkv=path.join(dir,'embedded.mkv'),sourceSub=path.join(dir,'embedded-fixture.srt');
             fs.writeFileSync(sourceSub,'1\n00:00:00,500 --> 00:00:02,000\nΕνσωματωμένος ελληνικός υπότιτλος\n','utf8');
             const mkvBuilt=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-i',file,'-i',sourceSub,'-map','0:v:0','-map','1:s:0','-c:v','copy','-c:s','srt','-metadata:s:s:0','language=gre',mkv],{timeout:30000},err=>res(!err)));
-            const tracks=mkvBuilt?await probeMkv(probeExe,localPath(mkv)):null;
+            const tracks=mkvBuilt?await probeEmbedded(probeExe,localPath(mkv)):null;
             const track=tracks?.find(x=>x.language==='el'&&canExtract(x));
-            const extracted=track?await extractMkv(ff,localPath(mkv),track):null;
+            const extracted=track?await extractEmbedded(ff,localPath(mkv),track):null;
             check('real MKV Greek subtitle metadata and SRT extraction',!!extracted&&extracted.text.includes('Ενσωματωμένος ελληνικός υπότιτλος'));
             if(extracted){
               const approvedMkv=localPath(mkv);remember(approvedMkv);
@@ -763,6 +773,24 @@ function init({ getMainWin, resolveFfmpegPath }) {
             }
           }
 
+          if(mp4Built&&probeExe){
+            const sub=path.join(dir,'embedded-fixture.srt'),mp4Sub=path.join(dir,'embedded-text.mp4');
+            const made=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-i',mp4,'-i',sub,'-map','0:v:0','-map','1:s:0','-map','1:s:0','-c:v','copy','-c:s','mov_text','-metadata:s:s:0','language=gre','-metadata:s:s:1','language=eng','-disposition:s:0','default','-disposition:s:1','forced',mp4Sub],{timeout:30000},err=>res(!err)));
+            const safe=made?allowedFile(mp4Sub,PLAY_EXTS):null;
+            check('real MP4 mov_text fixture with two subtitle tracks generated',!!safe);
+            if(safe){
+              const denied=await js('waveframe.vpSubEmbeddedList('+JSON.stringify(safe)+')');
+              check('embedded MP4 probe refuses unapproved file',denied?.ok===false);
+              remember(safe);
+              const result=await js('waveframe.vpSubEmbeddedList('+JSON.stringify(safe)+')');
+              const tr=result?.tracks?.find(t=>t.language==='el'&&t.codec==='mov_text');
+              check('real approved MP4 IPC returns two text tracks and default disposition',result?.ok&&result.tracks.length===2&&!!tr&&tr.default&&tr.extractable,JSON.stringify(result));
+              if(tr){
+                const out=await js('waveframe.vpSubEmbeddedExtract('+JSON.stringify(safe)+','+tr.index+',false)');
+                check('real selected MP4 text stream extracted as Greek SRT',out?.ok&&out.subtitle?.text.includes('Ενσωματωμένος ελληνικός υπότιτλος')&&!out.saved);
+              }
+            }
+          }
           if(mp4Built && fs.existsSync(mp4)) {
             remember(allowedFile(mp4,PLAY_EXTS));
             await js(`window.WaveframeVideoPlayer.open(${JSON.stringify(mp4)});1`);
@@ -822,7 +850,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           remember(allowedFile(transitionFile,PLAY_EXTS));
           fs.writeFileSync(path.join(dir,'native-transition.srt'),'1\n00:00:01,000 --> 00:00:10,000\nΕλληνικός υπότιτλος\n','utf8');
           try{
-            await js("showTab('video');document.getElementById('vpNativeFallback').checked=false;document.getElementById('vpRepeat').value='off';WaveframeVideoPlayer.open("+JSON.stringify(transitionFile)+");1");
+            await js("showTab('video');document.getElementById('vpNativeFallback').checked=false;setMixedMode('off');WaveframeVideoPlayer.open("+JSON.stringify(transitionFile)+");1");
             const chromium=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&v.readyState>=2&&v.duration>=29&&d.subtitleEditorCues===1})()",15000);
             check('transition starts with actual Chromium source and Greek cue',chromium);
             if(chromium){
@@ -859,18 +887,174 @@ function init({ getMainWin, resolveFfmpegPath }) {
                 check('reset after clipped cues restores actual native subtitle selection',await until("waveframe.vpNativeStatus().then(s=>Number.isInteger(s.subtitleTrack)&&s.subtitleTrack>=0)",6000));
                 await js("document.getElementById('vpSubEditText').value='Διορθωμένος υπότιτλος';document.getElementById('vpSubEditApply').click();1");
                 check('native subtitle editor retains edited cue without Chromium text track',await js("WaveframeVideoPlayer.diagnostics().subtitleEditorCues===1&&!WaveframeVideoPlayer.diagnostics().chromiumSubtitleTrack&&document.getElementById('vpSubEditText').value==='Διορθωμένος υπότιτλος'"));
-                await js("document.getElementById('vpNativeStop').click();1");
+                // Deliberately different inactive music gain must not leak into
+                // the native-to-Chromium return, even on a silent video.
+                await js("engine.setVolume(.81);engine.setMuted(false);document.getElementById('vpNativeStop').click();1");
                 const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.currentTime>=5.4&&Array.from(v.textTracks).some(t=>t.mode==='showing'&&t.cues?.[0]?.text==='Διορθωμένος υπότιτλος')})()",18000);
                 check('real return to Chromium restores native position and edited Greek cue',returned&&!nativeHost.busy(),JSON.stringify(nativeHost.status()));
                 check('return from silent native source preserves 37 percent and mute',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&v.muted===true})()"));
                 await js("document.getElementById('vpMute').click();1");
                 check('unmute after native return restores 37 percent',await js("(()=>{const v=document.getElementById('vpVideo');return Math.abs(v.volume-.37)<.001&&!v.muted})()"));
+                check('native return remains common video owner at restored gain',await js("(()=>{const a=mixedAudioState();return a?.owner==='video'&&a.volume===37&&!a.muted})()"));
+                await js("document.getElementById('vpNative').click();1");
+                const second=await until("WaveframeVideoPlayer.diagnostics().nativeActive&&document.getElementById('vpNativeSubtitleTrack').options.length>1",18000);
+                check('second LibVLC session exposes native subtitle selector',second);
+                if(second){
+                  await js("(()=>{const s=document.getElementById('vpNativeSubtitleTrack');s.value='-1';s.dispatchEvent(new Event('change'));return 1})()");
+                  const offConfirmed=await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1&&!document.getElementById('vpNativeSubtitleTrack').disabled)",7000);
+                  check('explicit native subtitle off confirmed through renderer control',offConfirmed);
+                  await js("document.getElementById('vpNativeStop').click();1");
+                  const noCue=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return !d.nativeActive&&d.session&&v.readyState>=2&&d.subtitleEditorCues===1&&Array.from(v.textTracks).every(t=>t.mode==='disabled')})()",18000);
+                  check('native off survives Chromium return without losing editor text',noCue);
+                  if(noCue){
+                    await js("(()=>{const s=document.getElementById('vpSubTrack');s.dispatchEvent(new Event('change'));return 1})()");
+                    check('explicit editor selection restores edited cue after native off',await until("Array.from(document.getElementById('vpVideo').textTracks).some(t=>t.mode==='showing'&&t.cues?.[0]?.text==='Διορθωμένος υπότιτλος')",5000));
+                  }
+                }
               }
             }
           }finally{
             await js("document.getElementById('vpCloseMedia').click();1").catch(()=>{});
             const stopped=await nativeHost.stop();
             check('packaged native transition releases host on cleanup',stopped&&!nativeHost.busy());
+            if(stopped){
+              const styled="[Script Info]\nScriptType: v4.00+\nPlayResX: 320\nPlayResY: 180\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,24,&H0000FFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,1\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:12.00,Default,,0,0,0,,{\\i1}Ελληνικός υπότιτλος{\\i0}\n";
+              try{
+                const opened=await nativeHost.open(transitionFile,'libvlc',1000,{format:'ass',text:styled},null,'none');
+                const selected=opened.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack>=0&&s.playbackStats?.decodedVideo>0)",6000);
+                check('actual LibVLC accepts and selects styled ASS sidecar',opened.ok&&opened.subtitleAccepted===true&&selected,JSON.stringify(nativeHost.status()));
+                if(opened.ok){
+                  const swapped=await nativeHost.replaceSubtitle(opened.session,'1\n00:00:00,500 --> 00:00:12,000\nΑπλό κείμενο\n');
+                  check('styled session accepts numbered SRT replacement',swapped.ok,JSON.stringify(swapped));
+                  const rowsReady=await until("waveframe.vpNativeStatus().then(s=>s.subtitleTracks?.length>0)",5000);
+                  const rows=nativeHost.status().subtitleTracks||[],id=rows[0]?.id;
+                  check('real LibVLC subtitle track inventory has bounded session ids',rowsReady&&rows.length<=16&&Number.isInteger(id),JSON.stringify(rows));
+                  const invalid=await nativeHost.command(opened.session,'subtitle-track',2147483647);
+                  check('unknown native subtitle track rejected before command',invalid.ok===false&&invalid.code==='unknown-subtitle-track');
+                  if(Number.isInteger(id)){
+                    const off=await nativeHost.command(opened.session,'subtitle-track',-1);
+                    check('real native subtitle off confirmed',off.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1)",5000));
+                    const on=await nativeHost.command(opened.session,'subtitle-track',id);
+                    check('real native subtitle selection confirmed by host readback',on.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack==="+id+")",5000));
+                  }
+                }
+              }finally{check('styled native session stops cleanly',await nativeHost.stop());}
+              // Dedicated production renderer -> native host -> Chromium -> native
+              // round trip. Silent AAC streams distinguish track identity without
+              // asking a VM to certify physical loudspeaker output.
+              const multiAudio=path.join(dir,'native-dual-audio.mp4');
+              const madeMultiAudio=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','testsrc2=size=160x90:rate=15:duration=45','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-map','0:v','-map','1:a','-map','2:a','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=ell','-metadata:s:a:0','handler_name=English','-metadata:s:a:1','handler_name=Greek','-disposition:a:0','default','-disposition:a:1','0','-t','45','-movflags','+faststart',multiAudio],{timeout:60000},err=>res(!err)));
+              const allowedMultiAudio=madeMultiAudio?allowedFile(multiAudio,PLAY_EXTS):null;
+              check('real two-track AAC MP4 fixture generated',!!allowedMultiAudio);
+              if(allowedMultiAudio){
+                remember(allowedMultiAudio);
+                try{
+                  await js("showTab('video');setMixedMode('off');document.getElementById('vpNativeFallback').checked=false;WaveframeVideoPlayer.open("+JSON.stringify(multiAudio)+");1");
+                  const chromiumReady=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&!d.nativeActive&&v.readyState>=2&&v.videoWidth===160&&v.duration>=44})()",15000);
+                  check('dual-audio source starts in actual Chromium player',chromiumReady);
+                  if(chromiumReady){
+                    await js("(()=>{const v=document.getElementById('vpVideo');v.pause();v.currentTime=1;v.muted=true;return 1})()");
+                    await until("!document.getElementById('vpVideo').seeking",3000);
+                    await js("document.getElementById('vpNativeDecode').value='none';document.getElementById('vpNative').click();1");
+                    const readyAudio=await until("WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeAudioTrack').options.length===2",18000);
+                    const firstAudio=nativeHost.status();
+                    const rows=firstAudio.audioTracks||[];
+                    const choice=rows.find(r=>r.id!==firstAudio.audioTrack&&rows.filter(x=>x.name===r.name).length===1);
+                    check('actual two named audio tracks exposed in renderer',readyAudio&&rows.length===2&&!!choice&&firstAudio.audioTracksTruncated!==true,JSON.stringify({selected:firstAudio.audioTrack,rows,readyAudio}));
+                    if(readyAudio&&choice){
+                      // Do not infer success from the setter ACK. Both the
+                      // native status and the translated UI readback must agree.
+                      await js("(()=>{const a=document.getElementById('vpNativeAudioTrack');a.value="+JSON.stringify(String(choice.id))+";a.dispatchEvent(new Event('change'));return 1})()");
+                      const confirmed=await until("waveframe.vpNativeStatus().then(s=>s.audioTrack==="+choice.id+"&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",12000);
+                      check('actual native audio selection confirmed by host readback and UI',confirmed,JSON.stringify(nativeHost.status()));
+                      const rejected=await nativeHost.command(firstAudio.session,'audio-track',2147483647);
+                      check('unknown native audio track rejected before command',rejected?.ok===false&&rejected.code==='unknown-audio-track');
+                      if(confirmed){
+                        await js("document.getElementById('vpNativeStop').click();1");
+                        const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.videoWidth===160})()",18000);
+                        check('dual-audio native return releases old host',returned&&!nativeHost.busy());
+                        if(returned){
+                          await js("document.getElementById('vpVideo').pause();document.getElementById('vpNative').click();1");
+                          const name=JSON.stringify(choice.name),oldSession=JSON.stringify(firstAudio.session);
+                          const restored=await until("waveframe.vpNativeStatus().then(s=>s.session!=="+oldSession+"&&s.audioTracks?.find(r=>r.id===s.audioTrack)?.name==="+name+"&&WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",22000);
+                          check('audio intent restored by unique name in a real new LibVLC session',restored,JSON.stringify({oldSession:firstAudio.session,expected:choice.name,current:nativeHost.status()}));
+                        }
+                      }
+                    }
+                  }
+                }finally{
+                  await js("document.getElementById('vpCloseMedia').click();1").catch(()=>{});
+                  const clean=await nativeHost.stop();
+                  check('dual-audio session cleanup releases real native host',clean&&!nativeHost.busy());
+                }
+              }
+              // Original synthetic PGS bitmap, no external content or download.
+              // Black frame + white rectangle makes real bitmap compositing
+              // measurable independently of fonts, language and audio devices.
+              const u16=n=>{const b=Buffer.alloc(2);b.writeUInt16BE(n);return b;};
+              const u24=n=>Buffer.from([n>>16&255,n>>8&255,n&255]);
+              const segment=(pts,type,body)=>{const head=Buffer.alloc(13);head.write('PG');head.writeUInt32BE(pts,2);head[10]=type;head.writeUInt16BE(body.length,11);return Buffer.concat([head,body]);};
+              const display=(pts,num,show)=>{
+                const pack=(...b)=>Buffer.concat(b);
+                let pcs=pack(u16(320),u16(180),Buffer.from([0x10]),u16(num),Buffer.from([show?0x80:0,0,0,show?1:0]));
+                if(show)pcs=pack(pcs,u16(0),Buffer.from([0,0]),u16(120),u16(125));
+                const parts=[segment(pts,0x16,pcs)];
+                if(show){
+                  const rle=Buffer.concat(Array.from({length:24},()=>Buffer.from([0,0xc0,80,1,0,0])));
+                  parts.push(segment(pts,0x17,pack(Buffer.from([1,0]),u16(120),u16(125),u16(80),u16(24))),
+                    segment(pts,0x14,Buffer.from([0,0,0,16,128,128,0,1,235,128,128,255])),
+                    segment(pts,0x15,pack(u16(0),Buffer.from([0,0xc0]),u24(rle.length+4),u16(80),u16(24),rle)));
+                }
+                parts.push(segment(pts,0x80,Buffer.alloc(0)));return Buffer.concat(parts);
+              };
+              const sup=path.join(dir,'bitmap-fixture.sup'),bitmap=path.join(dir,'bitmap-fixture.mkv');
+              fs.writeFileSync(sup,Buffer.concat([display(90000,0,true),display(2520000,1,false)]));
+              const builtBitmap=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','color=c=black:s=320x180:r=25:d=30','-i',sup,'-map','0:v','-map','1:s','-map','1:s','-c:v','libx264','-c:s:0','copy','-c:s:1','dvdsub','-metadata:s:s:0','language=eng','-metadata:s:s:1','language=gre',bitmap],{timeout:60000},err=>res(!err)));
+              const safeBitmap=builtBitmap?allowedFile(bitmap,PLAY_EXTS):null;
+              check('real synthetic PGS and VobSub MKV fixture generated',!!safeBitmap);
+              if(safeBitmap){
+                remember(safeBitmap);
+                const probe=await resolveProbe(ff),tracks=probe?await probeEmbedded(probe,safeBitmap):null;
+                check('PGS and DVD subtitle streams identified but not offered as text extraction',tracks?.length===2&&tracks.some(t=>t.codec==='hdmv_pgs_subtitle')&&tracks.some(t=>t.codec==='dvd_subtitle')&&tracks.every(t=>!canExtract(t)),JSON.stringify(tracks));
+                try{
+                  const opened=await nativeHost.open(safeBitmap,'libvlc',0,null,null,'none');
+                  const ready=opened.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTracks?.length===2&&s.playbackStats?.decodedVideo>0)",6000);
+                  const ids=(nativeHost.status().subtitleTracks||[]).map(t=>t.id);
+                  check('LibVLC exposes two actual bitmap subtitle tracks',ready&&ids.length===2,JSON.stringify(ids));
+                  if(ready){
+                    const whitePixels=async()=>{
+                      const snap=await nativeHost.snapshot(opened.session);
+                      if(!snap.ok)return null;
+                      const img=require('electron').nativeImage.createFromBuffer(Buffer.from(snap.bytes));
+                      if(img.isEmpty())return null;
+                      const pixels=img.toBitmap();let white=0;
+                      for(let j=0;j<pixels.length;j+=4)if(pixels[j]>180&&pixels[j+1]>180&&pixels[j+2]>180)white++;
+                      return white;
+                    };
+                    const capture=async (visible)=>{
+                      let count=null;
+                      for(let attempt=0;attempt<5;attempt++){
+                        count=await whitePixels();if(count!==null&&(visible?count>500:count<50))break;
+                        await new Promise(r=>setTimeout(r,200));
+                      }
+                      return count;
+                    };
+                    for(const id of ids){
+                      const result=await nativeHost.command(opened.session,'subtitle-track',id);
+                      const selected=result.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack==="+id+")",5000);
+                      const sought=selected&&await nativeHost.command(opened.session,'seek',0);
+                      const moving=sought?.ok&&await until("waveframe.vpNativeStatus().then(s=>s.positionMs>=1500&&s.positionMs<10000&&s.playbackStats?.decodedVideo>0)",8000);
+                      const white=moving?await capture(true):null;
+                      check('actual bitmap subtitle rendered pixels for native track '+id,white!==null&&white>500,JSON.stringify({selected,moving,white}));
+                    }
+                    const off=await nativeHost.command(opened.session,'subtitle-track',-1);
+                    const disabled=off.ok&&await until("waveframe.vpNativeStatus().then(s=>s.subtitleTrack===-1)",5000);
+                    const black=disabled?await capture(false):null;
+                    check('native bitmap subtitles off removes rendered white pixels',black!==null&&black<50,JSON.stringify({disabled,white:black}));
+                  }
+                }finally{check('bitmap native session stops cleanly',await nativeHost.stop());}
+              }
+            }
           }
         }
       }
@@ -937,7 +1121,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const rejected=await js("WaveframeVp.subtitleToVtt('<!DOCTYPE tt [<!ENTITY x SYSTEM \"file:///C:/test\">]><tt><body><p begin=\"1s\" end=\"2s\">&x;</p></body></tt>','ttml',0)");
       check('TTML rejects DTD and external entity input',rejected.cues===0);
       const codecReport = await inventory();
-      check('Windows codec inventory returns bounded registry metadata', process.platform !== 'win32' || (codecReport.status==='ok' && Array.isArray(codecReport.packs) && Array.isArray(codecReport.filters) && Array.isArray(codecReport.transforms)), JSON.stringify({status:codecReport.status,arch:codecReport.arch,packs:codecReport.packs.length,filters:codecReport.filters.length,transforms:codecReport.transforms.length}));
+      check('Windows codec inventory returns bounded registry metadata', process.platform !== 'win32' || (codecReport.status==='ok' && Array.isArray(codecReport.packs) && Array.isArray(codecReport.filters) && Array.isArray(codecReport.transforms)), JSON.stringify({status:codecReport.status,reason:codecReport.reason||null,arch:codecReport.arch,packs:codecReport.packs.length,filters:codecReport.filters.length,transforms:codecReport.transforms.length}));
       /* photo editor */
       const { nativeImage } = require('electron');
       const W = 64, H = 48, buf = Buffer.alloc(W * H * 4);
@@ -948,8 +1132,13 @@ function init({ getMainWin, resolveFfmpegPath }) {
       approveImage(png);
       await js("document.querySelector('.tab-btn[data-tab=\"photo\"]').click(); loadPhoto().then(() => 1)");
       await until("!!window.WaveframePhotoUi", 8000);
+      check('empty photo editor disables document-dependent actions',await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);
+      check('photo open enables real document controls',loaded&&await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>!document.getElementById(id).disabled)"));
+      await js("(()=>{const q=document.getElementById('featureGuideQuery');q.focus();q.value='Film grain';q.dispatchEvent(new Event('input'));const b=document.querySelector('#featureGuideResults button');if(b)b.click();return 1})()");
+      check('finder focuses enabled photo grain control without changing pixels',await until("document.activeElement?.id==='ph_grain'&&document.getElementById('ph_grain').value==='0'&&document.getElementById('featureGuidePopover').hidden",5000));
+      await js("(()=>{const q=document.getElementById('featureGuideQuery');q.value='';return 1})()");
       const before = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       await js("(() => { const s = document.getElementById('ph_exposure'); s.value = '1'; s.dispatchEvent(new Event('input')); return 1; })()");
       await new Promise((r) => setTimeout(r, 300));
@@ -1046,12 +1235,144 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("void WaveframePhotoUi.open("+JSON.stringify(png)+");1");
       await js("document.getElementById('inputModalCancel').click();1");
       check('photo replacement cancellation preserves unsaved edits and original preview',dirtyPixel&&await js(colorPixel)===retainedPixel&&await js("document.getElementById('ph_exposure').value==='1'"));
+      // Exercise stale confirmation through the real modal and edit controls.
+      await js("void WaveframePhotoUi.open("+JSON.stringify(png)+");1");
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1.5';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('inputModalOk').click();return 1})()");
+      check('stale replacement consent preserves newer edits',await until("!document.getElementById('phOpen').disabled&&document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('ph_exposure').value==='1.5'",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalCancel').click();1");
       check('photo close cancellation retains open image',await js("document.getElementById('phDrop').classList.contains('has-media')"));
+      await js("document.getElementById('phCloseMedia').click();(()=>{const s=document.getElementById('ph_exposure');s.value='0.5';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('inputModalOk').click()})();1");
+      check('stale close consent preserves newer edits',await until("!document.getElementById('phOpen').disabled&&document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0.5",3000));
       await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
       check('confirmed photo close releases preview surface',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",3000));
+      await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
+      check('clean photo reopens with neutral edits',await until("document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0",3000));
+      const originalPhotoBytes=fs.readFileSync(png);
+      const badPhoto=path.join(dir,'oversized-photo.png'),badBytes=Buffer.from(originalPhotoBytes);badBytes.writeUInt32BE(100000,16);fs.writeFileSync(badPhoto,badBytes);approveImage(badPhoto);
+      await js("WaveframePhotoUi.open("+JSON.stringify(badPhoto)+")");
+      // Opening the preceding clean document schedules its first paint.
+      // Observe the actual canvas readiness before judging the replacement.
+      const badPreserved=await until("document.getElementById('phDrop').classList.contains('has-media')&&document.getElementById('phCanvas').width===64&&document.getElementById('phInfo').textContent===t('ph.tooLarge')&&!document.getElementById('phSave').disabled",3000);
+      check('oversized replacement rejected without closing current document',badPreserved,await js("JSON.stringify({media:document.getElementById('phDrop').classList.contains('has-media'),width:document.getElementById('phCanvas').width,info:document.getElementById('phInfo').textContent,expected:t('ph.tooLarge'),saveDisabled:document.getElementById('phSave').disabled})") );
+      await js("(()=>{document.getElementById('phSave').click();document.getElementById('phCancelExport').click();return 1})()");
+      check('photo export cancellation restores actions without writing source',await until("document.getElementById('phCancelExport').hidden&&!document.getElementById('phSave').disabled&&!document.getElementById('phOpen').disabled&&document.getElementById('phInfo').textContent.includes('Export cancelled')",4000)&&fs.readFileSync(png).equals(originalPhotoBytes));
+      await js("document.getElementById('phCloseMedia').click();1");
+      check('clean photo closes immediately without discard confirmation',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled",3000));
+      check('photo close resets document-dependent actions',await js("['phSave','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
+      // Real two-document recipe test: source and destination are distinct
+      // physical PNGs, with independent geometry and immutable source bytes.
+      await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
+      await until("document.getElementById('phCanvas').width===64&&!document.getElementById('phRecipeCopy').disabled",3000);
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('phRotR').click();document.getElementById('phRecipeCopy').click();return 1})()");
+      check('photo recipe copied without exporting or changing source pixels on disk',await js("!document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeReady')")&&fs.readFileSync(png).equals(originalPhotoBytes));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      check('recipe survives closing source document but paste is disabled while empty',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phRecipePaste').disabled&&!document.getElementById('phRecipeClear').disabled",3000));
+      // Electron nativeImage consumes premultiplied BGRA. Use opaque midtone
+      // pixels: RGB=alpha=100 decodes to saturated white and cannot brighten.
+      const recipeDest=path.join(dir,'recipe-destination.png'),recipeBitmap=Buffer.alloc(32*24*4,80);
+      for(let i=3;i<recipeBitmap.length;i+=4)recipeBitmap[i]=255;
+      const recipeBytes=nativeImage.createFromBitmap(recipeBitmap,{width:32,height:24}).toPNG();fs.writeFileSync(recipeDest,recipeBytes);approveImage(recipeDest);
+      await js("WaveframePhotoUi.open("+JSON.stringify(recipeDest)+")");
+      const destReady=await until("document.getElementById('phCanvas').width===32&&!document.getElementById('phRecipePaste').disabled",3000);
+      check('photo recipe available on another real image',destReady);
+      await js("document.getElementById('phCrop').value='1:1';document.getElementById('phCrop').dispatchEvent(new Event('change'));1");
+      await until("document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24",3000);
+      const recipePixel="Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(5,5,1,1).data).join(',')";
+      const beforeRecipe=await js(recipePixel);
+      check('recipe destination fixture has actual opaque midtone pixels',beforeRecipe==='80,80,80,255',beforeRecipe);
+      await js("document.getElementById('phRecipePaste').click();1");
+      const pasted=await until("document.getElementById('ph_exposure').value==='1'&&document.getElementById('phCrop').value==='1:1'&&document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24&&"+recipePixel+"!=="+JSON.stringify(beforeRecipe),3000);
+      check('photo recipe changes rendered pixels and preserves destination geometry',pasted,JSON.stringify({before:beforeRecipe,after:await js(recipePixel),crop:await js("document.getElementById('phCrop').value"),exposure:await js("document.getElementById('ph_exposure').value")}));
+      await js("document.getElementById('phRecipePaste').click();document.getElementById('phUndo').click();1");
+      check('repeated recipe paste is a no-op; one undo restores original adjustments and crop',await until("Number(document.getElementById('ph_exposure').value)===0&&document.getElementById('phCrop').value==='1:1'&&"+recipePixel+"==="+JSON.stringify(beforeRecipe),3000));
+      await js("document.getElementById('phRedo').click();document.getElementById('phRecipeClear').click();1");
+      check('recipe clear does not undo current edits',await js("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeEmpty')"));
+      check('photo recipe leaves both source files untouched',fs.readFileSync(png).equals(originalPhotoBytes)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("(()=>{document.getElementById('phRecipeLibrary').open=true;document.getElementById('phRecipeName').value='R16.6 look';document.getElementById('phRecipeSaveNamed').click();return 1})()");
+      check('named recipe saved locally with no geometry or file data',await js("(()=>{const rows=JSON.parse(localStorage.getItem('waveframe.photo.recipes'));return rows.length===1&&rows[0].name==='R16.6 look'&&rows[0].recipe.exposure===1&&!Object.hasOwn(rows[0].recipe,'rotate')&&document.getElementById('phRecipeSelect').value==='R16.6 look'})()"));
+      await js("document.getElementById('phRecipeName').value='r16.6 LOOK';document.getElementById('phRecipeSaveNamed').click();1");
+      check('duplicate recipe name rejected without replacing stored look',await js("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1&&document.getElementById('phRecipeLibraryStatus').textContent===t('ph.recipeNameInvalid')"));
+      await js("document.getElementById('phUndo').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('named recipe applies through shared undoable editor',await until("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phCrop').value==='1:1'",3000));
+      check('settings backup contains only validated named recipes',await js("JSON.parse(collectBackupData()['waveframe.photo.recipes'])[0].name==='R16.6 look'"));
+      // Apply only a tone group from the stored recipe, retaining an
+      // independently edited color setting and destination crop.
+      await js("(()=>{const s=document.getElementById('ph_saturation');s.value='35';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));const e=document.getElementById('ph_exposure');e.value='0';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));for(const g of ['color','detail']){const c=document.getElementById('phRecipeGroup_'+g);c.checked=false;c.dispatchEvent(new Event('change'));}document.getElementById('phRecipeApplyNamed').click();return 1})()");
+      check('selective named recipe applies tone without changing color or crop',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===35&&document.getElementById('phCrop').value==='1:1'",3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('selective recipe undo restores only applied group',await until("Number(document.getElementById('ph_exposure').value)===0&&Number(document.getElementById('ph_saturation').value)===35",3000));
+      await js("(()=>{document.getElementById('phRecipeCopy').click();const c=document.getElementById('phRecipeGroup_tone');c.checked=false;c.dispatchEvent(new Event('change'));return 1})()");
+      check('empty recipe mask disables both paste and named apply',await js("document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeApplyNamed').disabled&&document.getElementById('phRecipeGroupStatus').textContent===t('ph.recipeGroupNone')"));
+      await js("document.getElementById('phRecipeGroupAll').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('all groups restore full recipe without geometry or source writes',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===0&&document.getElementById('phCrop').value==='1:1'&&['tone','color','detail'].every(g=>document.getElementById('phRecipeGroup_'+g).checked)",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("document.getElementById('phRecipeClear').click();1");
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalCancel').click();1");
+      check('named recipe delete cancellation preserves stored data',await until("!document.getElementById('phRecipeDeleteNamed').disabled&&JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1",3000));
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalOk').click();1");
+      check('confirmed recipe deletion updates local storage without changing edit',await until("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===0&&document.getElementById('phRecipeApplyNamed').disabled&&Number(document.getElementById('ph_exposure').value)===1",3000));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
+      // Real mixed playback on the same renderer/engine; retain deliberate repeats.
+      if(ff&&fs.existsSync(path.join(dir,'clip.webm'))){
+        const mixedAudio=path.join(dir,'mixed-sequence.wav'),mixedVideo=path.join(dir,'clip.webm');
+        const made=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','sine=frequency=330:duration=8','-c:a','pcm_s16le',mixedAudio],{timeout:30000},err=>res(!err)));
+        check('mixed audio fixture generated',made);
+        const audioContainer=path.join(dir,'audio-only.mp4');
+        const audioContainerMade=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','sine=frequency=220:duration=2','-vn','-c:a','aac',audioContainer],{timeout:30000},err=>res(!err)));
+        check('audio-only MP4 fixture generated',audioContainerMade);
+        if(audioContainerMade){remember(allowedFile(audioContainer,PLAY_EXTS));const info=await js('waveframe.vpProbe('+JSON.stringify(audioContainer)+')');check('approved stream inventory identifies audio-only MP4 despite extension',!!info&&info.video===null&&info.audio.length>0&&await js('WaveframeVp.streamKind('+JSON.stringify(audioContainer)+','+JSON.stringify(info)+')')==='audio');}
+        if(made){
+          remember(allowedFile(mixedVideo,PLAY_EXTS));remember(allowedFile(mixedAudio,PLAY_EXTS));
+          const selection=[mixedAudio,mixedVideo,mixedAudio];
+          await js("showTab('player');mixedMode='off';setSleepStep(0);1");
+          check('mixed import starts first admitted audio occurrence',await js("openSelectedMedia("+JSON.stringify(selection)+")")===true);
+          const sound=await until("engine.slots[engine.activeSlot].item?.path==="+JSON.stringify(mixedAudio)+"&&!engine.activeEl.paused&&engine.activeEl.currentTime>.1&&Number(engine.activeEl.webkitAudioDecodedByteCount)>0",12000);
+          check('mixed queue first audio actually decodes',sound);
+          const mixedIndices=await js("currentMixedRows().slice(-3).map(r=>[r.kind,r.index,r.kind==='audio'?r.source.path:r.source])");
+          check('mixed queue keeps exact source order and duplicate audio occurrences',mixedIndices.length===3&&mixedIndices.map(x=>x[0]).join()==='audio,video,audio'&&mixedIndices[0][1]!==mixedIndices[2][1]&&mixedIndices.map(x=>x[2]).join('|')===selection.join('|'),JSON.stringify(mixedIndices));
+          check('mixed queue commits complete ordered sources as one versioned value',await js("(()=>{const q=JSON.parse(localStorage.getItem(MIXED_KEY));return q.version===2&&q.rows.slice(-3).map(r=>r.kind==='audio'?r.source.path:r.source).join('|')==="+JSON.stringify(selection.join('|'))+"})()"));
+          check('single shared controls also visible before mixed playback',await js("!document.getElementById('mixedTransport').hidden&&document.getElementById('btnPlay').getClientRects().length===0"));
+          check('mixed occurrences have unique persisted identities',await js("(()=>{const ids=currentMixedRows().slice(-3).map(r=>r.id),q=JSON.parse(localStorage.getItem(MIXED_KEY));return ids.every(WaveframeVp.validMixedId)&&new Set(ids).size===3&&q.rows.slice(-3).map(r=>r.id).join()===ids.join()})()"));
+          if(sound){
+            check('mixed editor preserves identity of moved repeated file',await js("(()=>{const rows=currentMixedRows(),n=rows.length,id=rows[n-1].id;return reorderMixedQueue('move',n-1,n-3)&&currentMixedRows()[n-3].id===id&&reorderMixedQueue('move',n-3,n-1)&&currentMixedRows()[n-1].id===id})()"));
+            check('mixed editor moves exact occurrence without restarting active audio',await js("(()=>{const n=currentMixedRows().length,slot=engine.slots[engine.activeSlot],item=slot.item,src=slot.el.currentSrc;return reorderMixedQueue('move',n-1,n-3)&&playlist[currentTrackIndex]===item&&slot.el.currentSrc===src&&!slot.el.paused&&reorderMixedQueue('move',n-3,n-1)&&playlist[currentTrackIndex]===item})()"));
+            await js("document.getElementById('mixedVolume').value='37';document.getElementById('mixedVolume').dispatchEvent(new Event('input'));engine.activeEl.currentTime=engine.activeEl.duration-.1;1");
+            const switched=await until("document.getElementById('tab-video').classList.contains('active')&&document.getElementById('vpVideo').videoWidth===320&&!document.getElementById('vpVideo').paused&&document.getElementById('vpVideo').currentTime>.1",15000);
+            check('mixed audio EOF automatically opens and decodes video',switched);
+            if(switched){
+              check('common transport visible and legacy video play hidden',await js("!document.getElementById('mixedTransport').hidden&&document.getElementById('mixedQueuePlay').getClientRects().length>0&&document.getElementById('vpPlay').getClientRects().length===0"));
+              check('common volume carried into video',await js("Math.abs(document.getElementById('vpVideo').volume-.37)<.01"));
+              check('mixed video occupies stationary common stage and stops music visualizer',await js("commonMediaStageVisible('video')&&commonStage.contains(document.getElementById('vpVideo'))&&commonMusicSurface.hidden&&!visibleVisualizer()"));
+              await js("showTab('player');1");
+              check('browsing music tools does not replace active video surface',await js("commonMediaStageVisible('video')&&!document.getElementById('vpVideo').paused&&mediaShortcutTab()==='video'"));
+              await js("showTab('video');1");
+              await js("document.getElementById('mixedQueueNext').click();1");
+              check('mixed next returns to distinct second audio occurrence',await until("document.getElementById('tab-player').classList.contains('active')&&currentTrackIndex==="+mixedIndices[2][1]+"&&engine.slots[engine.activeSlot].item?.path==="+JSON.stringify(mixedAudio)+"&&!engine.activeEl.paused&&engine.activeEl.currentTime>.1",15000));
+              check('mixed transition releases video ticket and session',await js("!WaveframeVideoPlayer.diagnostics().ticket&&!WaveframeVideoPlayer.diagnostics().session"));
+              check('mixed audio returns to original canvas in shared stage',await js("commonMediaStageVisible('player')&&commonStage.contains(canvas)&&commonVideoSurface.hidden&&document.querySelectorAll('#visualizer').length===1"));
+            }
+          }
+          // Independent real DOM saved-list transaction with approved WAV/WebM fixtures.
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('list');document.getElementById('mixedQueuePanel').open=true;return true})()");
+          check('named mixed queue fixture admitted without autoplay',await js("openSelectedMedia("+JSON.stringify(selection)+",{autoplay:false})")===true);
+          const named='opsis-ci-mixed-list';
+          await js("document.getElementById('vpSavePl').click();inputModalField.value="+JSON.stringify(named)+";inputModalOk.click();1");
+          check('real common save button persists ordered typed named list',await until("(()=>{const q=readCommonSavedLists()?.["+JSON.stringify(named)+"];return q?.mode==='list'&&q.rows.map(r=>r.kind).join()==='audio,video,audio'})()",5000));
+          await js("(()=>{document.getElementById('mixedQueueClear').click();inputModalOk.click();return 1})()");
+          check('confirmed common clear removes both projections without deleting source files',await until("currentMixedRows().length===0&&!currentOsMedia().playing",5000)&&selection.every(p=>fs.existsSync(p)));
+          await js("(()=>{const sel=document.getElementById('vpPlSelect');sel.value="+JSON.stringify(named)+";sel.dispatchEvent(new Event('change'));document.getElementById('vpPlLoad').click();return 1})()");
+          check('real common append restores exact ordered sources without autoplay',await until("currentMixedRows().map(r=>r.kind==='audio'?r.source.path:r.source).join('|')==="+JSON.stringify(selection.join('|'))+"&&!currentOsMedia().playing",5000));
+          const beforeReplace=await js("currentMixedRows().map(r=>r.id).join('|')");
+          await js("setMixedMode('off');document.getElementById('mixedQueueReplace').click();inputModalOk.click();1");
+          check('confirmed replace restores saved mode and creates distinct queue occurrences',await until("mixedMode==='list'&&currentMixedRows().length===3&&currentMixedRows().map(r=>r.id).join('|')!=="+JSON.stringify(beforeReplace)+"&&!currentOsMedia().playing",5000));
+          await js("document.getElementById('vpPlDelete').click();inputModalOk.click();1");
+          check('deleting named list leaves live queue intact',await until("!Object.hasOwn(readCommonSavedLists(),"+JSON.stringify(named)+")&&currentMixedRows().length===3",5000));
+          check('common filter changes visibility without changing canonical queue or hidden slots',await js("(()=>{const s=document.getElementById('mixedQueueFilter'),ul=document.getElementById('mixedQueueRows'),before=localStorage.getItem(MIXED_KEY),ids=currentMixedRows().map(r=>r.id);s.value='audio';s.dispatchEvent(new Event('change'));const filtered=ul.children.length===2&&localStorage.getItem(MIXED_KEY)===before;ul.children[0].querySelector('.vp-name').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true,cancelable:true}));const moved=currentMixedRows().map(r=>r.id).join()=== [ids[2],ids[1],ids[0]].join();s.value='all';s.dispatchEvent(new Event('change'));return filtered&&moved&&ul.children.length===3})()"));
+          await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');return 1})()");
+        }
+      }
     } catch (e) { check('media self-test threw', false, e && e.stack || e); }
     try {
       /* layout of the three new areas in all 20 languages, at 100 % and 150 % zoom: no overlapping controls, no clipped button text, no sideways scroll */
@@ -1068,9 +1389,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
               document.querySelector('.tab-btn[data-tab="' + tab + '"]').click();
               await new Promise((r) => setTimeout(r, 30));
               const root = document.getElementById('tab-' + tab);
-              const els = [...root.querySelectorAll('button, select, input[type=range], input[type=color], label.vp-inline, .ph-slider')].filter((e) => vis(e) && !e.closest('.dep-hidden') && !e.closest('#mppResult'));
+              const roots=tab==='video'?[root,document.getElementById('commonMediaStage'),document.getElementById('mixedTransport'),document.getElementById('mixedQueuePanel')]:[root];
+              const els = roots.flatMap(r=>[...r.querySelectorAll('button, select, input[type=range], input[type=color], label.vp-inline, .ph-slider')]).filter((e) => vis(e) && !e.closest('.dep-hidden') && !e.closest('#mppResult'));
               for (const e of els) { if ((e.tagName === 'BUTTON' || e.tagName === 'LABEL') && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') bad.push(l + '/' + z + '/' + tab + ': clipped ' + (e.id || e.textContent.slice(0, 20))); }
-              const bars = [...root.querySelectorAll('.vp-bar')];
+              const bars = roots.flatMap(r=>[...r.querySelectorAll('.vp-bar')]);
               for (const bar of bars) {
                 const kids = [...bar.children].filter(vis);
                 for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {

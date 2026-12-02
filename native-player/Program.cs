@@ -17,7 +17,7 @@ internal static class Program
         } catch { return false; }
     }
 
-    internal static bool SafeSubtitle(string file)=>SafeLocal(file,new HashSet<string>(StringComparer.OrdinalIgnoreCase){".srt"})&&new FileInfo(file).Length<=5*1024*1024;
+    internal static bool SafeSubtitle(string file)=>SafeLocal(file,new HashSet<string>(StringComparer.OrdinalIgnoreCase){".srt",".ass",".ssa"})&&new FileInfo(file).Length<=5*1024*1024;
 
     [STAThread]
     private static int Main(string[] args)
@@ -442,7 +442,7 @@ internal static class Program
         player.Stop(); return 5;
     }
 
-    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null,bool? ended=null,int? subtitleTrack=null,int? chapterCount=null,int? chapter=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats,ended,subtitleTrack,chapterCount,chapter}));Console.Out.Flush();}
+    internal static void HostEvent(string kind,long position,long duration,bool? subtitleAccepted=null,bool? playing=null,bool? muted=null,int? volume=null,long? audioDelayMs=null,bool? fullscreen=null,object? audioTracks=null,int? audioTrack=null,bool? audioTracksTruncated=null,string? initialAudioState=null,object? playbackStats=null,bool? ended=null,int? subtitleTrack=null,int? chapterCount=null,int? chapter=null,object? subtitleTracks=null,bool? subtitleTracksTruncated=null){Console.WriteLine(JsonSerializer.Serialize(new{ @event=kind,positionMs=Math.Max(0,position),durationMs=Math.Max(0,duration),subtitleAccepted,playing,muted,volume,audioDelayMs,fullscreen,audioTracks,audioTrack,audioTracksTruncated,initialAudioState,playbackStats,ended,subtitleTrack,chapterCount,chapter,subtitleTracks,subtitleTracksTruncated}));Console.Out.Flush();}
     private static void ReportPlayer(string kind,MediaPlayer player,Media media,bool? subtitleAccepted=null,bool? fullscreen=null,string? initialAudioState=null){
         // IDs belong to this media session; never reuse an index as a VLC ID.
         int selected=player.AudioTrack;
@@ -454,9 +454,16 @@ internal static class Program
             if(name.Length>0&&char.IsHighSurrogate(name[^1]))name=name[..^1];
             return new{id=t.Id,name};
         }).ToArray();
+        var subs=player.SpuDescription.Where(t=>t.Id>=0).DistinctBy(t=>t.Id).ToArray();
+        var subRows=subs.OrderByDescending(t=>t.Id==player.Spu).Take(16).Select(t=>{
+            string name=t.Name??("Track "+t.Id);
+            if(name.Length>48)name=name[..48];
+            if(name.Length>0&&char.IsHighSurrogate(name[^1]))name=name[..^1];
+            return new{id=t.Id,name};
+        }).ToArray();
         var s=media.Statistics;
         var stats=new{decodedVideo=s.DecodedVideo,displayedPictures=s.DisplayedPictures,lostPictures=s.LostPictures,decodedAudio=s.DecodedAudio,playedAudioBuffers=s.PlayedAudioBuffers,lostAudioBuffers=s.LostAudioBuffers};
-        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats,player.State==VLCState.Ended,player.Spu,Math.Max(0,player.ChapterCount),player.ChapterCount>0?player.Chapter:-1);
+        HostEvent(kind,player.Time,player.Length,subtitleAccepted,player.IsPlaying,player.Mute,player.Volume,player.AudioDelay/1000,fullscreen,rows,selected,tracks.Length>16,initialAudioState,stats,player.State==VLCState.Ended,player.Spu,Math.Max(0,player.ChapterCount),player.ChapterCount>0?player.Chapter:-1,subRows,subs.Length>16);
     }
     private sealed record TrackItem(int Id, string Name) { public override string ToString() => Name; }
 

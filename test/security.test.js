@@ -291,3 +291,31 @@ test('global finder scope is included in backup with strict category validation'
  for(const scope of ['','player','enhance','converter','video','photo','settings'])assert.deepEqual(B.sanitize({[key]:scope}),{[key]:scope});
  assert.equal(B.sanitize({[key]:'invalid-tab'}),null);
 });
+
+
+test('mixed order backup accepts versioned slots and repeat mode but rejects malformed or oversized data',()=>{
+ const B=require('../renderer/backup'),key='waveframe.mixedQueueOrder';
+ const good={[key]:JSON.stringify({version:1,order:['audio','video','audio'],mode:'shuffle'})};
+ assert.deepEqual(B.sanitize(good),good);
+ for(const row of [{version:2,order:[]},{version:1,order:['file']},{version:1,order:[],mode:'invalid'},{version:1,order:Array(100001).fill('audio')}])assert.equal(B.sanitize({[key]:JSON.stringify(row)}),null);
+});
+
+
+test('canonical queue import reconstructs mirrors, and old partial backup replaces only its supplied type',()=>{
+ const B=require('../renderer/backup'),k='waveframe.mixedQueueOrder',a='waveframe.playlist',v='waveframe.video.queue';
+ const snapshot={version:2,mode:'list',rows:[{kind:'video',source:'C:/old.mp4'},{kind:'audio',source:{name:'old',path:'C:/old.mp3',url:null}}]};
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ assert.equal(B.restoreForReload(storage,{[k]:JSON.stringify(snapshot)}),true);
+ assert.deepEqual(JSON.parse(m.get(v)),['C:/old.mp4']);assert.equal(JSON.parse(m.get(a))[0].name,'old');
+ const incoming=JSON.stringify([{name:'new',path:'C:/new.mp3',url:null}]);
+ assert.equal(B.restoreForReload(storage,{[a]:incoming}),true);
+ assert.equal(m.get(a),incoming);assert.deepEqual(JSON.parse(m.get(v)),['C:/old.mp4']);assert.deepEqual(JSON.parse(m.get(k)),{version:1,order:[],mode:'list'});
+ assert.equal(B.sanitize({[k]:JSON.stringify({...snapshot,rows:[{kind:'video',source:'C:/bad.exe'}]})}),null);
+});
+
+test('backup accepts mixed and legacy named playlists but rejects malformed sources',()=>{
+ const B=require('../renderer/backup'),key='waveframe.video.playlists';
+ const mixed={version:2,mode:'off',rows:[{kind:'audio',source:{path:'C:/music.mp3',url:null,name:'music'}},{kind:'video',source:'C:/movie.mp4'}]};
+ assert.ok(B.sanitize({[key]:JSON.stringify({legacy:['C:/old.mp4'],mixed})}));
+ assert.equal(B.sanitize({[key]:JSON.stringify({mixed:{...mixed,rows:[{kind:'video',source:'C:/evil.exe'}]}})}),null);
+});

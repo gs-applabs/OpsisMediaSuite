@@ -51,6 +51,8 @@ jobs:
           if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
       - name: Unit, localisation, security and real-conversion tests
         run: npm test
+      - name: Queue migration and actual process restart (three isolated launches)
+        run: node test/queue-restart.js
       - name: Electron self-test (real renderer, welcome/family/update windows, converter, layout in 20 languages)
         env:
           OPSIS_RESOURCE_PROFILE: '1'

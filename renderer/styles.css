@@ -268,6 +268,25 @@ body { display: flex; flex-direction: column; }
 .tab-content { flex: 1; padding: 14px 22px 14px 10px; overflow-y: auto; }
 .media-mode-nav { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px; border-bottom:1px solid var(--panel-border); padding-bottom:8px; }
 .media-mode-nav[hidden] { display:none; }
+.mixed-queue-panel { margin:0 0 12px; padding:6px 10px; border:1px solid var(--panel-border); border-radius:8px; }
+.mixed-queue-panel[hidden] { display:none; }
+.common-media-stage { min-width:0; margin:0 0 12px; }
+.common-media-stage[hidden],#commonMusicSurface[hidden],#commonVideoSurface[hidden] { display:none !important; }
+.common-media-stage #vpStage { margin:0; min-width:0; }
+.common-media-stage .vp-frame { min-height:200px; }
+.common-media-stage .vp-transport { flex-wrap:wrap; }
+.vp-source-panel { margin:0; }
+/* Mixed session owns the visible shared transport. Specialist controls
+   remain mounted for compatibility and parity tests, not visible duplicates. */
+.mixed-session #btnPrev,.mixed-session #btnPlay,.mixed-session #btnNext,.mixed-session #btnShuffle,.mixed-session #btnRepeat,.mixed-session #btnMute,.mixed-session #volume,.mixed-session #seek,.mixed-session #timeLabel,
+.mixed-session #vpStage:not(:fullscreen) #vpPrev,.mixed-session #vpStage:not(:fullscreen) #vpPlay,.mixed-session #vpStage:not(:fullscreen) #vpNext,.mixed-session #vpStage:not(:fullscreen) #vpStop,.mixed-session #vpStage:not(:fullscreen) #vpMute,.mixed-session #vpStage:not(:fullscreen) #vpVolume,.mixed-session #vpStage:not(:fullscreen) #vpSeek,.mixed-session #vpStage:not(:fullscreen) #vpTime,.mixed-session .legacy-video-repeat { display:none; }
+#mixedTransport .transport { flex-wrap:wrap; }
+#mixedTransport #mixedVolume { max-width:110px; min-width:60px; }
+.mixed-queue-panel summary { cursor:pointer; }
+.mixed-queue-panel .vp-list { max-height:220px; overflow:auto; margin:4px 0; padding:0; }
+.mixed-queue-panel .vp-name { text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mixed-queue-panel .vp-x { flex:0 0 auto; }
+.mixed-queue-panel .vp-x:disabled { opacity:.4; cursor:default; }
 .media-mode-nav .media-open-btn { margin-inline-start:auto; align-self:center; }
 .media-mode-nav .tab-btn { flex-direction:row; gap:7px; padding:7px 13px; font-size:12px; }
 .media-mode-nav .tab-btn svg { width:18px; height:18px; }

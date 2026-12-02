@@ -9,6 +9,12 @@ function prepareSubtitle(text){
  if(!body||Buffer.byteLength(body,'utf8')>5*1024*1024)return null;
  return body;
 }
+function prepareNativeSubtitle(value){
+ if(typeof value==='string'){const text=prepareSubtitle(value);return text?{format:'srt',text}:null;}
+ if(!value||typeof value!=='object'||Array.isArray(value)||!['ass','ssa'].includes(value.format)||typeof value.text!=='string'||Buffer.byteLength(value.text,'utf8')>5*1024*1024)return null;
+ const text=VP.styledSubtitle(value.text,value.format);
+ return text&&Buffer.byteLength(text,'utf8')<=5*1024*1024?{format:value.format,text}:null;
+}
 const {spawn,execFile}=require('node:child_process');
 const {allowedFile,localPath}=require('./local-media-policy');
 const HOST_FRAME_LIMIT=8192;
@@ -31,8 +37,8 @@ function normalizePlaybackStats(value){
 function parseHostEvent(line){
  if(typeof line!=='string'||line.length>HOST_FRAME_LIMIT)return null;
  try{const r=JSON.parse(line);if(!['ready','position','closed','error'].includes(r.event))return null;
- const n=Number(r.positionMs),duration=Number(r.durationMs),audioTracks=normalizeAudioTracks(r.audioTracks),playbackStats=normalizePlaybackStats(r.playbackStats);
- return {event:r.event,...(typeof r.ended==='boolean'?{ended:r.ended}:{}),...(typeof r.playing==='boolean'?{playing:r.playing}:{}),...(typeof r.muted==='boolean'?{muted:r.muted}:{}),...(Number.isFinite(r.volume)?{volume:r.volume<0?null:Math.min(100,r.volume)}:{}), ...(Number.isFinite(r.audioDelayMs)&&Math.abs(r.audioDelayMs)<=10000?{audioDelayMs:r.audioDelayMs}:{}), ...(typeof r.fullscreen==='boolean'?{fullscreen:r.fullscreen}:{}), ...(audioTracks!==null?{audioTracks}:{}), ...(playbackStats!==null?{playbackStats}:{}), ...(Number.isInteger(r.audioTrack)&&r.audioTrack>=-1&&r.audioTrack<=2147483647?{audioTrack:r.audioTrack}:{}), ...(typeof r.audioTracksTruncated==='boolean'?{audioTracksTruncated:r.audioTracksTruncated}:{}), ...(['pending','verified','unconfirmed','no-selected-track','user-override'].includes(r.initialAudioState)?{initialAudioState:r.initialAudioState}:{}), ...(typeof r.subtitleAccepted==='boolean'?{subtitleAccepted:r.subtitleAccepted}:{}),...(Number.isInteger(r.subtitleTrack)&&r.subtitleTrack>=-1&&r.subtitleTrack<=2147483647?{subtitleTrack:r.subtitleTrack}:{}),...(Number.isInteger(r.chapterCount)&&r.chapterCount>=0&&r.chapterCount<=2147483647&&Number.isInteger(r.chapter)&&r.chapter>=-1&&r.chapter<Math.max(0,r.chapterCount)?{chapterCount:r.chapterCount,chapter:r.chapter}:{}),positionMs:Number.isFinite(n)&&n>=0?Math.min(n,360000000):0,durationMs:Number.isFinite(duration)&&duration>=0?Math.min(duration,360000000):0};
+ const n=Number(r.positionMs),duration=Number(r.durationMs),audioTracks=normalizeAudioTracks(r.audioTracks),subtitleTracks=normalizeAudioTracks(r.subtitleTracks),playbackStats=normalizePlaybackStats(r.playbackStats);
+ return {event:r.event,...(typeof r.ended==='boolean'?{ended:r.ended}:{}),...(typeof r.playing==='boolean'?{playing:r.playing}:{}),...(typeof r.muted==='boolean'?{muted:r.muted}:{}),...(Number.isFinite(r.volume)?{volume:r.volume<0?null:Math.min(100,r.volume)}:{}), ...(Number.isFinite(r.audioDelayMs)&&Math.abs(r.audioDelayMs)<=10000?{audioDelayMs:r.audioDelayMs}:{}), ...(typeof r.fullscreen==='boolean'?{fullscreen:r.fullscreen}:{}), ...(audioTracks!==null?{audioTracks}:{}),...(subtitleTracks!==null?{subtitleTracks}:{}),...(typeof r.subtitleTracksTruncated==='boolean'?{subtitleTracksTruncated:r.subtitleTracksTruncated}:{}), ...(playbackStats!==null?{playbackStats}:{}), ...(Number.isInteger(r.audioTrack)&&r.audioTrack>=-1&&r.audioTrack<=2147483647?{audioTrack:r.audioTrack}:{}), ...(typeof r.audioTracksTruncated==='boolean'?{audioTracksTruncated:r.audioTracksTruncated}:{}), ...(['pending','verified','unconfirmed','no-selected-track','user-override'].includes(r.initialAudioState)?{initialAudioState:r.initialAudioState}:{}), ...(typeof r.subtitleAccepted==='boolean'?{subtitleAccepted:r.subtitleAccepted}:{}),...(Number.isInteger(r.subtitleTrack)&&r.subtitleTrack>=-1&&r.subtitleTrack<=2147483647?{subtitleTrack:r.subtitleTrack}:{}),...(Number.isInteger(r.chapterCount)&&r.chapterCount>=0&&r.chapterCount<=2147483647&&Number.isInteger(r.chapter)&&r.chapter>=-1&&r.chapter<Math.max(0,r.chapterCount)?{chapterCount:r.chapterCount,chapter:r.chapter}:{}),positionMs:Number.isFinite(n)&&n>=0?Math.min(n,360000000):0,durationMs:Number.isFinite(duration)&&duration>=0?Math.min(duration,360000000):0};
  }catch{return null;}
 }
 // Preserve valid frames after an oversized or fragmented line; never retain an unbounded line.
@@ -62,10 +68,10 @@ function validSnapshotPng(b){
 }
 function normalizeCommand(name,value){
  if(['toggle','pause','play','mute','fullscreen-toggle','frame-next'].includes(name))return {name};
- if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','rate','subtitle-delay'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
- const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'audio-track':[0,2147483647],'picture-adjust':[0,0xffffff],'picture-view':[0,9],deinterlace:[0,3],chapter:[0,255],rate:[.5,4],'subtitle-delay':[-7200000,7200000]}[name];
+ if(!['seek','volume','audio-level','audio-toggle','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','rate','subtitle-delay','subtitle-track'].includes(name)||typeof value!=='number'||!Number.isFinite(value))return null;
+ const bounds={seek:[0,360000000],volume:[0,100],'audio-level':[0,100],'audio-toggle':[1,100],'audio-delay':[-10000,10000],'audio-track':[0,2147483647],'picture-adjust':[0,0xffffff],'picture-view':[0,9],deinterlace:[0,3],chapter:[0,255],rate:[.5,4],'subtitle-delay':[-7200000,7200000],'subtitle-track':[-1,2147483647]}[name];
  if(value<bounds[0]||value>bounds[1])return null;
- if(['audio-level','audio-toggle','audio-delay','audio-track','picture-view','deinterlace','chapter'].includes(name)&&!Number.isInteger(value))return null;
+ if(['audio-level','audio-toggle','audio-delay','audio-track','picture-view','deinterlace','chapter','subtitle-track'].includes(name)&&!Number.isInteger(value))return null;
  if(name==='picture-adjust'&&!VP.unpackPictureAdjust(value))return null;
  return {name,value:name==='rate'?value:Math.round(value)};
 }
@@ -138,8 +144,8 @@ function createNativeHost({app,extensions,authorize}){
    let scratch=null,sidecar=null;
    const cleanup=()=>{if(subtitleSession?.token===token)subtitleSession=null;if(scratch){try{fs.rmSync(scratch,{recursive:true,force:true});}catch{}scratch=null;}};
    if(engine==='libvlc'){
-     const body=subtitleText===null?'':prepareSubtitle(subtitleText);if(body===null)return {ok:false,code:'bad-subtitle'};
-     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.srt');fs.writeFileSync(sidecar,body,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(body,'utf8'),snapshotRevision:0,snapshotBusy:false};}
+     const prepared=subtitleText===null?{format:'srt',text:''}:prepareNativeSubtitle(subtitleText);if(!prepared)return {ok:false,code:'bad-subtitle'};
+     try{scratch=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-native-sub-'));sidecar=path.join(scratch,'synced.'+prepared.format);fs.writeFileSync(sidecar,prepared.text,{encoding:'utf8',flag:'wx',mode:0o600});subtitleSession={token,dir:scratch,revision:0,bytes:Buffer.byteLength(prepared.text,'utf8'),snapshotRevision:0,snapshotBusy:false};}
      catch{cleanup();return {ok:false,code:'subtitle-temp-failed'};}
    }
    state={phase:'starting',engine,decoderRequested:decode,audioOutputRequested:audioOutput,embedded:embedding!==null,positionMs:pos,durationMs:0,session:token,subtitleTransferred:engine==='libvlc'&&subtitleText!==null};
@@ -157,7 +163,7 @@ function createNativeHost({app,extensions,authorize}){
       const event=parseHostEvent(line);if(!event)return;
       if(event.event==='ready'&&state.phase!=='starting')return;
       if(event.event==='position'&&state.phase!=='playing')return;
-      const fields={};for(const k of ['playing','ended','muted','volume','audioDelayMs','fullscreen','audioTracks','audioTrack','audioTracksTruncated','initialAudioState','playbackStats','subtitleTrack','chapterCount','chapter'])if(Object.hasOwn(event,k))fields[k]=event[k];state={...state,...fields};
+      const fields={};for(const k of ['playing','ended','muted','volume','audioDelayMs','fullscreen','audioTracks','audioTrack','audioTracksTruncated','initialAudioState','playbackStats','subtitleTrack','subtitleTracks','subtitleTracksTruncated','chapterCount','chapter'])if(Object.hasOwn(event,k))fields[k]=event[k];state={...state,...fields};
       if(event.event==='ready'){state={...state,phase:'playing',positionMs:event.positionMs,durationMs:event.durationMs,subtitleAccepted:event.subtitleAccepted??null};finish({ok:true,engine,decoderRequested:state.decoderRequested,audioOutputRequested:state.audioOutputRequested,embedded:state.embedded,status:'ready',session:token,subtitleAccepted:state.subtitleAccepted,initialStatus:{...state}});}
       else if(event.event==='position'&&state.phase==='playing'){const durationMs=event.ended===true?(event.durationMs||state.durationMs):event.durationMs;state={...state,positionMs:event.ended===true&&durationMs>0?durationMs:event.positionMs,durationMs};}
       else if(event.event==='closed'){state={...state,phase:'closed',positionMs:event.positionMs,durationMs:event.durationMs};finishCommand({ok:false,code:'native-closed'});finish({ok:false,code:'native-closed'});}
@@ -171,9 +177,10 @@ function createNativeHost({app,extensions,authorize}){
  function command(session,name,value){
   const cmd=normalizeCommand(name,value);if(!cmd||state.session!==session||!['libvlc','directshow','media-foundation'].includes(state.engine)||state.phase!=='playing'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
   if(name==='fullscreen-toggle'&&(state.engine!=='libvlc'||state.embedded))return Promise.resolve({ok:false,code:'unsupported-engine'});
-  if(['subtitle-delay','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','frame-next'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
+  if(['subtitle-delay','subtitle-track','audio-delay','audio-track','picture-adjust','picture-view','deinterlace','chapter','frame-next'].includes(name)&&state.engine!=='libvlc')return Promise.resolve({ok:false,code:'unsupported-engine'});
   if(name==='chapter'&&(!Number.isInteger(state.chapterCount)||value>=state.chapterCount||state.chapterCount>256))return Promise.resolve({ok:false,code:'unknown-chapter'});
   if(name==='audio-track'&&!state.audioTracks?.some(t=>t.id===value))return Promise.resolve({ok:false,code:'unknown-audio-track'});
+  if(name==='subtitle-track'&&value!==-1&&!state.subtitleTracks?.some(t=>t.id===value))return Promise.resolve({ok:false,code:'unknown-subtitle-track'});
   return sendCommand(cmd);
  }
  function sendCommand(cmd){
@@ -222,11 +229,11 @@ function createNativeHost({app,extensions,authorize}){
   if(!s||s.token!==session||state.session!==session||state.phase!=='playing'||state.engine!=='libvlc'||!child?.stdin?.writable)return Promise.resolve({ok:false,code:'unavailable'});
   if(pending)return Promise.resolve({ok:false,code:'busy'});
   if(text===null)return sendCommand({name:'subtitle-off'});
-  const body=prepareSubtitle(text);if(!body)return Promise.resolve({ok:false,code:'bad-subtitle'});
-  const bytes=Buffer.byteLength(body,'utf8');
+  const prepared=prepareNativeSubtitle(text);if(!prepared)return Promise.resolve({ok:false,code:'bad-subtitle'});
+  const bytes=Buffer.byteLength(prepared.text,'utf8');
   if(s.revision>=24||s.bytes+bytes>32*1024*1024)return Promise.resolve({ok:false,code:'subtitle-session-limit'});
   const revision=++s.revision;
-  try{fs.writeFileSync(path.join(s.dir,'revision-'+revision+'.srt'),body,{encoding:'utf8',flag:'wx',mode:0o600});s.bytes+=bytes;}
+  try{fs.writeFileSync(path.join(s.dir,'revision-'+revision+'.'+prepared.format),prepared.text,{encoding:'utf8',flag:'wx',mode:0o600});s.bytes+=bytes;}
   catch{return Promise.resolve({ok:false,code:'subtitle-temp-failed'});}
   // Retain every staged revision until exit: LibVLC may still read it.
   return sendCommand({name:'subtitle-replace',value:revision});
@@ -246,4 +253,4 @@ function createNativeHost({app,extensions,authorize}){
  if(typeof app.on==='function')app.on('before-quit',stop);
  return {available,status,open,stop,command,snapshot,replaceSubtitle,updateViewport,audioEndpoints,busy:()=>!!child||opening};
 }
-module.exports={createNativeHost,validSnapshotPng,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};
+module.exports={prepareNativeSubtitle,createNativeHost,validSnapshotPng,parseHostEvent,prepareSubtitle,normalizeCommand,normalizeInitialAudio,nativeAudioOutput,createLineFramer,normalizeViewport,parseAudioEndpoints,stopChildAndWait};

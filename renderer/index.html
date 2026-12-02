@@ -72,18 +72,81 @@
         <span data-i18n="tab.video">Βίντεο</span>
       </button>
       <button class="small-btn media-open-btn" id="vpOpen" type="button" data-i18n="vp.openFiles">Άνοιγμα αρχείων</button>
+      <button class="small-btn" id="vpOpenFolder" type="button" data-i18n="vp.openFolder">Φάκελος</button>
+      <button class="small-btn" id="btnUrl" type="button" data-i18n="vp.openUrl">Διεύθυνση URL</button>
+      <button class="small-btn" id="vpPasteUrl" type="button">Paste URL / Επικόλληση URL</button>
       </nav>
-
-      <!-- PLAYER TAB -->
-      <section id="tab-player" class="tab-pane active">
+      <section id="commonMediaStage" class="common-media-stage" data-mode="player" aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
+        <div id="commonMusicSurface">
         <div class="visualizer-tabs">
           <button class="pill-btn" id="btnVisPicker">🎨 <span data-i18n="player.visualization">Οπτικοποίηση</span></button>
-          <button class="pill-btn" id="btnTogglePlaylist" data-i18n="player.playlist">Λίστα αναπαραγωγής</button>
         </div>
         <div class="vis-picker-grid dep-hidden" id="visPickerGrid"></div>
         <div class="visualizer-wrap" id="visualizerWrap">
           <canvas id="visualizer" width="900" height="200"></canvas>
           <div class="vis-album-art" id="visAlbumArt"><img id="visAlbumArtImg" alt="" /><span id="visAlbumArtFallback">🎵</span></div>
+        </div>
+
+        </div>
+        <div id="commonVideoSurface" hidden>
+            <div class="panel vp-stage" id="vpStage">
+              <div class="vp-frame" id="vpFrame">
+                <video id="vpVideo" class="vp-video" preload="metadata"></video>
+                <p class="vp-empty" id="vpEmpty" data-i18n="vp.empty">Άνοιξε ή σύρε εδώ ένα βίντεο</p>
+              </div>
+              <div class="time-row vp-timerow">
+                <input type="range" id="vpSeek" min="0" max="1000" value="0" step="1" />
+                <button id="vpTime" type="button" class="vp-time small-btn" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button>
+              </div>
+              <div class="transport vp-transport">
+                <button id="vpPrev">⏮</button>
+                <button id="vpPlay" class="play-btn">▶</button>
+                <button id="vpNext">⏭</button>
+                <button id="vpStop">⏹</button>
+                <button id="vpSnap">📷</button>
+                <span class="vp-spacer"></span>
+                <button id="vpMute" class="toggle-icon">🔊</button>
+                <input type="range" id="vpVolume" min="0" max="100" value="100" />
+                <button id="vpFull">⛶</button>
+              </div>
+              <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
+              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden>LibVLC — δοκιμή ήχου / Try audio</button></div>
+            </div>
+        </div>
+      </section>
+      <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
+        <div id="mixedNow" class="track-name"></div>
+        <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" data-i18n-aria="vp.mixedTimeToggle" aria-label="Εναλλαγή χρόνου">0:00 / 0:00</button></div>
+        <div class="transport">
+          <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
+          <button type="button" id="mixedQueuePlay" class="play-btn" aria-label="Play">▶</button>
+          <button type="button" id="mixedQueueNext" data-i18n-aria="vp.next" aria-label="Next">⏭</button>
+          <button type="button" id="mixedStop" data-i18n-aria="vp.stop" aria-label="Stop">⏹</button>
+          <button type="button" id="mixedMute" aria-label="Mute">🔊</button>
+          <input id="mixedVolume" type="range" min="0" max="100" value="80" data-i18n-aria="vp.volume" aria-label="Volume">
+          <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
+        </div>
+      </section>
+      <details id="mixedQueuePanel" class="mixed-queue-panel">
+        <summary><span data-i18n="player.playlist">Λίστα αναπαραγωγής</span> <span id="mixedQueueCount"></span></summary>
+        <div class="vp-bar"><label class="vp-inline"><span data-i18n="vp.mixedFilter">Εμφάνιση</span><select id="mixedQueueFilter"><option value="all" data-i18n="vp.mixedAll">Όλα</option><option value="audio" data-i18n="tab.player">Μουσική</option><option value="video" data-i18n="tab.video">Βίντεο</option></select></label><button type="button" class="small-btn" id="mixedQueueSort" data-i18n="vp.mixedSort">Ταξινόμηση A–Z</button><button type="button" class="small-btn" id="mixedQueueImport" data-i18n="vp.importM3u">Εισαγωγή M3U</button><button type="button" class="small-btn" id="mixedQueueExport" data-i18n="vp.mixedExport">Εξαγωγή M3U</button></div>
+        <div class="vp-bar vp-row">
+          <button type="button" class="small-btn" id="mixedQueueClear" data-i18n="vp.clear">Εκκαθάριση</button>
+          <button type="button" class="small-btn" id="vpSavePl" data-i18n="vp.savePl">Αποθήκευση λίστας</button>
+          <button type="button" class="small-btn" id="vpImportM3u"><span data-i18n="vp.importM3u">Εισαγωγή M3U</span> · <span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span></button>
+          <label class="vp-inline"><span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span><select id="vpPlSelect"></select></label>
+          <button type="button" class="small-btn" id="vpPlLoad" data-i18n="vp.mixedAppend">Προσθήκη</button>
+          <button type="button" class="small-btn" id="mixedQueueReplace" data-i18n="vp.mixedReplace">Αντικατάσταση</button>
+          <button type="button" class="small-btn" id="vpPlDelete" data-i18n="vp.delete">Διαγραφή</button>
+        </div>
+        <ol id="mixedQueueRows" class="vp-list"></ol>
+        <p id="mixedQueueSaveStatus" class="hint" role="status" aria-live="polite"></p>
+      </details>
+
+      <!-- PLAYER TAB -->
+      <section id="tab-player" class="tab-pane active">
+        <div class="visualizer-tabs">
+          <button class="pill-btn" id="btnTogglePlaylist" data-i18n="player.playlist">Λίστα αναπαραγωγής</button>
         </div>
 
         <div class="now-playing">
@@ -112,7 +175,6 @@
         </div>
 
         <div class="sources">
-          <button class="source-btn" id="btnUrl">🔗 URL</button>
           <button class="source-btn" id="btnMic" data-i18n="player.mic">🎤 Μικρόφωνο</button>
           <button class="source-btn" id="btnTestTone" data-i18n="player.testTone">🎵 Δοκιμαστικός τόνος</button>
         </div>
@@ -253,36 +315,14 @@
       <section id="tab-video" class="tab-pane">
         <div class="vp-layout">
           <div class="vp-main">
-            <div class="panel vp-stage" id="vpStage">
+            <div class="panel vp-source-panel">
               <div class="vp-head">
                 <h2 data-i18n="vp.title">Αναπαραγωγή βίντεο</h2>
                 <div class="vp-open">
-                  <button class="small-btn" id="vpOpenFolder" data-i18n="vp.openFolder">Φάκελος</button>
-                  <button class="small-btn" id="vpOpenUrl" data-i18n="vp.openUrl">Διεύθυνση URL</button><label><input type="checkbox" id="vpReconnect"> Reconnect (3 attempts) / Επανασύνδεση</label><button class="small-btn" id="vpPasteUrl">Paste URL / Επικόλληση URL</button>
+                  <label><input type="checkbox" id="vpReconnect"> Reconnect (3 attempts) / Επανασύνδεση</label>
                   <button class="small-btn" id="vpCloseMedia">Close / Κλείσιμο</button>
                 </div>
               </div>
-              <div class="vp-frame" id="vpFrame">
-                <video id="vpVideo" class="vp-video" preload="metadata"></video>
-                <p class="vp-empty" id="vpEmpty" data-i18n="vp.empty">Άνοιξε ή σύρε εδώ ένα βίντεο</p>
-              </div>
-              <div class="time-row vp-timerow">
-                <input type="range" id="vpSeek" min="0" max="1000" value="0" step="1" />
-                <button id="vpTime" type="button" class="vp-time small-btn" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button>
-              </div>
-              <div class="transport vp-transport">
-                <button id="vpPrev">⏮</button>
-                <button id="vpPlay" class="play-btn">▶</button>
-                <button id="vpNext">⏭</button>
-                <button id="vpStop">⏹</button>
-                <button id="vpSnap">📷</button>
-                <span class="vp-spacer"></span>
-                <button id="vpMute" class="toggle-icon">🔊</button>
-                <input type="range" id="vpVolume" min="0" max="100" value="100" />
-                <button id="vpFull">⛶</button>
-              </div>
-              <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
-              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden>LibVLC — δοκιμή ήχου / Try audio</button></div>
             </div>
             <p class="hint" id="vpBackendNotice" role="status" hidden></p>
             <details id="vpSettings" class="vp-settings" open>
@@ -292,7 +332,7 @@
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.speed">Ταχύτητα</span>
                     <select id="vpSpeed"></select></label>
-                  <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span>
+                  <label class="vp-inline legacy-video-repeat"><span data-i18n="vp.repeat">Επανάληψη</span>
                     <select id="vpRepeat">
                       <option value="off" data-i18n="vp.repeatOff">Καμία</option>
                       <option value="list" data-i18n="vp.repeatList">Λίστα</option>
@@ -331,6 +371,7 @@
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.subtitles">Υπότιτλοι</span>
                     <select id="vpSubTrack"></select></label><label>Preferred / Προτίμηση <select id="vpSubPreferredLanguage" aria-label="Preferred subtitle language"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
+                  <div id="vpNativeSubtitleGroup" hidden><label for="vpNativeSubtitleTrack" data-i18n="vp.nativeSubTrack">Ροή LibVLC</label> <select id="vpNativeSubtitleTrack" disabled aria-label="LibVLC subtitle track"></select><button type="button" class="small-btn" id="vpNativeSubtitleText" data-i18n="vp.nativeSubEditor">Υπότιτλος επεξεργαστή</button><span id="vpNativeSubtitleStatus" class="hint" role="status"></span></div>
                   <button class="small-btn" id="vpSubLoad" data-i18n="vp.subLoad">Φόρτωση αρχείου…</button>
                   <button class="small-btn" id="vpSubOnlineToggle" data-i18n="vp.onlineSubs">Λήψη υποτίτλων</button>
                   <button class="small-btn" id="vpSubSaveSyncedBeside" data-i18n="vp.saveSynced">Αποθήκευση δίπλα στο βίντεο</button><button class="small-btn" id="vpSubSaveSrt" data-i18n="vp.saveSrt">Συγχρονισμένο SRT</button><button class="small-btn" id="vpSubSaveVtt" data-i18n="vp.saveVtt">Συγχρονισμένο VTT</button>
@@ -364,10 +405,10 @@
                   <div class="vp-bar vp-row"><label>Start at item / Από θέση <input type="number" id="vpSubBatchOffset" min="1" max="2000" step="1" value="1"></label><button class="small-btn" id="vpSubBatchStart" data-i18n="vp.searchSeason">Αναζήτηση σεζόν</button><button class="small-btn" id="vpSubBatchCancel" disabled data-i18n="common.cancel">Ακύρωση</button><label><input type="checkbox" id="vpSubBatchAuto"> Save single exact OpenSubtitles hash match / Αυτόματη λήψη ακριβούς hash</label></div>
                   <p class="hint">Greek only, up to 10 approved episodes per run. Existing or uncertain local subtitles are skipped. / Έως 10 εγκεκριμένα επεισόδια, χωρίς παράλληλες λήψεις.</p>
                   <select id="vpSubBatchResults" aria-label="Season subtitle results"></select><button class="small-btn" id="vpSubBatchOpen" disabled data-i18n="vp.reviewEpisode">Έλεγχος επεισοδίου</button><p class="hint" id="vpSubBatchStatus" role="status"></p>
-                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEmbeddedList" data-i18n="vp.listMkv">Ροές MKV</button><select id="vpSubEmbeddedTracks" aria-label="Embedded subtitle track"></select><button class="small-btn" id="vpSubEmbeddedExtract" disabled data-i18n="vp.extractSrt">Εξαγωγή SRT</button></div><p class="hint" id="vpSubEmbeddedStatus" role="status"></p>
+                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEmbeddedList" data-i18n="vp.listMkv">Ενσωματωμένοι υπότιτλοι</button><select id="vpSubEmbeddedTracks" aria-label="Embedded subtitle track"></select><button class="small-btn" id="vpSubEmbeddedExtract" disabled data-i18n="vp.extractSrt">Εξαγωγή SRT</button></div><p class="hint" id="vpSubEmbeddedStatus" role="status"></p>
                   <p class="hint" id="vpSubOnlineStatus" role="status"></p>
                 </div>
-                <div class="vp-bar vp-row"><label>Delay (s) <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere">Align selected cue to video time</button><label>Page / Σελίδα <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select></div>
+                <div class="vp-bar vp-row"><label>Delay (s) <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere">Align selected cue to video time</button><label>Page / Σελίδα <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select><button type="button" class="small-btn" id="vpSubPreviewCue" data-i18n="vp.previewCue" disabled>Προεπισκόπηση υποτίτλου</button></div>
                 <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAnchorA">Mark A</button><button class="small-btn" id="vpSubAnchorB">Mark B &amp; sync</button><button class="small-btn" id="vpSubAnchorReset">Reset markers</button><span class="hint" id="vpSubAnchorStatus" role="status"></span></div>
                 <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAutoSync" data-i18n="vp.suggestSync">Πρόταση συγχρονισμού</button><label>Audio stream # <input id="vpSubAudioIndex" type="number" min="1" max="64" step="1" value="1"></label><button class="small-btn" id="vpSubAutoCancel" disabled data-i18n="common.cancel">Ακύρωση</button><button class="small-btn" id="vpSubApplySync" disabled>Apply suggestion</button><span class="hint" id="vpSubAutoStatus" role="status"></span></div>
                 <details id="vpSubEditor">
@@ -404,15 +445,8 @@
             <ul class="vp-list" id="vpList"></ul>
             <div class="vp-bar vp-row">
               <button class="small-btn" id="vpClear" data-i18n="vp.clear">Εκκαθάριση</button>
-              <button class="small-btn" id="vpSavePl" data-i18n="vp.savePl">Αποθήκευση λίστας</button>
-              <button class="small-btn" id="vpImportM3u" data-i18n="vp.importM3u">Εισαγωγή M3U</button><button class="small-btn" id="vpExportM3u">Export M3U / Εξαγωγή M3U</button>
+              <button class="small-btn" id="vpExportM3u">Export M3U / Εξαγωγή M3U</button>
             </div><div class="vp-bar vp-row"><button class="small-btn" id="vpSort">Sort A–Z / Ταξινόμηση</button><button class="small-btn" id="vpMoveUp" aria-label="Move current up / Μετακίνηση πάνω">↑</button><button class="small-btn" id="vpMoveDown" aria-label="Move current down / Μετακίνηση κάτω">↓</button><button class="small-btn" id="vpReveal">Show in folder / Στον φάκελο</button><button class="small-btn" id="vpCopyPath">Copy path / Αντιγραφή διαδρομής</button>
-            </div>
-            <div class="vp-bar vp-row">
-              <label class="vp-inline"><span data-i18n="vp.savedLists">Αποθηκευμένες λίστες</span>
-                <select id="vpPlSelect"></select></label>
-              <button class="small-btn" id="vpPlLoad" data-i18n="vp.load">Φόρτωση</button>
-              <button class="small-btn" id="vpPlDelete" data-i18n="vp.delete">Διαγραφή</button>
             </div>
             <div class="vp-bar vp-row">
               <label class="vp-inline"><span data-i18n="vp.recent">Πρόσφατα</span>
@@ -460,6 +494,26 @@
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeState">
+              <button type="button" class="small-btn" id="phRecipeCopy" disabled data-i18n="ph.recipeCopy">Αντιγραφή ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
+            </div>
+            <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeGroupTitle">
+              <span id="phRecipeGroupTitle" data-i18n="ph.recipeGroups">Ομάδες εφαρμογής</span>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_tone" checked> <span data-i18n="ph.recipeTone">Τόνοι και φως</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_color" checked> <span data-i18n="ph.recipeColor">Χρώμα και HSL</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_detail" checked> <span data-i18n="ph.recipeDetail">Λεπτομέρεια και εφέ</span></label>
+              <button type="button" class="small-btn" id="phRecipeGroupAll" data-i18n="ph.recipeAll">Όλες</button>
+            </div>
+            <p class="hint" id="phRecipeGroupStatus" role="status" aria-live="polite"></p>
+            <details id="phRecipeLibrary">
+              <summary data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</summary>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeName">Όνομα προτύπου</span> <input type="text" id="phRecipeName" maxlength="80" disabled></label><button type="button" class="small-btn" id="phRecipeSaveNamed" disabled data-i18n="ph.recipeSaveNamed">Αποθήκευση προτύπου</button></div>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</span> <select id="phRecipeSelect" disabled></select></label><button type="button" class="small-btn" id="phRecipeApplyNamed" disabled data-i18n="ph.recipeApplyNamed">Εφαρμογή</button><button type="button" class="small-btn" id="phRecipeDeleteNamed" disabled data-i18n="ph.recipeDeleteNamed">Διαγραφή</button></div>
+              <p class="hint" id="phRecipeLibraryStatus" role="status" aria-live="polite"></p>
+            </details>
             <div id="phSliders"></div>
             <details id="phHslControls">
               <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>

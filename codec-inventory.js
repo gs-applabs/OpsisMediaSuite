@@ -78,6 +78,14 @@ foreach($v in @('Registry64','Registry32')){
 }
 @{lav=@($lav);packs=@($packs|Select-Object -First 500);filters=@($filters|Select-Object -First 500);transforms=@($transforms|Select-Object -First 500)}|ConvertTo-Json -Depth 4 -Compress
 `;
+// Return only bounded diagnostic categories, never registry paths or raw stderr.
+function inventoryFailure(err){
+ if(err?.killed||err?.code==='ETIMEDOUT')return 'timeout';
+ if(err?.code==='ENOENT')return 'powershell-missing';
+ if(err?.code==='EACCES'||err?.code==='EPERM')return 'access-denied';
+ if(err?.code==='ERR_CHILD_PROCESS_STDIO_MAXBUFFER')return 'output-limit';
+ return err?'registry-query-failed':'invalid-json';
+}
 let cached=null,expires=0,inflight=null;
 function inventory(refresh=false){
  if(process.platform!=='win32')return Promise.resolve({...normalize({}),status:'unsupported'});
@@ -85,13 +93,17 @@ function inventory(refresh=false){
  if(cached&&!refresh&&Date.now()<expires)return Promise.resolve(cached);
  const exe=path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe');
  inflight=new Promise(resolve=>{
-  execFile(exe,['-NoProfile','-NonInteractive','-Command',SCRIPT],{windowsHide:true,timeout:12000,maxBuffer:512*1024},(err,out)=>{
+  const attempt=retry=>execFile(exe,['-NoProfile','-NonInteractive','-Command',SCRIPT],{windowsHide:true,timeout:20000,maxBuffer:512*1024},(err,out)=>{
+   // Windows installation and antivirus may delay a cold PowerShell process.
+   // Retry one timeout only; no permanent background polling or fake success.
+   if(err&&inventoryFailure(err)==='timeout'&&!retry){attempt(true);return;}
    let report;
    try{if(err)throw err;report=normalize(JSON.parse(out.replace(/^\uFEFF/,'')));}
-   catch(_){report={...normalize({}),status:'unavailable'};}
-   cached=report;expires=Date.now()+60000;resolve(report);
+   catch(_){report={...normalize({}),status:'unavailable',reason:inventoryFailure(err)};}
+   cached=report;expires=Date.now()+(report.status==='ok'?60000:5000);resolve(report);
   });
+  attempt(false);
  }).finally(()=>{inflight=null;});
  return inflight;
 }
-module.exports={inventory,normalize,classifyLav,peMachine};
+module.exports={inventory,normalize,classifyLav,peMachine,inventoryFailure};
