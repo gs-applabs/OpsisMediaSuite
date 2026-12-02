@@ -20,7 +20,7 @@
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
-  const thumbnailCache=P.createThumbnailCache();
+  const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map();
   const RECIPE_LIBRARY_KEY='waveframe.photo.recipes';
   let recipeLibrary=[],recipeLibraryAvailable=true,recipeLibraryBusy=false,recipeLibraryMessage='';
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
@@ -55,13 +55,15 @@
     syncRecipeLibrary();syncGalleryActions();
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
-  function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value);}
+  function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value,galleryRatings,Number($('phGalleryRatingFilter').value));}
   let batchController=null,activeBatchToken=null,batchReport=[],batchSummary=null;
   function syncGalleryActions(){
     const locked=opening||picking||busy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
-    $('phGalleryQuery').disabled=$('phGallerySort').disabled=locked||!gallery.length;
+    $('phGalleryQuery').disabled=$('phGallerySort').disabled=$('phGalleryRatingFilter').disabled=locked||!gallery.length;
+    $('phGalleryRating').disabled=locked||!gallery.some(row=>row.path===currentPhotoPath);
+    $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
     $('phBatchCancel').disabled=!batchController||batchController.signal.aborted;
@@ -82,6 +84,7 @@
       const button=document.createElement('button');button.type='button';button.className='small-btn';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
       const img=document.createElement('img');img.width=64;img.height=48;img.alt='';img.hidden=true;
       const caption=document.createElement('span');caption.textContent=row.name;button.title=row.name;button.append(img,caption);
+      const rating=galleryRatings.get(row.path)||0;if(rating){const mark=document.createElement('small');mark.textContent=' ★ '+rating+'/5';button.append(mark);}
       button.addEventListener('click',()=>{if(!button.disabled&&row.path!==currentPhotoPath)void openPath(row.path);});box.append(button);pending.push({row,img});
     }
     syncGalleryActions();
@@ -116,7 +119,7 @@
   }
   function setGallery(rows,limited=false,folder=false){
     const clean=P.galleryRows(rows);if(!clean)return false;
-    thumbnailCache.clear();batchReport=[];batchSummary=null;renderBatchReport();
+    thumbnailCache.clear();galleryRatings.clear();$('phGalleryRatingFilter').value='0';batchReport=[];batchSummary=null;renderBatchReport();
     gallery=clean;galleryIndex=0;galleryLimited=limited===true;galleryFromFolder=folder===true;
     $('phGalleryQuery').value='';$('phGallerySort').value=folder?'nameAsc':'selection';
     renderGallery();return true;
@@ -198,6 +201,11 @@
     });
     $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
     $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
+    $('phGalleryRatingFilter').addEventListener('change',()=>{if($('phGalleryRatingFilter').disabled)return;galleryIndex=0;renderGallery();});
+    $('phGalleryRating').addEventListener('change',()=>{
+      if($('phGalleryRating').disabled)return;
+      if(P.setGalleryRating(galleryRatings,gallery,currentPhotoPath,Number($('phGalleryRating').value)))renderGallery();
+    });
     for(const [id,direction] of [['phGalleryImagePrev',-1],['phGalleryImageNext',1]])$(id).addEventListener('click',()=>{
       if($(id).disabled)return;
       const row=P.galleryNeighbor(visibleGallery(),currentPhotoPath,direction);if(row)void openPath(row.path,true);
