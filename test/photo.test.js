@@ -511,3 +511,18 @@ test('persistent rating library validates digests, limits and deletion',()=>{
  assert.equal(P.parseRatingLibrary(P.updateRatingLibrary(full,'0'.repeat(64),3)).size,P.RATING_LIMIT);
  assert.equal(P.galleryRows([{path:'x',name:'x',ratingKey:key}])[0].ratingKey,key);
 });
+
+test('bounded two-axis perspective preserves dimensions, alpha and geometry-free recipes',()=>{
+ const w=12,h=10,data=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([x*20,y*20,30,255],(y*w+x)*4);
+ const img={width:w,height:h,data},original=Array.from(data);
+ assert.equal(P.geometry(img,P.defaults()),img);
+ const edited=P.process(img,{perspectiveX:100,perspectiveY:-100});
+ assert.equal(edited.width,w);assert.equal(edited.height,h);assert.notDeepEqual(Array.from(edited.data),original);assert.deepEqual(Array.from(data),original);
+ assert.ok(edited.data.every((v,i)=>i%4!==3||v===255));
+ assert.equal(Object.hasOwn(P.captureRecipe({perspectiveX:100}),'perspectiveX'),false);
+ assert.equal(P.applyRecipe({perspectiveX:40},P.captureRecipe({exposure:1})).perspectiveX,40);
+ assert.equal(P.applyLook({perspectiveY:-40},'portrait').perspectiveY,-40);
+ assert.equal(P.exportBudget(5000,5000,{perspectiveX:100}),true);
+ assert.equal(P.exportBudget(5300,5000,{perspectiveX:100}),false);
+});

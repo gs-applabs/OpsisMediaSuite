@@ -14,10 +14,10 @@
     ...HSL_RANGE,
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], perspectiveX: [-100,100], perspectiveY: [-100,100], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -195,9 +195,83 @@
     }
     return { data: out, width: nw, height: nh };
   }
+  // Upstream solver from ppop123/perspective-correction-js @ 48faa1e2cf69a36896ee2839be60aed5a864ea18, adapted only to local module scope.
+  /*
+MIT License
+
+Copyright (c) 2026 LensUp contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+  */
+  // Solve the 8 coefficients of a homography from 4 point pairs, src[i] -> dst[i]
+  function solveHomography(src, dst) {
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) {
+      const [x, y] = src[i], [X, Y] = dst[i];
+      A.push([x, y, 1, 0, 0, 0, -X * x, -X * y]); b.push(X);
+      A.push([0, 0, 0, x, y, 1, -Y * x, -Y * y]); b.push(Y);
+    }
+    for (let col = 0; col < 8; col++) {
+      let piv = col; // partial pivoting
+      for (let r = col + 1; r < 8; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+      [A[col], A[piv]] = [A[piv], A[col]]; [b[col], b[piv]] = [b[piv], b[col]];
+      const d = A[col][col];
+      if (Math.abs(d) < 1e-10) return null; // e.g. three collinear corners: no solution
+      for (let c = col; c < 8; c++) A[col][c] /= d;
+      b[col] /= d;
+      for (let r = 0; r < 8; r++) {
+        if (r === col) continue;
+        const f = A[r][col];
+        for (let c = col; c < 8; c++) A[r][c] -= f * A[col][c];
+        b[r] -= f * b[col];
+      }
+    }
+    return b; // [a, b, c, d, e, f, g, h]
+  }
+  // Bounded two-axis keystone correction. Opposing edge insets remain within
+  // 20% each, so all source quads are convex. Use a normalized inverse map,
+  // keep dimensions fixed and interpolate premultiplied alpha to avoid halos.
+  function perspective(img,px,py){
+    if(!px&&!py)return img;
+    const {width:w,height:h,data}=img;
+    const x=Math.max(-100,Math.min(100,px))/500,y=Math.max(-100,Math.min(100,py))/500;
+    const left=Math.max(0,x),right=Math.max(0,-x),top=Math.max(0,y),bottom=Math.max(0,-y);
+    const quad=[[top,left],[1-top,right],[1-bottom,1-right],[bottom,1-left]];
+    const H=solveHomography([[0,0],[1,0],[1,1],[0,1]],quad);
+    if(!H||!H.every(Number.isFinite))throw Error('photo-perspective');
+    const [a,b,c,d,e,f,g,j]=H,out=new Uint8ClampedArray(data.length);
+    for(let row=0;row<h;row++)for(let col=0;col<w;col++){
+      const u=(col+.5)/w,v=(row+.5)/h,den=g*u+j*v+1;
+      if(!Number.isFinite(den)||Math.abs(den)<1e-8)throw Error('photo-perspective');
+      const sx=Math.max(0,Math.min(w-1,((a*u+b*v+c)/den)*w-.5));
+      const sy=Math.max(0,Math.min(h-1,((d*u+e*v+f)/den)*h-.5));
+      const x0=Math.floor(sx),y0=Math.floor(sy),x1=Math.min(w-1,x0+1),y1=Math.min(h-1,y0+1),fx=sx-x0,fy=sy-y0;
+      const i0=(y0*w+x0)*4,i1=(y0*w+x1)*4,i2=(y1*w+x0)*4,i3=(y1*w+x1)*4;
+      const a0=(1-fx)*(1-fy)*data[i0+3],a1=fx*(1-fy)*data[i1+3],a2=(1-fx)*fy*data[i2+3],a3=fx*fy*data[i3+3],alpha=a0+a1+a2+a3,o=(row*w+col)*4;
+      out[o+3]=alpha;
+      if(alpha>0)for(let k=0;k<3;k++)out[o+k]=(data[i0+k]*a0+data[i1+k]*a1+data[i2+k]*a2+data[i3+k]*a3)/alpha;
+    }
+    return {width:w,height:h,data:out};
+  }
   function geometry(img, params) {
     const p = clampParams(params);
-    if (!p.crop && !p.flipH && !p.flipV && !p.rotate && !p.straighten) return img;
+    if (!p.crop && !p.flipH && !p.flipV && !p.rotate && !p.straighten && !p.perspectiveX && !p.perspectiveY) return img;
     let { data, width: w, height: h } = img;
     if (p.crop) {
       const {x:cx,y:cy,width:cw,height:ch}=cropBounds(w,h,p.crop);
@@ -205,6 +279,7 @@
       for (let y = 0; y < ch; y++) o.set(data.subarray(((cy + y) * w + cx) * 4, ((cy + y) * w + cx + cw) * 4), y * cw * 4);
       data = o; w = cw; h = ch;
     }
+    if(p.perspectiveX||p.perspectiveY)({data,width:w,height:h}=perspective({data,width:w,height:h},p.perspectiveX,p.perspectiveY));
     if (p.straighten) ({ data, width: w, height: h } = straighten({ data, width: w, height: h }, p.straighten));
     if(!p.rotate&&!p.flipH&&!p.flipV)return {data,width:w,height:h};
     const nw = p.rotate === 90 || p.rotate === 270 ? h : w, nh = p.rotate === 90 || p.rotate === 270 ? w : h;
@@ -397,7 +472,7 @@
   function editSignature(params,cropKey){return JSON.stringify({params:clampParams(params),cropKey:typeof cropKey==='string'?cropKey:'none',anchorX:Number(params?.anchorX??50),anchorY:Number(params?.anchorY??50),freeW:Number(params?.freeW??100),freeH:Number(params?.freeH??100)});}
   // A session recipe contains numeric appearance parameters only. Geometry,
   // source paths, metadata, pixels and export settings never enter it.
-  const RECIPE_KEYS=Object.freeze(Object.keys(RANGE).filter(k=>k!=='straighten'));
+  const RECIPE_KEYS=Object.freeze(Object.keys(RANGE).filter(k=>!['straighten','perspectiveX','perspectiveY'].includes(k)));
   function captureRecipe(params){
     const p=clampParams(params);
     return Object.fromEntries(RECIPE_KEYS.map(k=>[k,p[k]]));
@@ -569,7 +644,7 @@
     const size=outputSize(w,h,params),out=resizeOutput(size.width,size.height,maxEdge);
     const read=exportReadPlan(w,h,params);
     // Source bitmap stays resident; cropped readback/processing and output are bounded separately.
-    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
+    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve+((params?.perspectiveX||params?.perspectiveY)?read.width*read.height*4:0)<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
   }
   const LOOKS=Object.freeze({
     neutral:{}, portrait:{contrast:5,highlights:-15,shadows:12,vibrance:10,clarity:-8,temperature:5},
@@ -581,7 +656,7 @@
   function applyLook(params,name,strength=100){
     if(!Object.hasOwn(LOOKS,name))return clampParams(params);
     const old=clampParams(params),base=defaults(),weight=Math.max(0,Math.min(100,Number(strength)||0))/100;
-    for(const k of Object.keys(RANGE))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
+    for(const k of Object.keys(RANGE))if(!['perspectiveX','perspectiveY'].includes(k))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
     return clampParams(old);
   }
   // Read bounded image headers before invoking the browser decoder.

@@ -993,3 +993,8 @@ body.mini-mode #bgCanvas { display: none; }
 .vp-audio-notice:not([hidden]) { display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px; }
 .vp-audio-notice[hidden],.vp-audio-notice button[hidden] { display:none !important; }
 .vp-audio-notice span { flex:1 1 200px;overflow-wrap:anywhere; }
+
+/* Reuse the shared Opsis.UI tile/focus contract without overriding Media Suite skin identity. */
+#phGalleryItems { --opsis-surface:var(--panel-solid); --opsis-border:var(--panel-border); --opsis-text:var(--text); --opsis-accent:var(--accent); }
+#phGalleryItems .opsis-ui6-tile { background:var(--opsis-surface); border-color:var(--opsis-border); color:var(--opsis-text); }
+#phGalleryItems .opsis-ui6-tile[aria-pressed="true"] { border-color:var(--opsis-accent); }

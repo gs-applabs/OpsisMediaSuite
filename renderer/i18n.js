@@ -2,6 +2,8 @@
 
 const I18N = {
   el: {
+    'ph.perspectiveX': "Οριζόντια προοπτική",
+    'ph.perspectiveY': "Κάθετη προοπτική",
     'ph.compareSide': "Πριν / μετά δίπλα-δίπλα",
     'ph.beforeSide': "Πριν την επεξεργασία",
     'ph.galleryRating': "Αξιολόγηση ενεργής φωτογραφίας",
@@ -677,6 +679,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.perspectiveX': "Horizontal perspective",
+    'ph.perspectiveY': "Vertical perspective",
     'ph.compareSide': "Side-by-side before / after",
     'ph.beforeSide': "Before editing",
     'ph.galleryRating': "Current photo rating",
@@ -1351,6 +1355,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.perspectiveX': "Perspective horizontale",
+    'ph.perspectiveY': "Perspective verticale",
     'ph.compareSide': "Avant / après côte à côte",
     'ph.beforeSide': "Avant retouche",
     'ph.galleryRating': "Note de la photo active",
@@ -1947,6 +1953,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.perspectiveX': "Horizontale Perspektive",
+    'ph.perspectiveY': "Vertikale Perspektive",
     'ph.compareSide': "Vorher / nachher nebeneinander",
     'ph.beforeSide': "Vor Bearbeitung",
     'ph.galleryRating': "Bewertung des aktuellen Fotos",
@@ -2543,6 +2551,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.perspectiveX': "Perspectiva horizontal",
+    'ph.perspectiveY': "Perspectiva vertical",
     'ph.compareSide': "Antes / después en paralelo",
     'ph.beforeSide': "Antes de editar",
     'ph.galleryRating': "Valoración de la foto activa",
@@ -3139,6 +3149,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.perspectiveX': "Prospettiva orizzontale",
+    'ph.perspectiveY': "Prospettiva verticale",
     'ph.compareSide': "Prima / dopo affiancati",
     'ph.beforeSide': "Prima della modifica",
     'ph.galleryRating': "Valutazione della foto attiva",
@@ -3735,6 +3747,8 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.perspectiveX': "Perspetiva horizontal",
+    'ph.perspectiveY': "Perspetiva vertical",
     'ph.compareSide': "Antes / depois lado a lado",
     'ph.beforeSide': "Antes da edição",
     'ph.galleryRating': "Avaliação da foto atual",
@@ -4331,6 +4345,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.perspectiveX': "Горизонтальная перспектива",
+    'ph.perspectiveY': "Вертикальная перспектива",
     'ph.compareSide': "До / после рядом",
     'ph.beforeSide': "До обработки",
     'ph.galleryRating': "Оценка текущего фото",
@@ -4927,6 +4943,8 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.perspectiveX': "Yatay perspektif",
+    'ph.perspectiveY': "Dikey perspektif",
     'ph.compareSide': "Önce / sonra yan yana",
     'ph.beforeSide': "Düzenleme öncesi",
     'ph.galleryRating': "Geçerli fotoğraf puanı",
@@ -5523,6 +5541,8 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.perspectiveX': "Perspektywa pozioma",
+    'ph.perspectiveY': "Perspektywa pionowa",
     'ph.compareSide': "Przed / po obok siebie",
     'ph.beforeSide': "Przed edycją",
     'ph.galleryRating': "Ocena bieżącego zdjęcia",
@@ -6119,6 +6139,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.perspectiveX': "Horizontaal perspectief",
+    'ph.perspectiveY': "Verticaal perspectief",
     'ph.compareSide': "Voor / na naast elkaar",
     'ph.beforeSide': "Vóór bewerking",
     'ph.galleryRating': "Beoordeling huidige foto",
@@ -6711,6 +6733,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.perspectiveX': "Horisontellt perspektiv",
+    'ph.perspectiveY': "Vertikalt perspektiv",
     'ph.compareSide': "Före / efter sida vid sida",
     'ph.beforeSide': "Före redigering",
     'ph.galleryRating': "Betyg för aktuellt foto",
@@ -7303,6 +7327,8 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.perspectiveX': "Vandret perspektiv",
+    'ph.perspectiveY': "Lodret perspektiv",
     'ph.compareSide': "Før / efter side om side",
     'ph.beforeSide': "Før redigering",
     'ph.galleryRating': "Bedømmelse af aktuelt foto",
@@ -7895,6 +7921,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.perspectiveX': "Horisontalt perspektiv",
+    'ph.perspectiveY': "Vertikalt perspektiv",
     'ph.compareSide': "Før / etter side ved side",
     'ph.beforeSide': "Før redigering",
     'ph.galleryRating': "Vurdering av gjeldende bilde",
@@ -8487,6 +8515,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.perspectiveX': "Vaakasuuntainen perspektiivi",
+    'ph.perspectiveY': "Pystysuuntainen perspektiivi",
     'ph.compareSide': "Ennen / jälkeen rinnakkain",
     'ph.beforeSide': "Ennen muokkausta",
     'ph.galleryRating': "Nykyisen kuvan arvio",
@@ -9079,6 +9109,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.perspectiveX': "Vodorovná perspektiva",
+    'ph.perspectiveY': "Svislá perspektiva",
     'ph.compareSide': "Před / po vedle sebe",
     'ph.beforeSide': "Před úpravou",
     'ph.galleryRating': "Hodnocení aktuálního snímku",
@@ -9671,6 +9703,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.perspectiveX': "Vodorovná perspektíva",
+    'ph.perspectiveY': "Zvislá perspektíva",
     'ph.compareSide': "Pred / po vedľa seba",
     'ph.beforeSide': "Pred úpravou",
     'ph.galleryRating': "Hodnotenie aktuálnej snímky",
@@ -10263,6 +10297,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.perspectiveX': "Vízszintes perspektíva",
+    'ph.perspectiveY': "Függőleges perspektíva",
     'ph.compareSide': "Előtte / utána egymás mellett",
     'ph.beforeSide': "Szerkesztés előtt",
     'ph.galleryRating': "Aktuális kép értékelése",
@@ -10855,6 +10891,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.perspectiveX': "Perspectivă orizontală",
+    'ph.perspectiveY': "Perspectivă verticală",
     'ph.compareSide': "Înainte / după alăturat",
     'ph.beforeSide': "Înainte de editare",
     'ph.galleryRating': "Evaluarea fotografiei curente",
@@ -11447,6 +11485,8 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.perspectiveX': "Горизонтальна перспектива",
+    'ph.perspectiveY': "Вертикальна перспектива",
     'ph.compareSide': "До / після поруч",
     'ph.beforeSide': "До редагування",
     'ph.galleryRating': "Оцінка поточного фото",
