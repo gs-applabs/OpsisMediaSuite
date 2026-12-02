@@ -582,3 +582,5 @@ Restore exact assets from Claude commit 230164db59a52484ab43b47d4f8cbe219791a60e
 - Recognize narrow still AVIF header in shared header parser; batch reads require complete supported GIF/AVIF payload, exclude animated GIF and complex AVIF. Added actual serial 9.6 MP PNG and real GIF/AVIF export fixture, cache freshness and navigation acceptance, pure LRU/neighbor tests. 16 MP ceiling remains conditional on existing combined memory budget; real 16 MP peak RAM not certified. No dependency or release. PH1 rating/search and PH2 perspective/red-eye/text/watermark/rename remain; PH3 masks/healing/printing/slideshow/RAW/ICC/high-depth GPU feasibility not closed. Physical audio last.
 
 R16.17: see master roadmap fixed 30-point Photo Studio checklist. Implementation 14/30, prior evidenced 9/30; not whole-suite or current-SHA acceptance. Session rating/filter added; persistent rating and side-by-side still open.
+
+R16.18: full-suite provisional engineering progress 59.2% (35.5/60 weighted units); Photo Studio 15/30 implemented (50%). See fixed group criteria in master roadmap; not release approval. Same-photo side-by-side pending exact SHA CI.

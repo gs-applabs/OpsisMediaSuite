@@ -2,6 +2,8 @@
 
 const I18N = {
   el: {
+    'ph.compareSide': "Πριν / μετά δίπλα-δίπλα",
+    'ph.beforeSide': "Πριν την επεξεργασία",
     'ph.galleryRating': "Αξιολόγηση ενεργής φωτογραφίας",
     'ph.galleryRatingFilter': "Ελάχιστη αξιολόγηση",
     'ph.galleryRatingAll': "Όλες",
@@ -672,6 +674,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.compareSide': "Side-by-side before / after",
+    'ph.beforeSide': "Before editing",
     'ph.galleryRating': "Current photo rating",
     'ph.galleryRatingFilter': "Minimum rating",
     'ph.galleryRatingAll': "All",
@@ -1341,6 +1345,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.compareSide': "Avant / après côte à côte",
+    'ph.beforeSide': "Avant retouche",
     'ph.galleryRating': "Note de la photo active",
     'ph.galleryRatingFilter': "Note minimale",
     'ph.galleryRatingAll': "Toutes",
@@ -1932,6 +1938,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.compareSide': "Vorher / nachher nebeneinander",
+    'ph.beforeSide': "Vor Bearbeitung",
     'ph.galleryRating': "Bewertung des aktuellen Fotos",
     'ph.galleryRatingFilter': "Mindestbewertung",
     'ph.galleryRatingAll': "Alle",
@@ -2523,6 +2531,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.compareSide': "Antes / después en paralelo",
+    'ph.beforeSide': "Antes de editar",
     'ph.galleryRating': "Valoración de la foto activa",
     'ph.galleryRatingFilter': "Valoración mínima",
     'ph.galleryRatingAll': "Todas",
@@ -3114,6 +3124,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.compareSide': "Prima / dopo affiancati",
+    'ph.beforeSide': "Prima della modifica",
     'ph.galleryRating': "Valutazione della foto attiva",
     'ph.galleryRatingFilter': "Valutazione minima",
     'ph.galleryRatingAll': "Tutte",
@@ -3705,6 +3717,8 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.compareSide': "Antes / depois lado a lado",
+    'ph.beforeSide': "Antes da edição",
     'ph.galleryRating': "Avaliação da foto atual",
     'ph.galleryRatingFilter': "Avaliação mínima",
     'ph.galleryRatingAll': "Todas",
@@ -4296,6 +4310,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.compareSide': "До / после рядом",
+    'ph.beforeSide': "До обработки",
     'ph.galleryRating': "Оценка текущего фото",
     'ph.galleryRatingFilter': "Минимальная оценка",
     'ph.galleryRatingAll': "Все",
@@ -4887,6 +4903,8 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.compareSide': "Önce / sonra yan yana",
+    'ph.beforeSide': "Düzenleme öncesi",
     'ph.galleryRating': "Geçerli fotoğraf puanı",
     'ph.galleryRatingFilter': "En düşük puan",
     'ph.galleryRatingAll': "Tümü",
@@ -5478,6 +5496,8 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.compareSide': "Przed / po obok siebie",
+    'ph.beforeSide': "Przed edycją",
     'ph.galleryRating': "Ocena bieżącego zdjęcia",
     'ph.galleryRatingFilter': "Minimalna ocena",
     'ph.galleryRatingAll': "Wszystkie",
@@ -6069,6 +6089,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.compareSide': "Voor / na naast elkaar",
+    'ph.beforeSide': "Vóór bewerking",
     'ph.galleryRating': "Beoordeling huidige foto",
     'ph.galleryRatingFilter': "Minimale beoordeling",
     'ph.galleryRatingAll': "Alle",
@@ -6656,6 +6678,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.compareSide': "Före / efter sida vid sida",
+    'ph.beforeSide': "Före redigering",
     'ph.galleryRating': "Betyg för aktuellt foto",
     'ph.galleryRatingFilter': "Lägsta betyg",
     'ph.galleryRatingAll': "Alla",
@@ -7243,6 +7267,8 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.compareSide': "Før / efter side om side",
+    'ph.beforeSide': "Før redigering",
     'ph.galleryRating': "Bedømmelse af aktuelt foto",
     'ph.galleryRatingFilter': "Mindste bedømmelse",
     'ph.galleryRatingAll': "Alle",
@@ -7830,6 +7856,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.compareSide': "Før / etter side ved side",
+    'ph.beforeSide': "Før redigering",
     'ph.galleryRating': "Vurdering av gjeldende bilde",
     'ph.galleryRatingFilter': "Minste vurdering",
     'ph.galleryRatingAll': "Alle",
@@ -8417,6 +8445,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.compareSide': "Ennen / jälkeen rinnakkain",
+    'ph.beforeSide': "Ennen muokkausta",
     'ph.galleryRating': "Nykyisen kuvan arvio",
     'ph.galleryRatingFilter': "Vähimmäisarvio",
     'ph.galleryRatingAll': "Kaikki",
@@ -9004,6 +9034,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.compareSide': "Před / po vedle sebe",
+    'ph.beforeSide': "Před úpravou",
     'ph.galleryRating': "Hodnocení aktuálního snímku",
     'ph.galleryRatingFilter': "Minimální hodnocení",
     'ph.galleryRatingAll': "Všechny",
@@ -9591,6 +9623,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.compareSide': "Pred / po vedľa seba",
+    'ph.beforeSide': "Pred úpravou",
     'ph.galleryRating': "Hodnotenie aktuálnej snímky",
     'ph.galleryRatingFilter': "Minimálne hodnotenie",
     'ph.galleryRatingAll': "Všetky",
@@ -10178,6 +10212,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.compareSide': "Előtte / utána egymás mellett",
+    'ph.beforeSide': "Szerkesztés előtt",
     'ph.galleryRating': "Aktuális kép értékelése",
     'ph.galleryRatingFilter': "Minimális értékelés",
     'ph.galleryRatingAll': "Mind",
@@ -10765,6 +10801,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.compareSide': "Înainte / după alăturat",
+    'ph.beforeSide': "Înainte de editare",
     'ph.galleryRating': "Evaluarea fotografiei curente",
     'ph.galleryRatingFilter': "Evaluare minimă",
     'ph.galleryRatingAll': "Toate",
@@ -11352,6 +11390,8 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.compareSide': "До / після поруч",
+    'ph.beforeSide': "До редагування",
     'ph.galleryRating': "Оцінка поточного фото",
     'ph.galleryRatingFilter': "Мінімальна оцінка",
     'ph.galleryRatingAll': "Усі",
