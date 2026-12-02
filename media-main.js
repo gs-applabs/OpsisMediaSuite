@@ -709,26 +709,27 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Buffer.isBuffer(pdf)||pdf.subarray(0,5).toString()!=='%PDF-')return 0;
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
-  async function createPhotoPdf(bytes){
+  async function createPhotoPdf(bytes,options={}){
     const P=require('./renderer/photolib');
     if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.length>8*1024*1024||bytes[0]!==255||bytes[1]!==216)return null;
     const d=P.headerSize(bytes.subarray(0,1024*1024));
     if(!d||!P.validImageSize(d.width,d.height)||Math.max(d.width,d.height)>4096)return null;
     // Leave 1 mm slack on each dimension for Chromium page rounding.
-    const landscape=d.width>d.height,wide=landscape?272:185,high=landscape?185:272;
+    const layout=P.pdfLayout(d.width,d.height,options);if(!layout)return null;
+    const {landscape,width,height,margin,fit,contentWidth:wide,contentHeight:high}=layout;
     let win,timer;
     try{
       win=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'opsis-photo-print'}});
       const wc=win.webContents;
       wc.setWindowOpenHandler(()=>({action:'deny'}));
       wc.on('will-navigate',e=>e.preventDefault());
-      const html='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:12mm}html,body{margin:0;padding:0}body{width:'+wide+'mm;height:'+high+'mm;display:flex;align-items:center;justify-content:center}img{display:block;width:100%;height:100%;object-fit:contain}</style><img id="photo" alt="">';
+      const html='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>@page{size:'+width+'mm '+height+'mm;margin:'+margin+'mm}html,body{margin:0;padding:0}body{width:'+wide+'mm;height:'+high+'mm;display:flex;align-items:center;justify-content:center}img{display:block;width:100%;height:100%;object-fit:'+fit+'}</style><img id="photo" alt="">';
       const work=async()=>{
         await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
         const source='data:image/jpeg;base64,'+bytes.toString('base64');
         const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
         if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
-        const pdf=await wc.printToPDF({pageSize:'A4',landscape,preferCSSPageSize:true,printBackground:true});
+        const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
       return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
@@ -739,7 +740,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     imageSaveBusy=true;
     try{
       const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);
-      const pdf=await createPhotoPdf(bytes);if(!pdf||!trusted(e))return {ok:false};
+      const pdf=await createPhotoPdf(bytes,req.options===undefined?{}:req.options);if(!pdf||!trusted(e))return {ok:false};
       const r=await dialog.showSaveDialog(getMainWin(),{defaultPath:path.join(app.getPath('pictures'),photoExportBase(req.name)+'-print.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});
       if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
       if(extOf(r.filePath)!=='pdf')return {ok:false};
@@ -1411,6 +1412,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const portraitJpeg=await js("(()=>{const c=document.createElement('canvas');c.width=80;c.height=120;const g=c.getContext('2d');g.fillStyle='#336699';g.fillRect(0,0,80,120);return c.toDataURL('image/jpeg',.92).split(',')[1]})()");
       const portraitPdf=await createPhotoPdf(Buffer.from(portraitJpeg,'base64'));
       check('photo PDF real Chromium single portrait page',pdfPageCount(portraitPdf)===1);
+      const photoPaper=await createPhotoPdf(Buffer.from(pdfJpeg,'base64'),{paper:'4x6',orientation:'portrait',margin:5,fit:'cover'});
+      check('photo PDF real Chromium 4x6 forced portrait cover single page',pdfPageCount(photoPaper)===1&&/MediaBox\s*\[\s*0\s+0\s+28[0-9](?:\.\d+)?\s+43[0-9](?:\.\d+)?\s*\]/.test(photoPaper.toString('latin1')));
+      check('photo PDF rejects injected layout',await createPhotoPdf(Buffer.from(pdfJpeg,'base64'),{paper:'A4; color:red'})===null);
       check('photo PDF rejects malformed non-JPEG',await createPhotoPdf(Buffer.from('not JPEG'))===null);
       const watermarkEncoded=await js("(async()=>{const w=120,h=80,data=new Uint8ClampedArray(w*h*4);for(let i=3;i<data.length;i+=4)data[i]=255;const r=await WaveframePhotoUi.encodeExport({width:w,height:h,data},'png',1,0,'#ffffff',{text:'TEST',position:'center',size:20,opacity:100,color:'#ffffff'});const b=await createImageBitmap(r.blob),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(b,0,0);b.close();const a=g.getImageData(0,0,w,h).data;return a.some((v,i)=>i%4===0&&v>0)&&a[0]===0&&r.size.width===w})()");
       check('watermark uses real canvas and is present in encoded PNG',watermarkEncoded);

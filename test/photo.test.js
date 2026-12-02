@@ -604,3 +604,10 @@ test('numbered copy names are bounded, deterministic and path-safe',()=>{
   for(const x of ['../x','x/y','x\\y','x:','.', 'a'.repeat(41),''])assert.equal(P.batchCopyName(x,'a.png',0),null);
   assert.equal(P.batchCopyName('ok','a.exe',0),null);assert.equal(P.batchCopyName('ok','a.png',96),null);
 });
+
+test('PDF layout uses fixed paper presets, margins and orientation',()=>{
+  assert.deepEqual(P.pdfLayout(120,80),{paper:'A4',landscape:true,width:297,height:210,margin:12,fit:'contain',contentWidth:272,contentHeight:185});
+  assert.deepEqual(P.pdfLayout(120,80,{paper:'4x6',orientation:'portrait',margin:5,fit:'cover'}),{paper:'4x6',landscape:false,width:101.6,height:152.4,margin:5,fit:'cover',contentWidth:90.6,contentHeight:141.4});
+  for(const options of [null,[],{paper:'A4; color:red'},{margin:0},{margin:Infinity},{fit:'url(x)'},{orientation:'bad'}])assert.equal(P.pdfLayout(120,80,options),null);
+  assert.equal(P.pdfLayout(0,80),null);
+});
