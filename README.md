@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media.svg" width="100%" alt="OPSIS Media Suite — Listen. Watch. Create."/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-light.svg" alt="OPSIS Media Suite — Listen. Watch. Create." width="100%"/></picture></p>
 
 <p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Latest published release" src="https://img.shields.io/github/v/release/gs-applabs/OpsisMediaSuite?label=release"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/releases"><img alt="All release asset downloads, not unique users" src="https://img.shields.io/github/downloads/gs-applabs/OpsisMediaSuite/total?label=asset%20downloads"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml/badge.svg"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml"><img alt="Screenshot workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml/badge.svg"/></a></p>
 
@@ -6,16 +6,18 @@
 
 <p align="center"><strong>A media workspace with real-time audio enhancement, playback and conversion.</strong><br/>Ήχος και βίντεο σε ένα ενιαίο περιβάλλον.</p>
 
-<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Download latest published release" src="https://img.shields.io/badge/DOWNLOAD-LATEST%20RELEASE-087EA4?style=for-the-badge"/></a> <a href="docs/SHOWCASE.md"><img alt="Explore screenshots" src="https://img.shields.io/badge/EXPLORE-SCREENSHOTS-334155?style=for-the-badge"/></a></p>
+<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg" alt="Download latest published release" width="170"/></picture></a> <a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg" alt="Explore screenshots" width="170"/></picture></a></p>
 
 <p align="center"><a href="#at-a-glance--με-μια-ματιά">Overview / Επισκόπηση</a> · <a href="#full-documentation--αναλυτική-τεκμηρίωση">Full documentation / Τεκμηρίωση</a> · <a href="https://github.com/gs-applabs/OpsisMediaSuite/issues">Support / Υποστήριξη</a> · <a href="https://github.com/gs-applabs">GS App Labs</a></p>
 
 ## Visual showcase / Οπτική παρουσίαση
 
+<sub>Adaptive artwork follows the GitHub theme; real screenshots are preserved. / Τα γραφικά προσαρμόζονται στο θέμα GitHub χωρίς αλλοίωση των στιγμιοτύπων.</sub>
+
 <table>
 <tr>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/demo-audio-enhancement.png" alt="demo audio enhancement" width="100%"/></a><br/><sub>demo audio enhancement</sub></td>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/1-light-video.png" alt="light · video" width="100%"/></a><br/><sub>light · video</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-enhance.png"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-enhance.png"/><img src="docs/product-snapshots/1-light-enhance.png" alt="Audio enhancement / Ενίσχυση ήχου" width="100%"/></picture></a><br/><sub>Audio enhancement / Ενίσχυση ήχου</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-video.png"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-video.png"/><img src="docs/product-snapshots/1-light-video.png" alt="Video / Βίντεο" width="100%"/></picture></a><br/><sub>Video / Βίντεο</sub></td>
 </tr>
 </table>
 
