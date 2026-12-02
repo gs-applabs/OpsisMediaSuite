@@ -526,3 +526,18 @@ test('bounded two-axis perspective preserves dimensions, alpha and geometry-free
  assert.equal(P.exportBudget(5000,5000,{perspectiveX:100}),true);
  assert.equal(P.exportBudget(5300,5000,{perspectiveX:100}),false);
 });
+
+test('local red-eye correction is spatially bounded, non-destructive and excluded from recipes',()=>{
+ const w=20,h=20,data=new Uint8ClampedArray(w*h*4);
+ for(let i=0;i<data.length;i+=4)data.set([220,20,40,255],i);
+ const img={width:w,height:h,data},spot={x:.525,y:.525,radius:.1},p={redEyes:[spot]};
+ const out=P.process(img,p),i=(10*w+10)*4;
+ assert.deepEqual(Array.from(out.data.slice(i,i+4)),[30,30,30,255]);
+ assert.deepEqual(Array.from(out.data.slice(0,4)),[220,20,40,255]);
+ assert.deepEqual(Array.from(data.slice(i,i+4)),[220,20,40,255]);
+ assert.equal(P.validRedEyes(Array.from({length:17},()=>spot)),false);
+ assert.equal(P.validRedEyes([{...spot,radius:1}]),false);
+ assert.equal(P.clampParams({redEyes:[{...spot,x:NaN}]}).redEyes.length,0);
+ assert.equal(Object.hasOwn(P.captureRecipe(p),'redEyes'),false);
+ assert.deepEqual(P.applyRecipe(p,P.captureRecipe({exposure:1})).redEyes,[spot]);
+});
