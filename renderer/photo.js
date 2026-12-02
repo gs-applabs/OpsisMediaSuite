@@ -9,7 +9,7 @@
   const SLIDERS = [
     ['exposure', -2, 2, 0.05], ['contrast', -100, 100, 1], ['highlights', -100, 100, 1], ['shadows', -100, 100, 1],
     ['saturation', -100, 100, 1], ['temperature', -100, 100, 1], ['tint', -100, 100, 1], ['sharpen', 0, 100, 1], ['denoise', 0, 100, 1],
-    ['black', 0, 254, 1], ['white', 1, 255, 1], ['gamma', 0.2, 3, 0.01], ['vibrance', -100, 100, 1], ['sepia', 0, 100, 1], ['vignette', 0, 100, 1], ['straighten',-15,15,0.5],['red',-100,100,1], ['green',-100,100,1], ['blue',-100,100,1], ['clarity',-100,100,1],
+    ['black', 0, 254, 1], ['white', 1, 255, 1], ['gamma', 0.2, 3, 0.01], ['vibrance', -100, 100, 1], ['sepia', 0, 100, 1], ['vignette', 0, 100, 1], ['straighten',-15,15,0.5],['perspectiveX',-100,100,1],['perspectiveY',-100,100,1],['red',-100,100,1], ['green',-100,100,1], ['blue',-100,100,1], ['clarity',-100,100,1],
     ['hue',-180,180,1], ['curveShadows',-100,100,1], ['curveMidtones',-100,100,1], ['curveHighlights',-100,100,1], ['grain',0,100,1], ['grainSize',1,5,0.5], ['dehaze',-100,100,1],
   ];
   const CROPS = [['none', null], ['free', null], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16]];
@@ -84,7 +84,7 @@
     const generation=++galleryGeneration,page=P.galleryPage(visibleGallery(),galleryIndex);galleryIndex=page.index;
     const box=$('phGalleryItems');box.replaceChildren();const pending=[];
     for(const [offset,row] of page.rows.entries()){
-      const button=document.createElement('button');button.type='button';button.className='small-btn';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
+      const button=document.createElement('button');button.type='button';button.className='small-btn opsis-ui6-tile';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
       const img=document.createElement('img');img.width=64;img.height=48;img.alt='';img.hidden=true;
       const caption=document.createElement('span');caption.textContent=row.name;button.title=row.name;button.append(img,caption);
       const rating=galleryRatings.get(row.path)||0;if(rating){const mark=document.createElement('small');mark.textContent=' ★ '+rating+'/5';button.append(mark);}
@@ -456,7 +456,7 @@
   document.addEventListener('visibilitychange',syncPreviewVisibility);
   function render() {
     if (!orig) return;
-    const before=()=>P.geometry(orig,{...P.defaults(),straighten:params.straighten,rotate:params.rotate,flipH:params.flipH,flipV:params.flipV,crop:cropParams()});
+    const before=()=>P.geometry(orig,{...P.defaults(),straighten:params.straighten,perspectiveX:params.perspectiveX,perspectiveY:params.perspectiveY,rotate:params.rotate,flipH:params.flipH,flipV:params.flipV,crop:cropParams()});
     const out = comparing ? before() : P.process(orig, full());
     if(sideBySide){
       const ref=before(),c=$('phBeforeCanvas');

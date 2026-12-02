@@ -1345,6 +1345,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('photo midtone curve changes real preview pixels',await until(colorPixel+"!=="+JSON.stringify(hueColor),3000));
       await js("document.getElementById('phUndo').click();1");
       check('photo curve undo restores hue-only pixels',await until(colorPixel+"==="+JSON.stringify(hueColor),3000));
+      const perspectiveWorker=await js("(async()=>{const w=12,h=10,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([x*20,y*20,30,255],(y*w+x)*4);const img={width:w,height:h,data},p={perspectiveX:100,perspectiveY:-100},expected=WaveframePhoto.process(img,p),out=await WaveframePhotoUi.processExport(img,p,0);return out.width===w&&out.height===h&&Array.from(out.data).every((v,i)=>v===expected.data[i])&&expected.data.some((v,i)=>v!==data[i])})()");
+      check('perspective worker produces same changed pixels as preview engine',perspectiveWorker);
+      await js("(()=>{const s=document.getElementById('ph_perspectiveX');s.value='60';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));return 1})()");
+      check('perspective slider preserves original preview dimensions',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phCanvas').height===48&&document.getElementById('ph_perspectiveX').value==='60'",3000));
+      await js("document.getElementById('phUndo').click();1");await until("document.getElementById('ph_perspectiveX').value==='0'&&("+colorPixel+")==="+JSON.stringify(hueColor),3000);
       await js("document.getElementById('phCompareSide').click();1");
       check('side by side uses real unchanged and edited preview pixels',await until("(()=>{const a=document.getElementById('phBeforeCanvas'),b=document.getElementById('phCanvas');return !a.hidden&&a.width===b.width&&a.height===b.height&&a.width>0&&Array.from(a.getContext('2d').getImageData(10,10,1,1).data).join(',')===("+JSON.stringify(neutralColor)+")&&("+colorPixel+")===("+JSON.stringify(hueColor)+")&&document.getElementById('phZoom').disabled})()",3000));
       await js("document.getElementById('phCompareSide').click();1");
@@ -1470,6 +1475,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const galleryRows=approveGallery([...galleryPaths,png]);check('gallery grants deduplicate approved images',galleryRows.length===9);
       await js("document.getElementById('phGallery').open=true;WaveframePhotoUi.setGallery("+JSON.stringify(galleryRows)+");1");
       check('gallery loads only first eight actual thumbnail buttons',await until("document.getElementById('phGalleryItems').querySelectorAll('button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      check('gallery reuses Opsis.UI tile contract',await js("Array.from(document.querySelectorAll('#phGalleryItems button')).every(b=>b.classList.contains('opsis-ui6-tile')&&getComputedStyle(b).getPropertyValue('--opsis-accent').trim().length>0)"));
       await js("(()=>{const b=document.querySelectorAll('#phGalleryItems button')[7];b.focus();b.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));return 1})()");
       check('gallery keyboard crosses page boundary without opening photo',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.activeElement?.dataset.index==='8'&&document.activeElement.getAttribute('aria-pressed')==='false'",3000));
       await js("(()=>{document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true,cancelable:true}));return 1})()");
