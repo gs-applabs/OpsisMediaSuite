@@ -405,7 +405,7 @@
   function validRecipe(recipe){
     return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
   }
-  const GALLERY_LIMIT=48,GALLERY_PAGE=8;
+  const GALLERY_LIMIT=96,GALLERY_PAGE=8;
   function galleryRows(rows){
     if(!Array.isArray(rows)||rows.length>GALLERY_LIMIT)return null;
     const seen=new Set(),out=[];
