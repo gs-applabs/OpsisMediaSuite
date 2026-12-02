@@ -19,7 +19,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
-  let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,currentPhotoPath=null;
+  let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const RECIPE_LIBRARY_KEY='waveframe.photo.recipes';
   let recipeLibrary=[],recipeLibraryAvailable=true,recipeLibraryBusy=false,recipeLibraryMessage='';
   function hasUnsavedEdits(){return !!bmp&&P.editSignature(params,cropKey)!==savedSignature;}
@@ -54,21 +54,23 @@
     syncRecipeLibrary();syncGalleryActions();
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
+  function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value);}
   function syncGalleryActions(){
     const locked=opening||picking||busy;
-    $('phGalleryPick').disabled=locked;
+    $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
-    const page=P.galleryPage(gallery,galleryIndex);
+    $('phGalleryQuery').disabled=$('phGallerySort').disabled=locked||!gallery.length;
+    const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
     $('phGalleryPrev').disabled=locked||page.index===0;
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
-    $('phGalleryPage').textContent=gallery.length?String(page.index+1)+' / '+page.count+' · '+gallery.length:'0';
-    $('phGalleryHint').textContent=t(galleryLimited?'ph.galleryLimited':'ph.galleryHint');
+    $('phGalleryPage').textContent=visible.length?String(page.index+1)+' / '+page.count+' · '+visible.length+' / '+gallery.length:'0 / '+gallery.length;
+    $('phGalleryHint').textContent=t(galleryFromFolder?(galleryLimited?'ph.galleryFolderLimited':'ph.galleryFolderHint'):(galleryLimited?'ph.galleryLimited':'ph.galleryHint'));
     for(const button of $('phGalleryItems').querySelectorAll('button')){
-      button.disabled=locked;button.setAttribute('aria-pressed',String(gallery[Number(button.dataset.index)]?.path===currentPhotoPath));
+      button.disabled=locked;button.setAttribute('aria-pressed',String(visible[Number(button.dataset.index)]?.path===currentPhotoPath));
     }
   }
   function renderGallery(){
-    const generation=++galleryGeneration,page=P.galleryPage(gallery,galleryIndex);galleryIndex=page.index;
+    const generation=++galleryGeneration,page=P.galleryPage(visibleGallery(),galleryIndex);galleryIndex=page.index;
     const box=$('phGalleryItems');box.replaceChildren();const pending=[];
     for(const [offset,row] of page.rows.entries()){
       const button=document.createElement('button');button.type='button';button.className='small-btn';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
@@ -77,17 +79,20 @@
       button.addEventListener('click',()=>{if(!button.disabled&&row.path!==currentPhotoPath)void openPath(row.path);});box.append(button);pending.push({row,img});
     }
     syncGalleryActions();
-    // Exactly one outstanding thumbnail request for this visible page.
-    void (async()=>{for(const {row,img} of pending){
+    // Serialize across page generations too: a new page must not race the
+    // main-process single-flight decoder while an older request settles.
+    galleryThumbTask=galleryThumbTask.catch(()=>{}).then(async()=>{for(const {row,img} of pending){
       if(generation!==galleryGeneration)return;
       const src=await api.photoThumbnail(row.path).catch(()=>null);
       if(generation!==galleryGeneration)return;
       if(typeof src==='string'&&src.startsWith('data:image/png;base64,')&&src.length<180000){img.src=src;img.hidden=false;}
-    }})();
+    }});
   }
-  function setGallery(rows,limited=false){
+  function setGallery(rows,limited=false,folder=false){
     const clean=P.galleryRows(rows);if(!clean)return false;
-    gallery=clean;galleryIndex=0;galleryLimited=limited===true;renderGallery();return true;
+    gallery=clean;galleryIndex=0;galleryLimited=limited===true;galleryFromFolder=folder===true;
+    $('phGalleryQuery').value='';$('phGallerySort').value=folder?'nameAsc':'selection';
+    renderGallery();return true;
   }
   function selectedRecipe(){return recipeLibrary.find(row=>row.name===$('phRecipeSelect').value);}
   function syncRecipeLibrary(){
@@ -150,12 +155,15 @@
       control.addEventListener('dblclick',()=>{control.value='0';change();checkpoint();});
     }
     for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?'Ελεύθερη / Free':k; $('phCrop').append(o); }
-    $('phGalleryPick').addEventListener('click',async()=>{
+    const pickGallery=async mode=>{
       if(opening||busy||picking)return;
       picking=true;syncActions();
-      try{const r=await api.photoGalleryPick();if(r)setGallery(r.rows,r.limited);}catch{info(t('ph.cantOpen'));}
+      try{const r=await api.photoGalleryPick(mode);if(r)setGallery(r.rows,r.limited,r.folder);}catch{info(t('ph.cantOpen'));}
       finally{picking=false;syncActions();}
-    });
+    };
+    $('phGalleryPick').addEventListener('click',()=>pickGallery('files'));
+    $('phGalleryFolder').addEventListener('click',()=>pickGallery('folder'));
+    for(const [id,event] of [['phGalleryQuery','input'],['phGallerySort','change']])$(id).addEventListener(event,()=>{galleryIndex=0;renderGallery();});
     $('phGalleryClear').addEventListener('click',async()=>{
       if(opening||busy||picking)return;
       picking=true;syncActions();

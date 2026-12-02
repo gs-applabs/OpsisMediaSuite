@@ -515,13 +515,41 @@ function init({ getMainWin, resolveFfmpegPath }) {
     galleryGrants.clear();for(const row of rows)galleryGrants.add(row.path);
     return rows;
   }
-  ipcMain.handle('photo:gallery-pick',async e=>{
-    if(!trusted(e)||imagePickBusy)return null;
+  // Scan only the explicitly selected folder's direct children. A bounded
+  // directory iterator avoids loading an arbitrarily large listing into RAM.
+  async function scanGalleryFolder(value){
+    const root=localDirectory(value);if(!root)return null;
+    const P=require('./renderer/photolib'),candidates=[];let examined=0,limited=false;
+    try{
+      const directory=await fs.promises.opendir(root);
+      for await(const entry of directory){
+        if(++examined>2048){limited=true;break;}
+        if(!entry.isFile()||entry.isSymbolicLink()||!imageTypes.has(extOf(entry.name)))continue;
+        candidates.push(entry.name);
+      }
+      candidates.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'}));
+      const paths=[];
+      for(const name of candidates){
+        if(localDirectory(root)!==root)return null;
+        const f=allowedFile(path.join(root,name),imageTypes);
+        if(!f||path.dirname(f).toLowerCase()!==root.toLowerCase())continue;
+        if(paths.length>=P.GALLERY_LIMIT){limited=true;break;}
+        paths.push(f);
+      }
+      return {paths,limited};
+    }catch{return null;}
+  }
+  ipcMain.handle('photo:gallery-pick',async(e,mode='files')=>{
+    if(!trusted(e)||imagePickBusy||!['files','folder'].includes(mode))return null;
     imagePickBusy=true;
     try{
-      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:IMG_EXTS}]});
+      const r=await dialog.showOpenDialog(getMainWin(),mode==='folder'?{properties:['openDirectory']}:{properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:IMG_EXTS}]});
       if(r.canceled||!trusted(e))return null;
-      return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT};
+      if(mode==='folder'){
+        const result=await scanGalleryFolder(r.filePaths[0]);if(!result||!trusted(e))return null;
+        return {rows:approveGallery(result.paths),limited:result.limited,folder:true};
+      }
+      return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT,folder:false};
     }finally{imagePickBusy=false;}
   });
   ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;galleryGrants.clear();return true;});
@@ -1381,6 +1409,22 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('confirmed gallery navigation opens new image and resets edits',await until("document.getElementById('phCanvas').width===32&&Number(document.getElementById('ph_exposure').value)===0&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
       await js("document.getElementById('phGalleryClear').click();1");
       check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
+      // Bounded folder scan uses the same production helper as the native
+      // directory picker. Nested and non-image files must not be approved.
+      const photoFolder=path.join(dir,'gallery-folder');fs.mkdirSync(photoFolder,{recursive:true});fs.mkdirSync(path.join(photoFolder,'nested'),{recursive:true});
+      for(const name of ['pic10.png','pic2.png','nested/hidden.png'])fs.writeFileSync(path.join(photoFolder,name),recipeBytes);
+      fs.writeFileSync(path.join(photoFolder,'ignore.txt'),'not an image');
+      const scan=await scanGalleryFolder(photoFolder);
+      check('folder gallery scans direct images in natural order only',scan?.paths.map(p=>path.basename(p)).join('|')==='pic2.png|pic10.png'&&!scan.limited);
+      const folderRows=approveGallery(scan?.paths||[]);
+      await js("WaveframePhotoUi.setGallery("+JSON.stringify(folderRows)+",false,true);1");
+      check('folder gallery renders approved results in default name order',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic2.png|pic10.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      await js("(()=>{const q=document.getElementById('phGalleryQuery');q.value='PIC10';q.dispatchEvent(new Event('input'));return 1})()");
+      check('gallery filename filter is case-insensitive without altering collection',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.querySelector('#phGalleryItems button').title==='pic10.png'",3000));
+      await js("(()=>{const q=document.getElementById('phGalleryQuery'),s=document.getElementById('phGallerySort');q.value='';q.dispatchEvent(new Event('input'));s.value='nameDesc';s.dispatchEvent(new Event('change'));return 1})()");
+      check('rapid gallery filter and sort retains all current-page thumbnails',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic10.png|pic2.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      check('nested image remains outside gallery grants',await js("waveframe.photoThumbnail("+JSON.stringify(path.join(photoFolder,'nested','hidden.png'))+")")===null);
+      await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));

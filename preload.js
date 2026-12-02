@@ -97,7 +97,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   vpSubAutoCancel:()=>ipcRenderer.invoke('vp:sub-autosync-cancel'),
   vpExists: (list) => ipcRenderer.invoke('vp:exists', list),
   photoPick: () => ipcRenderer.invoke('photo:pick'),
-  photoGalleryPick: () => ipcRenderer.invoke('photo:gallery-pick'),
+  photoGalleryPick: (mode='files') => ipcRenderer.invoke('photo:gallery-pick',mode),
   photoGalleryClear: () => ipcRenderer.invoke('photo:gallery-clear'),
   photoThumbnail: (p) => ipcRenderer.invoke('photo:thumbnail',p),
   photoRead: (p) => ipcRenderer.invoke('photo:read', p),
