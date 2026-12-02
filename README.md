@@ -20,8 +20,8 @@
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-enhance.png"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-enhance.png"/><img src="docs/product-snapshots/1-light-enhance.png" alt="Audio enhancement / Ενίσχυση ήχου" width="100%"/></picture></a><br/><sub>Audio enhancement / Ενίσχυση ήχου</sub></td>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-video.png"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-video.png"/><img src="docs/product-snapshots/1-light-video.png" alt="Video / Βίντεο" width="100%"/></picture></a><br/><sub>Video / Βίντεο</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-enhance.webp"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-enhance.webp"/><img src="docs/product-snapshots/1-light-enhance.webp" alt="Audio enhancement / Ενίσχυση ήχου" width="100%"/></picture></a><br/><sub>Audio enhancement / Ενίσχυση ήχου</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-video.webp"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-video.webp"/><img src="docs/product-snapshots/1-light-video.webp" alt="Video / Βίντεο" width="100%"/></picture></a><br/><sub>Video / Βίντεο</sub></td>
 </tr>
 </table>
 
@@ -52,22 +52,22 @@ See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releas
 
 ## Full documentation / Αναλυτική τεκμηρίωση
 
-<p align="center"><img src="docs/img/icon.png" alt="Opsis Media Suite" width="96" /></p>
+<p align="center"><img src="docs/img/icon.webp" alt="Opsis Media Suite" width="96" /></p>
 
 # Opsis Media Suite
 
 **v2.4.2** · *πρώην Opsis Media Suite / formerly Opsis Media Suite* · Windows 10/11 · MIT · [Releases](../../releases) · [The Opsis family](#η-οικογένεια-opsis--the-opsis-family)
 
 <p align="center">
-  <img src="docs/img/dark-player.png" alt="Player (dark)" width="48%" />
-  <img src="docs/img/light-enhancer.png" alt="Audio enhancer (light)" width="48%" />
+  <img src="docs/img/dark-player.webp" alt="Player (dark)" width="48%" />
+  <img src="docs/img/light-enhancer.webp" alt="Audio enhancer (light)" width="48%" />
 </p>
 <p align="center">
-  <img src="docs/img/dark-export-convert.png" alt="Export / Convert with the video converter (dark)" width="48%" />
-  <img src="docs/img/light-export-convert.png" alt="Export / Convert with the video converter (light)" width="48%" />
+  <img src="docs/img/dark-export-convert.webp" alt="Export / Convert with the video converter (dark)" width="48%" />
+  <img src="docs/img/light-export-convert.webp" alt="Export / Convert with the video converter (light)" width="48%" />
 </p>
 <p align="center">
-  <img src="docs/img/mini-player.png" alt="Mini player with visualization" width="30%" />
+  <img src="docs/img/mini-player.webp" alt="Mini player with visualization" width="30%" />
 </p>
 
 Ένας δωρεάν, πραγματικός ενισχυτής ήχου και media player για Windows 10/11, χτισμένος από την αρχή με Electron και το native Web Audio API του browser — χωρίς εξωτερικό DSP engine. Φορτώνει τοπικά αρχεία, URLs, ή το μικρόφωνό σου, περνάει τον ήχο μέσα από μια πλήρη αλυσίδα ενίσχυσης σε πραγματικό χρόνο (ισοσταθμιστής, μπάσα, 3D περιβάλλων ήχος, compressor, reverb, exciter, loudness normalization, limiter), και μπορεί να εξάγει το αποτέλεσμα σε 7 μορφές αρχείου μέσω FFmpeg.
