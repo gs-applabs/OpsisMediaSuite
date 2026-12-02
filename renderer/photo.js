@@ -44,6 +44,8 @@
   function syncActions(){
     const locked=opening||picking||busy;
     const count=params.redEyes?.length||0;
+    $('phWatermarkApply').disabled=!bmp||locked;
+    $('phWatermarkClear').disabled=!bmp||locked||!params.watermark;
     $('phRedEyeApply').disabled=!bmp||locked||count>=P.MAX_RED_EYES;
     $('phRedEyeClear').disabled=!bmp||locked||!count;
     $('phRedEyePick').disabled=!bmp||locked||sideBySide;
@@ -333,6 +335,16 @@
     $('phRecipeClear').addEventListener('click',()=>{if(busy||opening||picking)return;sessionRecipe=null;syncActions();});
     $('phLookApply').addEventListener('click',()=>{if(!orig||busy)return;params={...P.applyLook(params,$('phLook').value,Number($('phLookStrength').value)),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH};syncSliders();checkpoint();schedule();});
     $('phAuto').addEventListener('click', () => { if (!preview) return; params = {...P.applyAuto(preview,params),anchorX:params.anchorX,anchorY:params.anchorY,freeW:params.freeW,freeH:params.freeH}; syncSliders(); checkpoint(); schedule(); });
+    $('phWatermarkApply').addEventListener('click',()=>{
+      if($('phWatermarkApply').disabled)return;
+      const watermark=P.normalizeWatermark({text:$('phWatermarkText').value,position:$('phWatermarkPosition').value,size:Number($('phWatermarkSize').value),opacity:Number($('phWatermarkOpacity').value),color:$('phWatermarkColor').value});
+      if(!watermark){$('phWatermarkText').focus();return;}
+      params={...params,watermark};checkpoint();schedule();
+    });
+    $('phWatermarkClear').addEventListener('click',()=>{
+      if($('phWatermarkClear').disabled)return;
+      params={...params,watermark:null};syncSliders();checkpoint();schedule();
+    });
     $('phReset').addEventListener('click', () => { params = P.defaults(); cropKey = 'none'; $('phCrop').value = 'none'; syncCrop();syncSliders(); checkpoint(); schedule(); });
     $('phRotL').addEventListener('click', () => { params.rotate = (params.rotate + 270) % 360; checkpoint(); schedule(); });
     $('phRotR').addEventListener('click', () => { params.rotate = (params.rotate + 90) % 360; checkpoint(); schedule(); });
@@ -434,6 +446,12 @@
     for(const axis of P.HSL_AXES){const control=$('phHsl'+axis);control.value=String(params['hsl'+band+axis]??0);control.nextElementSibling.textContent=control.value;}
   }
   function syncSliders() {
+    const w=params.watermark;
+    $('phWatermarkText').value=w?.text||'';
+    $('phWatermarkPosition').value=w?.position||'br';
+    $('phWatermarkSize').value=String(w?.size??8);
+    $('phWatermarkOpacity').value=String(w?.opacity??70);
+    $('phWatermarkColor').value=w?.color||'#ffffff';
     syncHsl();
     for (const [key] of SLIDERS) {
       const i = $(`ph_${key}`); i.value = String(params[key]);
@@ -545,7 +563,9 @@
     // geometry can alias orig.data; never mark it. P.process owns its output.
     drawHist(out.data);
     if(!comparing&&$('phClipOverlay').checked)P.markClipping(out.data);
-    c.getContext('2d').putImageData(new ImageData(out.data, out.width, out.height), 0, 0);updateViewport();
+    const ctx=c.getContext('2d');ctx.putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
+    if(!comparing)P.drawWatermark(ctx,out.width,out.height,params.watermark);
+    updateViewport();
     exportSize();
     const dimensions=P.outputSize(bmp.width,bmp.height,full());
     const o=P.resizeOutput(dimensions.width,dimensions.height,Number($('phResize').value));
@@ -577,14 +597,15 @@
   }
   // Shared production export and test path: release all temporary canvas
   // surfaces on success, encoder failure, or unsupported output format.
-  async function encodeExport(out,f,q,maxEdge=0,matte='#ffffff'){
+  async function encodeExport(out,f,q,maxEdge=0,matte='#ffffff',watermark=null){
     if(!Object.hasOwn(P.OUT_FORMATS,f)||!P.validImageSize(out.width,out.height)||
        !(out.data instanceof Uint8ClampedArray)||out.data.length!==out.width*out.height*4)throw Error('photo-output');
     const size=P.resizeOutput(out.width,out.height,maxEdge);
     const oc=document.createElement('canvas');let target=oc;
     try{
       oc.width=out.width;oc.height=out.height;
-      oc.getContext('2d').putImageData(new ImageData(out.data,out.width,out.height),0,0);
+      const baseCtx=oc.getContext('2d');baseCtx.putImageData(new ImageData(out.data,out.width,out.height),0,0);
+      P.drawWatermark(baseCtx,out.width,out.height,watermark);
       if(size.width!==out.width||size.height!==out.height){
         target=document.createElement('canvas');target.width=size.width;target.height=size.height;
         const ctx=target.getContext('2d');ctx.imageSmoothingQuality='high';ctx.drawImage(oc,0,0,size.width,size.height);
@@ -614,7 +635,7 @@
       pixels=g.getImageData(0,0,c.width,c.height);
     }finally{c.width=0;c.height=0;}
     check();const out=await processExport(pixels,plan.params,maxEdge,signal);
-    check();const {blob,size}=await encodeExport(out,f,q,maxEdge,matte);
+    check();const {blob,size}=await encodeExport(out,f,q,maxEdge,matte,snapshot.watermark);
     check();const bytes=await blob.arrayBuffer();check();return {bytes,size};
   }
   async function batchExport(){

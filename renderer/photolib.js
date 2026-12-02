@@ -17,7 +17,7 @@
     black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], perspectiveX: [-100,100], perspectiveY: [-100,100], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [] };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -27,12 +27,39 @@
     o.rotate = [0, 90, 180, 270].includes(Number(p && p.rotate)) ? Number(p.rotate) : 0;
     o.flipH = !!(p && p.flipH); o.flipV = !!(p && p.flipV);
     o.redEyes=validRedEyes(p?.redEyes)?p.redEyes.map(r=>({...r})):[];
+    o.watermark=normalizeWatermark(p?.watermark);
     const c = p && p.crop;
     if (c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
       const x = Math.min(0.99, Math.max(0, c.x)), y = Math.min(0.99, Math.max(0, c.y));
       o.crop = { x, y, w: Math.min(1 - x, Math.max(0.01, c.w)), h: Math.min(1 - y, Math.max(0.01, c.h)) };
     }
     return o;
+  }
+  // Document-local plain text only; no external fonts, image URLs or markup.
+  function normalizeWatermark(v){
+    if(!v||typeof v.text!=='string'||v.text.length>120||/[\u0000-\u001f\u007f]/.test(v.text))return null;
+    const text=v.text.trim().normalize('NFC');
+    if(!text||text.length>120||!['tl','tr','center','bl','br'].includes(v.position)||
+      typeof v.size!=='number'||!Number.isFinite(v.size)||v.size<3||v.size>20||
+      typeof v.opacity!=='number'||!Number.isFinite(v.opacity)||v.opacity<10||v.opacity>100||
+      typeof v.color!=='string'||!/^#[0-9a-f]{6}$/i.test(v.color))return null;
+    return {text,position:v.position,size:v.size,opacity:v.opacity,color:v.color.toLowerCase()};
+  }
+  // Existing browser Canvas text engine, identical normalized layout for
+  // preview and encoder. No new pixel buffer or worker dependency.
+  function drawWatermark(ctx,w,h,value){
+    const v=normalizeWatermark(value);if(!v||!ctx||!validImageSize(w,h))return false;
+    const edge=Math.min(w,h),pad=edge*.035,sz=edge*v.size/100;
+    ctx.save();
+    try{
+      ctx.globalAlpha=v.opacity/100;ctx.globalCompositeOperation='source-over';
+      ctx.font='600 '+sz+'px sans-serif';ctx.fillStyle=v.color;
+      const center=v.position==='center',left=v.position.endsWith('l'),top=v.position.startsWith('t');
+      ctx.textAlign=center?'center':left?'left':'right';
+      ctx.textBaseline=center?'middle':top?'top':'bottom';
+      const x=center?w/2:left?pad:w-pad,y=center?h/2:top?pad:h-pad;
+      ctx.fillText(v.text,x,y,Math.max(1,w-2*pad));return true;
+    }finally{ctx.restore();}
   }
   const isNeutral = (p) => JSON.stringify(clampParams(p)) === JSON.stringify(defaults());
 
@@ -841,5 +868,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
