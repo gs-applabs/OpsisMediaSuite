@@ -2,6 +2,7 @@
 
 const I18N = {
   el: {
+    'ph.slideshow': "Παρουσίαση (3 s)",
     'ph.redEye': "Κόκκινα μάτια",
     'ph.redEyePick': "Επιλογή σημείου",
     'ph.redEyeApply': "Διόρθωση",
@@ -684,6 +685,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.slideshow': "Slideshow (3 s)",
     'ph.redEye': "Red-eye",
     'ph.redEyePick': "Pick point",
     'ph.redEyeApply': "Correct",
@@ -1365,6 +1367,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.slideshow': "Diaporama (3 s)",
     'ph.redEye': "Yeux rouges",
     'ph.redEyePick': "Choisir un point",
     'ph.redEyeApply': "Corriger",
@@ -1968,6 +1971,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.slideshow': "Diashow (3 s)",
     'ph.redEye': "Rote Augen",
     'ph.redEyePick': "Punkt wählen",
     'ph.redEyeApply': "Korrigieren",
@@ -2571,6 +2575,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.slideshow': "Presentación (3 s)",
     'ph.redEye': "Ojos rojos",
     'ph.redEyePick': "Elegir punto",
     'ph.redEyeApply': "Corregir",
@@ -3174,6 +3179,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.slideshow': "Presentazione (3 s)",
     'ph.redEye': "Occhi rossi",
     'ph.redEyePick': "Scegli punto",
     'ph.redEyeApply': "Correggi",
@@ -3777,6 +3783,7 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.slideshow': "Apresentação (3 s)",
     'ph.redEye': "Olhos vermelhos",
     'ph.redEyePick': "Escolher ponto",
     'ph.redEyeApply': "Corrigir",
@@ -4380,6 +4387,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.slideshow': "Слайд-шоу (3 с)",
     'ph.redEye': "Красные глаза",
     'ph.redEyePick': "Выбрать точку",
     'ph.redEyeApply': "Исправить",
@@ -4983,6 +4991,7 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.slideshow': "Slayt gösterisi (3 sn)",
     'ph.redEye': "Kırmızı göz",
     'ph.redEyePick': "Nokta seç",
     'ph.redEyeApply': "Düzelt",
@@ -5586,6 +5595,7 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.slideshow': "Pokaz slajdów (3 s)",
     'ph.redEye': "Czerwone oczy",
     'ph.redEyePick': "Wybierz punkt",
     'ph.redEyeApply': "Popraw",
@@ -6189,6 +6199,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.slideshow': "Diavoorstelling (3 s)",
     'ph.redEye': "Rode ogen",
     'ph.redEyePick': "Punt kiezen",
     'ph.redEyeApply': "Corrigeren",
@@ -6788,6 +6799,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.slideshow': "Bildspel (3 s)",
     'ph.redEye': "Röda ögon",
     'ph.redEyePick': "Välj punkt",
     'ph.redEyeApply': "Korrigera",
@@ -7387,6 +7399,7 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.slideshow': "Diasshow (3 s)",
     'ph.redEye': "Røde øjne",
     'ph.redEyePick': "Vælg punkt",
     'ph.redEyeApply': "Ret",
@@ -7986,6 +7999,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.slideshow': "Lysbildefremvisning (3 s)",
     'ph.redEye': "Røde øyne",
     'ph.redEyePick': "Velg punkt",
     'ph.redEyeApply': "Korriger",
@@ -8585,6 +8599,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.slideshow': "Diaesitys (3 s)",
     'ph.redEye': "Punasilmäisyys",
     'ph.redEyePick': "Valitse piste",
     'ph.redEyeApply': "Korjaa",
@@ -9184,6 +9199,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.slideshow': "Prezentace (3 s)",
     'ph.redEye': "Červené oči",
     'ph.redEyePick': "Vybrat bod",
     'ph.redEyeApply': "Opravit",
@@ -9783,6 +9799,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.slideshow': "Prezentácia (3 s)",
     'ph.redEye': "Červené oči",
     'ph.redEyePick': "Vybrať bod",
     'ph.redEyeApply': "Opraviť",
@@ -10382,6 +10399,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.slideshow': "Diavetítés (3 mp)",
     'ph.redEye': "Vörös szem",
     'ph.redEyePick': "Pont kiválasztása",
     'ph.redEyeApply': "Javítás",
@@ -10981,6 +10999,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.slideshow': "Prezentare (3 s)",
     'ph.redEye': "Ochi roșii",
     'ph.redEyePick': "Alege punct",
     'ph.redEyeApply': "Corectează",
@@ -11580,6 +11599,7 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.slideshow': "Слайд-шоу (3 с)",
     'ph.redEye': "Червоні очі",
     'ph.redEyePick': "Вибрати точку",
     'ph.redEyeApply': "Виправити",

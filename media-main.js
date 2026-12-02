@@ -1494,12 +1494,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);
       await js("document.getElementById('inputModalCancel').click();1");
       check('gallery navigation cancellation preserves dirty image and active selection',await until("document.getElementById('phCanvas').width===64&&Number(document.getElementById('ph_exposure').value)===1&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&!document.querySelectorAll('#phGalleryItems button')[1].disabled",4000));
+      check('slideshow refuses dirty document',await js("document.getElementById('phGallerySlideshow').disabled===true"));
       await js("document.querySelectorAll('#phGalleryItems button')[1].click();1");await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);await js("document.getElementById('inputModalOk').click();1");
       check('confirmed gallery navigation opens new image and resets edits',await until("document.getElementById('phCanvas').width===32&&Number(document.getElementById('ph_exposure').value)===0&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
       await js("document.getElementById('phGalleryImagePrev').click();1");
       check('previous image control opens prior photo without wrapping',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phGalleryImagePrev').disabled",4000));
       await js("document.getElementById('phGalleryImageNext').click();1");
       check('next image control returns to selected photo',await until("document.getElementById('phCanvas').width===32&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
+      await js("document.getElementById('phGallerySlideshow').click();1");
+      check('slideshow advances through approved gallery',await until("document.querySelectorAll('#phGalleryItems button')[2].getAttribute('aria-pressed')==='true'&&document.getElementById('phGallerySlideshow').getAttribute('aria-pressed')==='true'",8000));
+      await js("document.getElementById('phGalleryImagePrev').click();1");
+      check('manual navigation stops slideshow and restores second item',await until("document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'&&document.getElementById('phGallerySlideshow').getAttribute('aria-pressed')==='false'",4000));
       await js("(()=>{const r=document.getElementById('phGalleryRating');r.value='5';r.dispatchEvent(new Event('change'));const f=document.getElementById('phGalleryRatingFilter');f.value='4';f.dispatchEvent(new Event('change'));return 1})()");
       check('gallery rating filters current collection without modifying source or edits',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.querySelector('#phGalleryItems button').textContent.includes('5/5')&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&Number(document.getElementById('ph_exposure').value)===0",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
       const ratedAgain=approveGallery(galleryPaths);
