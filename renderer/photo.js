@@ -96,9 +96,9 @@
   }
   async function thumbnailSource(raw){
     if(typeof raw==='string')return raw;
-    if(!raw||!['webp','bmp'].includes(raw.kind)||!(raw.bytes instanceof ArrayBuffer)||raw.bytes.byteLength>8*1024*1024)return null;
+    if(!raw||!['webp','bmp','gif','avif'].includes(raw.kind)||!(raw.bytes instanceof ArrayBuffer)||raw.bytes.byteLength>8*1024*1024)return null;
     const d=P.thumbnailHeader(new Uint8Array(raw.bytes,0,Math.min(raw.bytes.byteLength,1024*1024)),raw.kind);
-    if(!d)return null;
+    if(!d||!P.thumbnailPayloadAllowed(new Uint8Array(raw.bytes),raw.kind))return null;
     let image=null,canvas=null;
     try{
       image=await createImageBitmap(new Blob([raw.bytes],{type:'image/'+raw.kind}),{imageOrientation:'from-image'});
@@ -516,9 +516,9 @@
           if(r?.error==='too-large'){stage='ph.tooLarge';throw Error('photo-budget');}
           if(!r||r.error||!r.bytes)throw Error('photo-read');
           const h=P.headerSize(new Uint8Array(r.bytes,0,Math.min(r.bytes.byteLength,1024*1024)));
-          if(!h||!P.batchInputAllowed(h.width,h.height,r.bytes.byteLength)){stage='ph.tooLarge';throw Error('photo-budget');}
+          if(!h||!P.batchExportBudget(h.width,h.height,r.bytes.byteLength,snapshot,maxEdge,bmp)){stage='ph.tooLarge';throw Error('photo-budget');}
           source=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
-          if(!P.batchInputAllowed(source.width,source.height,r.bytes.byteLength)||!P.exportBudget(source.width,source.height,snapshot,maxEdge)){stage='ph.tooLarge';throw Error('photo-budget');}
+          if(!P.batchExportBudget(source.width,source.height,r.bytes.byteLength,snapshot,maxEdge,bmp)){stage='ph.tooLarge';throw Error('photo-budget');}
           stage='ph.saveFailed';const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);
           if(controller.signal.aborted)break;
           const result=await api.photoBatchWrite({token,source:row.path,bytes});

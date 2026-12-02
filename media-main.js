@@ -553,12 +553,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }finally{imagePickBusy=false;}
   });
   ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;photoBatch=null;galleryGrants.clear();return true;});
-  // NativeImage remains the PNG/JPEG path. Static WebP/BMP use the existing
+  // NativeImage remains the PNG/JPEG path. Static WebP/BMP/GIF/AVIF use the existing
   // renderer Chromium bitmap decoder, with the same bounded header/file gate.
   ipcMain.handle('photo:thumbnail',async(e,p)=>{
     if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
     const f=allowedFile(p,imageTypes);
-    if(!f||!galleryGrants.has(f)||!['png','jpg','jpeg','webp','bmp'].includes(extOf(f)))return null;
+    if(!f||!galleryGrants.has(f)||!['png','jpg','jpeg','webp','bmp','gif','avif'].includes(extOf(f)))return null;
     thumbnailBusy=true;let handle;
     try{
       handle=await fs.promises.open(f,'r');const st=await handle.stat();
@@ -573,7 +573,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
       // Recheck the actual bytes, not just the preceding header read.
       const actual=P.thumbnailHeader(bytes.subarray(0,1024*1024),ext);
       if(!actual||actual.kind!==d.kind||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
-      if(d.kind==='webp'||d.kind==='bmp')return {kind:d.kind,bytes:Uint8Array.from(bytes).buffer};
+      if(!P.thumbnailPayloadAllowed(bytes,ext))return null;
+      if(['webp','bmp','gif','avif'].includes(d.kind))return {kind:d.kind,bytes:Uint8Array.from(bytes).buffer};
       const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())return null;
       const size=image.getSize();if(size.width*size.height>8e6)return null;
       const ratio=Math.min(1,128/Math.max(size.width,size.height)),thumb=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:'good'}).toPNG();
@@ -596,7 +597,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     try{
       handle=await fs.promises.open(f,'r');
       const st=await handle.stat();
-      if(!st.isFile()||st.size>MAX_IMAGE_BYTES||(batchToken!==null&&st.size>32*1024*1024))return {error:'too-large'};
+      if(!st.isFile()||st.size>MAX_IMAGE_BYTES||(batchToken!==null&&st.size>64*1024*1024))return {error:'too-large'};
       const header=Buffer.alloc(Math.min(st.size,1024*1024));const n=(await handle.read(header,0,header.length,0)).bytesRead;
       const P=require('./renderer/photolib');const dimensions=P.headerSize(header.subarray(0,n));
       if(dimensions&&!P.validImageSize(dimensions.width,dimensions.height))return {error:'too-large'};
@@ -1517,6 +1518,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('batch cancellation revokes grant without writing next image',cancelResult?.done===0&&photoBatch===null&&fs.readdirSync(cancelOut).length===0);
         check('cancelled batch report marks unprocessed items',await js("Array.from(document.querySelectorAll('#phBatchReportRows li')).length===2&&Array.from(document.querySelectorAll('#phBatchReportRows li')).every(x=>x.textContent.includes(t('ph.batchStopped')))"));
       }else check('batch cancellation grant created',false);
+      await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
+      // Tiny original 32x24 fixtures encoded by Pillow, not a mocked decoder.
+      const gifPath=path.join(dir,'thumb.gif'),avifPath=path.join(dir,'thumb.avif');
+      fs.writeFileSync(gifPath,Buffer.from('R0lGODdhIAAYAIEAAFBQUAAAAAAAAAAAACwAAAAAIAAYAEAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJjQEBADs=','base64'));
+      fs.writeFileSync(avifPath,Buffer.from('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAIAAAABgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAK21kYXQSAAoJGBE/dogIaDQgMhQUx4eGZQIIIJ5QAAAARdWbC67woA==','base64'));
+      const stillRows=approveGallery([gifPath,avifPath]);
+      await js("WaveframePhotoUi.setGallery("+JSON.stringify(stillRows)+");1");
+      check('gallery decodes actual static GIF and simple AVIF thumbnails',await until("document.querySelectorAll('#phGalleryItems img').length===2&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth===32&&i.naturalHeight===24)",6000));
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
