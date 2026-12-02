@@ -611,3 +611,18 @@ test('PDF layout uses fixed paper presets, margins and orientation',()=>{
   for(const options of [null,[],{paper:'A4; color:red'},{margin:0},{margin:Infinity},{fit:'url(x)'},{orientation:'bad'}])assert.equal(P.pdfLayout(120,80,options),null);
   assert.equal(P.pdfLayout(0,80),null);
 });
+
+test('TIFF import accepts only bounded single-page classic 8-bit grayscale/RGB',()=>{
+  function fixture(little=true){
+    const b=Buffer.alloc(86),u16=(i,v)=>little?b.writeUInt16LE(v,i):b.writeUInt16BE(v,i),u32=(i,v)=>little?b.writeUInt32LE(v,i):b.writeUInt32BE(v,i);
+    b.write(little?'II':'MM');u16(2,42);u32(4,8);u16(8,6);
+    [[256,4,64],[257,4,48],[258,3,8],[262,3,1],[274,3,1],[277,3,1]].forEach(([tag,type,value],j)=>{const i=10+j*12;u16(i,tag);u16(i+2,type);u32(i+4,1);if(type===3)u16(i+8,value);else u32(i+8,value);});
+    return b;
+  }
+  const b=fixture();assert.deepEqual(P.tiffImportSize(b),{width:64,height:48});assert.deepEqual(P.tiffImportSize(fixture(false)),{width:64,height:48});
+  let bad=Buffer.from(b);bad.writeUInt32LE(42,82);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt16LE(16,42);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt32LE(1000000,18);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt16LE(6,66);assert.equal(P.tiffImportSize(bad),null);
+  assert.equal(P.tiffImportSize(b.subarray(0,30)),null);
+});

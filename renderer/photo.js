@@ -518,7 +518,7 @@
       info(t('ph.loading'));
       const r = await api.photoRead(p).catch(() => null);
       if (generation !== openGeneration || busy || !valid()) return;
-      if (!r || r.error) { info(r && r.error === 'too-large' ? t('ph.tooLarge') : t('ph.cantOpen')); return; }
+      if (!r || r.error) { info(r?.error==='too-large'?t('ph.tooLarge'):r?.error==='no-ffmpeg'?t('ph.tiffDependency'):t('ph.cantOpen')); return; }
       if(!guard())return;
       if(await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard)){
         currentPhotoPath=p;

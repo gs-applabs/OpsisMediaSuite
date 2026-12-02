@@ -606,3 +606,5 @@ R16.27: restore explicit photo:read sender guard (R16.26 General failed 1/505); 
 R16.28: R16.27 all 3 Windows workflows failed; fixed invalid page-count regex, bounded single-page guard and page rounding; parsed six JS files in V8 before commit, isolated page-count assertions PASS. New exact Windows CI pending. Photo 23/30, suite 61.4% unchanged; PDF provisional.
 
 R16.29: PDF paper presets, orientation, margin, contain/cover using existing isolated Chromium and validated layout; R16.28 General/Packaged PASS. Photo 23/30, suite 61.4% unchanged (physical print remains open). Exact CI pending.
+
+R16.30: optional bounded single TIFF 8-bit RGB/gray import through existing FFmpeg, original unchanged. Photo 23.5/30, suite 61.5%; no full advanced format parity, Windows CI pending.
