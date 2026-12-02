@@ -626,3 +626,5 @@ test('TIFF import accepts only bounded single-page classic 8-bit grayscale/RGB',
   bad=Buffer.from(b);bad.writeUInt16LE(6,66);assert.equal(P.tiffImportSize(bad),null);
   assert.equal(P.tiffImportSize(b.subarray(0,30)),null);
 });
+
+test('numbered TIFF copies retain their original extension',()=>{assert.equal(P.batchCopyName('album','image.TIFF',0),'album-001.tiff');assert.equal(P.batchCopyName('album','image.tif',1),'album-002.tif');});
