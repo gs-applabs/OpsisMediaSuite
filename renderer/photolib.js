@@ -438,7 +438,14 @@
     return target===null?null:Math.max(0,Math.min(count-1,target));
   }
   function batchInputAllowed(w,h,bytes){
-    return validImageSize(w,h)&&w*h<=8e6&&Math.max(w,h)<=8192&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=32*1024*1024;
+    return validImageSize(w,h)&&w*h<=16e6&&Math.max(w,h)<=8192&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=64*1024*1024;
+  }
+  // Retain the active editor while processing a separate source. Include
+  // encoded copies and bounded preview surfaces in the existing export cap.
+  function batchExportBudget(w,h,bytes,params,maxEdge=0,previous=null){
+    if(!batchInputAllowed(w,h,bytes)||previous&&!validImageSize(previous.width,previous.height))return false;
+    const reserve=bytes*2+16*LIMITS.previewEdge*LIMITS.previewEdge+(previous?previous.width*previous.height*4:0);
+    return exportBudget(w,h,params,maxEdge,reserve);
   }
   const MAX_RECIPES=24;
   const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
@@ -512,12 +519,12 @@
     const p=clampParams(params),bounds=cropBounds(w,h,p.crop);
     return {...bounds,params:{...p,crop:null}};
   }
-  function exportBudget(w,h,params,maxEdge=0) {
-    if(!validImageSize(w,h))return false;
+  function exportBudget(w,h,params,maxEdge=0,reserve=0) {
+    if(!validImageSize(w,h)||!Number.isSafeInteger(reserve)||reserve<0)return false;
     const size=outputSize(w,h,params),out=resizeOutput(size.width,size.height,maxEdge);
     const read=exportReadPlan(w,h,params);
     // Source bitmap stays resident; cropped readback/processing and output are bounded separately.
-    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
+    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
   }
   const LOOKS=Object.freeze({
     neutral:{}, portrait:{contrast:5,highlights:-15,shadows:12,vibrance:10,clarity:-8,temperature:5},
@@ -565,6 +572,72 @@
     }
     return null;
   }
+  // Conservative single-item AVIF metadata subset (32-bit ISO boxes only).
+  // Reject grids, auxiliary images, sequences, unknown associations and
+  // incomplete metadata rather than guessing dimensions from compressed data.
+  function simpleAvifSize(bytes,complete=false){
+    if(!(bytes instanceof Uint8Array)||bytes.length<32)return null;
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=bytes.length;
+    const text=(o,l)=>String.fromCharCode(...bytes.subarray(o,o+l));
+    function boxes(start,end,allowMdatTail=false){
+      const out=[];
+      while(start<end){
+        if(end-start<8||out.length>=128)return null;
+        const size=v.getUint32(start),type=text(start+4,4);
+        if(size<8)return null;
+        const stop=start+size;
+        if(stop>end){
+          if(allowMdatTail&&type==='mdat'){out.push({type,p:start+8,end:stop});return out;}
+          return null;
+        }
+        out.push({type,p:start+8,end:stop});start=stop;
+      }
+      return out;
+    }
+    const one=(rows,type)=>{const matches=rows?.filter(b=>b.type===type);return matches?.length===1?matches[0]:null;};
+    const top=boxes(0,n,!complete);
+    if(!top||top[0]?.type!=='ftyp'||top.some(b=>!['ftyp','meta','mdat','free','skip'].includes(b.type)))return null;
+    const ft=one(top,'ftyp'),meta=one(top,'meta');if(!ft||!meta||ft.end-ft.p<8||(ft.end-ft.p)%4||meta.end-meta.p<4)return null;
+    const brands=[text(ft.p,4)];for(let i=ft.p+8;i<ft.end;i+=4)brands.push(text(i,4));
+    if(!brands.includes('avif')||brands.includes('avis')||v.getUint32(meta.p)!==0)return null;
+    const children=boxes(meta.p+4,meta.end),pitm=one(children,'pitm'),iinf=one(children,'iinf'),iprp=one(children,'iprp');
+    if(!pitm||!iinf||!iprp||pitm.end-pitm.p!==6||v.getUint32(pitm.p)!==0||iinf.end-iinf.p<6||v.getUint32(iinf.p)!==0||v.getUint16(iinf.p+4)!==1)return null;
+    const id=v.getUint16(pitm.p+4);if(!id)return null;
+    const entries=boxes(iinf.p+6,iinf.end),infe=one(entries,'infe');
+    if(entries?.length!==1||!infe||infe.end-infe.p<12||v.getUint32(infe.p)!==0x02000000||v.getUint16(infe.p+4)!==id||text(infe.p+8,4)!=='av01')return null;
+    const props=boxes(iprp.p,iprp.end),ipco=one(props,'ipco'),ipma=one(props,'ipma');
+    if(!ipco||!ipma||ipma.end-ipma.p<11||v.getUint32(ipma.p)!==0||v.getUint32(ipma.p+4)!==1||v.getUint16(ipma.p+8)!==id)return null;
+    const properties=boxes(ipco.p,ipco.end),ispe=one(properties,'ispe'),av1c=one(properties,'av1C');
+    if(!ispe||!av1c||ispe.end-ispe.p!==12||v.getUint32(ispe.p)!==0)return null;
+    const count=bytes[ipma.p+10];if(ipma.p+11+count!==ipma.end||count>127)return null;
+    const indices=Array.from(bytes.subarray(ipma.p+11,ipma.end),x=>x&127);
+    if(!indices.includes(properties.indexOf(ispe)+1)||!indices.includes(properties.indexOf(av1c)+1)||indices.some(i=>i<1||i>properties.length))return null;
+    return {width:v.getUint32(ispe.p+4),height:v.getUint32(ispe.p+8)};
+  }
+  // GIF first-frame thumbnails: only accept a complete, bounded single-frame
+  // stream; animated GIF remains filename-only until multi-frame validation.
+  function staticGif(bytes){
+    const d=headerSize(bytes);if(!d||bytes.length<14)return false;
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    let p=13,frames=0;
+    if(bytes[10]&128)p+=3*(2**((bytes[10]&7)+1));
+    const subblocks=()=>{while(p<bytes.length){const size=bytes[p++];if(!size)return true;p+=size;if(p>bytes.length)return false;}return false;};
+    while(p<bytes.length){
+      const tag=bytes[p++];
+      if(tag===0x3b)return frames===1&&p===bytes.length;
+      if(tag===0x21){if(p>=bytes.length)return false;p++;if(!subblocks())return false;continue;}
+      if(tag!==0x2c||++frames!==1||p+9>bytes.length)return false;
+      const x=v.getUint16(p,true),y=v.getUint16(p+2,true),w=v.getUint16(p+4,true),h=v.getUint16(p+6,true),flags=bytes[p+8];p+=9;
+      if(!w||!h||x+w>d.width||y+h>d.height)return false;
+      if(flags&128)p+=3*(2**((flags&7)+1));
+      if(p>=bytes.length||bytes[p]<2||bytes[p]>8)return false;p++;
+      if(!subblocks())return false;
+    }
+    return false;
+  }
+  function thumbnailPayloadAllowed(bytes,ext){
+    return !!thumbnailHeader(bytes,ext)&&(ext==='gif'?staticGif(bytes):ext==='avif'?!!simpleAvifSize(bytes,true):true);
+  }
   // Match declared extension to a known static image header.
   function thumbnailHeader(bytes,ext){
     if(!(bytes instanceof Uint8Array)||bytes.length<24)return null;
@@ -573,9 +646,11 @@
     const jpeg=(ext==='jpg'||ext==='jpeg')&&bytes[0]===255&&bytes[1]===216;
     const webp=ext==='webp'&&ascii(0,'RIFF')&&ascii(8,'WEBP')&&!(ascii(12,'VP8X')&&(bytes[20]&2));
     const bmp=ext==='bmp'&&ascii(0,'BM');
-    if(!png&&!jpeg&&!webp&&!bmp)return null;
-    const d=headerSize(bytes);
-    return d&&validImageSize(d.width,d.height)&&d.width*d.height<=8e6&&Math.max(d.width,d.height)<=8192?{...d,kind:webp?'webp':bmp?'bmp':png?'png':'jpeg'}:null;
+    const gif=ext==='gif'&&(ascii(0,'GIF87a')||ascii(0,'GIF89a'));
+    const avif=ext==='avif'?simpleAvifSize(bytes):null;
+    if(!png&&!jpeg&&!webp&&!bmp&&!gif&&!avif)return null;
+    const d=avif||headerSize(bytes);
+    return d&&validImageSize(d.width,d.height)&&d.width*d.height<=8e6&&Math.max(d.width,d.height)<=8192?{...d,kind:avif?'avif':gif?'gif':webp?'webp':bmp?'bmp':png?'png':'jpeg'}:null;
   }
   // Replacement is transactional: old and candidate bitmaps coexist until
   // the candidate preview is ready. Account for both plus encoded copies
@@ -598,5 +673,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, batchInputAllowed, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

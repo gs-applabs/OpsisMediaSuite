@@ -444,8 +444,8 @@ test('gallery keyboard focus navigates filtered rows across pages without wrap',
 
 
 test('serial photo batch input budget rejects oversized or unknown dimensions',()=>{
- assert.equal(P.batchInputAllowed(4000,2000,32*1024*1024),true);
- for(const a of [[4001,2000,100],[8193,1,100],[0,10,100],[10,10,0],[10,10,32*1024*1024+1],[NaN,10,100]])assert.equal(P.batchInputAllowed(...a),false);
+ assert.equal(P.batchInputAllowed(4000,4000,64*1024*1024),true);
+ for(const a of [[4001,4000,100],[8193,1,100],[0,10,100],[10,10,0],[10,10,64*1024*1024+1],[NaN,10,100]])assert.equal(P.batchInputAllowed(...a),false);
 });
 
 test('thumbnail header matches extension, rejects animated WebP and invalid dimensions',()=>{
@@ -460,3 +460,18 @@ test('thumbnail header matches extension, rejects animated WebP and invalid dime
  const rows=Array.from({length:96},(_,i)=>({path:'C:/p'+i+'.png',name:'p'+i+'.png'}));
  assert.equal(P.galleryRows(rows).length,96);assert.equal(P.galleryPage(rows,99).index,11);assert.equal(P.galleryFocusIndex(96,0,'End'),95);assert.equal(P.galleryRows([...rows,rows[0]]),null);
  });
+
+test('combined batch budget includes encoded bytes and resident editor',()=>{
+ assert.equal(P.batchExportBudget(4000,4000,64*1024*1024,P.defaults(),0),true);
+ assert.equal(P.batchExportBudget(4000,4000,64*1024*1024,P.defaults(),0,{width:8000,height:8000}),false);
+ assert.equal(P.batchExportBudget(4001,4000,100,P.defaults()),false);
+});
+test('bounded static GIF and simple AVIF thumbnail payloads',()=>{
+ const gif=Buffer.from('R0lGODdhIAAYAIEAAFBQUAAAAAAAAAAAACwAAAAAIAAYAEAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJjQEBADs=','base64'),avif=Buffer.from('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAIAAAABgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAK21kYXQSAAoJGBE/dogIaDQgMhQUx4eGZQIIIJ5QAAAARdWbC67woA==','base64');
+ assert.deepEqual(P.thumbnailHeader(gif,'gif'),{width:32,height:24,kind:'gif'});
+ assert.deepEqual(P.thumbnailHeader(avif,'avif'),{width:32,height:24,kind:'avif'});
+ assert.equal(P.thumbnailPayloadAllowed(gif,'gif'),true);assert.equal(P.thumbnailPayloadAllowed(avif,'avif'),true);
+ assert.equal(P.thumbnailPayloadAllowed(gif.subarray(0,gif.length-1),'gif'),false);
+ assert.equal(P.thumbnailPayloadAllowed(avif.subarray(0,avif.length-1),'avif'),false);
+ const huge=Buffer.from(avif);huge.writeUInt32BE(100000,189);assert.equal(P.thumbnailHeader(huge,'avif'),null);
+});
