@@ -488,12 +488,38 @@
             <div class="vp-bar"><label>Crop X <input id="phCropX" type="range" min="0" max="100" value="50"></label><label>Crop Y <input id="phCropY" type="range" min="0" max="100" value="50"></label><label><span data-i18n="ph.histogram">Ιστόγραμμα</span> <select id="phHistMode"><option value="luma" data-i18n="ph.luma">Φωτεινότητα</option><option value="rgb">RGB</option></select></label></div>
             <div class="vp-bar" id="phFreeCrop" hidden><label class="vp-inline" for="phFreeW">Πλάτος / Width % <input id="phFreeW" type="range" min="1" max="100" step="1" value="100" disabled></label><label class="vp-inline" for="phFreeH">Ύψος / Height % <input id="phFreeH" type="range" min="1" max="100" step="1" value="100" disabled></label></div>
             <div class="vp-bar"><label class="vp-inline" for="phClipOverlay"><input type="checkbox" id="phClipOverlay" disabled> <span data-i18n="ph.clipOverlay">Προειδοποίηση αποκοπής (κόκκινο / μπλε)</span></label></div>
+            <details id="phGallery">
+              <summary data-i18n="ph.gallery">Gallery φωτογραφιών</summary>
+              <div class="vp-bar"><button type="button" class="small-btn" id="phGalleryPick" data-i18n="ph.galleryPick">Επιλογή φωτογραφιών</button><button type="button" class="small-btn" id="phGalleryClear" disabled data-i18n="ph.galleryClear">Εκκαθάριση gallery</button><button type="button" class="small-btn" id="phGalleryPrev" disabled data-i18n="ph.galleryPrev">Προηγούμενη</button><span id="phGalleryPage" role="status">0</span><button type="button" class="small-btn" id="phGalleryNext" disabled data-i18n="ph.galleryNext">Επόμενη</button></div>
+              <div class="vp-bar" id="phGalleryItems" role="group" data-i18n-aria="ph.gallery"></div>
+              <p class="hint" id="phGalleryHint"></p>
+            </details>
             <p class="hint" id="phClipping"></p>
             <canvas id="phHist" class="ph-hist" width="256" height="64" role="img" data-i18n-aria="ph.histogram" aria-label="Ιστόγραμμα"></canvas>
             <p class="hint" id="phInfo" role="status" aria-live="polite"></p>
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeState">
+              <button type="button" class="small-btn" id="phRecipeCopy" disabled data-i18n="ph.recipeCopy">Αντιγραφή ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
+              <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
+            </div>
+            <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
+            <div class="vp-bar" role="group" aria-labelledby="phRecipeGroupTitle">
+              <span id="phRecipeGroupTitle" data-i18n="ph.recipeGroups">Ομάδες εφαρμογής</span>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_tone" checked> <span data-i18n="ph.recipeTone">Τόνοι και φως</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_color" checked> <span data-i18n="ph.recipeColor">Χρώμα και HSL</span></label>
+              <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_detail" checked> <span data-i18n="ph.recipeDetail">Λεπτομέρεια και εφέ</span></label>
+              <button type="button" class="small-btn" id="phRecipeGroupAll" data-i18n="ph.recipeAll">Όλες</button>
+            </div>
+            <p class="hint" id="phRecipeGroupStatus" role="status" aria-live="polite"></p>
+            <details id="phRecipeLibrary">
+              <summary data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</summary>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeName">Όνομα προτύπου</span> <input type="text" id="phRecipeName" maxlength="80" disabled></label><button type="button" class="small-btn" id="phRecipeSaveNamed" disabled data-i18n="ph.recipeSaveNamed">Αποθήκευση προτύπου</button></div>
+              <div class="vp-bar"><label><span data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</span> <select id="phRecipeSelect" disabled></select></label><button type="button" class="small-btn" id="phRecipeApplyNamed" disabled data-i18n="ph.recipeApplyNamed">Εφαρμογή</button><button type="button" class="small-btn" id="phRecipeDeleteNamed" disabled data-i18n="ph.recipeDeleteNamed">Διαγραφή</button></div>
+              <p class="hint" id="phRecipeLibraryStatus" role="status" aria-live="polite"></p>
+            </details>
             <div id="phSliders"></div>
             <details id="phHslControls">
               <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>

@@ -487,7 +487,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
   const imageGrants=new Set();
   const imageTypes=new Set(IMG_EXTS);
   function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
-  let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false;
+  let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false,thumbnailBusy=false;
+  const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
   function issueCaptureDate(bytes){
     const captureDate=require('./photo-metadata').captureDate(bytes);
@@ -502,6 +503,55 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: IMG_EXTS }] });
       return r.canceled||!trusted(e)?null:approveImage(r.filePaths[0]);
     }finally{imagePickBusy=false;}
+  });
+  // Multi-select is an explicit OS grant; do not enumerate neighboring files.
+  function approveGallery(paths){
+    const P=require('./renderer/photolib'),rows=[],seen=new Set();
+    if(!Array.isArray(paths))return [];
+    for(const candidate of paths.slice(0,P.GALLERY_LIMIT)){
+      const f=allowedFile(candidate,imageTypes);if(!f||seen.has(f.toLowerCase()))continue;
+      seen.add(f.toLowerCase());rows.push({path:approveImage(f),name:path.basename(f)});
+    }
+    galleryGrants.clear();for(const row of rows)galleryGrants.add(row.path);
+    return rows;
+  }
+  ipcMain.handle('photo:gallery-pick',async e=>{
+    if(!trusted(e)||imagePickBusy)return null;
+    imagePickBusy=true;
+    try{
+      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:IMG_EXTS}]});
+      if(r.canceled||!trusted(e))return null;
+      return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT};
+    }finally{imagePickBusy=false;}
+  });
+  ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;galleryGrants.clear();return true;});
+  // Thumbnails have a separate, much smaller budget. NativeImage decodes only
+  // PNG/JPEG here, never arbitrary formats or unknown-size headers. The
+  // existing full editor remains the path for other supported image types.
+  ipcMain.handle('photo:thumbnail',async(e,p)=>{
+    if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
+    const f=allowedFile(p,imageTypes);
+    if(!f||!galleryGrants.has(f)||!imageGrants.has(f)||!['png','jpg','jpeg'].includes(extOf(f)))return null;
+    thumbnailBusy=true;let handle;
+    try{
+      handle=await fs.promises.open(f,'r');const st=await handle.stat();
+      if(!st.isFile()||st.size<16||st.size>8*1024*1024)return null;
+      const header=Buffer.alloc(Math.min(st.size,1024*1024)),n=(await handle.read(header,0,header.length,0)).bytesRead;
+      const h=header.subarray(0,n),png=h.length>=24&&h.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpeg=h[0]===255&&h[1]===216;
+      const d=require('./renderer/photolib').headerSize(h);
+      if(!(png||jpeg)||!d||d.width*d.height>8e6||Math.max(d.width,d.height)>8192)return null;
+      const bytes=Buffer.alloc(st.size);let offset=0;
+      while(offset<bytes.length){const r=await handle.read(bytes,offset,bytes.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
+      const after=await handle.stat();
+      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||!trusted(e)||!galleryGrants.has(f)||!imageGrants.has(f))return null;
+      // Recheck the actual bytes, not just the preceding header read.
+      const actual=require('./renderer/photolib').headerSize(bytes.subarray(0,1024*1024));
+      if(!actual||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
+      const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())return null;
+      const size=image.getSize();if(size.width*size.height>8e6)return null;
+      const ratio=Math.min(1,128/Math.max(size.width,size.height)),thumb=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:'good'}).toPNG();
+      return thumb.length<=128*1024?'data:image/png;base64,'+thumb.toString('base64'):null;
+    }catch{return null;}finally{try{if(handle)await handle.close();}catch{}thumbnailBusy=false;}
   });
   // Browser-authorized dropped File: accept only its bounded header bytes,
   // never a path or a filesystem grant. Use the same date parser/token store.
@@ -939,6 +989,55 @@ function init({ getMainWin, resolveFfmpegPath }) {
                   }
                 }
               }finally{check('styled native session stops cleanly',await nativeHost.stop());}
+              // Dedicated production renderer -> native host -> Chromium -> native
+              // round trip. Silent AAC streams distinguish track identity without
+              // asking a VM to certify physical loudspeaker output.
+              const multiAudio=path.join(dir,'native-dual-audio.mp4');
+              const madeMultiAudio=await new Promise(res=>require('child_process').execFile(ff,['-hide_banner','-v','error','-y','-f','lavfi','-i','testsrc2=size=160x90:rate=15:duration=45','-f','lavfi','-i','anullsrc=r=48000:cl=mono','-f','lavfi','-i','anullsrc=r=48000:cl=stereo','-map','0:v','-map','1:a','-map','2:a','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=ell','-metadata:s:a:0','handler_name=English','-metadata:s:a:1','handler_name=Greek','-disposition:a:0','default','-disposition:a:1','0','-t','45','-movflags','+faststart',multiAudio],{timeout:60000},err=>res(!err)));
+              const allowedMultiAudio=madeMultiAudio?allowedFile(multiAudio,PLAY_EXTS):null;
+              check('real two-track AAC MP4 fixture generated',!!allowedMultiAudio);
+              if(allowedMultiAudio){
+                remember(allowedMultiAudio);
+                try{
+                  await js("showTab('video');setMixedMode('off');document.getElementById('vpNativeFallback').checked=false;WaveframeVideoPlayer.open("+JSON.stringify(multiAudio)+");1");
+                  const chromiumReady=await until("(()=>{const v=document.getElementById('vpVideo'),d=WaveframeVideoPlayer.diagnostics();return d.session&&d.ticket&&!d.nativeActive&&v.readyState>=2&&v.videoWidth===160&&v.duration>=44})()",15000);
+                  check('dual-audio source starts in actual Chromium player',chromiumReady);
+                  if(chromiumReady){
+                    await js("(()=>{const v=document.getElementById('vpVideo');v.pause();v.currentTime=1;v.muted=true;return 1})()");
+                    await until("!document.getElementById('vpVideo').seeking",3000);
+                    await js("document.getElementById('vpNativeDecode').value='none';document.getElementById('vpNative').click();1");
+                    const readyAudio=await until("WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeAudioTrack').options.length===2",18000);
+                    const firstAudio=nativeHost.status();
+                    const rows=firstAudio.audioTracks||[];
+                    const choice=rows.find(r=>r.id!==firstAudio.audioTrack&&rows.filter(x=>x.name===r.name).length===1);
+                    check('actual two named audio tracks exposed in renderer',readyAudio&&rows.length===2&&!!choice&&firstAudio.audioTracksTruncated!==true,JSON.stringify({selected:firstAudio.audioTrack,rows,readyAudio}));
+                    if(readyAudio&&choice){
+                      // Do not infer success from the setter ACK. Both the
+                      // native status and the translated UI readback must agree.
+                      await js("(()=>{const a=document.getElementById('vpNativeAudioTrack');a.value="+JSON.stringify(String(choice.id))+";a.dispatchEvent(new Event('change'));return 1})()");
+                      const confirmed=await until("waveframe.vpNativeStatus().then(s=>s.audioTrack==="+choice.id+"&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",12000);
+                      check('actual native audio selection confirmed by host readback and UI',confirmed,JSON.stringify(nativeHost.status()));
+                      const rejected=await nativeHost.command(firstAudio.session,'audio-track',2147483647);
+                      check('unknown native audio track rejected before command',rejected?.ok===false&&rejected.code==='unknown-audio-track');
+                      if(confirmed){
+                        await js("document.getElementById('vpNativeStop').click();1");
+                        const returned=await until("(()=>{const d=WaveframeVideoPlayer.diagnostics(),v=document.getElementById('vpVideo');return !d.nativeActive&&!d.nativeStopping&&!d.nativeStopUnconfirmed&&d.session&&d.ticket&&v.readyState>=2&&v.videoWidth===160})()",18000);
+                        check('dual-audio native return releases old host',returned&&!nativeHost.busy());
+                        if(returned){
+                          await js("document.getElementById('vpVideo').pause();document.getElementById('vpNative').click();1");
+                          const name=JSON.stringify(choice.name),oldSession=JSON.stringify(firstAudio.session);
+                          const restored=await until("waveframe.vpNativeStatus().then(s=>s.session!=="+oldSession+"&&s.audioTracks?.find(r=>r.id===s.audioTrack)?.name==="+name+"&&WaveframeVideoPlayer.diagnostics().nativeActive&&!document.getElementById('vpNativeAudioTrack').disabled&&document.getElementById('vpNativeTrackStatus').textContent===t('vp.audioTrackConfirmed'))",22000);
+                          check('audio intent restored by unique name in a real new LibVLC session',restored,JSON.stringify({oldSession:firstAudio.session,expected:choice.name,current:nativeHost.status()}));
+                        }
+                      }
+                    }
+                  }
+                }finally{
+                  await js("document.getElementById('vpCloseMedia').click();1").catch(()=>{});
+                  const clean=await nativeHost.stop();
+                  check('dual-audio session cleanup releases real native host',clean&&!nativeHost.busy());
+                }
+              }
               // Original synthetic PGS bitmap, no external content or download.
               // Black frame + white rectangle makes real bitmap compositing
               // measurable independently of fonts, language and audio devices.
@@ -1210,6 +1309,79 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phCloseMedia').click();1");
       check('clean photo closes immediately without discard confirmation',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phCloseMedia').disabled",3000));
       check('photo close resets document-dependent actions',await js("['phSave','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
+      // Real two-document recipe test: source and destination are distinct
+      // physical PNGs, with independent geometry and immutable source bytes.
+      await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
+      await until("document.getElementById('phCanvas').width===64&&!document.getElementById('phRecipeCopy').disabled",3000);
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.getElementById('phRotR').click();document.getElementById('phRecipeCopy').click();return 1})()");
+      check('photo recipe copied without exporting or changing source pixels on disk',await js("!document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeReady')")&&fs.readFileSync(png).equals(originalPhotoBytes));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      check('recipe survives closing source document but paste is disabled while empty',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phRecipePaste').disabled&&!document.getElementById('phRecipeClear').disabled",3000));
+      // Electron nativeImage consumes premultiplied BGRA. Use opaque midtone
+      // pixels: RGB=alpha=100 decodes to saturated white and cannot brighten.
+      const recipeDest=path.join(dir,'recipe-destination.png'),recipeBitmap=Buffer.alloc(32*24*4,80);
+      for(let i=3;i<recipeBitmap.length;i+=4)recipeBitmap[i]=255;
+      const recipeBytes=nativeImage.createFromBitmap(recipeBitmap,{width:32,height:24}).toPNG();fs.writeFileSync(recipeDest,recipeBytes);approveImage(recipeDest);
+      await js("WaveframePhotoUi.open("+JSON.stringify(recipeDest)+")");
+      const destReady=await until("document.getElementById('phCanvas').width===32&&!document.getElementById('phRecipePaste').disabled",3000);
+      check('photo recipe available on another real image',destReady);
+      await js("document.getElementById('phCrop').value='1:1';document.getElementById('phCrop').dispatchEvent(new Event('change'));1");
+      await until("document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24",3000);
+      const recipePixel="Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(5,5,1,1).data).join(',')";
+      const beforeRecipe=await js(recipePixel);
+      check('recipe destination fixture has actual opaque midtone pixels',beforeRecipe==='80,80,80,255',beforeRecipe);
+      await js("document.getElementById('phRecipePaste').click();1");
+      const pasted=await until("document.getElementById('ph_exposure').value==='1'&&document.getElementById('phCrop').value==='1:1'&&document.getElementById('phCanvas').width===24&&document.getElementById('phCanvas').height===24&&"+recipePixel+"!=="+JSON.stringify(beforeRecipe),3000);
+      check('photo recipe changes rendered pixels and preserves destination geometry',pasted,JSON.stringify({before:beforeRecipe,after:await js(recipePixel),crop:await js("document.getElementById('phCrop').value"),exposure:await js("document.getElementById('ph_exposure').value")}));
+      await js("document.getElementById('phRecipePaste').click();document.getElementById('phUndo').click();1");
+      check('repeated recipe paste is a no-op; one undo restores original adjustments and crop',await until("Number(document.getElementById('ph_exposure').value)===0&&document.getElementById('phCrop').value==='1:1'&&"+recipePixel+"==="+JSON.stringify(beforeRecipe),3000));
+      await js("document.getElementById('phRedo').click();document.getElementById('phRecipeClear').click();1");
+      check('recipe clear does not undo current edits',await js("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeState').textContent===t('ph.recipeEmpty')"));
+      check('photo recipe leaves both source files untouched',fs.readFileSync(png).equals(originalPhotoBytes)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("(()=>{document.getElementById('phRecipeLibrary').open=true;document.getElementById('phRecipeName').value='R16.6 look';document.getElementById('phRecipeSaveNamed').click();return 1})()");
+      check('named recipe saved locally with no geometry or file data',await js("(()=>{const rows=JSON.parse(localStorage.getItem('waveframe.photo.recipes'));return rows.length===1&&rows[0].name==='R16.6 look'&&rows[0].recipe.exposure===1&&!Object.hasOwn(rows[0].recipe,'rotate')&&document.getElementById('phRecipeSelect').value==='R16.6 look'})()"));
+      await js("document.getElementById('phRecipeName').value='r16.6 LOOK';document.getElementById('phRecipeSaveNamed').click();1");
+      check('duplicate recipe name rejected without replacing stored look',await js("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1&&document.getElementById('phRecipeLibraryStatus').textContent===t('ph.recipeNameInvalid')"));
+      await js("document.getElementById('phUndo').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('named recipe applies through shared undoable editor',await until("Number(document.getElementById('ph_exposure').value)===1&&document.getElementById('phCrop').value==='1:1'",3000));
+      check('settings backup contains only validated named recipes',await js("JSON.parse(collectBackupData()['waveframe.photo.recipes'])[0].name==='R16.6 look'"));
+      // Apply only a tone group from the stored recipe, retaining an
+      // independently edited color setting and destination crop.
+      await js("(()=>{const s=document.getElementById('ph_saturation');s.value='35';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));const e=document.getElementById('ph_exposure');e.value='0';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));for(const g of ['color','detail']){const c=document.getElementById('phRecipeGroup_'+g);c.checked=false;c.dispatchEvent(new Event('change'));}document.getElementById('phRecipeApplyNamed').click();return 1})()");
+      check('selective named recipe applies tone without changing color or crop',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===35&&document.getElementById('phCrop').value==='1:1'",3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('selective recipe undo restores only applied group',await until("Number(document.getElementById('ph_exposure').value)===0&&Number(document.getElementById('ph_saturation').value)===35",3000));
+      await js("(()=>{document.getElementById('phRecipeCopy').click();const c=document.getElementById('phRecipeGroup_tone');c.checked=false;c.dispatchEvent(new Event('change'));return 1})()");
+      check('empty recipe mask disables both paste and named apply',await js("document.getElementById('phRecipePaste').disabled&&document.getElementById('phRecipeApplyNamed').disabled&&document.getElementById('phRecipeGroupStatus').textContent===t('ph.recipeGroupNone')"));
+      await js("document.getElementById('phRecipeGroupAll').click();document.getElementById('phRecipeApplyNamed').click();1");
+      check('all groups restore full recipe without geometry or source writes',await until("Number(document.getElementById('ph_exposure').value)===1&&Number(document.getElementById('ph_saturation').value)===0&&document.getElementById('phCrop').value==='1:1'&&['tone','color','detail'].every(g=>document.getElementById('phRecipeGroup_'+g).checked)",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("document.getElementById('phRecipeClear').click();1");
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalCancel').click();1");
+      check('named recipe delete cancellation preserves stored data',await until("!document.getElementById('phRecipeDeleteNamed').disabled&&JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===1",3000));
+      await js("document.getElementById('phRecipeDeleteNamed').click();document.getElementById('inputModalOk').click();1");
+      check('confirmed recipe deletion updates local storage without changing edit',await until("JSON.parse(localStorage.getItem('waveframe.photo.recipes')).length===0&&document.getElementById('phRecipeApplyNamed').disabled&&Number(document.getElementById('ph_exposure').value)===1",3000));
+      await js("document.getElementById('phCloseMedia').click();document.getElementById('inputModalOk').click();1");
+      await until("document.getElementById('phCanvas').width===0",3000);
+      // Test the production grant helper and real thumbnail IPC, with a
+      // deterministic preselected list instead of automating the OS dialog.
+      const galleryDenied=await js("waveframe.photoThumbnail("+JSON.stringify(png)+")");check('thumbnail IPC denies a previously opened but non-gallery file',galleryDenied===null);
+      const galleryPaths=[png,recipeDest,...Array.from({length:7},(_,i)=>{const f=path.join(dir,'gallery-'+i+'.png');fs.writeFileSync(f,recipeBytes);return f;})];
+      const galleryRows=approveGallery([...galleryPaths,png]);check('gallery grants deduplicate approved images',galleryRows.length===9);
+      await js("document.getElementById('phGallery').open=true;WaveframePhotoUi.setGallery("+JSON.stringify(galleryRows)+");1");
+      check('gallery loads only first eight actual thumbnail buttons',await until("document.getElementById('phGalleryItems').querySelectorAll('button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
+      await js("document.getElementById('phGalleryNext').click();1");
+      check('gallery second page shows one item and previous navigation',await until("document.querySelectorAll('#phGalleryItems button').length===1&&!document.getElementById('phGalleryPrev').disabled&&document.getElementById('phGalleryNext').disabled",3000));
+      await js("document.getElementById('phGalleryPrev').click();document.querySelector('#phGalleryItems button').click();1");
+      check('gallery opens approved image through full editor',await until("document.getElementById('phCanvas').width===64&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'",4000));
+      await js("(()=>{const s=document.getElementById('ph_exposure');s.value='1';s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'));document.querySelectorAll('#phGalleryItems button')[1].click();return 1})()");
+      await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);
+      await js("document.getElementById('inputModalCancel').click();1");
+      check('gallery navigation cancellation preserves dirty image and active selection',await until("document.getElementById('phCanvas').width===64&&Number(document.getElementById('ph_exposure').value)===1&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&!document.querySelectorAll('#phGalleryItems button')[1].disabled",4000));
+      await js("document.querySelectorAll('#phGalleryItems button')[1].click();1");await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);await js("document.getElementById('inputModalOk').click();1");
+      check('confirmed gallery navigation opens new image and resets edits',await until("document.getElementById('phCanvas').width===32&&Number(document.getElementById('ph_exposure').value)===0&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
+      await js("document.getElementById('phGalleryClear').click();1");
+      check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
+      await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.

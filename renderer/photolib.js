@@ -395,6 +395,62 @@
 
   // Store parameter snapshots only, never full-resolution image copies.
   function editSignature(params,cropKey){return JSON.stringify({params:clampParams(params),cropKey:typeof cropKey==='string'?cropKey:'none',anchorX:Number(params?.anchorX??50),anchorY:Number(params?.anchorY??50),freeW:Number(params?.freeW??100),freeH:Number(params?.freeH??100)});}
+  // A session recipe contains numeric appearance parameters only. Geometry,
+  // source paths, metadata, pixels and export settings never enter it.
+  const RECIPE_KEYS=Object.freeze(Object.keys(RANGE).filter(k=>k!=='straighten'));
+  function captureRecipe(params){
+    const p=clampParams(params);
+    return Object.fromEntries(RECIPE_KEYS.map(k=>[k,p[k]]));
+  }
+  function validRecipe(recipe){
+    return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
+  }
+  const GALLERY_LIMIT=48,GALLERY_PAGE=8;
+  function galleryRows(rows){
+    if(!Array.isArray(rows)||rows.length>GALLERY_LIMIT)return null;
+    const seen=new Set(),out=[];
+    for(const row of rows){
+      if(!row||typeof row.path!=='string'||row.path.length>32767||typeof row.name!=='string'||!row.name||row.name.length>255||/[\u0000-\u001f]/.test(row.path+row.name))return null;
+      const key=row.path.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({path:row.path,name:row.name});
+    }
+    return out;
+  }
+  function galleryPage(rows,page){
+    const count=Math.max(1,Math.ceil(rows.length/GALLERY_PAGE));
+    const index=Math.max(0,Math.min(count-1,Number.isInteger(page)?page:0));
+    return {index,count,rows:rows.slice(index*GALLERY_PAGE,(index+1)*GALLERY_PAGE)};
+  }
+  const MAX_RECIPES=24;
+  const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
+  function validRecipeLibrary(rows){
+    if(!Array.isArray(rows)||rows.length>MAX_RECIPES)return false;
+    const seen=new Set();
+    return rows.every(row=>{
+      if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==2||!Object.hasOwn(row,'name')||!Object.hasOwn(row,'recipe'))return false;
+      const name=row.name;
+      if(typeof name!=='string'||!name.trim()||name!==name.trim()||name!==name.normalize('NFC')||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||!validRecipe(row.recipe))return false;
+      const key=recipeNameKey(name);if(seen.has(key))return false;seen.add(key);return true;
+    });
+  }
+  function parseRecipeLibrary(raw){
+    if(raw===null)return [];
+    if(typeof raw!=='string'||raw.length>128*1024)return null;
+    try{const rows=JSON.parse(raw);return validRecipeLibrary(rows)?rows:null;}catch{return null;}
+  }
+  // Keep the full persisted recipe schema unchanged; the mask is a transient
+  // application choice. Black/white levels are deliberately inseparable.
+  const RECIPE_GROUPS=Object.freeze({
+    tone:Object.freeze(['exposure','contrast','highlights','shadows','black','white','gamma','curveShadows','curveMidtones','curveHighlights']),
+    color:Object.freeze(['saturation','temperature','tint','vibrance','sepia','red','green','blue','hue',...Object.keys(HSL_RANGE)]),
+    detail:Object.freeze(['sharpen','denoise','clarity','dehaze','grain','grainSize','vignette'])
+  });
+  const ALL_RECIPE_GROUPS=Object.freeze(Object.keys(RECIPE_GROUPS));
+  function applyRecipe(params,recipe,groups=ALL_RECIPE_GROUPS){
+    if(!validRecipe(recipe)||!Array.isArray(groups)||!groups.length||groups.length>ALL_RECIPE_GROUPS.length||new Set(groups).size!==groups.length||!groups.every(g=>typeof g==='string'&&Object.hasOwn(RECIPE_GROUPS,g)))return null;
+    const next={...params};
+    for(const group of groups)for(const k of RECIPE_GROUPS[group])next[k]=recipe[k];
+    return next;
+  }
   function createHistory(initial,limit=60) {
     limit=Number.isInteger(limit)?Math.max(1,Math.min(60,limit)):60;
     const clone=v=>JSON.parse(JSON.stringify(v));
@@ -510,5 +566,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryPage, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
