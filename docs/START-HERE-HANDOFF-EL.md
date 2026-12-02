@@ -588,3 +588,5 @@ R16.18: full-suite provisional engineering progress 59.2% (35.5/60 weighted unit
 R16.19: PH1 bounded implementation 7/7 pending acceptance, Photo 16/30 (53.3%), full scope index 59.4%. R16.18 packaged test failure corrected coordinate mismatch; verify new Windows gates. Ratings local only, no source changes or backup export.
 
 R16.20: actual Opsis.UI CSS and MIT homography solver reuse; Photo 17/30 (56.7%), full suite 59.7% (same denominator). New CI pending, R16.19 general/packaged PASS. No .NET controls embedded in Electron.
+
+R16.21: reused MIT red-eye threshold/neutralization, local manual region correction; Photo 18/30 (60%), suite 60%, new CI pending. No new dependency.

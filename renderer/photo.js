@@ -43,6 +43,11 @@
   function updateHistory(){ $('phUndo').disabled=!orig||!history.canUndo();$('phRedo').disabled=!orig||!history.canRedo(); }
   function syncActions(){
     const locked=opening||picking||busy;
+    const count=params.redEyes?.length||0;
+    $('phRedEyeApply').disabled=!bmp||locked||count>=P.MAX_RED_EYES;
+    $('phRedEyeClear').disabled=!bmp||locked||!count;
+    $('phRedEyePick').disabled=!bmp||locked||sideBySide;
+    $('phRedEyeCount').textContent=count+' / '+P.MAX_RED_EYES;
     $('phOpen').disabled=locked;
     $('phSave').disabled=$('phCloseMedia').disabled=!bmp||locked;
     $('phRecipeCopy').disabled=!bmp||locked;
@@ -173,8 +178,8 @@
     $('phCanvas').tabIndex=empty?-1:0;
     syncCrop();updateHistory();syncActions();
   }
-  function checkpoint(){if(!orig)return;history.push({params,cropKey});updateHistory();}
-  function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();schedule();}
+  function checkpoint(){if(!orig)return;history.push({params,cropKey});updateHistory();syncActions();}
+  function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();syncActions();schedule();}
   const info = (text) => { $('phInfo').textContent = text || ''; };
 
   function build() {
@@ -297,6 +302,26 @@
     cmp.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(); }); cmp.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
     $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg';syncCaptureDate(); });
     const canvas=$('phCanvas');
+    const disarm=()=>{$('phRedEyePick').setAttribute('aria-pressed','false');canvas.classList.remove('ph-picking-eye');};
+    $('phRedEyePick').addEventListener('click',()=>{
+      if($('phRedEyePick').disabled)return;
+      if($('phRedEyePick').getAttribute('aria-pressed')==='true'){disarm();return;}
+      resetViewport();$('phRedEyePick').setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
+    });
+    canvas.addEventListener('click',e=>{
+      if($('phRedEyePick').getAttribute('aria-pressed')!=='true')return;
+      disarm();if(!bmp||busy||opening||picking||sideBySide||view.scale!==1)return;
+      const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
+      $('phRedEyeX').value=String(Math.round(Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*1000)/10);
+      $('phRedEyeY').value=String(Math.round(Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))*1000)/10);
+    });
+    $('phRedEyeApply').addEventListener('click',()=>{
+      if($('phRedEyeApply').disabled)return;
+      const next=[...(params.redEyes||[]),{x:Number($('phRedEyeX').value)/100,y:Number($('phRedEyeY').value)/100,radius:Number($('phRedEyeRadius').value)/100}];
+      if(!['phRedEyeX','phRedEyeY','phRedEyeRadius'].every(id=>$(id).value!==''&&$(id).validity.valid)||!P.validRedEyes(next))return;
+      params={...params,redEyes:next};checkpoint();schedule();disarm();
+    });
+    $('phRedEyeClear').addEventListener('click',()=>{if(!$('phRedEyeClear').disabled){params={...params,redEyes:[]};checkpoint();schedule();disarm();}});
     $('phZoom').addEventListener('input',()=>{view.scale=Number($('phZoom').value)/100;updateViewport();});
     $('phZoomReset').addEventListener('click',resetViewport);
     canvas.addEventListener('pointerdown',e=>{if(!bmp||view.scale<=1||e.button!==0)return;e.preventDefault();pan={id:e.pointerId,x:e.clientX,y:e.clientY,startX:view.x,startY:view.y};canvas.setPointerCapture(e.pointerId);});
@@ -337,12 +362,13 @@
   }
   function setSideBySide(active){
     sideBySide=!!active&&!!bmp;comparing=false;
+    $('phRedEyePick').setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
     $('phCompareSide').setAttribute('aria-pressed',String(sideBySide));
     $('phDrop').classList.toggle('ph-side-by-side',sideBySide);
     $('phBeforeCanvas').hidden=!sideBySide;
     $('phCompare').disabled=!bmp||sideBySide;
     if(!sideBySide)clearReference();
-    resetViewport();
+    resetViewport();syncActions();
   }
   function releasePhoto(){
     ++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;
@@ -445,6 +471,7 @@
     if(!photoVisible()){
       if(raf)cancelAnimationFrame(raf);raf=0;
       if(comparing){comparing=false;previewDirty=true;}
+      $('phRedEyePick').setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
       // Retain original bitmap, edit history and preview source; only drop
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
