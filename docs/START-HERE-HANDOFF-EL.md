@@ -609,3 +609,5 @@ R16.29: PDF paper presets, orientation, margin, contain/cover using existing iso
 
 R16.30: optional bounded single TIFF 8-bit RGB/gray import through existing FFmpeg, original unchanged. Photo 23.5/30, suite 61.5%; no full advanced format parity, Windows CI pending.
 R16.30 pre-PR follow-up: actual Linux FFmpeg rejects nonseekable TIFF pipe; use exclusive private seekable scratch copy and verified RGB PNG output; syntax PASS. Windows CI pending.
+
+R16.31: R16.30 3/3 PASS. TIFF gallery, cache, batch decode and byte-identical copies use same bounded FFmpeg and existing grants; exact CI pending. Photo 78.3%, overall 61.5% unchanged, other format/ICC criteria open.

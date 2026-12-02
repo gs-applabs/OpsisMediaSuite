@@ -645,7 +645,7 @@ SOFTWARE.
     const base=prefix.trim().normalize('NFC');
     if(!base||!/^[\p{L}\p{N}_ -]+$/u.test(base)||base.length>40)return null;
     const ext=name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
-    if(!EXTS.includes(ext))return null;
+    if(!EXTS.includes(ext)&&!['tif','tiff'].includes(ext))return null;
     return base+'-'+String(index+1).padStart(3,'0')+'.'+ext;
   }
   function galleryRows(rows){

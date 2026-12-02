@@ -33,7 +33,7 @@ const VP=require('./renderer/vplib');
 const VIDEO_EXTS = ['mp4', 'm4v', 'mkv', 'webm', 'mov', 'avi', 'wmv', 'flv', 'mpg', 'mpeg', 'ts', 'm2ts', 'ogv', '3gp'];
 const AUDIO_EXTS = ['mp3', 'wav', 'flac', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'wma', 'aiff', 'aif'];
 const SUB_EXTS = ['srt', 'vtt', 'ass', 'ssa', 'sub', 'ttml', 'dfxp'];
-const IMG_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'avif'];
+const IMG_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'avif', 'tif', 'tiff'];
 const SERVE_EXTS = new Set([...VIDEO_EXTS, ...AUDIO_EXTS, ...SUB_EXTS]);
 const MAX_SUB_BYTES = 5 * 1024 * 1024;
 const MAX_IMAGE_BYTES = 200 * 1024 * 1024;
@@ -485,8 +485,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
 
   /* ---------------- photo editor ---------------- */
   const imageGrants=new Set();
-  const imageTypes=new Set(IMG_EXTS),singleImageTypes=new Set([...IMG_EXTS,'tif','tiff']);
-  function approveImage(p){const f=allowedFile(p,singleImageTypes);if(!f)return null;if(!imageGrants.has(f)&&imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
+  const imageTypes=new Set(IMG_EXTS);
+  function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(!imageGrants.has(f)&&imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
   let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false,thumbnailBusy=false,photoBatch=null;
   const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
@@ -500,7 +500,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if (!trusted(e)||imagePickBusy) return null;
     imagePickBusy=true;
     try{
-      const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: [...singleImageTypes] }] });
+      const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: IMG_EXTS }] });
       return r.canceled||!trusted(e)?null:approveImage(r.filePaths[0]);
     }finally{imagePickBusy=false;}
   });
@@ -563,7 +563,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   ipcMain.handle('photo:thumbnail',async(e,p,knownVersion)=>{
     if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
     const f=allowedFile(p,imageTypes);
-    if(!f||!galleryGrants.has(f)||!['png','jpg','jpeg','webp','bmp','gif','avif'].includes(extOf(f)))return null;
+    if(!f||!galleryGrants.has(f)||!imageTypes.has(extOf(f)))return null;
     thumbnailBusy=true;let handle;
     try{
       handle=await fs.promises.open(f,'r');const st=await handle.stat();
@@ -573,18 +573,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
       if(versioned&&knownVersion===version&&trusted(e)&&galleryGrants.has(f))return {version,unchanged:true};
       const deliver=payload=>versioned?{version,payload}:payload;
       const header=Buffer.alloc(Math.min(st.size,1024*1024)),n=(await handle.read(header,0,header.length,0)).bytesRead;
-      const h=header.subarray(0,n),P=require('./renderer/photolib'),ext=extOf(f),d=P.thumbnailHeader(h,ext);
-      if(!d)return null;
+      const h=header.subarray(0,n),P=require('./renderer/photolib'),ext=extOf(f),tiff=['tif','tiff'].includes(ext),d=tiff?P.tiffImportSize(h):P.thumbnailHeader(h,ext);
+      if(!d||d.width*d.height>8e6||Math.max(d.width,d.height)>8192)return null;
       const bytes=Buffer.alloc(st.size);let offset=0;
       while(offset<bytes.length){const r=await handle.read(bytes,offset,bytes.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
       const after=await handle.stat();
       if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs||!trusted(e)||!galleryGrants.has(f))return null;
       // Recheck the actual bytes, not just the preceding header read.
-      const actual=P.thumbnailHeader(bytes.subarray(0,1024*1024),ext);
+      const actual=tiff?P.tiffImportSize(bytes.subarray(0,1024*1024)):P.thumbnailHeader(bytes.subarray(0,1024*1024),ext);
       if(!actual||actual.kind!==d.kind||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
-      if(!P.thumbnailPayloadAllowed(bytes,ext))return null;
+      if(!tiff&&!P.thumbnailPayloadAllowed(bytes,ext))return null;
       if(['webp','bmp','gif','avif'].includes(d.kind))return deliver({kind:d.kind,bytes:Uint8Array.from(bytes).buffer});
-      const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())return null;
+      const decoded=tiff?await decodeTiffImport(bytes,d):null;
+      if(tiff&&(!decoded?.bytes||!trusted(e)||closing||!galleryGrants.has(f)))return null;
+      const image=nativeImage.createFromBuffer(tiff?Buffer.from(decoded.bytes):bytes);if(image.isEmpty())return null;
       const size=image.getSize();if(size.width*size.height>8e6)return null;
       const ratio=Math.min(1,128/Math.max(size.width,size.height)),thumb=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:'good'}).toPNG();
       return thumb.length<=128*1024?deliver('data:image/png;base64,'+thumb.toString('base64')):null;
@@ -617,7 +619,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   }
   async function readPhoto(e, p, batchToken=null) {
     if (!trusted(e) || imageReadBusy) return null;
-    const f=allowedFile(p,batchToken===null?singleImageTypes:imageTypes);
+    const f=allowedFile(p,imageTypes);
     if(!f||(!imageGrants.has(f)&&!galleryGrants.has(f)))return null;
     const tiff=['tif','tiff'].includes(extOf(f));
     if(batchToken!==null&&(!photoBatch||photoBatch.token!==batchToken||photoBatch.owner!==e.sender.id||!photoBatch.sources.has(f)||!galleryGrants.has(f)))return null;
@@ -635,20 +637,21 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const bytes=new ArrayBuffer(st.size),b=new Uint8Array(bytes);
       let offset=0;
       while(offset<b.length){const r=await handle.read(b,offset,b.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
-      const after=await handle.stat();if(after.size!==st.size||after.mtimeMs!==st.mtimeMs)return null;
+      const after=await handle.stat();if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs)return null;
       // The buffer is already allocated for the renderer. The Buffer view
       // does not duplicate it; WebP can have EXIF after compressed pixels.
-      if(batchToken!==null){
-        if(!trusted(e)||!photoBatch||photoBatch.token!==batchToken||!photoBatch.sources.has(f)||!galleryGrants.has(f)||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
+      const stillGranted=()=>trusted(e)&&!closing&&(batchToken===null?(imageGrants.has(f)||galleryGrants.has(f)):(photoBatch?.token===batchToken&&photoBatch.owner===e.sender.id&&photoBatch.sources.has(f)&&galleryGrants.has(f)));
+      if(batchToken!==null||tiff){
+        if(!stillGranted()||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
         const kind=extOf(f);
         if(['gif','avif'].includes(kind)&&!P.thumbnailPayloadAllowed(Buffer.from(bytes),kind))return {error:'unsupported'};
+        // Numbered copies must keep original compressed TIFF bytes, not PNG.
+        if(tiff&&!(batchToken!==null&&photoBatch.format==='copy')){
+          const decoded=await decodeTiffImport(new Uint8Array(bytes),dimensions);
+          if(!stillGranted())return null;
+          return decoded.error?decoded:{name:path.basename(f),bytes:decoded.bytes,importedFormat:'TIFF'};
+        }
         return {name:path.basename(f),bytes}; // no editor capture-date token eviction
-      }
-      if(tiff){
-        if(!trusted(e)||!imageGrants.has(f)||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
-        const decoded=await decodeTiffImport(new Uint8Array(bytes),dimensions);
-        if(!trusted(e)||closing||!imageGrants.has(f))return null;
-        return decoded.error?decoded:{name:path.basename(f),bytes:decoded.bytes,importedFormat:'TIFF'};
       }
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
@@ -1369,6 +1372,26 @@ function init({ getMainWin, resolveFfmpegPath }) {
           approveImage(tif);
           const decoded=await js("waveframe.photoRead("+JSON.stringify(tif)+")");
           check('real FFmpeg TIFF import returns matching PNG dimensions and preserves source',decoded?.importedFormat==='TIFF'&&!!decoded?.bytes&&JSON.stringify(require('./renderer/photolib').headerSize(new Uint8Array(decoded.bytes)))===JSON.stringify({width:W,height:H})&&fs.readFileSync(tif).equals(original));
+          const tiffRows=approveGallery([tif]),tiffEvent={sender:win.webContents,senderFrame:win.webContents.mainFrame};
+          check('TIFF gallery admits selected image',tiffRows.length===1&&tiffRows[0].path===tif);
+          const thumb=await js("waveframe.photoThumbnail("+JSON.stringify(tif)+",'')");
+          check('TIFF gallery produces real thumbnail',typeof thumb?.payload==='string'&&thumb.payload.startsWith('data:image/png;base64,'));
+          const cached=await js("waveframe.photoThumbnail("+JSON.stringify(tif)+","+JSON.stringify(thumb?.version)+")");
+          check('TIFF thumbnail reuses unchanged cache',cached?.unchanged===true);
+          const out=path.join(dir,'tiff-batch');fs.mkdirSync(out);
+          const token=createPhotoBatch(tiffEvent,out,[tif],'webp');
+          if(token){
+            const r=await js("waveframe.photoRead("+JSON.stringify(tif)+","+JSON.stringify(token)+")");
+            check('TIFF batch editing receives decoded PNG not original TIFF',r?.importedFormat==='TIFF'&&!!r?.bytes&&!Object.hasOwn(r,'captureToken'));
+            photoBatch=null;
+          }else check('TIFF batch grant created',false);
+          const copyToken=createPhotoBatch(tiffEvent,out,[tif],'copy','album');
+          if(copyToken){
+            const copied=await js("waveframe.photoBatchCopy("+JSON.stringify(copyToken)+","+JSON.stringify(tif)+")");
+            const dest=path.join(out,'album-001.tiff');
+            check('TIFF numbered copy preserves original bytes and extension',copied?.ok&&fs.existsSync(dest)&&fs.readFileSync(dest).equals(original)&&fs.readFileSync(tif).equals(original));
+          }else check('TIFF copy grant created',false);
+          photoBatch=null;galleryGrants.clear();
         }else check('TIFF import fixture generated',false);
       }
       const deniedPhoto=await js(`waveframe.photoRead(${JSON.stringify(png)}).then(r=>r===null)`);

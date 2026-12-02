@@ -742,6 +742,7 @@
           const r=await api.photoRead(row.path,token);
           if(controller.signal.aborted)break;
           if(r?.error==='too-large'){stage='ph.tooLarge';throw Error('photo-budget');}
+          if(r?.error==='no-ffmpeg'){stage='ph.tiffDependency';throw Error('photo-dependency');}
           if(!r||r.error||!r.bytes)throw Error('photo-read');
           const h=P.headerSize(new Uint8Array(r.bytes,0,Math.min(r.bytes.byteLength,1024*1024)));
           if(!h||!P.batchExportBudget(h.width,h.height,r.bytes.byteLength,snapshot,maxEdge,bmp)){stage='ph.tooLarge';throw Error('photo-budget');}
