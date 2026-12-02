@@ -826,6 +826,40 @@ SOFTWARE.
     for(const k of Object.keys(RANGE))if(!['perspectiveX','perspectiveY'].includes(k))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
     return clampParams(old);
   }
+  // Deliberately narrow classic TIFF import preflight: one IFD within the
+  // inspected prefix, 8-bit gray/RGB, normal orientation, no sub-IFDs.
+  // Actual compressed pixel decoding belongs to the existing FFmpeg decoder.
+  function tiffImportSize(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.length<14)return null;
+    const n=bytes.length,v=new DataView(bytes.buffer,bytes.byteOffset,n);
+    const little=bytes[0]===73&&bytes[1]===73;
+    if(!little&&!(bytes[0]===77&&bytes[1]===77))return null;
+    const u16=i=>v.getUint16(i,little),u32=i=>v.getUint32(i,little);
+    if(u16(2)!==42)return null;
+    const off=u32(4);if(off<8||off>n-2)return null;
+    const count=u16(off),end=off+2+count*12;
+    if(!count||count>256||end+4>n||u32(end)!==0)return null;
+    const tags=new Map();
+    for(let i=off+2;i<end;i+=12){
+      const tag=u16(i);if(tags.has(tag)||tag===330)return null;
+      tags.set(tag,i);
+    }
+    function values(tag,max=1){
+      const i=tags.get(tag);if(i===undefined)return null;
+      const type=u16(i+2),c=u32(i+4),step=type===3?2:type===4?4:0;
+      if(!step||!c||c>max)return null;
+      const pos=c*step<=4?i+8:u32(i+8);
+      if(pos>n-c*step)return null;
+      return Array.from({length:c},(_,k)=>step===2?u16(pos+k*step):u32(pos+k*step));
+    }
+    const width=values(256)?.[0],height=values(257)?.[0],bits=values(258,3),photo=values(262)?.[0],samples=tags.has(277)?values(277)?.[0]:1;
+    const orientation=tags.has(274)?values(274)?.[0]:1;
+    const sampleFormat=tags.has(339)?values(339,3):[1];
+    if(!validImageSize(width,height)||width*height>16e6||!bits||!bits.every(b=>b===8)||orientation!==1||
+       !sampleFormat||!sampleFormat.every(x=>x===1)||
+       !((samples===1&&bits.length===1&&[0,1].includes(photo))||(samples===3&&bits.length===3&&photo===2)))return null;
+    return {width,height};
+  }
   // Read bounded image headers before invoking the browser decoder.
   // AVIF and unusual JPEG headers may require decoder fallback.
   function headerSize(bytes){
@@ -960,5 +994,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { pdfLayout,batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { tiffImportSize,pdfLayout,batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

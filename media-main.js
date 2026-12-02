@@ -485,8 +485,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
 
   /* ---------------- photo editor ---------------- */
   const imageGrants=new Set();
-  const imageTypes=new Set(IMG_EXTS);
-  function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(!imageGrants.has(f)&&imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
+  const imageTypes=new Set(IMG_EXTS),singleImageTypes=new Set([...IMG_EXTS,'tif','tiff']);
+  function approveImage(p){const f=allowedFile(p,singleImageTypes);if(!f)return null;if(!imageGrants.has(f)&&imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
   let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false,thumbnailBusy=false,photoBatch=null;
   const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
@@ -500,7 +500,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if (!trusted(e)||imagePickBusy) return null;
     imagePickBusy=true;
     try{
-      const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: IMG_EXTS }] });
+      const r = await dialog.showOpenDialog(getMainWin(), { properties: ['openFile'], filters: [{ name: 'Images', extensions: [...singleImageTypes] }] });
       return r.canceled||!trusted(e)?null:approveImage(r.filePaths[0]);
     }finally{imagePickBusy=false;}
   });
@@ -597,18 +597,38 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const header=bytes instanceof ArrayBuffer?Buffer.from(bytes):Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     return issueCaptureDate(header);
   });
+  // Decode only the already-granted bytes using the suite's existing FFmpeg
+  // resolver, cancellable subprocess manager and owned scratch directory.
+  async function decodeTiffImport(bytes,dimensions){
+    const P=require('./renderer/photolib');
+    if(!dimensions||bytes.byteLength>64*1024*1024)return {error:'unsupported'};
+    const ff=await resolveFfmpegPath();if(!ff)return {error:'no-ffmpeg'};
+    const scratch=require('./resource-diagnostics').createScratch('opsis-tiff-import-');
+    try{
+      const input=path.join(scratch.dir,'source.tiff'),output=path.join(scratch.dir,'decoded.png'),max=64*1024*1024;
+      await fs.promises.writeFile(input,bytes,{flag:'wx',mode:0o600});
+      const r=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-max_alloc','134217728','-protocol_whitelist','file','-threads','1','-max_pixels','16000000','-f','tiff_pipe','-i',input,'-map','0:v:0','-frames:v','1','-an','-sn','-dn','-map_metadata','-1','-c:v','png','-pix_fmt','rgb24','-threads','1','-fs',String(max),'-f','image2',output],{timeoutMs:20000}).promise;
+      if(r.code!==0)return {error:'unsupported'};
+      const st=fs.lstatSync(output);if(!st.isFile()||st.size<24||st.size>=max)return {error:'unsupported'};
+      const png=await fs.promises.readFile(output),d=P.headerSize(png.subarray(0,1024*1024));
+      if(!png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||!d||d.width!==dimensions.width||d.height!==dimensions.height)return {error:'unsupported'};
+      return {bytes:Uint8Array.from(png).buffer};
+    }catch{return {error:'unsupported'};}finally{scratch.release();}
+  }
   async function readPhoto(e, p, batchToken=null) {
     if (!trusted(e) || imageReadBusy) return null;
-    const f=allowedFile(p,imageTypes);
+    const f=allowedFile(p,batchToken===null?singleImageTypes:imageTypes);
     if(!f||(!imageGrants.has(f)&&!galleryGrants.has(f)))return null;
+    const tiff=['tif','tiff'].includes(extOf(f));
     if(batchToken!==null&&(!photoBatch||photoBatch.token!==batchToken||photoBatch.owner!==e.sender.id||!photoBatch.sources.has(f)||!galleryGrants.has(f)))return null;
     imageReadBusy=true;let handle;
     try{
       handle=await fs.promises.open(f,'r');
       const st=await handle.stat();
-      if(!st.isFile()||st.size>MAX_IMAGE_BYTES||(batchToken!==null&&st.size>64*1024*1024))return {error:'too-large'};
+      if(!st.isFile()||st.size>MAX_IMAGE_BYTES||((batchToken!==null||tiff)&&st.size>64*1024*1024))return {error:'too-large'};
       const header=Buffer.alloc(Math.min(st.size,1024*1024));const n=(await handle.read(header,0,header.length,0)).bytesRead;
-      const P=require('./renderer/photolib');const dimensions=P.headerSize(header.subarray(0,n));
+      const P=require('./renderer/photolib');const dimensions=tiff?P.tiffImportSize(header.subarray(0,n)):P.headerSize(header.subarray(0,n));
+      if(tiff&&!dimensions)return {error:'unsupported'};
       if(dimensions&&!P.validImageSize(dimensions.width,dimensions.height))return {error:'too-large'};
       if(batchToken!==null&&(!dimensions||!P.batchInputAllowed(dimensions.width,dimensions.height,st.size)))return {error:'too-large'};
       if(closing)return null;
@@ -623,6 +643,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const kind=extOf(f);
         if(['gif','avif'].includes(kind)&&!P.thumbnailPayloadAllowed(Buffer.from(bytes),kind))return {error:'unsupported'};
         return {name:path.basename(f),bytes}; // no editor capture-date token eviction
+      }
+      if(tiff){
+        if(!trusted(e)||!imageGrants.has(f)||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
+        const decoded=await decodeTiffImport(new Uint8Array(bytes),dimensions);
+        if(!trusted(e)||closing||!imageGrants.has(f))return null;
+        return decoded.error?decoded:{name:path.basename(f),bytes:decoded.bytes,importedFormat:'TIFF'};
       }
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
@@ -1334,6 +1360,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const W = 64, H = 48, buf = Buffer.alloc(W * H * 4);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; buf[i] = 40 + x * 2; buf[i + 1] = 90; buf[i + 2] = 160 - y; buf[i + 3] = 255; } // BGRA
       const png = path.join(dir, 'photo.png'); fs.writeFileSync(png, nativeImage.createFromBitmap(buf, { width: W, height: H }).toPNG());
+      if(ff){
+        const tif=path.join(dir,'import-fixture.tiff');
+        const made=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-i',png,'-frames:v','1','-c:v','tiff','-pix_fmt','rgb24',tif],{timeoutMs:15000}).promise;
+        if(made.code===0&&fs.existsSync(tif)){
+          const original=fs.readFileSync(tif);
+          check('TIFF import denies unapproved file',await js("waveframe.photoRead("+JSON.stringify(tif)+")")===null);
+          approveImage(tif);
+          const decoded=await js("waveframe.photoRead("+JSON.stringify(tif)+")");
+          check('real FFmpeg TIFF import returns matching PNG dimensions and preserves source',decoded?.importedFormat==='TIFF'&&!!decoded?.bytes&&JSON.stringify(require('./renderer/photolib').headerSize(new Uint8Array(decoded.bytes)))===JSON.stringify({width:W,height:H})&&fs.readFileSync(tif).equals(original));
+        }else check('TIFF import fixture generated',false);
+      }
       const deniedPhoto=await js(`waveframe.photoRead(${JSON.stringify(png)}).then(r=>r===null)`);
       check('photo IPC denies unapproved image path',deniedPhoto);
       approveImage(png);
