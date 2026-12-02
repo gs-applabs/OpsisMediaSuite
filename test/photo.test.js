@@ -580,3 +580,20 @@ test('retouch skips transparent samples and never changes destination alpha',()=
   const si=(20*40+10)*4,di=(20*40+30)*4;s.data[si+3]=0;s.data[di+3]=127;
   assert.deepEqual(Array.from(P.process(s,{retouch:[r]}).data.slice(di,di+4)),[0,50,100,127]);
 });
+
+test('radial masks affect only selected pixels, preserve alpha and source',()=>{
+  const s=img(40,40,()=>[100,100,100]),copy=s.data.slice();
+  const r={x:.5,y:.5,radius:.25,feather:.5,exposure:1,saturation:0},at=(x,y)=>(y*40+x)*4;
+  s.data[at(20,20)+3]=127;copy[at(20,20)+3]=127;
+  const out=P.process(s,{masks:[r]});
+  assert.deepEqual(Array.from(out.data.slice(at(20,20),at(20,20)+4)),[200,200,200,127]);
+  assert.equal(out.data[at(29,20)]>100&&out.data[at(29,20)]<200,true);
+  assert.equal(out.data[at(30,20)],100);assert.equal(out.data[at(0,0)],100);
+  assert.deepEqual(s.data,copy);
+  const c=img(40,40,()=>[200,100,0]),v=P.process(c,{masks:[{...r,exposure:0,saturation:-100}]});
+  assert.deepEqual(Array.from(v.data.slice(at(20,20),at(20,20)+4)),[114,114,114,255]);
+  assert.equal(P.validMasks([{...r,feather:0}]),false);assert.equal(P.validMasks(Array(9).fill(r)),false);
+  assert.equal(Object.hasOwn(P.captureRecipe({masks:[r]}),'masks'),false);
+  assert.deepEqual(P.exportReadPlan(40,40,{masks:[r]}).params.masks,[r]);
+  assert.notEqual(P.editSignature({masks:[r]},'none'),P.editSignature({},'none'));
+});

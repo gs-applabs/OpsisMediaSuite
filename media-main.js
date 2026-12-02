@@ -1358,6 +1358,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('retouch UI records a document-local spot',await until("document.getElementById('phRetouchCount').textContent==='1 / 16'",3000));
       await js("document.getElementById('phUndo').click();1");
       check('retouch undo removes spot',await until("document.getElementById('phRetouchCount').textContent==='0 / 16'",3000));
+      const maskWorker=await js("(async()=>{const w=40,h=40,data=new Uint8ClampedArray(w*h*4);for(let i=0;i<data.length;i+=4)data.set([100,100,100,255],i);const out=await WaveframePhotoUi.processExport({width:w,height:h,data},{masks:[{x:.5,y:.5,radius:.25,feather:.5,exposure:1,saturation:0}]},0),i=(20*w+20)*4;return Array.from(out.data.slice(i,i+4)).join(',')==='200,200,200,255'&&out.data[0]===100})()");
+      check('radial mask worker applies local exposure only',maskWorker);
+      await js("document.getElementById('phMaskTools').open=true;document.getElementById('phMaskApply').click();1");
+      check('mask UI records a bounded local adjustment',await until("document.getElementById('phMaskCount').textContent==='1 / 8'",3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('mask undo removes local adjustment',await until("document.getElementById('phMaskCount').textContent==='0 / 8'",3000));
       const perspectiveWorker=await js("(async()=>{const w=12,h=10,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([x*20,y*20,30,255],(y*w+x)*4);const img={width:w,height:h,data},p={perspectiveX:100,perspectiveY:-100},expected=WaveframePhoto.process(img,p),out=await WaveframePhotoUi.processExport(img,p,0);return out.width===w&&out.height===h&&Array.from(out.data).every((v,i)=>v===expected.data[i])&&expected.data.some((v,i)=>v!==data[i])})()");
       check('perspective worker produces same changed pixels as preview engine',perspectiveWorker);
       const redEyeWorker=await js("(async()=>{const w=20,h=20,data=new Uint8ClampedArray(w*h*4);for(let i=0;i<data.length;i+=4)data.set([220,20,40,255],i);const img={width:w,height:h,data},out=await WaveframePhotoUi.processExport(img,{redEyes:[{x:.525,y:.525,radius:.1}]},0),i=(10*w+10)*4;return Array.from(out.data.slice(i,i+4)).join(',')==='30,30,30,255'&&Array.from(out.data.slice(0,4)).join(',')==='220,20,40,255'})()");

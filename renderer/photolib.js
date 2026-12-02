@@ -17,7 +17,7 @@
     black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], perspectiveX: [-100,100], perspectiveY: [-100,100], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null, retouch: [] };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null, retouch: [], masks: [] };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -29,6 +29,7 @@
     o.redEyes=validRedEyes(p?.redEyes)?p.redEyes.map(r=>({...r})):[];
     o.watermark=normalizeWatermark(p?.watermark);
     o.retouch=validRetouch(p?.retouch)?p.retouch.map(({sx,sy,x,y,radius,mode})=>({sx,sy,x,y,radius,mode})):[];
+    o.masks=validMasks(p?.masks)?p.masks.map(({x,y,radius,feather,exposure,saturation})=>({x,y,radius,feather,exposure,saturation})):[];
     const c = p && p.crop;
     if (c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
       const x = Math.min(0.99, Math.max(0, c.x)), y = Math.min(0.99, Math.max(0, c.y));
@@ -515,6 +516,36 @@ SOFTWARE.
     }
     return img;
   }
+  const MAX_MASKS=8;
+  function validMasks(rows){
+    return Array.isArray(rows)&&rows.length<=MAX_MASKS&&rows.every(r=>r&&
+      ['x','y','radius','feather','exposure','saturation'].every(k=>typeof r[k]==='number'&&Number.isFinite(r[k]))&&
+      r.x>=0&&r.x<=1&&r.y>=0&&r.y<=1&&r.radius>=.01&&r.radius<=.25&&
+      r.feather>=.1&&r.feather<=1&&r.exposure>=-2&&r.exposure<=2&&r.saturation>=-100&&r.saturation<=100);
+  }
+  // Radial masks share the existing feather function, operate in output
+  // coordinates and need no additional image-sized buffer.
+  function applyMasks(img,rows){
+    const {width:w,height:h,data}=img;
+    for(const r of rows){
+      if(!r.exposure&&!r.saturation)continue;
+      const cx=Math.min(w-1,Math.floor(r.x*w)),cy=Math.min(h-1,Math.floor(r.y*h));
+      const radius=Math.max(1,r.radius*Math.min(w,h));
+      const gain=Math.pow(2,r.exposure),sat=1+r.saturation/100;
+      for(let y=Math.max(0,Math.floor(cy-radius));y<=Math.min(h-1,Math.ceil(cy+radius));y++)for(let x=Math.max(0,Math.floor(cx-radius));x<=Math.min(w-1,Math.ceil(cx+radius));x++){
+        const d=Math.hypot(x-cx,y-cy)/radius;
+        if(d>=1)continue;
+        const i=(y*w+x)*4;if(!data[i+3])continue;
+        const weight=1-smooth(1-r.feather,1,d);
+        const lum=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+        for(let c=0;c<3;c++){
+          const v=Math.max(0,Math.min(255,(lum+(data[i+c]-lum)*sat)*gain));
+          data[i+c]+=(v-data[i+c])*weight;
+        }
+      }
+    }
+    return img;
+  }
   function process(img, params) {
     const p = clampParams(params);
     let cur = geometry(img, p);
@@ -524,7 +555,7 @@ SOFTWARE.
     cur = denoise(cur, p.denoise);
     const base=defaults();
     if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
-    return grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize);
+    return applyMasks(grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize),p.masks);
   }
 
   function histogram(data) {
@@ -910,5 +941,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

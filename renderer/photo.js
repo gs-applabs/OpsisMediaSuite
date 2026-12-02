@@ -43,7 +43,11 @@
   function updateHistory(){ $('phUndo').disabled=!orig||!history.canUndo();$('phRedo').disabled=!orig||!history.canRedo(); }
   function syncActions(){
     const locked=opening||picking||busy;
-    const count=params.redEyes?.length||0,retouchCount=params.retouch?.length||0;
+    const count=params.redEyes?.length||0,retouchCount=params.retouch?.length||0,maskCount=params.masks?.length||0;
+    $('phMaskApply').disabled=!bmp||locked||maskCount>=P.MAX_MASKS;
+    $('phMaskClear').disabled=!bmp||locked||!maskCount;
+    $('phMaskPick').disabled=!bmp||locked||sideBySide;
+    $('phMaskCount').textContent=maskCount+' / '+P.MAX_MASKS;
     $('phRetouchApply').disabled=!bmp||locked||retouchCount>=P.MAX_RETOUCH;
     $('phRetouchClear').disabled=!bmp||locked||!retouchCount;
     $('phRetouchSource').disabled=$('phRetouchTarget').disabled=!bmp||locked||sideBySide;
@@ -365,11 +369,25 @@
     cmp.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(); }); cmp.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
     $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg';syncCaptureDate(); });
     const canvas=$('phCanvas');
-    const disarm=()=>{for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');canvas.classList.remove('ph-picking-eye');};
-    for(const [id,prefix] of [['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD']])$(id).addEventListener('click',()=>{
+    const disarm=()=>{for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget','phMaskPick'])$(id).setAttribute('aria-pressed','false');canvas.classList.remove('ph-picking-eye');};
+    for(const [id,prefix] of [['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD'],['phMaskPick','phMask']])$(id).addEventListener('click',()=>{
       if($(id).disabled)return;
       const active=$(id).getAttribute('aria-pressed')==='true';disarm();if(active)return;
       resetViewport();$(id).setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
+    });
+    $('phMaskApply').addEventListener('click',()=>{
+      if($('phMaskApply').disabled)return;
+      const ids=['phMaskX','phMaskY','phMaskRadius','phMaskFeather','phMaskExposure','phMaskSaturation'];
+      if(!ids.every(id=>$(id).value!==''&&$(id).validity.valid))return;
+      const [x,y,radius,feather,exposure,saturation]=ids.map((id,i)=>Number($(id).value)/(i<4?100:1));
+      if(!exposure&&!saturation)return;
+      const next=[...(params.masks||[]),{x,y,radius,feather,exposure,saturation}];
+      if(!P.validMasks(next))return;
+      params={...params,masks:next};checkpoint();schedule();disarm();
+    });
+    $('phMaskClear').addEventListener('click',()=>{
+      if($('phMaskClear').disabled)return;
+      params={...params,masks:[]};checkpoint();schedule();disarm();
     });
     $('phRetouchApply').addEventListener('click',()=>{
       if($('phRetouchApply').disabled)return;
@@ -390,7 +408,7 @@
       disarm();resetViewport();$('phRedEyePick').setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
     });
     canvas.addEventListener('click',e=>{
-      const active=[['phRedEyePick','phRedEye'],['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD']].find(([id])=>$(id).getAttribute('aria-pressed')==='true');
+      const active=[['phRedEyePick','phRedEye'],['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD'],['phMaskPick','phMask']].find(([id])=>$(id).getAttribute('aria-pressed')==='true');
       if(!active)return;
       disarm();if(!bmp||busy||opening||picking||sideBySide||view.scale!==1||comparing)return;
       const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
@@ -444,7 +462,7 @@
   }
   function setSideBySide(active){
     sideBySide=!!active&&!!bmp;comparing=false;
-    for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
+    for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget','phMaskPick'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
     $('phCompareSide').setAttribute('aria-pressed',String(sideBySide));
     $('phDrop').classList.toggle('ph-side-by-side',sideBySide);
     $('phBeforeCanvas').hidden=!sideBySide;
@@ -562,7 +580,7 @@
       stopSlideshow();syncSlideshow();
       if(raf)cancelAnimationFrame(raf);raf=0;
       if(comparing){comparing=false;previewDirty=true;}
-      for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
+      for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget','phMaskPick'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
       // Retain original bitmap, edit history and preview source; only drop
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
