@@ -596,3 +596,5 @@ R16.22: R16.21 exact general, packaged and installer PASS. Existing Opsis.UI CSS
 R16.23: one bounded text/watermark layer via existing Canvas and Opsis.UI; preview/export/undo, 20 locales. Photo 20/30, suite 60.6%, exact CI pending. 80% target remains 48/60.
 
 R16.24: bounded clone and tone-matched spot retouch via existing RGBA/worker/history, Opsis.UI controls, 20 locales. Photo 21/30, suite 60.8%, exact CI pending. No new dependency or release.
+
+R16.25: bounded radial exposure/saturation masks with existing picker/worker/history, Photo 22/30, suite 61.1%, exact CI pending. No new dependency or release.

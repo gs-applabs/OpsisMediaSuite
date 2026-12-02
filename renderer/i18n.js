@@ -2,6 +2,9 @@
 
 const I18N = {
   el: {
+    'ph.mask': "Τοπικές μάσκες",
+    'ph.maskFeather': "Εξομάλυνση %",
+    'ph.maskHint': "Ολοκλήρωσε πρώτα τη γεωμετρία. Η κυκλική μάσκα επηρεάζει μόνο την επιλεγμένη περιοχή.",
     'ph.retouch': "Τοπικό ρετούς",
     'ph.retouchSource': "Πηγή",
     'ph.retouchTarget': "Στόχος",
@@ -698,6 +701,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.mask': "Local masks",
+    'ph.maskFeather': "Feather %",
+    'ph.maskHint': "Finish geometry first. The radial mask affects only the selected area.",
     'ph.retouch': "Spot retouch",
     'ph.retouchSource': "Source",
     'ph.retouchTarget': "Target",
@@ -1393,6 +1399,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.mask': "Masques locaux",
+    'ph.maskFeather': "Contour progressif %",
+    'ph.maskHint': "Terminez la géométrie. Le masque radial affecte uniquement la zone sélectionnée.",
     'ph.retouch': "Retouche locale",
     'ph.retouchSource': "Source",
     'ph.retouchTarget': "Cible",
@@ -2010,6 +2019,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.mask': "Lokale Masken",
+    'ph.maskFeather': "Weiche Kante %",
+    'ph.maskHint': "Geometrie zuerst abschließen. Die radiale Maske wirkt nur im gewählten Bereich.",
     'ph.retouch': "Lokale Retusche",
     'ph.retouchSource': "Quelle",
     'ph.retouchTarget': "Ziel",
@@ -2627,6 +2639,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.mask': "Máscaras locales",
+    'ph.maskFeather': "Difuminado %",
+    'ph.maskHint': "Termina la geometría. La máscara radial solo afecta al área seleccionada.",
     'ph.retouch': "Retoque local",
     'ph.retouchSource': "Origen",
     'ph.retouchTarget': "Destino",
@@ -3244,6 +3259,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.mask': "Maschere locali",
+    'ph.maskFeather': "Sfumatura %",
+    'ph.maskHint': "Completa la geometria. La maschera radiale agisce solo sull’area selezionata.",
     'ph.retouch': "Ritocco locale",
     'ph.retouchSource': "Origine",
     'ph.retouchTarget': "Destinazione",
@@ -3861,6 +3879,9 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.mask': "Máscaras locais",
+    'ph.maskFeather': "Suavização %",
+    'ph.maskHint': "Termine a geometria. A máscara radial afeta apenas a área selecionada.",
     'ph.retouch': "Retoque local",
     'ph.retouchSource': "Origem",
     'ph.retouchTarget': "Destino",
@@ -4478,6 +4499,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.mask': "Локальные маски",
+    'ph.maskFeather': "Растушёвка %",
+    'ph.maskHint': "Сначала завершите геометрию. Радиальная маска влияет только на выбранную область.",
     'ph.retouch': "Локальная ретушь",
     'ph.retouchSource': "Источник",
     'ph.retouchTarget': "Цель",
@@ -5095,6 +5119,9 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.mask': "Yerel maskeler",
+    'ph.maskFeather': "Yumuşatma %",
+    'ph.maskHint': "Önce geometriyi bitir. Radyal maske yalnızca seçilen alanı etkiler.",
     'ph.retouch': "Yerel rötuş",
     'ph.retouchSource': "Kaynak",
     'ph.retouchTarget': "Hedef",
@@ -5712,6 +5739,9 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.mask': "Maski lokalne",
+    'ph.maskFeather': "Wtapianie %",
+    'ph.maskHint': "Zakończ geometrię. Maska radialna wpływa tylko na wybrany obszar.",
     'ph.retouch': "Retusz miejscowy",
     'ph.retouchSource': "Źródło",
     'ph.retouchTarget': "Cel",
@@ -6329,6 +6359,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.mask': "Lokale maskers",
+    'ph.maskFeather': "Doezelaar %",
+    'ph.maskHint': "Voltooi de geometrie. Het radiale masker beïnvloedt alleen het geselecteerde gebied.",
     'ph.retouch': "Lokale retouche",
     'ph.retouchSource': "Bron",
     'ph.retouchTarget': "Doel",
@@ -6942,6 +6975,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.mask': "Lokala masker",
+    'ph.maskFeather': "Ludd %",
+    'ph.maskHint': "Slutför geometrin. Den radiella masken påverkar endast valt område.",
     'ph.retouch': "Lokal retusch",
     'ph.retouchSource': "Källa",
     'ph.retouchTarget': "Mål",
@@ -7555,6 +7591,9 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.mask': "Lokale masker",
+    'ph.maskFeather': "Udtoning %",
+    'ph.maskHint': "Afslut geometrien. Den radiale maske påvirker kun det valgte område.",
     'ph.retouch': "Lokal retouchering",
     'ph.retouchSource': "Kilde",
     'ph.retouchTarget': "Mål",
@@ -8168,6 +8207,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.mask': "Lokale masker",
+    'ph.maskFeather': "Myke kanter %",
+    'ph.maskHint': "Fullfør geometrien. Den radiale masken påvirker bare valgt område.",
     'ph.retouch': "Lokal retusjering",
     'ph.retouchSource': "Kilde",
     'ph.retouchTarget': "Mål",
@@ -8781,6 +8823,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.mask': "Paikalliset maskit",
+    'ph.maskFeather': "Häivytys %",
+    'ph.maskHint': "Viimeistele geometria. Säteittäinen maski vaikuttaa vain valittuun alueeseen.",
     'ph.retouch': "Paikallinen retusointi",
     'ph.retouchSource': "Lähde",
     'ph.retouchTarget': "Kohde",
@@ -9394,6 +9439,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.mask': "Místní masky",
+    'ph.maskFeather': "Prolnutí %",
+    'ph.maskHint': "Dokončete geometrii. Radiální maska ovlivňuje pouze vybranou oblast.",
     'ph.retouch': "Místní retuš",
     'ph.retouchSource': "Zdroj",
     'ph.retouchTarget': "Cíl",
@@ -10007,6 +10055,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.mask': "Lokálne masky",
+    'ph.maskFeather': "Zmäkčenie %",
+    'ph.maskHint': "Dokončite geometriu. Radiálna maska ovplyvní iba vybranú oblasť.",
     'ph.retouch': "Lokálna retuš",
     'ph.retouchSource': "Zdroj",
     'ph.retouchTarget': "Cieľ",
@@ -10620,6 +10671,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.mask': "Helyi maszkok",
+    'ph.maskFeather': "Lágy perem %",
+    'ph.maskHint': "Fejezd be a geometriát. A radiális maszk csak a kijelölt területre hat.",
     'ph.retouch': "Helyi retusálás",
     'ph.retouchSource': "Forrás",
     'ph.retouchTarget': "Cél",
@@ -11233,6 +11287,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.mask': "Măști locale",
+    'ph.maskFeather': "Estompare %",
+    'ph.maskHint': "Finalizează geometria. Masca radială afectează doar zona selectată.",
     'ph.retouch': "Retuș local",
     'ph.retouchSource': "Sursă",
     'ph.retouchTarget': "Țintă",
@@ -11846,6 +11903,9 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.mask': "Локальні маски",
+    'ph.maskFeather': "Розтушовування %",
+    'ph.maskHint': "Спочатку завершіть геометрію. Радіальна маска впливає лише на вибрану ділянку.",
     'ph.retouch': "Локальна ретуш",
     'ph.retouchSource': "Джерело",
     'ph.retouchTarget': "Ціль",
