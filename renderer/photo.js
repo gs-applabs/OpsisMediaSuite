@@ -16,7 +16,7 @@
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
   let openGeneration = 0,opening=false,picking=false,exportController=null,exportPhase='idle',captureToken=null,captureDate=null;
-  let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, built = false, busy = false;
+  let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, sideBySide=false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
@@ -38,7 +38,7 @@
     c.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.scale+')';
     $('phZoomValue').textContent=Math.round(view.scale*100)+'%';c.classList.toggle('zoomed',view.scale>1);
   }
-  function resetViewport(){pan=null;view={scale:1,x:0,y:0};$('phZoom').value='100';$('phZoom').disabled=$('phZoomReset').disabled=!bmp;updateViewport();}
+  function resetViewport(){pan=null;view={scale:1,x:0,y:0};$('phZoom').value='100';$('phZoom').disabled=$('phZoomReset').disabled=!bmp||sideBySide;updateViewport();}
   function updateHistory(){ $('phUndo').disabled=!orig||!history.canUndo();$('phRedo').disabled=!orig||!history.canRedo(); }
   function syncActions(){
     const locked=opening||picking||busy;
@@ -155,7 +155,7 @@
   }
   function syncDocumentControls(){
     const empty=!bmp;
-    for(const id of ['phAuto','phLook','phLookStrength','phLookApply','phReset','phCompare','phRotL','phRotR','phFlipH','phFlipV','phCrop','phHistMode','phClipOverlay','phHslBand',...P.HSL_AXES.map(a=>'phHsl'+a),...SLIDERS.map(([key])=>'ph_'+key)])$(id).disabled=empty;
+    for(const id of ['phAuto','phLook','phLookStrength','phLookApply','phReset','phCompare','phCompareSide','phRotL','phRotR','phFlipH','phFlipV','phCrop','phHistMode','phClipOverlay','phHslBand',...P.HSL_AXES.map(a=>'phHsl'+a),...SLIDERS.map(([key])=>'ph_'+key)])$(id).disabled=empty;
     $('phCanvas').tabIndex=empty?-1:0;
     syncCrop();updateHistory();syncActions();
   }
@@ -268,7 +268,8 @@
     $('phHistMode').addEventListener('change',schedule);$('phClipOverlay').addEventListener('change',schedule);syncCrop();
     $('phUndo').addEventListener('click',()=>{if(orig)restore(history.undo());});$('phRedo').addEventListener('click',()=>{if(orig)restore(history.redo());});updateHistory();
     const cmp = $('phCompare');
-    const down = () => { comparing = true; schedule(); }, up = () => { comparing = false; schedule(); };
+    const down = () => { if(!sideBySide){comparing = true; schedule();} }, up = () => { comparing = false; schedule(); };
+    $('phCompareSide').addEventListener('click',()=>{if(!bmp)return;setSideBySide(!sideBySide);schedule();});
     cmp.addEventListener('pointerdown', down); cmp.addEventListener('pointerup', up); cmp.addEventListener('pointerleave', up); cmp.addEventListener('pointercancel',up);cmp.addEventListener('blur',up);window.addEventListener('blur',up);
     cmp.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(); }); cmp.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
     $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg';syncCaptureDate(); });
@@ -308,9 +309,21 @@
   }
 
   function syncCaptureDate(){const field=$('phKeepDate');field.disabled=!captureToken||!Object.hasOwn(P.OUT_FORMATS,$('phFormat').value);if(field.disabled)field.checked=false;$('phCaptureDate').textContent=captureDate||'';}
+  function clearReference(){
+    const c=$('phBeforeCanvas');c.width=0;c.height=0;
+  }
+  function setSideBySide(active){
+    sideBySide=!!active&&!!bmp;comparing=false;
+    $('phCompareSide').setAttribute('aria-pressed',String(sideBySide));
+    $('phDrop').classList.toggle('ph-side-by-side',sideBySide);
+    $('phBeforeCanvas').hidden=!sideBySide;
+    $('phCompare').disabled=!bmp||sideBySide;
+    if(!sideBySide)clearReference();
+    resetViewport();
+  }
   function releasePhoto(){
     ++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;
-    bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;resetViewport();
+    bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;setSideBySide(false);
     captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
@@ -381,7 +394,7 @@
         d = g.getImageData(0, 0, sz.width, sz.height);
       }finally{c.width=0;c.height=0;}
       if(!guard())return;
-      const previous=bmp;bmp=b;candidate=null;previous?.close();resetViewport();
+      const previous=bmp;bmp=b;candidate=null;previous?.close();setSideBySide(false);
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };
@@ -412,13 +425,20 @@
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
       if(orig&&(canvas.width||canvas.height)){canvas.width=0;canvas.height=0;previewDirty=true;}
+      clearReference();
     }else if(previewDirty)schedule();
   }
   window.addEventListener('waveframe:tab-selected',syncPreviewVisibility);
   document.addEventListener('visibilitychange',syncPreviewVisibility);
   function render() {
     if (!orig) return;
-    const out = comparing ? P.geometry(orig, { ...P.defaults(), straighten: params.straighten, rotate: params.rotate, flipH: params.flipH, flipV: params.flipV, crop: cropParams() }) : P.process(orig, full());
+    const before=()=>P.geometry(orig,{...P.defaults(),straighten:params.straighten,rotate:params.rotate,flipH:params.flipH,flipV:params.flipV,crop:cropParams()});
+    const out = comparing ? before() : P.process(orig, full());
+    if(sideBySide){
+      const ref=before(),c=$('phBeforeCanvas');
+      if(c.width!==ref.width||c.height!==ref.height){c.width=ref.width;c.height=ref.height;}
+      c.getContext('2d').putImageData(new ImageData(ref.data,ref.width,ref.height),0,0);
+    }
     const c = $('phCanvas'); if(c.width!==out.width||c.height!==out.height){c.width=out.width;c.height=out.height;}
     // Measure real adjusted pixels before any diagnostic paint. The comparison
     // geometry can alias orig.data; never mark it. P.process owns its output.

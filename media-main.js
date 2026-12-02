@@ -1340,6 +1340,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('photo midtone curve changes real preview pixels',await until(colorPixel+"!=="+JSON.stringify(hueColor),3000));
       await js("document.getElementById('phUndo').click();1");
       check('photo curve undo restores hue-only pixels',await until(colorPixel+"==="+JSON.stringify(hueColor),3000));
+      await js("document.getElementById('phCompareSide').click();1");
+      check('side by side uses real unchanged and edited preview pixels',await until("(()=>{const a=document.getElementById('phBeforeCanvas'),b=document.getElementById('phCanvas');return !a.hidden&&a.width===b.width&&a.height===b.height&&a.width>0&&Array.from(a.getContext('2d').getImageData(0,0,1,1).data).join(',')===("+JSON.stringify(neutralColor)+")&&("+colorPixel+")===("+JSON.stringify(hueColor)+")&&document.getElementById('phZoom').disabled})()",3000));
+      await js("document.getElementById('phCompareSide').click();1");
+      check('side by side off releases reference surface and retains edit',await until("document.getElementById('phBeforeCanvas').width===0&&document.getElementById('phBeforeCanvas').hidden&&!document.getElementById('phZoom').disabled&&("+colorPixel+")==="+JSON.stringify(hueColor),3000));
       const colorWorker=await js("(async()=>{const r=await WaveframePhotoUi.processExport({width:1,height:1,data:new Uint8ClampedArray([255,0,0,111])},{hue:120},0);return Array.from(r.data).join(',')})()");
       check('photo export worker applies same hue transformation and preserves alpha',colorWorker==='0,255,0,111',colorWorker);
       await js("document.getElementById('phReset').click();document.querySelector('#phHslControls summary').click();1");

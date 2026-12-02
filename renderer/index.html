@@ -465,6 +465,7 @@
           <div class="panel ph-stage">
             <h2 data-i18n="ph.title">Βελτίωση φωτογραφιών</h2>
             <div class="ph-drop" id="phDrop">
+              <canvas id="phBeforeCanvas" class="ph-canvas ph-before-canvas" width="0" height="0" hidden data-i18n-aria="ph.beforeSide" aria-label="Πριν"></canvas>
               <canvas id="phCanvas" class="ph-canvas" tabindex="0" aria-label="Προεπισκόπηση φωτογραφίας / Photo preview"></canvas>
               <p class="vp-empty" id="phEmpty" data-i18n="ph.empty">Άνοιξε ή σύρε εδώ μια φωτογραφία</p>
             </div>
@@ -478,6 +479,7 @@
               <button class="small-btn" id="phRedo" disabled data-i18n="ph.redo" data-i18n-aria="ph.redo">Επανάληψη</button>
               <button class="small-btn" id="phReset" data-i18n="ph.reset">Επαναφορά</button>
               <button class="small-btn" id="phCompare" data-i18n="ph.compare">Πριν (κράτα πατημένο)</button>
+              <button class="small-btn" id="phCompareSide" disabled aria-pressed="false" data-i18n="ph.compareSide">Πριν / μετά δίπλα-δίπλα</button>
               <button class="small-btn" id="phRotL" data-i18n="ph.rotL">↶ 90°</button>
               <button class="small-btn" id="phRotR" data-i18n="ph.rotR">↷ 90°</button>
               <button class="small-btn" id="phFlipH" data-i18n="ph.flipH">Οριζόντια</button>
