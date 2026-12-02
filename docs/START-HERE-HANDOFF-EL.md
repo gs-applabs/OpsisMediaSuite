@@ -608,3 +608,4 @@ R16.28: R16.27 all 3 Windows workflows failed; fixed invalid page-count regex, b
 R16.29: PDF paper presets, orientation, margin, contain/cover using existing isolated Chromium and validated layout; R16.28 General/Packaged PASS. Photo 23/30, suite 61.4% unchanged (physical print remains open). Exact CI pending.
 
 R16.30: optional bounded single TIFF 8-bit RGB/gray import through existing FFmpeg, original unchanged. Photo 23.5/30, suite 61.5%; no full advanced format parity, Windows CI pending.
+R16.30 pre-PR follow-up: actual Linux FFmpeg rejects nonseekable TIFF pipe; use exclusive private seekable scratch copy and verified RGB PNG output; syntax PASS. Windows CI pending.

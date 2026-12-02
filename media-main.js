@@ -605,8 +605,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const ff=await resolveFfmpegPath();if(!ff)return {error:'no-ffmpeg'};
     const scratch=require('./resource-diagnostics').createScratch('opsis-tiff-import-');
     try{
-      const output=path.join(scratch.dir,'decoded.png'),max=64*1024*1024;
-      const r=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-max_alloc','134217728','-protocol_whitelist','pipe','-threads','1','-max_pixels','16000000','-f','tiff_pipe','-i','pipe:0','-map','0:v:0','-frames:v','1','-an','-sn','-dn','-map_metadata','-1','-c:v','png','-pix_fmt','rgb24','-threads','1','-fs',String(max),'-f','image2',output],{inputBytes:bytes,timeoutMs:20000}).promise;
+      const input=path.join(scratch.dir,'source.tiff'),output=path.join(scratch.dir,'decoded.png'),max=64*1024*1024;
+      await fs.promises.writeFile(input,bytes,{flag:'wx',mode:0o600});
+      const r=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-max_alloc','134217728','-protocol_whitelist','file','-threads','1','-max_pixels','16000000','-f','tiff_pipe','-i',input,'-map','0:v:0','-frames:v','1','-an','-sn','-dn','-map_metadata','-1','-c:v','png','-pix_fmt','rgb24','-threads','1','-fs',String(max),'-f','image2',output],{timeoutMs:20000}).promise;
       if(r.code!==0)return {error:'unsupported'};
       const st=fs.lstatSync(output);if(!st.isFile()||st.size<24||st.size>=max)return {error:'unsupported'};
       const png=await fs.promises.readFile(output),d=P.headerSize(png.subarray(0,1024*1024));
