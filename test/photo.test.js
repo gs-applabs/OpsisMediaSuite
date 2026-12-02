@@ -559,3 +559,24 @@ test('watermark uses bounded existing canvas context and restores state',()=>{
   assert.equal(ctx.globalAlpha,.5);assert.equal(ctx.textAlign,'right');assert.equal(ctx.textBaseline,'bottom');
   assert.equal(P.drawWatermark(ctx,200,100,null),false);
 });
+
+test('spot clone samples immutable source, preserves alpha and bounds',()=>{
+  const s=img(40,40,(x,y)=>x<20?[180,90,30]:[30,60,90]),copy=s.data.slice();
+  const r={sx:.25,sy:.5,x:.75,y:.5,radius:.1,mode:'clone'};
+  const out=P.process(s,{retouch:[r]});const at=(x,y)=>(y*40+x)*4;
+  assert.deepEqual(Array.from(out.data.slice(at(30,20),at(30,20)+4)),[180,90,30,255]);
+  assert.deepEqual(Array.from(out.data.slice(at(0,0),at(0,0)+4)),[180,90,30,255]);
+  assert.deepEqual(s.data,copy);
+  assert.deepEqual(P.process(s,{retouch:[{...r,mode:'heal'}]}).data,s.data);
+  assert.equal(P.validRetouch([{...r,sx:NaN}]),false);
+  assert.equal(P.validRetouch(Array(17).fill(r)),false);
+  assert.equal(Object.hasOwn(P.captureRecipe({retouch:[r]}),'retouch'),false);
+  assert.deepEqual(P.exportReadPlan(40,40,{retouch:[r]}).params.retouch,[r]);
+  assert.notEqual(P.editSignature({retouch:[r]},'none'),P.editSignature({},'none'));
+});
+test('retouch skips transparent samples and never changes destination alpha',()=>{
+  const s=img(40,40,(x,y)=>x<20?[200,0,0]:[0,50,100]);
+  const r={sx:.25,sy:.5,x:.75,y:.5,radius:.1,mode:'clone'};
+  const si=(20*40+10)*4,di=(20*40+30)*4;s.data[si+3]=0;s.data[di+3]=127;
+  assert.deepEqual(Array.from(P.process(s,{retouch:[r]}).data.slice(di,di+4)),[0,50,100,127]);
+});

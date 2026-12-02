@@ -1352,6 +1352,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('watermark visibly changes actual preview',await until("Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(0,0,64,48).data).join(',')!=="+JSON.stringify(watermarkBefore),3000));
       await js("document.getElementById('phUndo').click();1");
       check('watermark undo restores exact prior preview',await until("document.getElementById('phWatermarkClear').disabled&&Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(0,0,64,48).data).join(',')==="+JSON.stringify(watermarkBefore),3000));
+      const retouchWorker=await js("(async()=>{const w=40,h=40,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set(x<20?[180,90,30,255]:[30,60,90,255],(y*w+x)*4);const out=await WaveframePhotoUi.processExport({width:w,height:h,data},{retouch:[{sx:.25,sy:.5,x:.75,y:.5,radius:.1,mode:'clone'}]},0),i=(20*w+30)*4;return Array.from(out.data.slice(i,i+4)).join(',')==='180,90,30,255'})()");
+      check('retouch worker clones source into bounded target',retouchWorker);
+      await js("document.getElementById('phRetouchTools').open=true;document.getElementById('phRetouchApply').click();1");
+      check('retouch UI records a document-local spot',await until("document.getElementById('phRetouchCount').textContent==='1 / 16'",3000));
+      await js("document.getElementById('phUndo').click();1");
+      check('retouch undo removes spot',await until("document.getElementById('phRetouchCount').textContent==='0 / 16'",3000));
       const perspectiveWorker=await js("(async()=>{const w=12,h=10,data=new Uint8ClampedArray(w*h*4);for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([x*20,y*20,30,255],(y*w+x)*4);const img={width:w,height:h,data},p={perspectiveX:100,perspectiveY:-100},expected=WaveframePhoto.process(img,p),out=await WaveframePhotoUi.processExport(img,p,0);return out.width===w&&out.height===h&&Array.from(out.data).every((v,i)=>v===expected.data[i])&&expected.data.some((v,i)=>v!==data[i])})()");
       check('perspective worker produces same changed pixels as preview engine',perspectiveWorker);
       const redEyeWorker=await js("(async()=>{const w=20,h=20,data=new Uint8ClampedArray(w*h*4);for(let i=0;i<data.length;i+=4)data.set([220,20,40,255],i);const img={width:w,height:h,data},out=await WaveframePhotoUi.processExport(img,{redEyes:[{x:.525,y:.525,radius:.1}]},0),i=(10*w+10)*4;return Array.from(out.data.slice(i,i+4)).join(',')==='30,30,30,255'&&Array.from(out.data.slice(0,4)).join(',')==='220,20,40,255'})()");
