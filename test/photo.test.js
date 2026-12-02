@@ -423,3 +423,10 @@ test('photo gallery validates bounded rows, deduplicates paths and pages without
  assert.equal(P.galleryRows(rows).length,48);assert.equal(P.galleryRows([...rows,rows[0]]),null);assert.equal(P.galleryRows([rows[0],{...rows[0],path:rows[0].path.toUpperCase()}]).length,1);assert.equal(P.galleryRows([{path:'x',name:''}]),null);
  assert.equal(P.galleryPage(rows,999).index,5);assert.equal(P.galleryPage(rows,5).rows.length,8);assert.equal(P.galleryPage(rows,-1).index,0);assert.equal(P.galleryPage([],0).count,1);assert.equal(rows.length,48);
 });
+
+test('gallery filtering is accent-insensitive and natural sorting does not mutate selection order',()=>{
+ const rows=[{path:'C:/a10.png',name:'Άλφα10.png'},{path:'C:/a2.png',name:'Αλφα2.png'},{path:'C:/b.png',name:'Beta.png'}];
+ assert.deepEqual(P.galleryView(rows,'αλφα','nameAsc').map(r=>r.path),['C:/a2.png','C:/a10.png']);
+ assert.deepEqual(P.galleryView(rows,'αλφα','nameDesc').map(r=>r.path),['C:/a10.png','C:/a2.png']);
+ assert.deepEqual(P.galleryView(rows,'missing'),[]);assert.deepEqual(P.galleryView(rows,'','selection'),rows);assert.equal(rows[0].name,'Άλφα10.png');
+});
