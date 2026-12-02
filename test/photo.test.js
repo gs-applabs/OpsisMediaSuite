@@ -597,3 +597,10 @@ test('radial masks affect only selected pixels, preserve alpha and source',()=>{
   assert.deepEqual(P.exportReadPlan(40,40,{masks:[r]}).params.masks,[r]);
   assert.notEqual(P.editSignature({masks:[r]},'none'),P.editSignature({},'none'));
 });
+
+test('numbered copy names are bounded, deterministic and path-safe',()=>{
+  assert.equal(P.batchCopyName('Ταξίδι','A.JPG',0),'Ταξίδι-001.jpg');
+  assert.equal(P.batchCopyName('album','image.webp',95),'album-096.webp');
+  for(const x of ['../x','x/y','x\\y','x:','.', 'a'.repeat(41),''])assert.equal(P.batchCopyName(x,'a.png',0),null);
+  assert.equal(P.batchCopyName('ok','a.exe',0),null);assert.equal(P.batchCopyName('ok','a.png',96),null);
+});
