@@ -475,3 +475,16 @@ test('bounded static GIF and simple AVIF thumbnail payloads',()=>{
  assert.equal(P.thumbnailPayloadAllowed(avif.subarray(0,avif.length-1),'avif'),false);
  const huge=Buffer.from(avif);huge.writeUInt32BE(100000,189);assert.equal(P.thumbnailHeader(huge,'avif'),null);
 });
+
+test('gallery neighbor follows filtered order without wrapping',()=>{
+ const rows=[{path:'a'},{path:'b'},{path:'c'}];
+ assert.equal(P.galleryNeighbor(rows,null,1),rows[0]);assert.equal(P.galleryNeighbor(rows,null,-1),null);
+ assert.equal(P.galleryNeighbor(rows,'b',1),rows[2]);assert.equal(P.galleryNeighbor(rows,'a',-1),null);
+ assert.equal(P.galleryNeighbor(rows,'c',1),null);assert.equal(P.galleryNeighbor(rows,'a',0),null);
+});
+test('thumbnail cache is bounded LRU and accepts only tiny PNG data URLs',()=>{
+ const cache=P.createThumbnailCache(2),src='data:image/png;base64,AAAA';
+ assert.equal(cache.put('a','1',src),true);cache.put('b','2',src);cache.get('a');cache.put('c','3',src);
+ assert.equal(cache.get('b'),null);assert.equal(cache.get('a').version,'1');assert.equal(cache.size(),2);
+ assert.equal(cache.put('d','4','data:image/jpeg;base64,AAAA'),false);cache.clear();assert.equal(cache.size(),0);
+});

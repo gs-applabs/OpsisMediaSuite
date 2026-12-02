@@ -555,7 +555,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;photoBatch=null;galleryGrants.clear();return true;});
   // NativeImage remains the PNG/JPEG path. Static WebP/BMP/GIF/AVIF use the existing
   // renderer Chromium bitmap decoder, with the same bounded header/file gate.
-  ipcMain.handle('photo:thumbnail',async(e,p)=>{
+  ipcMain.handle('photo:thumbnail',async(e,p,knownVersion)=>{
     if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
     const f=allowedFile(p,imageTypes);
     if(!f||!galleryGrants.has(f)||!['png','jpg','jpeg','webp','bmp','gif','avif'].includes(extOf(f)))return null;
@@ -563,22 +563,26 @@ function init({ getMainWin, resolveFfmpegPath }) {
     try{
       handle=await fs.promises.open(f,'r');const st=await handle.stat();
       if(!st.isFile()||st.size<16||st.size>8*1024*1024)return null;
+      const version=[st.dev,st.ino,st.size,st.mtimeMs,st.ctimeMs].join(':');
+      const versioned=typeof knownVersion==='string'&&knownVersion.length<=160;
+      if(versioned&&knownVersion===version&&trusted(e)&&galleryGrants.has(f))return {version,unchanged:true};
+      const deliver=payload=>versioned?{version,payload}:payload;
       const header=Buffer.alloc(Math.min(st.size,1024*1024)),n=(await handle.read(header,0,header.length,0)).bytesRead;
       const h=header.subarray(0,n),P=require('./renderer/photolib'),ext=extOf(f),d=P.thumbnailHeader(h,ext);
       if(!d)return null;
       const bytes=Buffer.alloc(st.size);let offset=0;
       while(offset<bytes.length){const r=await handle.read(bytes,offset,bytes.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
       const after=await handle.stat();
-      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||!trusted(e)||!galleryGrants.has(f))return null;
+      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs||!trusted(e)||!galleryGrants.has(f))return null;
       // Recheck the actual bytes, not just the preceding header read.
       const actual=P.thumbnailHeader(bytes.subarray(0,1024*1024),ext);
       if(!actual||actual.kind!==d.kind||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
       if(!P.thumbnailPayloadAllowed(bytes,ext))return null;
-      if(['webp','bmp','gif','avif'].includes(d.kind))return {kind:d.kind,bytes:Uint8Array.from(bytes).buffer};
+      if(['webp','bmp','gif','avif'].includes(d.kind))return deliver({kind:d.kind,bytes:Uint8Array.from(bytes).buffer});
       const image=nativeImage.createFromBuffer(bytes);if(image.isEmpty())return null;
       const size=image.getSize();if(size.width*size.height>8e6)return null;
       const ratio=Math.min(1,128/Math.max(size.width,size.height)),thumb=image.resize({width:Math.max(1,Math.round(size.width*ratio)),height:Math.max(1,Math.round(size.height*ratio)),quality:'good'}).toPNG();
-      return thumb.length<=128*1024?'data:image/png;base64,'+thumb.toString('base64'):null;
+      return thumb.length<=128*1024?deliver('data:image/png;base64,'+thumb.toString('base64')):null;
     }catch{return null;}finally{try{if(handle)await handle.close();}catch{}thumbnailBusy=false;}
   });
   // Browser-authorized dropped File: accept only its bounded header bytes,
@@ -611,6 +615,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
       // does not duplicate it; WebP can have EXIF after compressed pixels.
       if(batchToken!==null){
         if(!trusted(e)||!photoBatch||photoBatch.token!==batchToken||!photoBatch.sources.has(f)||!galleryGrants.has(f)||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
+        const kind=extOf(f);
+        if(['gif','avif'].includes(kind)&&!P.thumbnailPayloadAllowed(Buffer.from(bytes),kind))return {error:'unsupported'};
         return {name:path.basename(f),bytes}; // no editor capture-date token eviction
       }
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
@@ -1469,6 +1475,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('gallery navigation cancellation preserves dirty image and active selection',await until("document.getElementById('phCanvas').width===64&&Number(document.getElementById('ph_exposure').value)===1&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&!document.querySelectorAll('#phGalleryItems button')[1].disabled",4000));
       await js("document.querySelectorAll('#phGalleryItems button')[1].click();1");await until("document.getElementById('inputModalOk').getClientRects().length>0",3000);await js("document.getElementById('inputModalOk').click();1");
       check('confirmed gallery navigation opens new image and resets edits',await until("document.getElementById('phCanvas').width===32&&Number(document.getElementById('ph_exposure').value)===0&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
+      await js("document.getElementById('phGalleryImagePrev').click();1");
+      check('previous image control opens prior photo without wrapping',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phGalleryImagePrev').disabled",4000));
+      await js("document.getElementById('phGalleryImageNext').click();1");
+      check('next image control returns to selected photo',await until("document.getElementById('phCanvas').width===32&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
       await js("document.getElementById('phGalleryClear').click();1");
       check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
       // Bounded folder scan uses the same production helper as the native
@@ -1486,6 +1496,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('phGalleryQuery'),s=document.getElementById('phGallerySort');q.value='';q.dispatchEvent(new Event('input'));s.value='nameDesc';s.dispatchEvent(new Event('change'));return 1})()");
       check('rapid gallery filter and sort retains all current-page thumbnails',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic10.png|pic2.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
       check('nested image remains outside gallery grants',await js("waveframe.photoThumbnail("+JSON.stringify(path.join(photoFolder,'nested','hidden.png'))+")")===null);
+      const thumbPath=folderRows[0].path;
+      const thumbFirst=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+",'')");
+      const thumbSame=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+","+JSON.stringify(thumbFirst?.version)+")");
+      fs.utimesSync(thumbPath,new Date(),new Date(Date.now()+5000));
+      const thumbChanged=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+","+JSON.stringify(thumbFirst?.version)+")");
+      check('thumbnail cache stat validation reuses unchanged file and invalidates changed file',typeof thumbFirst?.payload==='string'&&thumbSame?.unchanged===true&&typeof thumbChanged?.payload==='string'&&thumbChanged.version!==thumbFirst.version);
       const batchOut=path.join(dir,'batch-output');fs.mkdirSync(batchOut,{recursive:true});
       const collision=path.join(batchOut,'pic10-edited.png');fs.writeFileSync(collision,recipeBytes);
       const batchEvent={sender:win.webContents,senderFrame:win.webContents.mainFrame};
@@ -1520,12 +1536,24 @@ function init({ getMainWin, resolveFfmpegPath }) {
       }else check('batch cancellation grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       // Tiny original 32x24 fixtures encoded by Pillow, not a mocked decoder.
-      const gifPath=path.join(dir,'thumb.gif'),avifPath=path.join(dir,'thumb.avif');
+      const gifPath=path.join(dir,'thumb.gif'),avifPath=path.join(dir,'thumb-avif.avif');
       fs.writeFileSync(gifPath,Buffer.from('R0lGODdhIAAYAIEAAFBQUAAAAAAAAAAAACwAAAAAIAAYAEAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJjQEBADs=','base64'));
       fs.writeFileSync(avifPath,Buffer.from('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAIAAAABgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAK21kYXQSAAoJGBE/dogIaDQgMhQUx4eGZQIIIJ5QAAAARdWbC67woA==','base64'));
       const stillRows=approveGallery([gifPath,avifPath]);
       await js("WaveframePhotoUi.setGallery("+JSON.stringify(stillRows)+");1");
       check('gallery decodes actual static GIF and simple AVIF thumbnails',await until("document.querySelectorAll('#phGalleryItems img').length===2&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth===32&&i.naturalHeight===24)",6000));
+      const largePath=path.join(dir,'batch-large.png');
+      const largeEncoded=await js("(()=>{const c=document.createElement('canvas');c.width=3200;c.height=3000;const g=c.getContext('2d');g.fillStyle='#505050';g.fillRect(0,0,c.width,c.height);const data=c.toDataURL('image/png').split(',')[1];c.width=0;c.height=0;return data})()");
+      fs.writeFileSync(largePath,Buffer.from(largeEncoded,'base64'));
+      const expandedRows=approveGallery([gifPath,avifPath,largePath]);
+      await js("WaveframePhotoUi.setGallery("+JSON.stringify(expandedRows)+");1");
+      const expandedOut=path.join(dir,'batch-expanded');fs.mkdirSync(expandedOut);
+      const expandedToken=createPhotoBatch(batchEvent,expandedOut,expandedRows.map(row=>row.path),'png');
+      if(expandedToken){
+        const result=await js("(async()=>{const p=WaveframePhoto.defaults();p.exposure=.5;return WaveframePhotoUi.runPhotoBatch("+JSON.stringify(expandedToken)+","+JSON.stringify(expandedRows)+",p,{f:'png',q:1,maxEdge:0,matte:'#ffffff'})})()");
+        const largeResult=path.join(expandedOut,'batch-large-edited.png'),d=fs.existsSync(largeResult)?require('./renderer/photolib').headerSize(fs.readFileSync(largeResult)):null;
+        check('actual serial batch accepts static GIF simple AVIF and 9.6 MP source',result?.ok===3&&result?.failed===0&&d?.width===3200&&d?.height===3000&&fs.existsSync(path.join(expandedOut,'thumb-edited.png'))&&fs.existsSync(path.join(expandedOut,'thumb-avif-edited.png')));
+      }else check('expanded batch grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");

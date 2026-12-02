@@ -99,7 +99,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   photoPick: () => ipcRenderer.invoke('photo:pick'),
   photoGalleryPick: (mode='files') => ipcRenderer.invoke('photo:gallery-pick',mode),
   photoGalleryClear: () => ipcRenderer.invoke('photo:gallery-clear'),
-  photoThumbnail: (p) => ipcRenderer.invoke('photo:thumbnail',p),
+  photoThumbnail: (p,version) => ipcRenderer.invoke('photo:thumbnail',p,version),
   photoRead: (p,token=null) => ipcRenderer.invoke('photo:read',p,token),
   photoDateFromBlob: (bytes) => ipcRenderer.invoke('photo:date-from-blob', bytes),
   photoSave: (req) => ipcRenderer.invoke('photo:save', req),
