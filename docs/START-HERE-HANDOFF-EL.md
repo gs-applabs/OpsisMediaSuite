@@ -602,3 +602,5 @@ R16.25: bounded radial exposure/saturation masks with existing picker/worker/his
 R16.26: safe numbered byte-identical copies using existing batch grants/read/write/report; no original rename, half milestone. Photo 22.5/30, suite 61.25%, exact CI pending.
 
 R16.27: restore explicit photo:read sender guard (R16.26 General failed 1/505); transient sandbox Chromium A4 single-photo PDF, half print milestone. Photo 23/30, suite 61.4%, exact CI pending. Physical printer not tested.
+
+R16.28: R16.27 all 3 Windows workflows failed; fixed invalid page-count regex, bounded single-page guard and page rounding; parsed six JS files in V8 before commit, isolated page-count assertions PASS. New exact Windows CI pending. Photo 23/30, suite 61.4% unchanged; PDF provisional.
