@@ -79,6 +79,9 @@ jobs:
             console.log('PASS minimatch API '+owner);
           }
           const fs=require('node:fs'),os=require('node:os');
+          // v8 removed the sync:true switch; legacy stream pipeline consumers
+          // require migration. Do not equate this file API smoke with node-gyp
+          // header-download compatibility. Actual Windows package gates follow.
           const dir=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-tar-smoke-'));
           try{
             fs.mkdirSync(path.join(dir,'source'));fs.mkdirSync(path.join(dir,'out'));
@@ -86,8 +89,8 @@ jobs:
             for(const owner of ['app-builder-lib','node-gyp']){
               const r=createRequire(path.resolve('node_modules',owner,'package.json')),tar=r('tar'),file=path.join(dir,owner+'.tar.gz');
               assert.equal(typeof tar.c,'function');assert.equal(typeof tar.x,'function');assert.equal(typeof tar.t,'function');
-              tar.c({cwd:path.join(dir,'source'),file,gzip:true,sync:true},['sample.txt']);
-              tar.x({cwd:path.join(dir,'out'),file,sync:true,strict:true});
+              tar.createSync({cwd:path.join(dir,'source'),file,gzip:true},['sample.txt']);
+              tar.extractSync({cwd:path.join(dir,'out'),file,strict:true});
               assert.equal(fs.readFileSync(path.join(dir,'out','sample.txt'),'utf8'),'OPSIS archive smoke');
               console.log('PASS tar roundtrip '+owner);
             }
