@@ -447,3 +447,11 @@ test('serial photo batch input budget rejects oversized or unknown dimensions',(
  assert.equal(P.batchInputAllowed(4000,2000,32*1024*1024),true);
  for(const a of [[4001,2000,100],[8193,1,100],[0,10,100],[10,10,0],[10,10,32*1024*1024+1],[NaN,10,100]])assert.equal(P.batchInputAllowed(...a),false);
 });
+
+test('thumbnail header matches extension, rejects animated WebP and invalid dimensions',()=>{
+ const w=new Uint8Array(30);w.set(Buffer.from('RIFF'),0);w.set(Buffer.from('WEBPVP8X'),8);w[24]=63;w[27]=31;
+ assert.deepEqual(P.thumbnailHeader(w,'webp'),{width:64,height:32,kind:'webp'});
+ assert.equal(P.thumbnailHeader(w,'png'),null);w[20]=2;assert.equal(P.thumbnailHeader(w,'webp'),null);w[20]=0;w[25]=64;assert.equal(P.thumbnailHeader(w,'webp'),null);
+ const b=new Uint8Array(26);b.set(Buffer.from('BM'));const v=new DataView(b.buffer);v.setUint32(14,40,true);v.setInt32(18,32,true);v.setInt32(22,-24,true);
+ assert.deepEqual(P.thumbnailHeader(b,'bmp'),{width:32,height:24,kind:'bmp'});v.setInt32(18,0,true);assert.equal(P.thumbnailHeader(b,'bmp'),null);
+});

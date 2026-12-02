@@ -55,14 +55,14 @@
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
   function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value);}
-  let batchController=null;
+  let batchController=null,activeBatchToken=null;
   function syncGalleryActions(){
     const locked=opening||picking||busy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
     $('phGalleryQuery').disabled=$('phGallerySort').disabled=locked||!gallery.length;
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
-    $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy;
+    $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
     $('phBatchCancel').disabled=!batchController||batchController.signal.aborted;
     $('phGalleryPrev').disabled=locked||page.index===0;
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
@@ -86,10 +86,28 @@
     // main-process single-flight decoder while an older request settles.
     galleryThumbTask=galleryThumbTask.catch(()=>{}).then(async()=>{for(const {row,img} of pending){
       if(generation!==galleryGeneration)return;
-      const src=await api.photoThumbnail(row.path).catch(()=>null);
-      if(generation!==galleryGeneration)return;
+      if(batchController)return;
+      const raw=await api.photoThumbnail(row.path).catch(()=>null);
+      if(generation!==galleryGeneration||batchController)return;
+      const src=await thumbnailSource(raw);
+      if(generation!==galleryGeneration||batchController)return;
       if(typeof src==='string'&&src.startsWith('data:image/png;base64,')&&src.length<180000){img.src=src;img.hidden=false;}
     }});
+  }
+  async function thumbnailSource(raw){
+    if(typeof raw==='string')return raw;
+    if(!raw||!['webp','bmp'].includes(raw.kind)||!(raw.bytes instanceof ArrayBuffer)||raw.bytes.byteLength>8*1024*1024)return null;
+    const d=P.thumbnailHeader(new Uint8Array(raw.bytes,0,Math.min(raw.bytes.byteLength,1024*1024)),raw.kind);
+    if(!d)return null;
+    let image=null,canvas=null;
+    try{
+      image=await createImageBitmap(new Blob([raw.bytes],{type:'image/'+raw.kind}),{imageOrientation:'from-image'});
+      if(!P.validImageSize(image.width,image.height)||image.width*image.height>8e6||Math.max(image.width,image.height)>8192)return null;
+      const scale=Math.min(1,128/Math.max(image.width,image.height));canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      return canvas.toDataURL('image/png');
+    }catch{return null;}finally{image?.close();if(canvas){canvas.width=0;canvas.height=0;}}
   }
   function setGallery(rows,limited=false,folder=false){
     const clean=P.galleryRows(rows);if(!clean)return false;
@@ -175,7 +193,7 @@
     $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
     $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
     $('phBatchStart').addEventListener('click',()=>{if(!$('phBatchStart').disabled)void batchExport();});
-    $('phBatchCancel').addEventListener('click',()=>{batchController?.abort();syncGalleryActions();});
+    $('phBatchCancel').addEventListener('click',()=>{batchController?.abort();if(activeBatchToken)void api.photoBatchEnd(activeBatchToken).catch(()=>{});syncGalleryActions();});
     $('phGalleryItems').addEventListener('keydown',e=>{
       const button=e.target.closest('button[data-index]');
       if(!button||button.disabled||opening||picking||busy||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
@@ -211,12 +229,12 @@
     $('phRecipeDeleteNamed').addEventListener('click',async()=>{
       if($('phRecipeDeleteNamed').disabled)return;
       const row=selectedRecipe();if(!row)return;
-      recipeLibraryBusy=true;syncRecipeLibrary();
+      recipeLibraryBusy=true;syncActions();
       try{
         if(!await showConfirmDialog(t('ph.recipeLibrary'),t('ph.recipeDeleteConfirm')+' '+row.name))return;
         if(!persistRecipeLibrary(recipeLibrary.filter(r=>r!==row))){recipeLibraryMessage='ph.recipeLibraryError';return;}
         recipeLibraryMessage='';renderRecipeLibrary('');
-      }finally{recipeLibraryBusy=false;syncRecipeLibrary();}
+      }finally{recipeLibraryBusy=false;syncActions();}
     });
     loadRecipeLibrary();
     $('phRecipeClear').addEventListener('click',()=>{if(busy||opening||picking)return;sessionRecipe=null;syncActions();});
@@ -458,7 +476,7 @@
     check();const bytes=await blob.arrayBuffer();check();return {bytes,size};
   }
   async function batchExport(){
-    if(busy||opening||picking||!selectedRecipe())return;
+    if(busy||opening||picking||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY)||!selectedRecipe())return;
     const rows=visibleGallery(),groups=recipeGroups(),snapshot=P.applyRecipe(P.defaults(),selectedRecipe().recipe,groups);
     if(!rows.length||!groups.length||!snapshot)return;
     const f=$('phFormat').value,q=Number($('phQuality').value)/100,maxEdge=Number($('phResize').value),matte=$('phMatte').value;
@@ -470,7 +488,7 @@
   }
   async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte}){
     if(busy||opening||picking){await api.photoBatchEnd(token).catch(()=>{});return;}
-    busy=true;const controller=batchController=new AbortController();syncActions();
+    busy=true;activeBatchToken=token;const controller=batchController=new AbortController();syncActions();
     const counts={ok:0,exists:0,failed:0,done:0,total:rows.length};
     const show=()=>{$('phBatchStatus').textContent=fmt(t('ph.batchStatus'),counts)+(controller.signal.aborted?' · '+t('ph.batchCancel'):'');};
     show();
@@ -479,6 +497,7 @@
         if(controller.signal.aborted)break;
         let source=null;
         try{
+          await galleryThumbTask.catch(()=>{});if(controller.signal.aborted)break;
           const r=await api.photoRead(row.path,token);
           if(controller.signal.aborted)break;
           if(!r||r.error||!r.bytes)throw Error('photo-read');
@@ -496,7 +515,7 @@
       }
     }finally{
       await api.photoBatchEnd(token).catch(()=>{});
-      batchController=null;busy=false;syncActions();show();
+      activeBatchToken=null;batchController=null;busy=false;renderGallery();syncActions();show();
     }
     return counts;
   }

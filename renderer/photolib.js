@@ -565,6 +565,18 @@
     }
     return null;
   }
+  // Match declared extension to a known static image header.
+  function thumbnailHeader(bytes,ext){
+    if(!(bytes instanceof Uint8Array)||bytes.length<24)return null;
+    const ascii=(o,s)=>o+s.length<=bytes.length&&[...s].every((ch,i)=>bytes[o+i]===ch.charCodeAt(0));
+    const png=ext==='png'&&bytes[0]===137&&ascii(1,'PNG\r\n\x1a\n')&&ascii(12,'IHDR');
+    const jpeg=(ext==='jpg'||ext==='jpeg')&&bytes[0]===255&&bytes[1]===216;
+    const webp=ext==='webp'&&ascii(0,'RIFF')&&ascii(8,'WEBP')&&!(ascii(12,'VP8X')&&(bytes[20]&2));
+    const bmp=ext==='bmp'&&ascii(0,'BM');
+    if(!png&&!jpeg&&!webp&&!bmp)return null;
+    const d=headerSize(bytes);
+    return d&&validImageSize(d.width,d.height)&&d.width*d.height<=8e6&&Math.max(d.width,d.height)<=8192?{...d,kind:webp?'webp':bmp?'bmp':png?'png':'jpeg'}:null;
+  }
   // Replacement is transactional: old and candidate bitmaps coexist until
   // the candidate preview is ready. Account for both plus encoded copies
   // and bounded preview surfaces, using the existing conservative work cap.
@@ -586,5 +598,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, batchInputAllowed, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryPage, galleryFocusIndex, batchInputAllowed, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
