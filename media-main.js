@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const M3U = require('./m3u.js');
 const { localPath, localDirectory, allowedFile } = require('./local-media-policy.js');
-const { randomBytes } = require('node:crypto');
+const { randomBytes,createHash } = require('node:crypto');
 const { serveFile } = require('./media-stream.js');
 const inventory=(...args)=>require('./codec-inventory.js').inventory(...args);
 const { createNativeHost } = require('./native-host.js');
@@ -510,7 +510,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Array.isArray(paths))return [];
     for(const candidate of paths.slice(0,P.GALLERY_LIMIT)){
       const f=allowedFile(candidate,imageTypes);if(!f||seen.has(f.toLowerCase()))continue;
-      seen.add(f.toLowerCase());rows.push({path:approveImage(f),name:path.basename(f)});
+      let ratingKey=null;
+      try{
+        const st=fs.statSync(f);
+        if(st.isFile())ratingKey=createHash('sha256').update(JSON.stringify([f.toLowerCase(),st.dev,st.ino,st.birthtimeMs])).digest('hex');
+      }catch{}
+      seen.add(f.toLowerCase());rows.push({path:approveImage(f),name:path.basename(f),ratingKey});
     }
     photoBatch=null;galleryGrants.clear();for(const row of rows)galleryGrants.add(row.path);
     return rows;
@@ -1341,7 +1346,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.getElementById('phUndo').click();1");
       check('photo curve undo restores hue-only pixels',await until(colorPixel+"==="+JSON.stringify(hueColor),3000));
       await js("document.getElementById('phCompareSide').click();1");
-      check('side by side uses real unchanged and edited preview pixels',await until("(()=>{const a=document.getElementById('phBeforeCanvas'),b=document.getElementById('phCanvas');return !a.hidden&&a.width===b.width&&a.height===b.height&&a.width>0&&Array.from(a.getContext('2d').getImageData(0,0,1,1).data).join(',')===("+JSON.stringify(neutralColor)+")&&("+colorPixel+")===("+JSON.stringify(hueColor)+")&&document.getElementById('phZoom').disabled})()",3000));
+      check('side by side uses real unchanged and edited preview pixels',await until("(()=>{const a=document.getElementById('phBeforeCanvas'),b=document.getElementById('phCanvas');return !a.hidden&&a.width===b.width&&a.height===b.height&&a.width>0&&Array.from(a.getContext('2d').getImageData(10,10,1,1).data).join(',')===("+JSON.stringify(neutralColor)+")&&("+colorPixel+")===("+JSON.stringify(hueColor)+")&&document.getElementById('phZoom').disabled})()",3000));
       await js("document.getElementById('phCompareSide').click();1");
       check('side by side off releases reference surface and retains edit',await until("document.getElementById('phBeforeCanvas').width===0&&document.getElementById('phBeforeCanvas').hidden&&!document.getElementById('phZoom').disabled&&("+colorPixel+")==="+JSON.stringify(hueColor),3000));
       const colorWorker=await js("(async()=>{const r=await WaveframePhotoUi.processExport({width:1,height:1,data:new Uint8ClampedArray([255,0,0,111])},{hue:120},0);return Array.from(r.data).join(',')})()");
@@ -1485,8 +1490,13 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('next image control returns to selected photo',await until("document.getElementById('phCanvas').width===32&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
       await js("(()=>{const r=document.getElementById('phGalleryRating');r.value='5';r.dispatchEvent(new Event('change'));const f=document.getElementById('phGalleryRatingFilter');f.value='4';f.dispatchEvent(new Event('change'));return 1})()");
       check('gallery rating filters current collection without modifying source or edits',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.querySelector('#phGalleryItems button').textContent.includes('5/5')&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&Number(document.getElementById('ph_exposure').value)===0",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      const ratedAgain=approveGallery(galleryPaths);
+      await js("WaveframePhotoUi.setGallery("+JSON.stringify(ratedAgain)+");1");
+      check('persistent rating survives gallery replacement with same approved file identity',await until("document.getElementById('phGalleryRating').value==='5'&&document.querySelectorAll('#phGalleryItems button')[1].textContent.includes('5/5')",3000));
+      check('rating store contains bounded digests, not original paths',await js("(()=>{const r=JSON.parse(localStorage.getItem('waveframe.photo.ratings'));return r.length===1&&/^[a-f0-9]{64}$/.test(r[0][0])&&r[0][1]===5})()"));
+      check('source info shows original resolution and encoded size',await js("document.getElementById('phSourceInfo').textContent.includes('32 × 24 px')&&document.getElementById('phSourceInfo').textContent.includes('MiB')"));
       await js("(()=>{const f=document.getElementById('phGalleryRatingFilter');f.value='0';f.dispatchEvent(new Event('change'));const r=document.getElementById('phGalleryRating');r.value='0';r.dispatchEvent(new Event('change'));return 1})()");
-      check('clearing rating restores unfiltered gallery',await until("document.querySelectorAll('#phGalleryItems button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems button')).every(b=>!b.textContent.includes('5/5'))",3000));
+      check('clearing rating restores unfiltered gallery',await until("document.querySelectorAll('#phGalleryItems button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems button')).every(b=>!b.textContent.includes('5/5'))&&localStorage.getItem('waveframe.photo.ratings')==='[]'",3000));
       await js("document.getElementById('phGalleryClear').click();1");
       check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
       // Bounded folder scan uses the same production helper as the native

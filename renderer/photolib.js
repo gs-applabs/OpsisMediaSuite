@@ -411,7 +411,7 @@
     const seen=new Set(),out=[];
     for(const row of rows){
       if(!row||typeof row.path!=='string'||row.path.length>32767||typeof row.name!=='string'||!row.name||row.name.length>255||/[\u0000-\u001f]/.test(row.path+row.name))return null;
-      const key=row.path.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({path:row.path,name:row.name});
+      const key=row.path.toLowerCase();if(seen.has(key))continue;seen.add(key);out.push({path:row.path,name:row.name,...(validRatingKey(row.ratingKey)?{ratingKey:row.ratingKey}:{})});
     }
     return out;
   }
@@ -425,6 +425,29 @@
       out.sort((a,b)=>direction*a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
     }
     return out;
+  }
+  const RATING_LIMIT=2048;
+  function validRatingKey(key){return typeof key==='string'&&/^[a-f0-9]{64}$/.test(key);}
+  function parseRatingLibrary(raw){
+    if(raw===null)return new Map();
+    if(typeof raw!=='string'||raw.length>180000)return null;
+    try{
+      const data=JSON.parse(raw);
+      if(!Array.isArray(data)||data.length>RATING_LIMIT)return null;
+      const out=new Map();
+      for(const row of data){
+        if(!Array.isArray(row)||row.length!==2||!validRatingKey(row[0])||!Number.isInteger(row[1])||row[1]<1||row[1]>5||out.has(row[0]))return null;
+        out.set(row[0],row[1]);
+      }
+      return out;
+    }catch{return null;}
+  }
+  function updateRatingLibrary(library,key,value){
+    if(!(library instanceof Map)||!validRatingKey(key)||!Number.isInteger(value)||value<0||value>5)return null;
+    const next=new Map(library);
+    if(value===0)next.delete(key);else next.set(key,value);
+    if(next.size>RATING_LIMIT)return null;
+    const raw=JSON.stringify([...next]);return parseRatingLibrary(raw)===null?null:raw;
   }
   function setGalleryRating(ratings,rows,path,value){
     if(!(ratings instanceof Map)||!Array.isArray(rows)||!rows.some(r=>r.path===path)||!Number.isInteger(value)||value<0||value>5)return false;
@@ -695,5 +718,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

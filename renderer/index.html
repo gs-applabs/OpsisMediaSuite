@@ -496,7 +496,7 @@
               <div class="vp-bar"><label><span data-i18n="ph.galleryFilter">Φίλτρο ονόματος</span> <input type="search" id="phGalleryQuery" maxlength="80" disabled></label><label><span data-i18n="ph.gallerySort">Ταξινόμηση</span> <select id="phGallerySort" disabled><option value="selection" data-i18n="ph.gallerySelection">Σειρά επιλογής</option><option value="nameAsc" data-i18n="ph.galleryNameAsc">Όνομα Α–Ω</option><option value="nameDesc" data-i18n="ph.galleryNameDesc">Όνομα Ω–Α</option></select></label></div>
               <div class="vp-bar"><button type="button" class="small-btn" id="phGalleryImagePrev" disabled data-i18n="ph.galleryImagePrev">Προηγούμενη φωτογραφία</button><button type="button" class="small-btn" id="phGalleryImageNext" disabled data-i18n="ph.galleryImageNext">Επόμενη φωτογραφία</button></div>
               <div class="vp-bar"><label><span data-i18n="ph.galleryRating">Αξιολόγηση ενεργής φωτογραφίας</span> <select id="phGalleryRating" disabled><option value="0">0 / 5</option><option value="1">1 / 5</option><option value="2">2 / 5</option><option value="3">3 / 5</option><option value="4">4 / 5</option><option value="5">5 / 5</option></select></label><label><span data-i18n="ph.galleryRatingFilter">Ελάχιστη αξιολόγηση</span> <select id="phGalleryRatingFilter" disabled><option value="0" data-i18n="ph.galleryRatingAll">Όλες</option><option value="1">1+</option><option value="2">2+</option><option value="3">3+</option><option value="4">4+</option><option value="5">5</option></select></label></div>
-              <p class="hint" data-i18n="ph.galleryRatingHint">Οι αξιολογήσεις ισχύουν μόνο για την τρέχουσα συλλογή.</p>
+              <p class="hint" id="phGalleryRatingStatus" role="status" aria-live="polite"></p><button class="small-btn" id="phGalleryRatingReset" disabled data-i18n="ph.galleryRatingReset">Διαγραφή όλων των αξιολογήσεων</button>
               <div class="vp-bar" id="phGalleryItems" role="group" data-i18n-aria="ph.gallery"></div>
               <p class="hint" id="phGalleryHint"></p>
               <div class="vp-bar"><button type="button" class="small-btn" id="phBatchStart" disabled data-i18n="ph.batchStart">Εξαγωγή φιλτραρισμένων με επιλεγμένο πρότυπο</button><button type="button" class="small-btn" id="phBatchCancel" disabled data-i18n="ph.batchCancel">Ακύρωση μαζικής εξαγωγής</button></div>
@@ -505,7 +505,7 @@
             </details>
             <p class="hint" id="phClipping"></p>
             <canvas id="phHist" class="ph-hist" width="256" height="64" role="img" data-i18n-aria="ph.histogram" aria-label="Ιστόγραμμα"></canvas>
-            <p class="hint" id="phInfo" role="status" aria-live="polite"></p>
+            <p class="hint" id="phInfo" role="status" aria-live="polite"></p><p class="hint" id="phSourceInfo" aria-live="polite"></p>
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
