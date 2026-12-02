@@ -552,7 +552,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT,folder:false};
     }finally{imagePickBusy=false;}
   });
-  ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;galleryGrants.clear();return true;});
+  ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;photoBatch=null;galleryGrants.clear();return true;});
   // Thumbnails have a separate, much smaller budget. NativeImage decodes only
   // PNG/JPEG here, never arbitrary formats or unknown-size headers. The
   // existing full editor remains the path for other supported image types.
@@ -588,18 +588,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const header=bytes instanceof ArrayBuffer?Buffer.from(bytes):Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     return issueCaptureDate(header);
   });
-  ipcMain.handle('photo:read', async (e, p) => {
+  ipcMain.handle('photo:read', async (e, p, batchToken=null) => {
     if (!trusted(e) || imageReadBusy) return null;
     const f=allowedFile(p,imageTypes);
     if(!f||!imageGrants.has(f))return null;
+    if(batchToken!==null&&(!photoBatch||photoBatch.token!==batchToken||photoBatch.owner!==e.sender.id||!photoBatch.sources.has(f)||!galleryGrants.has(f)))return null;
     imageReadBusy=true;let handle;
     try{
       handle=await fs.promises.open(f,'r');
       const st=await handle.stat();
-      if(!st.isFile()||st.size>MAX_IMAGE_BYTES)return {error:'too-large'};
+      if(!st.isFile()||st.size>MAX_IMAGE_BYTES||(batchToken!==null&&st.size>32*1024*1024))return {error:'too-large'};
       const header=Buffer.alloc(Math.min(st.size,1024*1024));const n=(await handle.read(header,0,header.length,0)).bytesRead;
       const P=require('./renderer/photolib');const dimensions=P.headerSize(header.subarray(0,n));
       if(dimensions&&!P.validImageSize(dimensions.width,dimensions.height))return {error:'too-large'};
+      if(batchToken!==null&&(!dimensions||!P.batchInputAllowed(dimensions.width,dimensions.height,st.size)))return {error:'too-large'};
       if(closing)return null;
       const bytes=new ArrayBuffer(st.size),b=new Uint8Array(bytes);
       let offset=0;
@@ -610,23 +612,81 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
   });
+  // A single atomic new-file-only writer for individual and batch exports.
+  async function writePhotoNew(e,parent,leaf,format,bytes,stillAllowed=()=>true){
+    let tmp=null;
+    try{
+      if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
+      const output=path.join(parent,leaf),ext=SAVE_FORMATS[format][0];
+      try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
+      const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
+      const handle=await fs.promises.open(scratch,'wx',0o600);tmp=scratch;
+      try{await handle.writeFile(bytes);}finally{await handle.close();}
+      if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent)return {ok:false,canceled:true};
+      try{await fs.promises.link(tmp,output);}catch(err){if(err.code==='EEXIST')return {ok:false,code:'exists'};throw err;}
+      return {ok:true,file:output};
+    }catch{return {ok:false};}finally{if(tmp)await fs.promises.unlink(tmp).catch(()=>{});}
+  }
+  function photoExportBase(value){
+    return String(value||'photo').replace(/[\\/:*?"<>|\0-\x1f]/g,'_').replace(/\.[A-Za-z0-9]{1,5}$/,'').slice(0,120)||'photo';
+  }
+  let photoBatch=null;
+  function batchSources(paths){
+    if(!Array.isArray(paths)||!paths.length||paths.length>require('./renderer/photolib').GALLERY_LIMIT)return null;
+    const sources=new Set();
+    for(const p of paths){
+      const f=allowedFile(p,imageTypes);
+      if(!f||!galleryGrants.has(f)||!imageGrants.has(f)||sources.has(f))return null;
+      sources.add(f);
+    }
+    return sources;
+  }
+  function createPhotoBatch(e,parent,paths,format){
+    const sources=batchSources(paths),root=localDirectory(parent);
+    if(!trusted(e)||photoBatch||!root||!sources||!Object.hasOwn(SAVE_FORMATS,format))return null;
+    const token=randomBytes(16).toString('hex');
+    photoBatch={token,owner:e.sender.id,parent:root,sources,format};
+    return token;
+  }
+  ipcMain.handle('photo:batch-begin',async(e,paths,format)=>{
+    if(!trusted(e)||imagePickBusy||imageSaveBusy||photoBatch||!batchSources(paths)||!Object.hasOwn(SAVE_FORMATS,format))return null;
+    imagePickBusy=true;
+    try{
+      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openDirectory'],title:'Batch export folder / Φάκελος μαζικής εξαγωγής'});
+      return r.canceled?null:createPhotoBatch(e,r.filePaths[0],paths,format);
+    }finally{imagePickBusy=false;}
+  });
+  ipcMain.handle('photo:batch-end',(e,token)=>{
+    if(!trusted(e)||!photoBatch||photoBatch.token!==token||photoBatch.owner!==e.sender.id)return false;
+    photoBatch=null;return true;
+  });
+  ipcMain.handle('photo:batch-write',async(e,req)=>{
+    const b=photoBatch;
+    if(!trusted(e)||imageSaveBusy||!b||!req||req.token!==b.token||e.sender.id!==b.owner||
+       !b.sources.has(req.source)||!galleryGrants.has(req.source)||!imageGrants.has(req.source)||
+       allowedFile(req.source,imageTypes)!==req.source||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||
+       !req.bytes.byteLength||req.bytes.byteLength>MAX_SAVE_BYTES)return {ok:false};
+    const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);
+    const ext=SAVE_FORMATS[b.format][0],P=require('./renderer/photolib'),d=P.headerSize(bytes.subarray(0,1024*1024));
+    const signature=b.format==='png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):b.format==='jpeg'?bytes[0]===255&&bytes[1]===216:bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
+    if(!signature||!d||!P.validImageSize(d.width,d.height))return {ok:false};
+    b.sources.delete(req.source);imageSaveBusy=true;
+    try{return await writePhotoNew(e,b.parent,photoExportBase(path.basename(req.source))+'-edited.'+ext,b.format,bytes,()=>photoBatch===b&&galleryGrants.has(req.source));}
+    finally{imageSaveBusy=false;}
+  });
   ipcMain.handle('photo:save', async (e, req) => {
     if(!trusted(e)||imageSaveBusy||!req||!Object.hasOwn(SAVE_FORMATS,req.format)||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>MAX_SAVE_BYTES)return {ok:false};
     const captureDate=req.captureToken==null?null:typeof req.captureToken==='string'&&req.captureToken.length===32?captureDates.get(req.captureToken):undefined;
     if(req.captureToken!=null&&!captureDate)return {ok:false,code:'capture-date-unavailable'};
-    imageSaveBusy=true;let tmp=null;
+    imageSaveBusy=true;
     try{
-      const base=String(req.name||'photo').replace(/[\\/:*?"<>|\0]/g,'_').replace(/\.[A-Za-z0-9]{1,5}$/,'').slice(0,120)||'photo';
+      const base=photoExportBase(req.name);
       const ext=SAVE_FORMATS[req.format][0];
       const r=await dialog.showSaveDialog(getMainWin(),{defaultPath:path.join(app.getPath('pictures'),base+'-edited.'+ext),filters:[{name:ext.toUpperCase(),extensions:SAVE_FORMATS[req.format]}]});
       if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
       if(!SAVE_FORMATS[req.format].includes(extOf(r.filePath)))return {ok:false};
       const parent=localDirectory(path.dirname(r.filePath)),leaf=path.basename(r.filePath);
       if(!parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
-      const output=path.join(parent,leaf);
-      // Export is new-file-only. Never replace the original, an existing
-      // image, a hardlink or an existing symlink, even after dialog consent.
-      try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
       let bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);
       if(captureDate){
         const M=require('./photo-metadata');
@@ -634,13 +694,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
         if(tagged===bytes||tagged.length>MAX_SAVE_BYTES||M.captureDate(tagged)!==captureDate)return {ok:false,code:'capture-date-unavailable'};
         bytes=tagged;
       }
-      const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
-      const handle=await fs.promises.open(scratch,'wx',0o600);tmp=scratch;
-      try{await handle.writeFile(bytes);}finally{await handle.close();}
-      if(!trusted(e)||localDirectory(parent)!==parent)return {ok:false,canceled:true};
-      try{await fs.promises.link(tmp,output);}catch(err){if(err.code==='EEXIST')return {ok:false,code:'exists'};throw err;}
-      return {ok:true,file:output};
-    }catch{return {ok:false};}finally{if(tmp)await fs.promises.unlink(tmp).catch(()=>{});imageSaveBusy=false;}
+      return await writePhotoNew(e,parent,leaf,req.format,bytes);
+    }catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
 
   // WAVEFRAME_SELFTEST: the real renderer plays a generated clip through wfmedia: with its subtitle, edits a generated photo, and audits the layout.
@@ -1428,6 +1483,18 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('phGalleryQuery'),s=document.getElementById('phGallerySort');q.value='';q.dispatchEvent(new Event('input'));s.value='nameDesc';s.dispatchEvent(new Event('change'));return 1})()");
       check('rapid gallery filter and sort retains all current-page thumbnails',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic10.png|pic2.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
       check('nested image remains outside gallery grants',await js("waveframe.photoThumbnail("+JSON.stringify(path.join(photoFolder,'nested','hidden.png'))+")")===null);
+      const batchOut=path.join(dir,'batch-output');fs.mkdirSync(batchOut,{recursive:true});
+      const collision=path.join(batchOut,'pic10-edited.png');fs.writeFileSync(collision,recipeBytes);
+      const batchEvent={sender:win.webContents,senderFrame:win.webContents.mainFrame};
+      check('batch refuses non-gallery source',createPhotoBatch(batchEvent,batchOut,[path.join(photoFolder,'nested','hidden.png')],'png')===null);
+      const batchToken=createPhotoBatch(batchEvent,batchOut,folderRows.map(r=>r.path),'png');
+      if(batchToken){
+        const result=await js("(async()=>{const p=WaveframePhoto.applyRecipe(WaveframePhoto.defaults(),WaveframePhoto.captureRecipe({...WaveframePhoto.defaults(),exposure:1}));return WaveframePhotoUi.runPhotoBatch("+JSON.stringify(batchToken)+","+JSON.stringify(folderRows)+",p,{f:'png',q:1,maxEdge:0,matte:'#ffffff'})})()");
+        const written=path.join(batchOut,'pic2-edited.png'),actual=fs.existsSync(written)?nativeImage.createFromPath(written):null;
+        check('serial photo batch writes edited pixels and skips existing output',result?.ok===1&&result?.exists===1&&result?.failed===0&&actual&&!actual.isEmpty()&&actual.toBitmap()[0]>80&&fs.readFileSync(collision).equals(recipeBytes));
+        check('batch leaves original gallery sources and current editor intact',folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes))&&await js("document.getElementById('phCanvas').width===32"));
+        check('batch token revoked after completion',photoBatch===null&&await js("waveframe.photoBatchWrite({token:"+JSON.stringify(batchToken)+",source:"+JSON.stringify(folderRows[0].path)+",bytes:new Uint8Array([1,2,3])})").then(x=>x?.ok===false));
+      }else check('batch destination grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
       await js("document.getElementById('vpCloseMedia').click();1");

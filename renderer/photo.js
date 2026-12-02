@@ -55,12 +55,15 @@
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
   function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value);}
+  let batchController=null;
   function syncGalleryActions(){
     const locked=opening||picking||busy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
     $('phGalleryQuery').disabled=$('phGallerySort').disabled=locked||!gallery.length;
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
+    $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy;
+    $('phBatchCancel').disabled=!batchController||batchController.signal.aborted;
     $('phGalleryPrev').disabled=locked||page.index===0;
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
     $('phGalleryPage').textContent=visible.length?String(page.index+1)+' / '+page.count+' · '+visible.length+' / '+gallery.length:'0 / '+gallery.length;
@@ -108,7 +111,7 @@
     const select=$('phRecipeSelect');select.replaceChildren();
     const empty=document.createElement('option');empty.value='';empty.textContent=t('ph.recipeChoose');select.append(empty);
     for(const row of recipeLibrary){const o=document.createElement('option');o.value=row.name;o.textContent=row.name;select.append(o);}
-    select.value=recipeLibrary.some(r=>r.name===selected)?selected:'';syncRecipeLibrary();
+    select.value=recipeLibrary.some(r=>r.name===selected)?selected:'';syncRecipeLibrary();syncGalleryActions();
   }
   function loadRecipeLibrary(){
     try{const rows=P.parseRecipeLibrary(localStorage.getItem(RECIPE_LIBRARY_KEY));recipeLibraryAvailable=rows!==null;recipeLibrary=rows||[];}catch{recipeLibraryAvailable=false;}
@@ -171,6 +174,8 @@
     });
     $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
     $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
+    $('phBatchStart').addEventListener('click',()=>{if(!$('phBatchStart').disabled)void batchExport();});
+    $('phBatchCancel').addEventListener('click',()=>{batchController?.abort();syncGalleryActions();});
     $('phGalleryItems').addEventListener('keydown',e=>{
       const button=e.target.closest('button[data-index]');
       if(!button||button.disabled||opening||picking||busy||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
@@ -193,7 +198,7 @@
     for(const group of Object.keys(P.RECIPE_GROUPS))$('phRecipeGroup_'+group).addEventListener('change',syncActions);
     $('phRecipeGroupAll').addEventListener('click',()=>{for(const group of Object.keys(P.RECIPE_GROUPS))$('phRecipeGroup_'+group).checked=true;syncActions();});
     $('phRecipePaste').addEventListener('click',()=>{if(sessionRecipe)pasteAppearance(sessionRecipe);});
-    $('phRecipeSelect').addEventListener('change',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
+    $('phRecipeSelect').addEventListener('change',()=>{recipeLibraryMessage='';syncActions();});
     $('phRecipeName').addEventListener('input',()=>{recipeLibraryMessage='';syncRecipeLibrary();});
     $('phRecipeSaveNamed').addEventListener('click',()=>{
       if($('phRecipeSaveNamed').disabled||!bmp)return;
@@ -437,6 +442,64 @@
     }finally{oc.width=0;oc.height=0;if(target!==oc){target.width=0;target.height=0;}}
   }
   function exportSize(){if(!bmp)return;const s=P.outputSize(bmp.width,bmp.height,full()),o=P.resizeOutput(s.width,s.height,Number($('phResize').value));$('phDimensions').textContent=o.width+' × '+o.height+' px';}
+  // Shared readback, worker and encoder; batch never replaces the editor.
+  async function renderExportBytes(source,snapshot,f,q,maxEdge,matte,signal){
+    const check=()=>{if(signal.aborted)throw Error('cancelled');};
+    check();const plan=P.exportReadPlan(source.width,source.height,snapshot);
+    const c=document.createElement('canvas');let pixels;
+    try{
+      c.width=plan.width;c.height=plan.height;
+      const g=c.getContext('2d',{willReadFrequently:true});
+      g.drawImage(source,plan.x,plan.y,plan.width,plan.height,0,0,plan.width,plan.height);
+      pixels=g.getImageData(0,0,c.width,c.height);
+    }finally{c.width=0;c.height=0;}
+    check();const out=await processExport(pixels,plan.params,maxEdge,signal);
+    check();const {blob,size}=await encodeExport(out,f,q,maxEdge,matte);
+    check();const bytes=await blob.arrayBuffer();check();return {bytes,size};
+  }
+  async function batchExport(){
+    if(busy||opening||picking||!selectedRecipe())return;
+    const rows=visibleGallery(),groups=recipeGroups(),snapshot=P.applyRecipe(P.defaults(),selectedRecipe().recipe,groups);
+    if(!rows.length||!groups.length||!snapshot)return;
+    const f=$('phFormat').value,q=Number($('phQuality').value)/100,maxEdge=Number($('phResize').value),matte=$('phMatte').value;
+    if(!Object.hasOwn(P.OUT_FORMATS,f))return;
+    picking=true;syncActions();let token=null;
+    try{token=await api.photoBatchBegin(rows.map(r=>r.path),f);}catch{}
+    finally{picking=false;syncActions();}
+    if(token)await runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte});
+  }
+  async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte}){
+    if(busy||opening||picking){await api.photoBatchEnd(token).catch(()=>{});return;}
+    busy=true;const controller=batchController=new AbortController();syncActions();
+    const counts={ok:0,exists:0,failed:0,done:0,total:rows.length};
+    const show=()=>{$('phBatchStatus').textContent=fmt(t('ph.batchStatus'),counts)+(controller.signal.aborted?' · '+t('ph.batchCancel'):'');};
+    show();
+    try{
+      for(const row of rows){
+        if(controller.signal.aborted)break;
+        let source=null;
+        try{
+          const r=await api.photoRead(row.path,token);
+          if(controller.signal.aborted)break;
+          if(!r||r.error||!r.bytes)throw Error('photo-read');
+          const h=P.headerSize(new Uint8Array(r.bytes,0,Math.min(r.bytes.byteLength,1024*1024)));
+          if(!h||!P.batchInputAllowed(h.width,h.height,r.bytes.byteLength))throw Error('photo-budget');
+          source=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
+          if(!P.batchInputAllowed(source.width,source.height,r.bytes.byteLength)||!P.exportBudget(source.width,source.height,snapshot,maxEdge))throw Error('photo-budget');
+          const {bytes}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);
+          if(controller.signal.aborted)break;
+          const result=await api.photoBatchWrite({token,source:row.path,bytes});
+          if(result?.ok)counts.ok++;else if(result?.code==='exists')counts.exists++;else counts.failed++;
+          counts.done++;
+        }catch{if(controller.signal.aborted)break;counts.failed++;counts.done++;}
+        finally{source?.close();show();}
+      }
+    }finally{
+      await api.photoBatchEnd(token).catch(()=>{});
+      batchController=null;busy=false;syncActions();show();
+    }
+    return counts;
+  }
   async function save() {
     if (!bmp || busy || opening || picking) return;
     busy = true; ++openGeneration;syncActions();
@@ -449,17 +512,7 @@
     $('phSave').disabled=true;$('phCancelExport').hidden=false;$('phCancelExport').disabled=false;info(t('ph.processing'));
     await new Promise((r) => setTimeout(r, 30)); // let the message paint before the heavy work
     try {
-      check();const plan=P.exportReadPlan(source.width,source.height,snapshot);
-      const c=document.createElement('canvas');let pixels;
-      try{
-        c.width=plan.width;c.height=plan.height;
-        const g=c.getContext('2d',{willReadFrequently:true});
-        g.drawImage(source,plan.x,plan.y,plan.width,plan.height,0,0,plan.width,plan.height);
-        pixels=g.getImageData(0,0,c.width,c.height);
-      }finally{c.width=0;c.height=0;}
-      check();const out=await processExport(pixels,plan.params,maxEdge,controller.signal);
-      check();const {blob,size}=await encodeExport(out,f,q,maxEdge,matte);
-      check();const bytes=await blob.arrayBuffer();check();
+      check();const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);check();
       exportPhase='saving';$('phCancelExport').disabled=true;
       const r=await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
       if(r?.ok&&bmp===source)savedSignature=exportSignature;
@@ -468,6 +521,6 @@
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }
 
-  window.WaveframePhotoUi = { processExport, encodeExport, setGallery, show() { build(); }, open: (p) => { build(); return openPath(p); } };
+  window.WaveframePhotoUi = { processExport, encodeExport, setGallery, runPhotoBatch, show() { build(); }, open: (p) => { build(); return openPath(p); } };
   build();
 })();
