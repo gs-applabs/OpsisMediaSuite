@@ -1479,6 +1479,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('previous image control opens prior photo without wrapping',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phGalleryImagePrev').disabled",4000));
       await js("document.getElementById('phGalleryImageNext').click();1");
       check('next image control returns to selected photo',await until("document.getElementById('phCanvas').width===32&&document.querySelectorAll('#phGalleryItems button')[1].getAttribute('aria-pressed')==='true'",4000));
+      await js("(()=>{const r=document.getElementById('phGalleryRating');r.value='5';r.dispatchEvent(new Event('change'));const f=document.getElementById('phGalleryRatingFilter');f.value='4';f.dispatchEvent(new Event('change'));return 1})()");
+      check('gallery rating filters current collection without modifying source or edits',await until("document.querySelectorAll('#phGalleryItems button').length===1&&document.querySelector('#phGalleryItems button').textContent.includes('5/5')&&document.querySelector('#phGalleryItems button').getAttribute('aria-pressed')==='true'&&Number(document.getElementById('ph_exposure').value)===0",3000)&&fs.readFileSync(recipeDest).equals(recipeBytes));
+      await js("(()=>{const f=document.getElementById('phGalleryRatingFilter');f.value='0';f.dispatchEvent(new Event('change'));const r=document.getElementById('phGalleryRating');r.value='0';r.dispatchEvent(new Event('change'));return 1})()");
+      check('clearing rating restores unfiltered gallery',await until("document.querySelectorAll('#phGalleryItems button').length===8&&Array.from(document.querySelectorAll('#phGalleryItems button')).every(b=>!b.textContent.includes('5/5'))",3000));
       await js("document.getElementById('phGalleryClear').click();1");
       check('gallery clear revokes thumbnail grants but preserves current photo',await until("document.getElementById('phGalleryItems').children.length===0&&document.getElementById('phCanvas').width===32",3000)&&await js("waveframe.photoThumbnail("+JSON.stringify(recipeDest)+")")===null);
       // Bounded folder scan uses the same production helper as the native

@@ -415,15 +415,20 @@
     }
     return out;
   }
-  function galleryView(rows,query='',order='selection'){
+  function galleryView(rows,query='',order='selection',ratings=null,minRating=0){
     const fold=v=>String(v).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
     const needle=fold(typeof query==='string'?query.slice(0,80).trim():'');
-    const out=rows.filter(r=>!needle||fold(r.name).includes(needle));
+    const threshold=Number.isInteger(minRating)&&minRating>=0&&minRating<=5?minRating:0;
+    const out=rows.filter(r=>(!needle||fold(r.name).includes(needle))&&(!threshold||(ratings?.get(r.path)||0)>=threshold));
     if(order==='nameAsc'||order==='nameDesc'){
       const direction=order==='nameAsc'?1:-1;
       out.sort((a,b)=>direction*a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
     }
     return out;
+  }
+  function setGalleryRating(ratings,rows,path,value){
+    if(!(ratings instanceof Map)||!Array.isArray(rows)||!rows.some(r=>r.path===path)||!Number.isInteger(value)||value<0||value>5)return false;
+    if(value===0)ratings.delete(path);else ratings.set(path,value);return true;
   }
   function galleryNeighbor(rows,current,direction){
     if(!Array.isArray(rows)||![-1,1].includes(direction)||!rows.length)return null;
@@ -690,5 +695,5 @@
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

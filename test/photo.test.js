@@ -488,3 +488,13 @@ test('thumbnail cache is bounded LRU and accepts only tiny PNG data URLs',()=>{
  assert.equal(cache.get('b'),null);assert.equal(cache.get('a').version,'1');assert.equal(cache.size(),2);
  assert.equal(cache.put('d','4','data:image/jpeg;base64,AAAA'),false);cache.clear();assert.equal(cache.size(),0);
 });
+
+test('gallery session ratings combine with filename filter and sort; reject unauthorized values',()=>{
+ const rows=[{path:'a',name:'Alpha10.png'},{path:'b',name:'Alpha2.png'},{path:'c',name:'Beta.png'}],ratings=new Map();
+ assert.equal(P.setGalleryRating(ratings,rows,'a',5),true);assert.equal(P.setGalleryRating(ratings,rows,'b',3),true);
+ assert.equal(P.setGalleryRating(ratings,rows,'outside',5),false);assert.equal(P.setGalleryRating(ratings,rows,'a',6),false);
+ assert.deepEqual(P.galleryView(rows,'alpha','nameAsc',ratings,3).map(r=>r.path),['b','a']);
+ assert.deepEqual(P.galleryView(rows,'alpha','nameAsc',ratings,4).map(r=>r.path),['a']);
+ assert.equal(P.setGalleryRating(ratings,rows,'a',0),true);assert.equal(ratings.has('a'),false);
+ assert.equal(P.galleryView(rows,'','selection',ratings,0).length,3);
+});
