@@ -55,7 +55,7 @@
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
   function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value);}
-  let batchController=null,activeBatchToken=null;
+  let batchController=null,activeBatchToken=null,batchReport=[],batchSummary=null;
   function syncGalleryActions(){
     const locked=opening||picking||busy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
@@ -111,6 +111,7 @@
   }
   function setGallery(rows,limited=false,folder=false){
     const clean=P.galleryRows(rows);if(!clean)return false;
+    batchReport=[];batchSummary=null;renderBatchReport();
     gallery=clean;galleryIndex=0;galleryLimited=limited===true;galleryFromFolder=folder===true;
     $('phGalleryQuery').value='';$('phGallerySort').value=folder?'nameAsc':'selection';
     renderGallery();return true;
@@ -285,7 +286,7 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');renderRecipeLibrary();syncActions();if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');renderRecipeLibrary();syncActions();renderBatchReport();if(orig)schedule(); });
     syncDocumentControls();
   }
 
@@ -486,35 +487,52 @@
     finally{picking=false;syncActions();}
     if(token)await runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte});
   }
+  function renderBatchReport(){
+    const list=$('phBatchReportRows');list.replaceChildren();
+    $('phBatchReport').hidden=!batchReport.length;
+    for(const row of batchReport){
+      const li=document.createElement('li'),label=document.createElement('span');
+      label.textContent=row.name+' — '+t(row.key);li.append(label);
+      if(row.size){const size=document.createElement('small');size.textContent=' ('+row.size.width+' × '+row.size.height+' px)';li.append(size);}
+      list.append(li);
+    }
+    $('phBatchStatus').textContent=batchSummary?fmt(t('ph.batchStatus'),batchSummary)+(batchSummary.cancelled?' · '+t('ph.batchStopped'):''):'';
+  }
   async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte}){
     if(busy||opening||picking){await api.photoBatchEnd(token).catch(()=>{});return;}
     busy=true;activeBatchToken=token;const controller=batchController=new AbortController();syncActions();
     const counts={ok:0,exists:0,failed:0,done:0,total:rows.length};
-    const show=()=>{$('phBatchStatus').textContent=fmt(t('ph.batchStatus'),counts)+(controller.signal.aborted?' · '+t('ph.batchCancel'):'');};
+    batchReport=rows.map(row=>({name:row.name,key:'ph.batchPending'}));
+    const show=()=>{batchSummary={...counts,cancelled:controller.signal.aborted};renderBatchReport();};
     show();
     try{
-      for(const row of rows){
+      for(const [index,row] of rows.entries()){
         if(controller.signal.aborted)break;
-        let source=null;
+        let source=null,stage='ph.cantOpen';const report=batchReport[index];
         try{
           await galleryThumbTask.catch(()=>{});if(controller.signal.aborted)break;
           const r=await api.photoRead(row.path,token);
           if(controller.signal.aborted)break;
+          if(r?.error==='too-large'){stage='ph.tooLarge';throw Error('photo-budget');}
           if(!r||r.error||!r.bytes)throw Error('photo-read');
           const h=P.headerSize(new Uint8Array(r.bytes,0,Math.min(r.bytes.byteLength,1024*1024)));
-          if(!h||!P.batchInputAllowed(h.width,h.height,r.bytes.byteLength))throw Error('photo-budget');
+          if(!h||!P.batchInputAllowed(h.width,h.height,r.bytes.byteLength)){stage='ph.tooLarge';throw Error('photo-budget');}
           source=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
-          if(!P.batchInputAllowed(source.width,source.height,r.bytes.byteLength)||!P.exportBudget(source.width,source.height,snapshot,maxEdge))throw Error('photo-budget');
-          const {bytes}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);
+          if(!P.batchInputAllowed(source.width,source.height,r.bytes.byteLength)||!P.exportBudget(source.width,source.height,snapshot,maxEdge)){stage='ph.tooLarge';throw Error('photo-budget');}
+          stage='ph.saveFailed';const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);
           if(controller.signal.aborted)break;
           const result=await api.photoBatchWrite({token,source:row.path,bytes});
-          if(result?.ok)counts.ok++;else if(result?.code==='exists')counts.exists++;else counts.failed++;
+          if(result?.ok){counts.ok++;report.key='ph.batchSaved';report.size=size;}
+          else if(result?.code==='exists'){counts.exists++;report.key='ph.batchExists';}
+          else if(controller.signal.aborted){break;}
+          else{counts.failed++;report.key='ph.saveFailed';}
           counts.done++;
-        }catch{if(controller.signal.aborted)break;counts.failed++;counts.done++;}
+        }catch{if(controller.signal.aborted)break;counts.failed++;counts.done++;report.key=stage;}
         finally{source?.close();show();}
       }
     }finally{
       await api.photoBatchEnd(token).catch(()=>{});
+      if(controller.signal.aborted)for(const report of batchReport)if(report.key==='ph.batchPending')report.key='ph.batchStopped';
       activeBatchToken=null;batchController=null;busy=false;renderGallery();syncActions();show();
     }
     return counts;

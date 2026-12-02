@@ -419,9 +419,9 @@ test('recipe groups partition all appearance keys, apply only chosen groups and 
 });
 
 test('photo gallery validates bounded rows, deduplicates paths and pages without mutation',()=>{
- const rows=Array.from({length:48},(_,i)=>({path:'C:/photos/'+i+'.png',name:i+'.png'}));
- assert.equal(P.galleryRows(rows).length,48);assert.equal(P.galleryRows([...rows,rows[0]]),null);assert.equal(P.galleryRows([rows[0],{...rows[0],path:rows[0].path.toUpperCase()}]).length,1);assert.equal(P.galleryRows([{path:'x',name:''}]),null);
- assert.equal(P.galleryPage(rows,999).index,5);assert.equal(P.galleryPage(rows,5).rows.length,8);assert.equal(P.galleryPage(rows,-1).index,0);assert.equal(P.galleryPage([],0).count,1);assert.equal(rows.length,48);
+ const rows=Array.from({length:P.GALLERY_LIMIT},(_,i)=>({path:'C:/photos/'+i+'.png',name:i+'.png'}));
+ assert.equal(P.galleryRows(rows).length,P.GALLERY_LIMIT);assert.equal(P.galleryRows([...rows,rows[0]]),null);assert.equal(P.galleryRows([rows[0],{...rows[0],path:rows[0].path.toUpperCase()}]).length,1);assert.equal(P.galleryRows([{path:'x',name:''}]),null);
+ assert.equal(P.galleryPage(rows,999).index,11);assert.equal(P.galleryPage(rows,11).rows.length,8);assert.equal(P.galleryPage(rows,-1).index,0);assert.equal(P.galleryPage([],0).count,1);assert.equal(rows.length,P.GALLERY_LIMIT);
 });
 
 test('gallery filtering is accent-insensitive and natural sorting does not mutate selection order',()=>{
@@ -439,7 +439,7 @@ test('gallery keyboard focus navigates filtered rows across pages without wrap',
  assert.equal(P.galleryFocusIndex(48,0,'End'),47);
  assert.equal(P.galleryFocusIndex(48,47,'Home'),0);
  assert.equal(P.galleryFocusIndex(9,0,'ArrowUp'),0);
- for(const args of [[0,0,'End'],[49,0,'End'],[9,9,'Home'],[9,0,'Enter'],[9,0,' '],[9,0,'Tab']])assert.equal(P.galleryFocusIndex(...args),null);
+ for(const args of [[0,0,'End'],[P.GALLERY_LIMIT+1,0,'End'],[9,9,'Home'],[9,0,'Enter'],[9,0,' '],[9,0,'Tab']])assert.equal(P.galleryFocusIndex(...args),null);
 });
 
 
@@ -455,3 +455,8 @@ test('thumbnail header matches extension, rejects animated WebP and invalid dime
  const b=new Uint8Array(26);b.set(Buffer.from('BM'));const v=new DataView(b.buffer);v.setUint32(14,40,true);v.setInt32(18,32,true);v.setInt32(22,-24,true);
  assert.deepEqual(P.thumbnailHeader(b,'bmp'),{width:32,height:24,kind:'bmp'});v.setInt32(18,0,true);assert.equal(P.thumbnailHeader(b,'bmp'),null);
 });
+
+ test('expanded gallery supports 96 rows and last-page keyboard focus',()=>{
+ const rows=Array.from({length:96},(_,i)=>({path:'C:/p'+i+'.png',name:'p'+i+'.png'}));
+ assert.equal(P.galleryRows(rows).length,96);assert.equal(P.galleryPage(rows,99).index,11);assert.equal(P.galleryFocusIndex(96,0,'End'),95);assert.equal(P.galleryRows([...rows,rows[0]]),null);
+ });

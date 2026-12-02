@@ -486,7 +486,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   /* ---------------- photo editor ---------------- */
   const imageGrants=new Set();
   const imageTypes=new Set(IMG_EXTS);
-  function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
+  function approveImage(p){const f=allowedFile(p,imageTypes);if(!f)return null;if(!imageGrants.has(f)&&imageGrants.size>=128)imageGrants.delete(imageGrants.values().next().value);imageGrants.add(f);return f;}
   let imageReadBusy=false,imageSaveBusy=false,imagePickBusy=false,thumbnailBusy=false,photoBatch=null;
   const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
@@ -558,7 +558,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   ipcMain.handle('photo:thumbnail',async(e,p)=>{
     if(!trusted(e)||thumbnailBusy||imageReadBusy)return null;
     const f=allowedFile(p,imageTypes);
-    if(!f||!galleryGrants.has(f)||!imageGrants.has(f)||!['png','jpg','jpeg','webp','bmp'].includes(extOf(f)))return null;
+    if(!f||!galleryGrants.has(f)||!['png','jpg','jpeg','webp','bmp'].includes(extOf(f)))return null;
     thumbnailBusy=true;let handle;
     try{
       handle=await fs.promises.open(f,'r');const st=await handle.stat();
@@ -569,7 +569,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const bytes=Buffer.alloc(st.size);let offset=0;
       while(offset<bytes.length){const r=await handle.read(bytes,offset,bytes.length-offset,offset);if(!r.bytesRead)return null;offset+=r.bytesRead;}
       const after=await handle.stat();
-      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||!trusted(e)||!galleryGrants.has(f)||!imageGrants.has(f))return null;
+      if(after.size!==st.size||after.mtimeMs!==st.mtimeMs||!trusted(e)||!galleryGrants.has(f))return null;
       // Recheck the actual bytes, not just the preceding header read.
       const actual=P.thumbnailHeader(bytes.subarray(0,1024*1024),ext);
       if(!actual||actual.kind!==d.kind||actual.width!==d.width||actual.height!==d.height||!bytes.subarray(0,n).equals(h))return null;
@@ -590,7 +590,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   ipcMain.handle('photo:read', async (e, p, batchToken=null) => {
     if (!trusted(e) || imageReadBusy) return null;
     const f=allowedFile(p,imageTypes);
-    if(!f||!imageGrants.has(f))return null;
+    if(!f||(!imageGrants.has(f)&&!galleryGrants.has(f)))return null;
     if(batchToken!==null&&(!photoBatch||photoBatch.token!==batchToken||photoBatch.owner!==e.sender.id||!photoBatch.sources.has(f)||!galleryGrants.has(f)))return null;
     imageReadBusy=true;let handle;
     try{
@@ -638,7 +638,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const sources=new Set();
     for(const p of paths){
       const f=allowedFile(p,imageTypes);
-      if(!f||!galleryGrants.has(f)||!imageGrants.has(f)||sources.has(f))return null;
+      if(!f||!galleryGrants.has(f)||sources.has(f))return null;
       sources.add(f);
     }
     return sources;
@@ -665,7 +665,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
   ipcMain.handle('photo:batch-write',async(e,req)=>{
     const b=photoBatch;
     if(!trusted(e)||imageSaveBusy||!b||!req||req.token!==b.token||e.sender.id!==b.owner||
-       !b.sources.has(req.source)||!galleryGrants.has(req.source)||!imageGrants.has(req.source)||
+       !b.sources.has(req.source)||!galleryGrants.has(req.source)||
        allowedFile(req.source,imageTypes)!==req.source||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||
        !req.bytes.byteLength||req.bytes.byteLength>MAX_SAVE_BYTES)return {ok:false};
     const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);
@@ -1496,6 +1496,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('serial photo batch writes edited pixels and skips existing output',result?.ok===1&&result?.exists===1&&result?.failed===0&&actual&&!actual.isEmpty()&&actual.toBitmap()[0]>80&&fs.readFileSync(collision).equals(recipeBytes));
         check('batch leaves original gallery sources and current editor intact',folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes))&&await js("document.getElementById('phCanvas').width===32"));
         check('batch token revoked after completion',photoBatch===null&&await js("waveframe.photoBatchWrite({token:"+JSON.stringify(batchToken)+",source:"+JSON.stringify(folderRows[0].path)+",bytes:new Uint8Array([1,2,3])})").then(x=>x?.ok===false));
+        check('batch report lists saved dimensions and existing destination by filename',await js("(()=>{const a=Array.from(document.querySelectorAll('#phBatchReportRows li')).map(x=>x.textContent);return a.length===2&&a[0].includes('pic2.png')&&a[0].includes('32 × 24')&&a[1].includes('pic10.png')&&a[1].includes(t('ph.batchExists'))})()"));
       }else check('batch destination grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       // Actual Chromium-generated WebP and a deterministic 24-bit BMP.
@@ -1514,6 +1515,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('batch read does not issue editor capture-date grants',!!read?.bytes&&!Object.hasOwn(read,'captureToken')&&captureDates.size===dateCount);
         const cancelResult=await js("(async()=>{const p=WaveframePhoto.defaults(),task=WaveframePhotoUi.runPhotoBatch("+JSON.stringify(cancelToken)+","+JSON.stringify(extraRows)+",p,{f:'png',q:1,maxEdge:0,matte:'#ffffff'});document.getElementById('phBatchCancel').click();return task})()");
         check('batch cancellation revokes grant without writing next image',cancelResult?.done===0&&photoBatch===null&&fs.readdirSync(cancelOut).length===0);
+        check('cancelled batch report marks unprocessed items',await js("Array.from(document.querySelectorAll('#phBatchReportRows li')).length===2&&Array.from(document.querySelectorAll('#phBatchReportRows li')).every(x=>x.textContent.includes(t('ph.batchStopped')))"));
       }else check('batch cancellation grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
