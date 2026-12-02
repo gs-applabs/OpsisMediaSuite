@@ -59,7 +59,7 @@
     $('phRedEyePick').disabled=!bmp||locked||sideBySide;
     $('phRedEyeCount').textContent=count+' / '+P.MAX_RED_EYES;
     $('phOpen').disabled=locked;
-    $('phSave').disabled=$('phCloseMedia').disabled=!bmp||locked;
+    $('phSave').disabled=$('phCloseMedia').disabled=$('phPdf').disabled=!bmp||locked;
     $('phRecipeCopy').disabled=!bmp||locked;
     const noGroups=recipeGroups().length===0;
     $('phRecipePaste').disabled=!bmp||locked||!sessionRecipe||noGroups;
@@ -435,7 +435,8 @@
     for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(pan?.id===e.pointerId)pan=null;});
     canvas.addEventListener('keydown',e=>{if(!bmp||view.scale<=1||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();view.x+=(e.key==='ArrowLeft'?30:e.key==='ArrowRight'?-30:0);view.y+=(e.key==='ArrowUp'?30:e.key==='ArrowDown'?-30:0);updateViewport();});
     window.addEventListener('resize',()=>{if(bmp&&photoVisible())updateViewport();});
-    $('phSave').addEventListener('click', save);
+    $('phSave').addEventListener('click',()=>save());
+    $('phPdf').addEventListener('click',()=>save(true));
     $('phCancelExport').addEventListener('click',()=>{if(exportPhase==='processing')exportController?.abort();});
     $('phCloseMedia').addEventListener('click',async()=>{
       if(!bmp||busy||opening||picking)return;
@@ -763,12 +764,12 @@
     }
     return counts;
   }
-  async function save() {
+  async function save(pdf=false) {
     if (!bmp || busy || opening || picking) return;
     busy = true; ++openGeneration;syncActions();
     const exportSignature=P.editSignature(params,cropKey);
-    const snapshot = full(), source = bmp, sourceName = name, f = $('phFormat').value, q = Number($('phQuality').value) / 100, maxEdge=Number($('phResize').value),matte=$('phMatte').value;
-    const keepDate=$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
+    const snapshot = full(), source = bmp, sourceName = name, f = pdf?'jpeg':$('phFormat').value, q = Number($('phQuality').value) / 100, requested=Number($('phResize').value),maxEdge=pdf?Math.min(requested||4096,4096):requested,matte=$('phMatte').value;
+    const keepDate=!pdf&&$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
     if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;syncActions();info(t('ph.tooLarge'));return;}
     const controller=exportController=new AbortController();exportPhase='processing';
     const check=()=>{if(controller.signal.aborted)throw Error('cancelled');};
@@ -777,8 +778,8 @@
     try {
       check();const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);check();
       exportPhase='saving';$('phCancelExport').disabled=true;
-      const r=await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
-      if(r?.ok&&bmp===source)savedSignature=exportSignature;
+      const r=pdf?await api.photoPdf({name:sourceName,bytes}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
+      if(r?.ok&&!pdf&&bmp===source)savedSignature=exportSignature;
       info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα αρχείου':r?.code==='capture-date-unavailable'?'Capture date unavailable / Μη διαθέσιμη ημερομηνία λήψης':t('ph.saveFailed'));
     }catch(error){info(controller.signal.aborted?'Export cancelled / Ακυρώθηκε η εξαγωγή':t('ph.saveFailed'));}
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
