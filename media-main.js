@@ -597,7 +597,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const header=bytes instanceof ArrayBuffer?Buffer.from(bytes):Buffer.from(bytes.buffer,bytes.byteOffset,bytes.byteLength);
     return issueCaptureDate(header);
   });
-  ipcMain.handle('photo:read', async (e, p, batchToken=null) => {
+  async function readPhoto(e, p, batchToken=null) {
     if (!trusted(e) || imageReadBusy) return null;
     const f=allowedFile(p,imageTypes);
     if(!f||(!imageGrants.has(f)&&!galleryGrants.has(f)))return null;
@@ -626,13 +626,15 @@ function init({ getMainWin, resolveFfmpegPath }) {
       }
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
-  });
+  }
+  ipcMain.handle('photo:read',readPhoto);
   // A single atomic new-file-only writer for individual and batch exports.
   async function writePhotoNew(e,parent,leaf,format,bytes,stillAllowed=()=>true){
     let tmp=null;
     try{
       if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
-      const output=path.join(parent,leaf),ext=SAVE_FORMATS[format][0];
+      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):SAVE_FORMATS[format][0];
+      if(format==='copy'&&!imageTypes.has(ext))return {ok:false};
       try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
       const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
       const handle=await fs.promises.open(scratch,'wx',0o600);tmp=scratch;
@@ -655,28 +657,41 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }
     return sources;
   }
-  function createPhotoBatch(e,parent,paths,format){
+  function createPhotoBatch(e,parent,paths,format,prefix=null){
     const sources=batchSources(paths),root=localDirectory(parent);
-    if(!trusted(e)||photoBatch||!root||!sources||!Object.hasOwn(SAVE_FORMATS,format))return null;
+    const copy=format==='copy',P=require('./renderer/photolib');
+    if(!trusted(e)||photoBatch||!root||!sources||!(copy?P.batchCopyName(prefix,'a.png',0):Object.hasOwn(SAVE_FORMATS,format)))return null;
     const token=randomBytes(16).toString('hex');
-    photoBatch={token,owner:e.sender.id,parent:root,sources,format};
+    photoBatch={token,owner:e.sender.id,parent:root,sources,format,copyNames:copy?new Map([...sources].map((f,i)=>[f,P.batchCopyName(prefix,path.basename(f),i)])):null};
     return token;
   }
-  ipcMain.handle('photo:batch-begin',async(e,paths,format)=>{
-    if(!trusted(e)||imagePickBusy||imageSaveBusy||photoBatch||!batchSources(paths)||!Object.hasOwn(SAVE_FORMATS,format))return null;
+  ipcMain.handle('photo:batch-begin',async(e,paths,format,prefix=null)=>{
+    if(!trusted(e)||imagePickBusy||imageSaveBusy||photoBatch||!batchSources(paths)||!(format==='copy'?require('./renderer/photolib').batchCopyName(prefix,'a.png',0):Object.hasOwn(SAVE_FORMATS,format)))return null;
     imagePickBusy=true;
     try{
       const r=await dialog.showOpenDialog(getMainWin(),{properties:['openDirectory'],title:'Batch export folder / Φάκελος μαζικής εξαγωγής'});
-      return r.canceled?null:createPhotoBatch(e,r.filePaths[0],paths,format);
+      return r.canceled?null:createPhotoBatch(e,r.filePaths[0],paths,format,prefix);
     }finally{imagePickBusy=false;}
   });
   ipcMain.handle('photo:batch-end',(e,token)=>{
     if(!trusted(e)||!photoBatch||photoBatch.token!==token||photoBatch.owner!==e.sender.id)return false;
     photoBatch=null;return true;
   });
+  ipcMain.handle('photo:batch-copy',async(e,token,source)=>{
+    const b=photoBatch;
+    if(!trusted(e)||imageSaveBusy||!b||b.format!=='copy'||b.token!==token||b.owner!==e.sender.id||!b.sources.has(source)||!galleryGrants.has(source))return {ok:false};
+    const leaf=b.copyNames.get(source);if(!leaf)return {ok:false};
+    imageSaveBusy=true;
+    try{
+      const r=await readPhoto(e,source,token);
+      if(!r?.bytes||r.error||photoBatch!==b||!galleryGrants.has(source))return {ok:false,canceled:photoBatch!==b};
+      b.sources.delete(source);
+      return await writePhotoNew(e,b.parent,leaf,'copy',Buffer.from(r.bytes),()=>photoBatch===b&&galleryGrants.has(source));
+    }finally{imageSaveBusy=false;}
+  });
   ipcMain.handle('photo:batch-write',async(e,req)=>{
     const b=photoBatch;
-    if(!trusted(e)||imageSaveBusy||!b||!req||req.token!==b.token||e.sender.id!==b.owner||
+    if(!trusted(e)||imageSaveBusy||!b||b.format==='copy'||!req||req.token!==b.token||e.sender.id!==b.owner||
        !b.sources.has(req.source)||!galleryGrants.has(req.source)||
        allowedFile(req.source,imageTypes)!==req.source||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||
        !req.bytes.byteLength||req.bytes.byteLength>MAX_SAVE_BYTES)return {ok:false};
@@ -1569,6 +1584,13 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('batch token revoked after completion',photoBatch===null&&await js("waveframe.photoBatchWrite({token:"+JSON.stringify(batchToken)+",source:"+JSON.stringify(folderRows[0].path)+",bytes:new Uint8Array([1,2,3])})").then(x=>x?.ok===false));
         check('batch report lists saved dimensions and existing destination by filename',await js("(()=>{const a=Array.from(document.querySelectorAll('#phBatchReportRows li')).map(x=>x.textContent);return a.length===2&&a[0].includes('pic2.png')&&a[0].includes('32 × 24')&&a[1].includes('pic10.png')&&a[1].includes(t('ph.batchExists'))})()"));
       }else check('batch destination grant created',false);
+      const copyOut=path.join(dir,'batch-copy');fs.mkdirSync(copyOut);fs.writeFileSync(path.join(copyOut,'album-002.png'),Buffer.from('existing'));
+      const copyToken=createPhotoBatch(batchEvent,copyOut,folderRows.map(r=>r.path),'copy','album');
+      if(copyToken){
+        const result=await js("WaveframePhotoUi.runPhotoBatch("+JSON.stringify(copyToken)+","+JSON.stringify(folderRows)+",null,{f:'copy',prefix:'album'})");
+        const copied=path.join(copyOut,'album-001.png');
+        check('numbered copies preserve exact bytes, skip collision and retain originals',result?.ok===1&&result?.exists===1&&fs.existsSync(copied)&&fs.readFileSync(copied).equals(recipeBytes)&&fs.readFileSync(path.join(copyOut,'album-002.png'),'utf8')==='existing'&&folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes))&&photoBatch===null);
+      }else check('numbered copy grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       // Actual Chromium-generated WebP and a deterministic 24-bit BMP.
       const webpPath=path.join(dir,'thumb.webp'),bmpPath=path.join(dir,'thumb.bmp');

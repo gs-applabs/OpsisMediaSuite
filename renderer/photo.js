@@ -121,6 +121,10 @@
     $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
+    const prefix=$('phCopyPrefix').value;
+    $('phCopyPrefix').disabled=locked||!visible.length;
+    $('phCopyStart').disabled=locked||!visible.length||!P.batchCopyName(prefix,visible[0]?.name,0);
+    $('phCopyPreview').textContent=visible.length&&P.batchCopyName(prefix,visible[0].name,0)?P.batchCopyName(prefix,visible[0].name,0)+' … '+P.batchCopyName(prefix,visible[visible.length-1].name,visible.length-1):'';
     $('phBatchCancel').disabled=!batchController||batchController.signal.aborted;
     $('phGalleryPrev').disabled=locked||page.index===0;
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
@@ -296,6 +300,8 @@
       },true);
     }
     $('phBatchStart').addEventListener('click',()=>{if(!$('phBatchStart').disabled)void batchExport();});
+    $('phCopyPrefix').addEventListener('input',syncGalleryActions);
+    $('phCopyStart').addEventListener('click',()=>{if(!$('phCopyStart').disabled)void batchCopy();});
     $('phBatchCancel').addEventListener('click',()=>{batchController?.abort();if(activeBatchToken)void api.photoBatchEnd(activeBatchToken).catch(()=>{});syncGalleryActions();});
     $('phGalleryItems').addEventListener('keydown',e=>{
       const button=e.target.closest('button[data-index]');
@@ -690,6 +696,15 @@
     finally{picking=false;syncActions();}
     if(token)await runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte});
   }
+  async function batchCopy(){
+    if(busy||opening||picking)return;
+    const rows=visibleGallery(),prefix=$('phCopyPrefix').value;
+    if(!rows.length||!rows.every((r,i)=>P.batchCopyName(prefix,r.name,i)))return;
+    picking=true;syncActions();let token=null;
+    try{token=await api.photoBatchBegin(rows.map(r=>r.path),'copy',prefix);}catch{}
+    finally{picking=false;syncActions();}
+    if(token)await runPhotoBatch(token,rows,null,{f:'copy',prefix});
+  }
   function renderBatchReport(){
     const list=$('phBatchReportRows');list.replaceChildren();
     $('phBatchReport').hidden=!batchReport.length;
@@ -701,11 +716,11 @@
     }
     $('phBatchStatus').textContent=batchSummary?fmt(t('ph.batchStatus'),batchSummary)+(batchSummary.cancelled?' · '+t('ph.batchStopped'):''):'';
   }
-  async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte}){
+  async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte,prefix}){
     if(busy||opening||picking){await api.photoBatchEnd(token).catch(()=>{});return;}
     busy=true;activeBatchToken=token;const controller=batchController=new AbortController();syncActions();
     const counts={ok:0,exists:0,failed:0,done:0,total:rows.length};
-    batchReport=rows.map(row=>({name:row.name,key:'ph.batchPending'}));
+    batchReport=rows.map((row,i)=>({name:f==='copy'?row.name+' → '+P.batchCopyName(prefix,row.name,i):row.name,key:'ph.batchPending'}));
     const show=()=>{batchSummary={...counts,cancelled:controller.signal.aborted};renderBatchReport();};
     show();
     try{
@@ -714,6 +729,14 @@
         let source=null,stage='ph.cantOpen';const report=batchReport[index];
         try{
           await galleryThumbTask.catch(()=>{});if(controller.signal.aborted)break;
+          if(f==='copy'){
+            const result=await api.photoBatchCopy(token,row.path);
+            if(result?.ok){counts.ok++;report.key='ph.batchSaved';}
+            else if(result?.code==='exists'){counts.exists++;report.key='ph.batchExists';}
+            else if(controller.signal.aborted)break;
+            else{counts.failed++;report.key='ph.saveFailed';}
+            counts.done++;continue;
+          }
           const r=await api.photoRead(row.path,token);
           if(controller.signal.aborted)break;
           if(r?.error==='too-large'){stage='ph.tooLarge';throw Error('photo-budget');}

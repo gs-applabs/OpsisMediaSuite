@@ -598,3 +598,5 @@ R16.23: one bounded text/watermark layer via existing Canvas and Opsis.UI; previ
 R16.24: bounded clone and tone-matched spot retouch via existing RGBA/worker/history, Opsis.UI controls, 20 locales. Photo 21/30, suite 60.8%, exact CI pending. No new dependency or release.
 
 R16.25: bounded radial exposure/saturation masks with existing picker/worker/history, Photo 22/30, suite 61.1%, exact CI pending. No new dependency or release.
+
+R16.26: safe numbered byte-identical copies using existing batch grants/read/write/report; no original rename, half milestone. Photo 22.5/30, suite 61.25%, exact CI pending.

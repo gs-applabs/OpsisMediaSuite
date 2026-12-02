@@ -629,6 +629,14 @@ SOFTWARE.
     return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
   }
   const GALLERY_LIMIT=96,GALLERY_PAGE=8;
+  function batchCopyName(prefix,name,index){
+    if(typeof prefix!=='string'||prefix.length>40||typeof name!=='string'||!Number.isInteger(index)||index<0||index>=GALLERY_LIMIT)return null;
+    const base=prefix.trim().normalize('NFC');
+    if(!base||!/^[\p{L}\p{N}_ -]+$/u.test(base)||base.length>40)return null;
+    const ext=name.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+    if(!EXTS.includes(ext))return null;
+    return base+'-'+String(index+1).padStart(3,'0')+'.'+ext;
+  }
   function galleryRows(rows){
     if(!Array.isArray(rows)||rows.length>GALLERY_LIMIT)return null;
     const seen=new Set(),out=[];
@@ -941,5 +949,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
