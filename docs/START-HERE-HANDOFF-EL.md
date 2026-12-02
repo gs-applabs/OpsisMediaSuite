@@ -594,3 +594,5 @@ R16.21: reused MIT red-eye threshold/neutralization, local manual region correct
 R16.22: R16.21 exact general, packaged and installer PASS. Existing Opsis.UI CSS byte-identical to current upstream. Bounded gallery slideshow reuses existing approved decoder and UI class; Photo 19/30, suite 60.3%, new CI pending.
 
 R16.23: one bounded text/watermark layer via existing Canvas and Opsis.UI; preview/export/undo, 20 locales. Photo 20/30, suite 60.6%, exact CI pending. 80% target remains 48/60.
+
+R16.24: bounded clone and tone-matched spot retouch via existing RGBA/worker/history, Opsis.UI controls, 20 locales. Photo 21/30, suite 60.8%, exact CI pending. No new dependency or release.

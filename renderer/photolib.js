@@ -17,7 +17,7 @@
     black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], perspectiveX: [-100,100], perspectiveY: [-100,100], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null, retouch: [] };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -28,6 +28,7 @@
     o.flipH = !!(p && p.flipH); o.flipV = !!(p && p.flipV);
     o.redEyes=validRedEyes(p?.redEyes)?p.redEyes.map(r=>({...r})):[];
     o.watermark=normalizeWatermark(p?.watermark);
+    o.retouch=validRetouch(p?.retouch)?p.retouch.map(({sx,sy,x,y,radius,mode})=>({sx,sy,x,y,radius,mode})):[];
     const c = p && p.crop;
     if (c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
       const x = Math.min(0.99, Math.max(0, c.x)), y = Math.min(0.99, Math.max(0, c.y));
@@ -474,10 +475,51 @@ SOFTWARE.
     }
     return img;
   }
+  const MAX_RETOUCH=16;
+  function validRetouch(rows){
+    return Array.isArray(rows)&&rows.length<=MAX_RETOUCH&&rows.every(r=>r&&
+      ['sx','sy','x','y','radius'].every(k=>typeof r[k]==='number'&&Number.isFinite(r[k]))&&
+      ['sx','sy','x','y'].every(k=>r[k]>=0&&r[k]<=1)&&r.radius>=.005&&r.radius<=.1&&
+      ['clone','heal'].includes(r.mode));
+  }
+  // Sample the immutable post-geometry image, never already painted pixels.
+  // Tone-matched repair uses mean RGB differences on 32 corresponding rim
+  // samples; this is a bounded spot retouch, not content-aware inpainting.
+  function retouchSpots(img,regions){
+    if(!regions.length)return img;
+    const {width:w,height:h,data}=img,source=new Uint8ClampedArray(data);
+    const offset=(x,y)=>x>=0&&x<w&&y>=0&&y<h?(y*w+x)*4:-1;
+    for(const r of regions){
+      const sx=Math.min(w-1,Math.floor(r.sx*w)),sy=Math.min(h-1,Math.floor(r.sy*h));
+      const cx=Math.min(w-1,Math.floor(r.x*w)),cy=Math.min(h-1,Math.floor(r.y*h));
+      const radius=Math.max(1,r.radius*Math.min(w,h));
+      const delta=[0,0,0];let samples=0;
+      if(r.mode==='heal')for(let k=0;k<32;k++){
+        const a=k*Math.PI/16,dx=Math.round(radius*Math.cos(a)),dy=Math.round(radius*Math.sin(a));
+        const s=offset(sx+dx,sy+dy),d=offset(cx+dx,cy+dy);
+        if(s<0||d<0||source[s+3]!==255||source[d+3]!==255)continue;
+        for(let c=0;c<3;c++)delta[c]+=source[d+c]-source[s+c];samples++;
+      }
+      if(samples)for(let c=0;c<3;c++)delta[c]/=samples;
+      for(let y=Math.max(0,Math.floor(cy-radius));y<=Math.min(h-1,Math.ceil(cy+radius));y++)for(let x=Math.max(0,Math.floor(cx-radius));x<=Math.min(w-1,Math.ceil(cx+radius));x++){
+        const dx=x-cx,dy=y-cy,distance=Math.hypot(dx,dy)/radius;
+        if(distance>=1)continue;
+        const s=offset(sx+dx,sy+dy),d=offset(x,y);
+        if(s<0||!source[s+3]||!data[d+3])continue;
+        const weight=(1-smooth(.6,1,distance))*source[s+3]/255;
+        for(let c=0;c<3;c++){
+          const sample=Math.max(0,Math.min(255,source[s+c]+delta[c]));
+          data[d+c]+=(sample-data[d+c])*weight;
+        }
+      }
+    }
+    return img;
+  }
   function process(img, params) {
     const p = clampParams(params);
     let cur = geometry(img, p);
     if (cur.data === img.data) cur = { data: new Uint8ClampedArray(img.data), width: img.width, height: img.height };
+    cur=retouchSpots(cur,p.retouch);
     cur=correctRedEyes(cur,p.redEyes);
     cur = denoise(cur, p.denoise);
     const base=defaults();
@@ -719,7 +761,7 @@ SOFTWARE.
     const size=outputSize(w,h,params),out=resizeOutput(size.width,size.height,maxEdge);
     const read=exportReadPlan(w,h,params);
     // Source bitmap stays resident; cropped readback/processing and output are bounded separately.
-    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve+((params?.perspectiveX||params?.perspectiveY)?read.width*read.height*4:0)<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
+    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve+((params?.perspectiveX||params?.perspectiveY)?read.width*read.height*4:0)+(validRetouch(params?.retouch)&&params.retouch.length?size.width*size.height*4:0)<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
   }
   const LOOKS=Object.freeze({
     neutral:{}, portrait:{contrast:5,highlights:-15,shadows:12,vibrance:10,clarity:-8,temperature:5},
@@ -868,5 +910,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

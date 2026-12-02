@@ -43,7 +43,11 @@
   function updateHistory(){ $('phUndo').disabled=!orig||!history.canUndo();$('phRedo').disabled=!orig||!history.canRedo(); }
   function syncActions(){
     const locked=opening||picking||busy;
-    const count=params.redEyes?.length||0;
+    const count=params.redEyes?.length||0,retouchCount=params.retouch?.length||0;
+    $('phRetouchApply').disabled=!bmp||locked||retouchCount>=P.MAX_RETOUCH;
+    $('phRetouchClear').disabled=!bmp||locked||!retouchCount;
+    $('phRetouchSource').disabled=$('phRetouchTarget').disabled=!bmp||locked||sideBySide;
+    $('phRetouchCount').textContent=retouchCount+' / '+P.MAX_RETOUCH;
     $('phWatermarkApply').disabled=!bmp||locked;
     $('phWatermarkClear').disabled=!bmp||locked||!params.watermark;
     $('phRedEyeApply').disabled=!bmp||locked||count>=P.MAX_RED_EYES;
@@ -361,18 +365,37 @@
     cmp.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') down(); }); cmp.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') up(); });
     $('phFormat').addEventListener('change', () => { $('phQualityField').classList.toggle('dep-hidden', $('phFormat').value === 'png');$('phMatteField').hidden=$('phFormat').value!=='jpeg';syncCaptureDate(); });
     const canvas=$('phCanvas');
-    const disarm=()=>{$('phRedEyePick').setAttribute('aria-pressed','false');canvas.classList.remove('ph-picking-eye');};
+    const disarm=()=>{for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');canvas.classList.remove('ph-picking-eye');};
+    for(const [id,prefix] of [['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD']])$(id).addEventListener('click',()=>{
+      if($(id).disabled)return;
+      const active=$(id).getAttribute('aria-pressed')==='true';disarm();if(active)return;
+      resetViewport();$(id).setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
+    });
+    $('phRetouchApply').addEventListener('click',()=>{
+      if($('phRetouchApply').disabled)return;
+      const ids=['phRetouchSX','phRetouchSY','phRetouchDX','phRetouchDY','phRetouchRadius'];
+      if(!ids.every(id=>$(id).value!==''&&$(id).validity.valid))return;
+      const [sx,sy,x,y,radius]=ids.map(id=>Number($(id).value)/100);
+      const next=[...(params.retouch||[]),{sx,sy,x,y,radius,mode:$('phRetouchMode').value}];
+      if(!P.validRetouch(next))return;
+      params={...params,retouch:next};checkpoint();schedule();disarm();
+    });
+    $('phRetouchClear').addEventListener('click',()=>{
+      if($('phRetouchClear').disabled)return;
+      params={...params,retouch:[]};checkpoint();schedule();disarm();
+    });
     $('phRedEyePick').addEventListener('click',()=>{
       if($('phRedEyePick').disabled)return;
       if($('phRedEyePick').getAttribute('aria-pressed')==='true'){disarm();return;}
-      resetViewport();$('phRedEyePick').setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
+      disarm();resetViewport();$('phRedEyePick').setAttribute('aria-pressed','true');canvas.classList.add('ph-picking-eye');
     });
     canvas.addEventListener('click',e=>{
-      if($('phRedEyePick').getAttribute('aria-pressed')!=='true')return;
-      disarm();if(!bmp||busy||opening||picking||sideBySide||view.scale!==1)return;
+      const active=[['phRedEyePick','phRedEye'],['phRetouchSource','phRetouchS'],['phRetouchTarget','phRetouchD']].find(([id])=>$(id).getAttribute('aria-pressed')==='true');
+      if(!active)return;
+      disarm();if(!bmp||busy||opening||picking||sideBySide||view.scale!==1||comparing)return;
       const rect=canvas.getBoundingClientRect();if(!rect.width||!rect.height)return;
-      $('phRedEyeX').value=String(Math.round(Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*1000)/10);
-      $('phRedEyeY').value=String(Math.round(Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))*1000)/10);
+      $(active[1]+'X').value=String(Math.round(Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width))*1000)/10);
+      $(active[1]+'Y').value=String(Math.round(Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))*1000)/10);
     });
     $('phRedEyeApply').addEventListener('click',()=>{
       if($('phRedEyeApply').disabled)return;
@@ -421,7 +444,7 @@
   }
   function setSideBySide(active){
     sideBySide=!!active&&!!bmp;comparing=false;
-    $('phRedEyePick').setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
+    for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
     $('phCompareSide').setAttribute('aria-pressed',String(sideBySide));
     $('phDrop').classList.toggle('ph-side-by-side',sideBySide);
     $('phBeforeCanvas').hidden=!sideBySide;
@@ -539,7 +562,7 @@
       stopSlideshow();syncSlideshow();
       if(raf)cancelAnimationFrame(raf);raf=0;
       if(comparing){comparing=false;previewDirty=true;}
-      $('phRedEyePick').setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
+      for(const id of ['phRedEyePick','phRetouchSource','phRetouchTarget'])$(id).setAttribute('aria-pressed','false');$('phCanvas').classList.remove('ph-picking-eye');
       // Retain original bitmap, edit history and preview source; only drop
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
