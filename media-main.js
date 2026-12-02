@@ -2,7 +2,7 @@
 // IPC glue for the video player (file picker, subtitle discovery, a read-only "wfmedia" protocol with range support), the photo editor (open / save)
 // and M3U playlist import. Only the main window may call these channels; payloads are validated here.
 
-const { ipcMain, dialog, protocol, app, shell, clipboard, nativeImage } = require('electron');
+const { ipcMain, dialog, protocol, app, shell, clipboard, nativeImage, BrowserWindow } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const M3U = require('./m3u.js');
@@ -627,13 +627,13 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
   }
-  ipcMain.handle('photo:read',readPhoto);
+  ipcMain.handle('photo:read',(e,p,token=null)=>trusted(e)?readPhoto(e,p,token):null);
   // A single atomic new-file-only writer for individual and batch exports.
   async function writePhotoNew(e,parent,leaf,format,bytes,stillAllowed=()=>true){
     let tmp=null;
     try{
       if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
-      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):SAVE_FORMATS[format][0];
+      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):format==='pdf'?'pdf':SAVE_FORMATS[format][0];
       if(format==='copy'&&!imageTypes.has(ext))return {ok:false};
       try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
       const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
@@ -702,6 +702,45 @@ function init({ getMainWin, resolveFfmpegPath }) {
     b.sources.delete(req.source);imageSaveBusy=true;
     try{return await writePhotoNew(e,b.parent,photoExportBase(path.basename(req.source))+'-edited.'+ext,b.format,bytes,()=>photoBatch===b&&galleryGrants.has(req.source));}
     finally{imageSaveBusy=false;}
+  });
+  // Print only a bounded JPEG into a separate sandboxed Chromium document.
+  // Never load user-supplied URLs, HTML, paths, scripts or external resources.
+  async function createPhotoPdf(bytes){
+    const P=require('./renderer/photolib');
+    if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.length>8*1024*1024||bytes[0]!==255||bytes[1]!==216)return null;
+    const d=P.headerSize(bytes.subarray(0,1024*1024));
+    if(!d||!P.validImageSize(d.width,d.height)||Math.max(d.width,d.height)>4096)return null;
+    const landscape=d.width>d.height,wide=landscape?273:186,high=landscape?186:273;
+    let win,timer;
+    try{
+      win=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'opsis-photo-print'}});
+      const wc=win.webContents;
+      wc.setWindowOpenHandler(()=>({action:'deny'}));
+      wc.on('will-navigate',e=>e.preventDefault());
+      const html='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:12mm}html,body{margin:0;padding:0}body{width:'+wide+'mm;height:'+high+'mm;display:flex;align-items:center;justify-content:center}img{display:block;max-width:100%;max-height:100%;object-fit:contain}</style><img id="photo" alt="">';
+      const work=async()=>{
+        await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));
+        const source='data:image/jpeg;base64,'+bytes.toString('base64');
+        const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
+        if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
+        const pdf=await wc.printToPDF({pageSize:'A4',landscape,preferCSSPageSize:true,printBackground:true});
+        return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdf.subarray(0,5).toString()==='%PDF-'?pdf:null;
+      };
+      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
+    }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
+  }
+  ipcMain.handle('photo:pdf',async(e,req)=>{
+    if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
+    imageSaveBusy=true;
+    try{
+      const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);
+      const pdf=await createPhotoPdf(bytes);if(!pdf||!trusted(e))return {ok:false};
+      const r=await dialog.showSaveDialog(getMainWin(),{defaultPath:path.join(app.getPath('pictures'),photoExportBase(req.name)+'-print.pdf'),filters:[{name:'PDF',extensions:['pdf']}]});
+      if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
+      if(extOf(r.filePath)!=='pdf')return {ok:false};
+      const parent=localDirectory(path.dirname(r.filePath));if(!parent)return {ok:false};
+      return await writePhotoNew(e,parent,path.basename(r.filePath),'pdf',pdf);
+    }catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
   ipcMain.handle('photo:save', async (e, req) => {
     if(!trusted(e)||imageSaveBusy||!req||!Object.hasOwn(SAVE_FORMATS,req.format)||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>MAX_SAVE_BYTES)return {ok:false};
@@ -1360,6 +1399,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('photo midtone curve changes real preview pixels',await until(colorPixel+"!=="+JSON.stringify(hueColor),3000));
       await js("document.getElementById('phUndo').click();1");
       check('photo curve undo restores hue-only pixels',await until(colorPixel+"==="+JSON.stringify(hueColor),3000));
+      const pdfJpeg=await js("(()=>{const c=document.createElement('canvas');c.width=120;c.height=80;const g=c.getContext('2d');g.fillStyle='#336699';g.fillRect(0,0,120,80);return c.toDataURL('image/jpeg',.92).split(',')[1]})()");
+      const printPdf=await createPhotoPdf(Buffer.from(pdfJpeg,'base64'));
+      check('photo PDF real Chromium single landscape page',!!printPdf&&printPdf.subarray(0,5).toString()==='%PDF-'&&(printPdf.toString('latin1').match(/\\/Type\\s*\\/Page\\b/g)||[]).length===1);
+      check('photo PDF rejects malformed non-JPEG',await createPhotoPdf(Buffer.from('not JPEG'))===null);
       const watermarkEncoded=await js("(async()=>{const w=120,h=80,data=new Uint8ClampedArray(w*h*4);for(let i=3;i<data.length;i+=4)data[i]=255;const r=await WaveframePhotoUi.encodeExport({width:w,height:h,data},'png',1,0,'#ffffff',{text:'TEST',position:'center',size:20,opacity:100,color:'#ffffff'});const b=await createImageBitmap(r.blob),c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(b,0,0);b.close();const a=g.getImageData(0,0,w,h).data;return a.some((v,i)=>i%4===0&&v>0)&&a[0]===0&&r.size.width===w})()");
       check('watermark uses real canvas and is present in encoded PNG',watermarkEncoded);
       const watermarkBefore=await js("Array.from(document.getElementById('phCanvas').getContext('2d').getImageData(0,0,64,48).data).join(',')");

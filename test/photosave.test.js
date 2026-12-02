@@ -98,3 +98,13 @@ test('dropped photo header uses the shared date token without granting arbitrary
   assert.equal(read.captureDate,date);assert.match(read.captureToken,/^[a-f0-9]{32}$/);
  }finally{openTarget=null;fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('PDF IPC rejects unauthorized, invalid and oversized inputs without a save dialog',async()=>{
+ const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const pdf=handlers['photo:pdf'];
+ assert.deepEqual(await pdf({sender,senderFrame:{}},{bytes:new Uint8Array([255,216,255,217])}),{ok:false});
+ assert.deepEqual(await pdf(e,{bytes:new Uint8Array([1,2,3,4])}),{ok:false});
+ assert.deepEqual(await pdf(e,{bytes:new Uint8Array(8*1024*1024+1)}),{ok:false});
+ assert.deepEqual(await pdf(e,{bytes:'file:///etc/passwd'}),{ok:false});
+});
