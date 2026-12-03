@@ -34,6 +34,9 @@ try{
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'upgrade removed profile marker'}
   npm run selftest 2>&1 | Tee-Object installer-upgrade.log
   if($LASTEXITCODE){throw 'upgrade selftest failed'}
+  # what the installer actually unpacked, uninstaller included
+  node test/trace-scan.js $root installed-trace-findings.txt
+  if($LASTEXITCODE){throw 'trace scan of the installed files failed'}
   $u=Get-ChildItem $root -File -Filter 'unins*.exe'
   if(@($u).Count -ne 1){throw 'expected one uninstaller'}
   $p=Start-Process -FilePath $u.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
