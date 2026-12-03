@@ -74,7 +74,7 @@
       <button class="small-btn media-open-btn" id="vpOpen" type="button" data-i18n="vp.openFiles">Άνοιγμα αρχείων</button>
       <button class="small-btn" id="vpOpenFolder" type="button" data-i18n="vp.openFolder">Φάκελος</button>
       <button class="small-btn" id="btnUrl" type="button" data-i18n="vp.openUrl">Διεύθυνση URL</button>
-      <button class="small-btn" id="vpPasteUrl" type="button">Paste URL / Επικόλληση URL</button>
+      <button class="small-btn" id="vpPasteUrl" type="button" data-i18n="ui.pasteUrl">Επικόλληση διεύθυνσης</button>
       </nav>
       <section id="commonMediaStage" class="common-media-stage" data-mode="player" aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
         <div id="commonMusicSurface">
@@ -110,7 +110,7 @@
                 <button id="vpFull">⛶</button>
               </div>
               <p class="hint" id="vpStatus" role="status" aria-live="polite"></p>
-              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden>LibVLC — δοκιμή ήχου / Try audio</button></div>
+              <div id="vpAudioNotice" class="vp-audio-notice" hidden><span id="vpAudioNoticeText" role="status" aria-live="polite"></span><button type="button" class="small-btn" id="vpAudioTryNative" hidden data-i18n="ui.tryNative">LibVLC — δοκιμή ήχου</button></div>
             </div>
         </div>
       </section>
@@ -215,7 +215,7 @@
           <p class="hint" id="fxSoundStatus" role="status"></p>
           <label>DSP <select id="fxSoundMode" aria-label="Live DSP routing policy"><option value="native" data-i18n="enhance.dspNative">Εφέ OPSIS</option><option value="external" data-i18n="enhance.dspExternal">Εξωτερική επεξεργασία — παράκαμψη</option><option value="auto" data-i18n="enhance.dspAuto">Αυτόματη παράκαμψη για FxSound</option></select></label>
           <button type="button" class="small-btn" id="fxSoundBypass" data-i18n="enhance.dspBypass">Παράκαμψη ζωντανών εφέ</button>
-          <button type="button" class="small-btn" id="experimentalWorklet" hidden>Experimental DSP / Πειραματικός DSP</button>
+          <button type="button" class="small-btn" id="experimentalWorklet" hidden data-i18n="ui.expDsp">Πειραματική επεξεργασία ήχου</button>
           <p id="experimentalWorkletStatus" class="hint" hidden role="status"></p>
           <button type="button" class="small-btn" id="audioEndpointInventory" data-i18n="enhance.audioDevices">Συσκευές ήχου Windows</button>
           <pre id="audioEndpointReport" class="hint" hidden role="status"></pre>
@@ -277,10 +277,10 @@
             <div class="panel">
               <h2 data-i18n="enhance.advanced">Προηγμένα Εφέ</h2>
               <div class="switch-row"><label for="fxPresence" data-i18n="enhance.voicePresence">Καθαρότητα φωνής</label><input id="fxPresence" type="range" min="0" max="100" step="1" value="0"><output id="fxPresenceValue" for="fxPresence">0.0 dB</output></div>
-              <div class="switch-row"><label for="fxBalance">Stereo balance / Ισορροπία</label><input id="fxBalance" type="range" min="-100" max="100" step="1" value="0"><output id="fxBalanceValue" for="fxBalance">0</output></div>
+              <div class="switch-row"><label for="fxBalance" data-i18n="ui.balance">Ισορροπία καναλιών</label><input id="fxBalance" type="range" min="-100" max="100" step="1" value="0"><output id="fxBalanceValue" for="fxBalance">0</output></div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.compressor">Συμπιεστής</div><div class="switch-sub" data-i18n="enhance.compressorSub">Δυναμικός έλεγχος έντασης — Νυχτερινή λειτουργία &amp; Αυτόματο κέρδος</div></div>
-                <button class="switch" id="swCompressor"></button><label for="fxCompressorMode">Mode / Λειτουργία</label><select id="fxCompressorMode"><option value="gentle">Gentle / Ήπια</option><option value="standard" selected>Standard</option><option value="night">Night / Νύχτα</option></select>
+                <button class="switch" id="swCompressor"></button><label for="fxCompressorMode" data-i18n="ui.mode">Λειτουργία</label><select id="fxCompressorMode"><option value="gentle" data-i18n="ui.gentle">Ήπια</option><option value="standard" selected data-i18n="ui.standard">Κανονική</option><option value="night" data-i18n="ui.night">Νύχτα</option></select>
               </div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.reverb">Αντήχηση / Ατμόσφαιρα</div><div class="switch-sub" data-i18n="enhance.reverbSub">Χωρική αντήχηση — Κινηματογραφική &amp; Αίθουσας</div></div>
@@ -471,8 +471,8 @@
             </div>
             <div class="vp-bar">
               <button class="small-btn" id="phOpen" data-i18n="ph.open">Άνοιγμα</button>
-              <button class="small-btn" id="phCloseMedia" disabled>Close / Κλείσιμο</button>
-              <label class="vp-inline" for="phZoom">Μεγέθυνση / Zoom <input type="range" id="phZoom" min="100" max="300" step="10" value="100" disabled /><output id="phZoomValue" for="phZoom">100%</output></label><button class="small-btn" id="phZoomReset" disabled>100%</button>
+              <button class="small-btn" id="phCloseMedia" disabled data-i18n="ui.close">Κλείσιμο</button>
+              <label class="vp-inline" for="phZoom"><span data-i18n="ui.zoom">Μεγέθυνση</span> <input type="range" id="phZoom" min="100" max="300" step="10" value="100" disabled /><output id="phZoomValue" for="phZoom">100%</output></label><button class="small-btn" id="phZoomReset" disabled>100%</button>
               <button class="small-btn" id="phAuto" data-i18n="ph.auto">Αυτόματη βελτίωση</button>
               <label><span data-i18n="ph.look">Φίλτρο</span> <select id="phLook"><option value="neutral" data-i18n="ph.lookNeutral">Ουδέτερο</option><option value="portrait" data-i18n="ph.lookPortrait">Πορτρέτο</option><option value="landscape" data-i18n="ph.lookLandscape">Τοπίο</option><option value="monochrome" data-i18n="ph.lookMono">Ασπρόμαυρο</option><option value="vintage" data-i18n="ph.lookVintage">Ρετρό</option><option value="document" data-i18n="ph.lookDocument">Έγγραφο</option></select></label><label><span data-i18n="ph.strength">Ένταση %</span> <input id="phLookStrength" type="number" min="0" max="100" step="5" value="100"></label><button class="small-btn" id="phLookApply" data-i18n="ph.applyLook">Εφαρμογή φίλτρου</button>
               <button class="small-btn" id="phUndo" disabled data-i18n="ph.undo" data-i18n-aria="ph.undo">Αναίρεση</button>
@@ -515,7 +515,7 @@
                 <select id="phCrop"></select></label>
             </div>
             <div class="vp-bar"><label>Crop X <input id="phCropX" type="range" min="0" max="100" value="50"></label><label>Crop Y <input id="phCropY" type="range" min="0" max="100" value="50"></label><label><span data-i18n="ph.histogram">Ιστόγραμμα</span> <select id="phHistMode"><option value="luma" data-i18n="ph.luma">Φωτεινότητα</option><option value="rgb">RGB</option></select></label></div>
-            <div class="vp-bar" id="phFreeCrop" hidden><label class="vp-inline" for="phFreeW">Πλάτος / Width % <input id="phFreeW" type="range" min="1" max="100" step="1" value="100" disabled></label><label class="vp-inline" for="phFreeH">Ύψος / Height % <input id="phFreeH" type="range" min="1" max="100" step="1" value="100" disabled></label></div>
+            <div class="vp-bar" id="phFreeCrop" hidden><label class="vp-inline" for="phFreeW"><span data-i18n="ui.width">Πλάτος</span> % <input id="phFreeW" type="range" min="1" max="100" step="1" value="100" disabled></label><label class="vp-inline" for="phFreeH"><span data-i18n="ui.height">Ύψος</span> % <input id="phFreeH" type="range" min="1" max="100" step="1" value="100" disabled></label></div>
             <div class="vp-bar"><label class="vp-inline" for="phClipOverlay"><input type="checkbox" id="phClipOverlay" disabled> <span data-i18n="ph.clipOverlay">Προειδοποίηση αποκοπής (κόκκινο / μπλε)</span></label></div>
             <details id="phGallery">
               <summary data-i18n="ph.gallery">Gallery φωτογραφιών</summary>
@@ -674,8 +674,8 @@
         </div>
         <div class="panel">
           <h2 data-i18n="settings.systemTitle">Σύστημα</h2>
-          <div class="settings-btn-row"><button id="btnMediaFlyout" class="small-btn" type="button">Media Flyout / Πλωτός έλεγχος</button></div>
-          <div class="switch-row"><div><div class="switch-title">Automatic local flyout / Αυτόματη εμφάνιση</div><div class="switch-sub">On new playback title / Σε νέο τίτλο αναπαραγωγής</div></div><button id="swMediaFlyout" class="switch" aria-label="Automatic local flyout / Αυτόματη εμφάνιση"></button></div>
+          <div class="settings-btn-row"><button id="btnMediaFlyout" class="small-btn" type="button" data-i18n="ui.flyout">Πλωτός έλεγχος πολυμέσων</button></div>
+          <div class="switch-row"><div><div class="switch-title" data-i18n="ui.autoFlyout">Αυτόματη εμφάνιση του πλωτού ελέγχου</div><div class="switch-sub" data-i18n="ui.autoFlyoutSub">Σε νέο τίτλο αναπαραγωγής</div></div><button id="swMediaFlyout" class="switch" aria-label="Αυτόματη εμφάνιση του πλωτού ελέγχου" data-i18n-aria="ui.autoFlyout"></button></div>
           <div class="switch-row">
             <div><div class="switch-title" data-i18n="settings.trackNotif">Ειδοποιήσεις τραγουδιού</div><div class="switch-sub" data-i18n="settings.trackNotifSub">Ειδοποίηση Windows όταν αλλάζει το κομμάτι</div></div>
             <button class="switch active" id="swTrackNotif"></button>
