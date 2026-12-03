@@ -62,7 +62,8 @@ const USER_PRESET_KEY = 'waveframe.userPresets';
 
 class AudioEngine {
   constructor() {
-    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.ctx=null;
+    this.workletPreference=false;this.workletReady=false;this.normalizationGain=1;
 
     this.slots = [
       { el: document.getElementById('audioSlotA'), source: null, gain: null, name: null },
@@ -70,6 +71,7 @@ class AudioEngine {
     ];
     this.activeSlot = 0;
     this.crossfadeSeconds = 0;
+    this.transitionEpoch=0;this.transitionTimer=null;this.pendingTransition=null;
 
     this.micStream = null;
     this.micSource = null;
@@ -78,6 +80,10 @@ class AudioEngine {
     this.state = {
       eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       bassBoost: 0,
+      reverbAmount:100,exciterAmount:100,
+      compressorMode:'standard',
+      presence:0,
+      balance:0,
       volumeBoost: 0,
       surround: 0,
       compressor: false,
@@ -89,9 +95,24 @@ class AudioEngine {
       muted: false,
       normalizationEnabled: true,
       masterEnabled: true,
+      routeBypass: false,
     };
 
+  }
+
+  // UI preferences exist independently of the real-time audio device.
+  // Only actual playback, microphone, test tone or developer worklet needs it.
+  ensureGraph(){
+    if(this.ctx)return;
+    this.ctx=new (window.AudioContext||window.webkitAudioContext)();
     this._buildGraph();
+    const s=this.state;
+    this.applyEqBands(s.eqBands.slice());this.setBassBoost(s.bassBoost);this.setVolumeBoostDb(s.volumeBoost);
+    this.setPresence(s.presence);this.setBalance(s.balance);this.setSurround(s.surround);
+    this.setCompressorMode(s.compressorMode);this.setCompressor(s.compressor);
+    this.setReverb(s.reverb);this.setExciter(s.exciter);this.setNormalizationGain(this.normalizationGain);
+    this.setMuted(s.muted);this.applyLiveBypass(true);
+    window.dispatchEvent(new Event('waveframe:audio-graph-ready'));
   }
 
   _buildGraph() {
@@ -116,105 +137,37 @@ class AudioEngine {
     this.toneGain.gain.value = 0;
     this.toneGain.connect(this.mixSum);
 
-    this.eqNodes = EQ_FREQS.map((freq, i) => {
-      const f = ctx.createBiquadFilter();
-      if (i === 0) f.type = 'lowshelf';
-      else if (i === EQ_FREQS.length - 1) f.type = 'highshelf';
-      else f.type = 'peaking';
-      f.frequency.value = freq;
-      f.Q.value = 1.4;
-      f.gain.value = 0;
-      return f;
-    });
-    for (let i = 0; i < this.eqNodes.length - 1; i++) {
-      this.eqNodes[i].connect(this.eqNodes[i + 1]);
-    }
-    // Loudness-normalization trim, applied before any EQ/FX coloring so
-    // boosts behave consistently regardless of the source track's own level.
-    this.normGain = ctx.createGain();
-    this.normGain.gain.value = 1;
+    // Normalization feeds both the ordinary Web Audio and optional worklet paths.
+    this.normGain=ctx.createGain();this.normGain.gain.value=1;
     this.mixSum.connect(this.normGain);
-    this.normGain.connect(this.eqNodes[0]);
-    const eqOut = this.eqNodes[this.eqNodes.length - 1];
+    this.toneStages={};
+    const optional=(key,input)=>{
+      const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain();
+      dry.gain.value=1;wet.gain.value=0;input.connect(dry);dry.connect(sum);wet.connect(sum);
+      this.toneStages[key]={input,dry,wet,sum,branch:null,target:false,timer:0};
+      return sum;
+    };
+    const eqOut=optional('eq',this.normGain);
+    const bassOut=optional('bass',eqOut);
+    const presenceOut=optional('presence',bassOut);
+    this.volumeBoostNode=ctx.createGain();this.volumeBoostNode.gain.value=1;
+    presenceOut.connect(this.volumeBoostNode);
+    // Retain the former speaker downmix/mono duplication even when width is neutral.
+    const stereo=ctx.createGain();stereo.channelCount=2;stereo.channelCountMode='explicit';stereo.channelInterpretation='speakers';
+    this.volumeBoostNode.connect(stereo);
+    const surroundOut=optional('surround',stereo);
+    this.balanceNode=ctx.createStereoPanner();this.balanceNode.pan.value=0;surroundOut.connect(this.balanceNode);
 
-    this.bassBoostNode = ctx.createBiquadFilter();
-    this.bassBoostNode.type = 'lowshelf';
-    this.bassBoostNode.frequency.value = 90;
-    this.bassBoostNode.gain.value = 0;
-    eqOut.connect(this.bassBoostNode);
-
-    this.volumeBoostNode = ctx.createGain();
-    this.volumeBoostNode.gain.value = 1;
-    this.bassBoostNode.connect(this.volumeBoostNode);
-
-    const splitter = ctx.createChannelSplitter(2);
-    const merger = ctx.createChannelMerger(2);
-    this.volumeBoostNode.connect(splitter);
-
-    this.surroundInvert = ctx.createGain();
-    this.surroundInvert.gain.value = -1;
-    this.surroundMid = ctx.createGain();
-    this.surroundMid.gain.value = 0.5;
-    this.surroundSide = ctx.createGain();
-    this.surroundSide.gain.value = 0;
-
-    splitter.connect(this.surroundMid, 0);
-    splitter.connect(this.surroundMid, 1);
-    splitter.connect(this.surroundSide, 0);
-    splitter.connect(this.surroundInvert, 1);
-    this.surroundInvert.connect(this.surroundSide);
-
-    this.surroundMid.connect(merger, 0, 0);
-    this.surroundMid.connect(merger, 0, 1);
-    this.surroundSide.connect(merger, 0, 0);
-    const sideInvertR = ctx.createGain();
-    sideInvertR.gain.value = -1;
-    this.surroundSide.connect(sideInvertR);
-    sideInvertR.connect(merger, 0, 1);
-
-    this.compressorNode = ctx.createDynamicsCompressor();
-    this.compressorNode.threshold.value = -24;
-    this.compressorNode.knee.value = 30;
-    this.compressorNode.ratio.value = 8;
-    this.compressorNode.attack.value = 0.003;
-    this.compressorNode.release.value = 0.25;
-    this.compDry = ctx.createGain();
-    this.compWet = ctx.createGain();
-    this.compWet.gain.value = 0;
-    this.compDry.gain.value = 1;
-    merger.connect(this.compDry);
-    merger.connect(this.compressorNode);
-    this.compressorNode.connect(this.compWet);
-    this.compSum = ctx.createGain();
-    this.compDry.connect(this.compSum);
-    this.compWet.connect(this.compSum);
-
-    this.reverbNode = ctx.createConvolver();
-    this.reverbNode.buffer = this._makeImpulseResponse(2.2, 2.0);
-    this.reverbDry = ctx.createGain();
-    this.reverbWet = ctx.createGain();
-    this.reverbWet.gain.value = 0;
-    this.reverbDry.gain.value = 1;
-    this.compSum.connect(this.reverbDry);
-    this.compSum.connect(this.reverbNode);
-    this.reverbNode.connect(this.reverbWet);
-    this.reverbSum = ctx.createGain();
-    this.reverbDry.connect(this.reverbSum);
-    this.reverbWet.connect(this.reverbSum);
-
-    this.exciterNode = ctx.createWaveShaper();
-    this.exciterNode.curve = this._makeSaturationCurve();
-    this.exciterNode.oversample = '4x';
-    this.exciterDry = ctx.createGain();
-    this.exciterWet = ctx.createGain();
-    this.exciterWet.gain.value = 0;
-    this.exciterDry.gain.value = 1;
-    this.reverbSum.connect(this.exciterDry);
-    this.reverbSum.connect(this.exciterNode);
-    this.exciterNode.connect(this.exciterWet);
-    this.exciterSum = ctx.createGain();
-    this.exciterDry.connect(this.exciterSum);
-    this.exciterWet.connect(this.exciterSum);
+    this.liveEffects={};
+    const stage=(kind,input,property)=>{
+      const dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain();
+      dry.gain.value=1;wet.gain.value=0;input.connect(dry);dry.connect(sum);wet.connect(sum);
+      this[property]=null;this.liveEffects[kind]={input,dry,wet,sum,property,timer:0,target:0};
+      return sum;
+    };
+    this.compSum=stage('compressor',this.balanceNode,'compressorNode');
+    this.reverbSum=stage('reverb',this.compSum,'reverbNode');
+    this.exciterSum=stage('exciter',this.reverbSum,'exciterNode');
 
     this.masterBypassDry = ctx.createGain();
     this.masterBypassDry.gain.value = 0;
@@ -225,6 +178,11 @@ class AudioEngine {
     this.masterBypassSum = ctx.createGain();
     this.masterBypassDry.connect(this.masterBypassSum);
     this.masterBypassWet.connect(this.masterBypassSum);
+    // One routing authority. The worklet is not registered in production yet.
+    this.workletGain=ctx.createGain();this.workletGain.gain.value=0;
+    this.workletGain.connect(this.masterBypassSum);
+    this.dspRouteGate=new OpsisDspRouting.RouteGate(ctx,{web:this.masterBypassWet,dry:this.masterBypassDry,worklet:this.workletGain});
+    this.workletNode=null;this.workletPreference=false;this.workletReady=false;this.workletEpoch=0;this.workletTimer=null;this.workletSent='';
 
     this.masterGain = ctx.createGain();
     this.masterGain.gain.value = this.state.volume;
@@ -246,16 +204,9 @@ class AudioEngine {
     this.analyser.connect(ctx.destination);
   }
 
-  _makeImpulseResponse(duration, decay) {
-    const rate = this.ctx.sampleRate;
-    const length = Math.floor(rate * duration);
-    const impulse = this.ctx.createBuffer(2, length, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const data = impulse.getChannelData(ch);
-      for (let i = 0; i < length; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, decay);
-      }
-    }
+  _makeImpulseResponse(duration,decay,context=this.ctx) {
+    const rate=context.sampleRate,impulse=context.createBuffer(2,Math.floor(rate*duration),rate);
+    for(let ch=0;ch<2;ch++)impulse.copyToChannel(WaveframeAudio.impulseSamples(rate,duration,decay,ch),ch);
     return impulse;
   }
 
@@ -270,58 +221,101 @@ class AudioEngine {
   }
 
   resume() {
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.ensureGraph();
+    // A previous suspend request may still be settling. Resume is queued after it.
+    this.ctx.resume().catch(()=>{});
   }
 
   stopAlternateSources() {
+    this.micEpoch=(this.micEpoch||0)+1;
+    if(!this.ctx)return;
     this.micGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     this.toneGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
     if (this.testOsc) {
       try { this.testOsc.stop(); } catch { /* already stopped */ }
+      try{this.testOsc.disconnect();}catch{}
       this.testOsc = null;
     }
+    if(this.micSource){try{this.micSource.disconnect();}catch{}}
     if (this.micStream) {
       this.micStream.getTracks().forEach((tr) => tr.stop());
       this.micStream = null;
       this.micSource = null;
     }
+    window.dispatchEvent(new Event('waveframe:audio-activity'));
   }
 
   async startMic() {
     this.stopAlternateSources();
     this.pauseActive();
-    this.micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const epoch=this.micEpoch;
+    const stream=await navigator.mediaDevices.getUserMedia({ audio: true });
+    if(epoch!==this.micEpoch){stream.getTracks().forEach(tr=>tr.stop());return false;}
+    this.resume();
+    this.micStream=stream;
     this.micSource = this.ctx.createMediaStreamSource(this.micStream);
     this.micSource.connect(this.micGain);
     this.micGain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.05);
+    window.dispatchEvent(new Event('waveframe:audio-activity'));
+    return true;
   }
 
   playTestTone() {
     this.stopAlternateSources();
     this.pauseActive();
+    this.resume();
     this.testOsc = this.ctx.createOscillator();
     this.testOsc.type = 'sine';
     this.testOsc.frequency.value = 440;
     this.testOsc.connect(this.toneGain);
     this.testOsc.start();
     this.toneGain.gain.setTargetAtTime(0.4, this.ctx.currentTime, 0.05);
+    window.dispatchEvent(new Event('waveframe:audio-activity'));
   }
 
   get activeEl() { return this.slots[this.activeSlot].el; }
 
-  play() {
-    this.resume();
+  // This gate coordinates only mutually exclusive live sound sources. Offline
+  // conversion, photo work and metadata jobs do not acquire this gate.
+  cancelLiveStart(){this.liveStartEpoch=(this.liveStartEpoch||0)+1;this.pendingLiveStart=null;}
+  runAfterVideoPark(action,valid=()=>true,park=()=>window.WaveframeVideoPlayer?.parkForAudio()??true,blocked=()=>{
+    void showAlertDialog(t('player.loadErrorTitle'),document.documentElement.lang==='el'?'Ο τερματισμός του προηγούμενου μηχανισμού βίντεο δεν επιβεβαιώθηκε. Δοκίμασε ξανά.':'Previous video engine stop was not confirmed. Please retry.');
+  }){
+    this.cancelLiveStart();
+    const epoch=this.liveStartEpoch;
+    // Invalidate a pending microphone permission before another source starts.
     this.stopAlternateSources();
-    const slot = this.slots[this.activeSlot];
-    slot.gain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
-    slot.el.playbackRate = this.state.tempo;
-    slot.el.preservesPitch = this.state.preservePitch;
-    return slot.el.play().catch((e) => { if (e && e.name !== 'AbortError') throw e; });
+    const finish=ok=>{
+      if(epoch!==this.liveStartEpoch)return false;
+      this.pendingLiveStart=null;
+      if(ok!==true){blocked();return false;}
+      if(!valid())return false;
+      return action();
+    };
+    let result;
+    try{result=park();}catch{return finish(false);}
+    if(!result||typeof result.then!=='function')return finish(result);
+    this.pendingLiveStart=epoch;
+    return Promise.resolve(result).then(finish,()=>finish(false));
   }
 
-  pauseActive() { this.slots.forEach((s) => s.el.pause()); }
+  play() {
+    if(!this.activeEl.getAttribute('src'))return Promise.resolve();
+    const slot=this.slots[this.activeSlot],src=slot.el.getAttribute('src');
+    return Promise.resolve(this.runAfterVideoPark(()=>{
+      this.resume();
+      this.cancelCrossfade(true);
+      slot.gain.gain.setTargetAtTime(1, this.ctx.currentTime, 0.02);
+      slot.el.playbackRate = this.state.tempo;
+      slot.el.preservesPitch = this.state.preservePitch;
+      return slot.el.play().catch((e) => { if (e && e.name !== 'AbortError') throw e; });
+    },()=>this.slots[this.activeSlot]===slot&&slot.el.getAttribute('src')===src));
+  }
+
+  pauseActive() { this.cancelLiveStart();this.cancelCrossfade(true);this.slots.forEach((s) => s.el.pause()); }
 
   togglePlay() {
+    if(this.pendingLiveStart){this.cancelLiveStart();return Promise.resolve();}
     if (this.activeEl.paused) return this.play();
     this.pauseActive();
     return Promise.resolve();
@@ -329,29 +323,110 @@ class AudioEngine {
 
   seekTo(fraction) {
     const el = this.activeEl;
-    if (el.duration) el.currentTime = fraction * el.duration;
+    if(Number.isFinite(el.duration)&&el.duration>0&&Number.isFinite(fraction)){
+      if(this.pendingTransition?.automatic)this.cancelCrossfade(true);
+      el.currentTime=Math.max(0,Math.min(1,fraction))*el.duration;
+    }
   }
 
   setVolume(v) {
     this.state.volume = v;
-    if (!this.state.muted) this.masterGain.gain.setTargetAtTime(v * (this.sleepFactor ?? 1), this.ctx.currentTime, 0.02);
+    if (this.ctx&&!this.state.muted) this.masterGain.gain.setTargetAtTime(v * (this.sleepFactor ?? 1), this.ctx.currentTime, 0.02);
   }
 
   // Sleep timer fade-out: multiplies the user's volume without touching it (so cancelling the timer restores the exact level).
   setSleepFactor(f) {
     this.sleepFactor = f;
-    if (!this.state.muted) this.masterGain.gain.setTargetAtTime(this.state.volume * f, this.ctx.currentTime, 0.05);
+    if (this.ctx&&!this.state.muted) this.masterGain.gain.setTargetAtTime(this.state.volume * f, this.ctx.currentTime, 0.05);
   }
 
   setMasterEnable(on) {
-    this.state.masterEnabled = on;
-    const tt = this.ctx.currentTime;
-    this.masterBypassWet.gain.setTargetAtTime(on ? 1 : 0, tt, 0.05);
-    this.masterBypassDry.gain.setTargetAtTime(on ? 0 : 1, tt, 0.05);
+    this.state.masterEnabled = !!on;
+    this.applyLiveBypass();
+  }
+
+  setRouteBypass(on) {
+    if(this.state.routeBypass===!!on)return;
+    this.state.routeBypass=!!on;
+    this.applyLiveBypass();
+  }
+
+  // Only a developer build can supply the fixed local WASM module.
+  async enableExperimentalWorklet(bytes,compiled=null){
+    this.ensureGraph();
+    if(this.workletNode&&this.workletReady){this.workletPreference=true;this.applyLiveBypass();return true;}
+    const epoch=++this.workletEpoch;
+    let node=null;
+    try{
+      if(!(bytes instanceof Uint8Array)||bytes.length>4*1024*1024||this.ctx.sampleRate<44100||this.ctx.sampleRate>96000)throw Error('unsupported worklet');
+      const module=compiled||await WebAssembly.compile(bytes);
+      if(!this.workletModuleLoaded){await this.ctx.audioWorklet.addModule('dsp-dev/processor.mjs');this.workletModuleLoaded=true;}
+      if(epoch!==this.workletEpoch)return false;
+      const cfg=this.workletConfig();
+      node=new AudioWorkletNode(this.ctx,'opsis-test-dsp',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',processorOptions:{module,config:cfg}});
+      this.workletNode=node;
+      // Use normalized DRY source, never the processed Web Audio output.
+      this.normGain.connect(node);node.connect(this.workletGain);
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(Error('worklet readiness timeout')),5000);
+        const fail=()=>{clearTimeout(timeout);reject(Error('worklet failure'));if(this.workletNode===node)this.disableExperimentalWorklet(true);};
+        node.onprocessorerror=fail;
+        node.port.onmessage=({data})=>{
+          if(data?.type==='ready'){clearTimeout(timeout);resolve();}
+          else if(data?.type==='failed'||data?.type==='invalid-settings')fail();
+        };
+      });
+      if(epoch!==this.workletEpoch||this.workletNode!==node)return false;
+      this.workletReady=true;this.workletPreference=true;this.workletSent=JSON.stringify(cfg);
+      this.syncWorkletSettings();this.applyLiveBypass();return true;
+    }catch{
+      if(epoch===this.workletEpoch)this.disableExperimentalWorklet(true);
+      return false;
+    }
+  }
+
+  workletConfig(){
+    // Global master volume and output limiter remain common to every route.
+    // Avoid a second dynamics limiter in the worklet; native sample clipping
+    // protection is still intrinsic to the C++ core.
+    return {...WaveframeAudio.nativeDspConfigV2(this.state,'native',false),limiter:0};
+  }
+
+  syncWorkletSettings(){
+    if(!this.workletReady||!this.workletNode)return;
+    clearTimeout(this.workletTimer);
+    this.workletTimer=setTimeout(()=>{
+      if(!this.workletReady||!this.workletNode)return;
+      const cfg=this.workletConfig(),key=JSON.stringify(cfg);
+      if(key===this.workletSent)return;
+      try{this.workletNode.port.postMessage({type:'settings',config:cfg});this.workletSent=key;}
+      catch{this.disableExperimentalWorklet(true);}
+    },35);
+  }
+
+  disableExperimentalWorklet(failed=false){
+    ++this.workletEpoch;clearTimeout(this.workletTimer);
+    this.workletPreference=false;this.workletReady=false;
+    const node=this.workletNode;this.workletNode=null;
+    // On processor failure avoid fading from an already silent branch.
+    this.applyLiveBypass(true);
+    if(node){try{this.normGain.disconnect(node);node.disconnect();node.port.close();}catch{}}
+    if(failed)window.dispatchEvent(new CustomEvent('waveframe:worklet-failed'));
+  }
+
+  applyLiveBypass(immediate=false) {
+    const route=OpsisDspRouting.selectRoute({masterEnabled:this.state.masterEnabled,externalBypass:this.state.routeBypass,preferWorklet:this.workletPreference,workletReady:this.workletReady});
+    // Prepare the selected web branch before fading it in.
+    if(route==='web'){this.syncToneStages();this.syncLiveEffects();}
+    if(this.dspRouteGate)this.dspRouteGate.select(route,immediate);
+    if(route!=='web'){this.syncToneStages();this.syncLiveEffects();}
+    this.syncWorkletSettings();
+    window.dispatchEvent(new CustomEvent('waveframe:dsp-route-changed'));
   }
 
   setMuted(m) {
     this.state.muted = m;
+    if(!this.ctx)return;
     this.masterGain.gain.setTargetAtTime(m ? 0 : this.state.volume * (this.sleepFactor ?? 1), this.ctx.currentTime, 0.02);
   }
 
@@ -365,104 +440,273 @@ class AudioEngine {
     this.slots.forEach((s) => { s.el.preservesPitch = on; });
   }
 
-  switchTrack(loader, onReady) {
-    const nextSlotIndex = this.crossfadeSeconds > 0 ? 1 - this.activeSlot : this.activeSlot;
-    const prevSlotIndex = this.activeSlot;
-    const nextSlot = this.slots[nextSlotIndex];
+  releaseSlotMedia(slot){
+    if(!slot)return;
+    const url=slot.objectUrl,hadSource=slot.item||url||slot.el.getAttribute('src');
+    slot.el.pause();slot.objectUrl=null;slot.item=null;slot.name='';
+    if(hadSource){slot.el.removeAttribute('src');slot.el.load();}
+    if(url)URL.revokeObjectURL(url);
+  }
 
-    if (nextSlotIndex === prevSlotIndex) {
-      loader(nextSlotIndex);
-      nextSlot.gain.gain.value = 1;
-      this.resume();
-      nextSlot.el.playbackRate = this.state.tempo;
-      nextSlot.el.preservesPitch = this.state.preservePitch;
-      nextSlot.el.play().catch(() => {});
-      if (onReady) onReady(nextSlot);
+  cancelCrossfade(notify=false){
+    ++this.transitionEpoch;
+    clearTimeout(this.transitionTimer);this.transitionTimer=null;
+    const pending=this.pendingTransition;this.pendingTransition=null;
+    if(!this.ctx)return;
+    const now=this.ctx.currentTime;
+    this.slots.forEach((slot,i)=>{
+      slot.gain.gain.cancelScheduledValues(now);
+      slot.gain.gain.setValueAtTime(i===this.activeSlot?1:0,now);
+      if(i!==this.activeSlot)this.releaseSlotMedia(slot);
+    });
+    if(notify&&pending?.onReady)pending.onReady(this.slots[this.activeSlot],false,'cancelled');
+  }
+
+  rejectCrossfade(epoch,reason){
+    if(epoch!==this.transitionEpoch||!this.pendingTransition)return false;
+    const pending=this.pendingTransition;
+    this.cancelCrossfade();
+    pending.onReady?.(this.slots[this.activeSlot],false,reason);
+    return true;
+  }
+
+  switchTrack(loader, onReady,{automatic=false}={}) {
+    this.ensureGraph();
+    this.cancelCrossfade();
+    const epoch=this.transitionEpoch,prevSlotIndex=this.activeSlot;
+    const dur=Math.max(0,Math.min(30,Number(this.crossfadeSeconds)||0));
+    const nextSlotIndex=dur>0&&!this.activeEl.paused?1-prevSlotIndex:prevSlotIndex;
+    const nextSlot=this.slots[nextSlotIndex],prevSlot=this.slots[prevSlotIndex];
+    const now=this.ctx.currentTime;
+    loader(nextSlotIndex);
+    nextSlot.gain.gain.setValueAtTime(nextSlotIndex===prevSlotIndex?1:0,now);
+    this.resume();
+    nextSlot.el.playbackRate=this.state.tempo;
+    nextSlot.el.preservesPitch=this.state.preservePitch;
+    if(nextSlotIndex===prevSlotIndex){
+      this.pendingTransition={onReady};
+      Promise.resolve(nextSlot.el.play()).then(()=>{
+        if(epoch!==this.transitionEpoch)return;
+        this.pendingTransition=null;
+        if(onReady)onReady(nextSlot,true);
+      },()=>{
+        if(epoch!==this.transitionEpoch)return;
+        this.pendingTransition=null;
+        if(onReady)onReady(nextSlot,false);
+      });
       return;
     }
-
-    loader(nextSlotIndex);
-    nextSlot.gain.gain.value = 0;
-    this.resume();
-    nextSlot.el.playbackRate = this.state.tempo;
-    nextSlot.el.preservesPitch = this.state.preservePitch;
-
-    const doCrossfade = () => {
-      const now = this.ctx.currentTime;
-      const dur = this.crossfadeSeconds;
-      const prevSlot = this.slots[prevSlotIndex];
-      nextSlot.gain.gain.cancelScheduledValues(now);
-      nextSlot.gain.gain.setValueAtTime(0, now);
-      nextSlot.gain.gain.linearRampToValueAtTime(1, now + dur);
-      prevSlot.gain.gain.cancelScheduledValues(now);
-      prevSlot.gain.gain.setValueAtTime(prevSlot.gain.gain.value, now);
-      prevSlot.gain.gain.linearRampToValueAtTime(0, now + dur);
-      setTimeout(() => prevSlot.el.pause(), dur * 1000 + 50);
-      this.activeSlot = nextSlotIndex;
-    };
-
-    nextSlot.el.play().then(doCrossfade).catch(doCrossfade);
-    if (onReady) onReady(nextSlot);
+    this.pendingTransition={onReady,automatic};
+    // A stalled automatic candidate must not hold EOF ownership forever.
+    // Reuse the existing transition timer; replace it with fade cleanup
+    // only after the actual play promise resolves.
+    if(automatic)this.transitionTimer=setTimeout(()=>this.rejectCrossfade(epoch,'timeout'),5000);
+    // Never commit a rejected or superseded play promise.
+    Promise.resolve(nextSlot.el.play()).then(()=>{
+      if(epoch!==this.transitionEpoch)return;
+      clearTimeout(this.transitionTimer);this.transitionTimer=null;
+      this.pendingTransition=null;
+      const at=this.ctx.currentTime;
+      const fade=automatic?(prevSlot.el.ended?0:WaveframeAudio.remainingFade(dur,prevSlot.el.duration,prevSlot.el.currentTime,prevSlot.el.playbackRate)):dur;
+      nextSlot.gain.gain.cancelScheduledValues(at);
+      nextSlot.gain.gain.setValueAtTime(0,at);
+      nextSlot.gain.gain.linearRampToValueAtTime(1,at+fade);
+      prevSlot.gain.gain.cancelScheduledValues(at);
+      prevSlot.gain.gain.setValueAtTime(1,at);
+      prevSlot.gain.gain.linearRampToValueAtTime(0,at+fade);
+      this.activeSlot=nextSlotIndex;
+      this.transitionTimer=setTimeout(()=>{
+        if(epoch===this.transitionEpoch&&this.activeSlot!==prevSlotIndex){
+          this.releaseSlotMedia(prevSlot);this.transitionTimer=null;
+        }
+      },fade*1000+50);
+      if(onReady)onReady(nextSlot,true);
+    },()=>this.rejectCrossfade(epoch,'failed'));
   }
 
   setEqBand(index, db) {
     this.state.eqBands[index] = db;
-    this.eqNodes[index].gain.setTargetAtTime(db, this.ctx.currentTime, 0.02);
+    window.dispatchEvent(new CustomEvent('waveframe:video-fx-settings'));
+    if(!this.ctx)return;
+    this.syncToneStage('eq');
+    this.syncWorkletSettings();
   }
-  applyEqBands(bands) { bands.forEach((db, i) => this.setEqBand(i, db)); }
+  applyEqBands(bands) {
+    bands.slice(0,EQ_FREQS.length).forEach((db,i)=>{this.state.eqBands[i]=db;});
+    window.dispatchEvent(new CustomEvent('waveframe:video-fx-settings'));
+    if(this.ctx){this.syncToneStage('eq');this.syncWorkletSettings();}
+  }
 
   setNormalizationEnabled(on) {
-    this.state.normalizationEnabled = on;
+    this.state.normalizationEnabled = !!on;
+    this.setNormalizationGain(this.normalizationGain);
   }
   setNormalizationGain(linearGain) {
-    const target = this.state.normalizationEnabled ? linearGain : 1;
+    this.normalizationGain=Number.isFinite(linearGain)&&linearGain>=0?Math.min(WaveframeAudio.dbToLinear(12),linearGain):1;
+    if(!this.ctx)return;
+    const target = this.state.normalizationEnabled ? this.normalizationGain : 1;
     this.normGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.15);
+  }
+  setPresence(value) {
+    const n=Math.max(0,Math.min(100,Number(value)||0));
+    this.state.presence=n;
+    if(!this.ctx){window.dispatchEvent(new CustomEvent('waveframe:dsp-route-changed'));return;}
+    this.syncToneStage('presence');
+    this.syncWorkletSettings();
+    window.dispatchEvent(new CustomEvent('waveframe:dsp-route-changed'));
+  }
+  setBalance(value) {
+    const n=Math.max(-100,Math.min(100,Number(value)||0));
+    this.state.balance=n;
+    if(!this.ctx){window.dispatchEvent(new CustomEvent('waveframe:dsp-route-changed'));return;}
+    this.balanceNode.pan.setTargetAtTime(WaveframeAudio.balanceValue(n),this.ctx.currentTime,.03);
+    this.syncWorkletSettings();
+    window.dispatchEvent(new CustomEvent('waveframe:dsp-route-changed'));
   }
   setBassBoost(db) {
     this.state.bassBoost = db;
-    this.bassBoostNode.gain.setTargetAtTime(db, this.ctx.currentTime, 0.02);
+    window.dispatchEvent(new CustomEvent('waveframe:video-fx-settings'));
+    if(!this.ctx)return;
+    this.syncToneStage('bass');
+    this.syncWorkletSettings();
   }
   setVolumeBoostDb(db) {
     this.state.volumeBoost = db;
+    if(!this.ctx)return;
     this.volumeBoostNode.gain.setTargetAtTime(Math.pow(10, db / 20), this.ctx.currentTime, 0.02);
+    this.syncWorkletSettings();
   }
   setSurround(pct) {
     this.state.surround = pct;
-    const w = (pct / 100) * 1.6;
-    this.surroundSide.gain.setTargetAtTime(0.5 * w, this.ctx.currentTime, 0.02);
+    if(!this.ctx)return;
+    this.syncToneStage('surround');
+    this.syncWorkletSettings();
   }
-  setCompressor(on) {
-    this.state.compressor = on;
-    const tt = this.ctx.currentTime;
-    this.compWet.gain.setTargetAtTime(on ? 1 : 0, tt, 0.05);
-    this.compDry.gain.setTargetAtTime(on ? 0 : 1, tt, 0.05);
+  syncToneStages(){for(const key of ['eq','bass','presence','surround'])this.syncToneStage(key);}
+  syncToneStage(key){
+    const stage=this.toneStages?.[key],ctx=this.ctx,s=this.state;
+    if(!stage||!ctx)return;
+    const requested=key==='eq'?s.eqBands.some(v=>Number(v)!==0):Number(s[key==='bass'?'bassBoost':key])!==0;
+    const target=this.webEffectsSelected()&&requested;
+    const at=ctx.currentTime;
+    // Branch update closures survive multiple slider changes: sample the current audio clock each time.
+    const adjust=(param,value)=>{const now=ctx.currentTime;if(ctx.state==='running')param.setTargetAtTime(value,now,.02);else param.setValueAtTime(value,now);};
+    if(target){
+      clearTimeout(stage.timer);stage.timer=0;
+      if(!stage.branch){
+        let nodes=[],first,last,update;
+        if(key==='eq'){
+          nodes=EQ_FREQS.map((freq,i)=>{const n=ctx.createBiquadFilter();n.type=i===0?'lowshelf':i===EQ_FREQS.length-1?'highshelf':'peaking';n.frequency.value=freq;n.Q.value=1.4;n.gain.value=Number(s.eqBands[i])||0;return n;});
+          for(let i=1;i<nodes.length;i++)nodes[i-1].connect(nodes[i]);
+          first=nodes[0];last=nodes[nodes.length-1];
+          update=()=>nodes.forEach((n,i)=>adjust(n.gain,Number(s.eqBands[i])||0));
+        }else if(key==='bass'||key==='presence'){
+          const n=ctx.createBiquadFilter(),pp=WaveframeAudio.presenceParams(s.presence);
+          n.type=key==='bass'?'lowshelf':'peaking';n.frequency.value=key==='bass'?90:pp.frequency;if(key==='presence')n.Q.value=pp.q;
+          const gain=()=>key==='bass'?Number(s.bassBoost)||0:WaveframeAudio.presenceParams(s.presence).gain;
+          n.gain.value=gain();nodes=[n];first=last=n;update=()=>adjust(n.gain,gain());
+        }else{
+          const split=ctx.createChannelSplitter(2),merge=ctx.createChannelMerger(2),inv=ctx.createGain(),mid=ctx.createGain(),side=ctx.createGain(),right=ctx.createGain();
+          const width=()=>.5*(1+Math.max(0,Math.min(100,Number(s.surround)||0))*.006);
+          inv.gain.value=-1;mid.gain.value=.5;side.gain.value=width();right.gain.value=-1;
+          split.connect(mid,0);split.connect(mid,1);split.connect(side,0);split.connect(inv,1);inv.connect(side);
+          mid.connect(merge,0,0);mid.connect(merge,0,1);side.connect(merge,0,0);side.connect(right);right.connect(merge,0,1);
+          nodes=[split,merge,inv,mid,side,right];first=split;last=merge;update=()=>adjust(side.gain,width());
+        }
+        stage.input.connect(first);last.connect(stage.wet);stage.branch={first,nodes,update};
+      }
+      stage.branch.update();
+    }
+    if(stage.target!==target){
+      stage.target=target;
+      for(const [param,value] of [[stage.dry.gain,target?0:1],[stage.wet.gain,target?1:0]]){
+        param.cancelScheduledValues(at);adjust(param,value);
+      }
+    }
+    if(!target&&stage.branch&&!stage.timer){
+      const branch=stage.branch;
+      const release=()=>{
+        stage.timer=0;if(stage.target||stage.branch!==branch)return;
+        const now=ctx.currentTime;
+        for(const [param,value] of [[stage.dry.gain,1],[stage.wet.gain,0]]){param.cancelScheduledValues(now);param.setValueAtTime(value,now);}
+        try{stage.input.disconnect(branch.first);}catch{}
+        for(const node of branch.nodes)try{node.disconnect();}catch{}
+        stage.branch=null;
+      };
+      if(ctx.state==='running')stage.timer=setTimeout(release,180);else release();
+    }
   }
-  setReverb(on) {
-    this.state.reverb = on;
-    const tt = this.ctx.currentTime;
-    this.reverbWet.gain.setTargetAtTime(on ? 0.28 : 0, tt, 0.05);
-    this.reverbDry.gain.setTargetAtTime(1, tt, 0.05);
+  webEffectsSelected(){
+    return this.state.masterEnabled&&!this.state.routeBypass&&!(this.workletPreference&&this.workletReady);
   }
-  setExciter(on) {
-    this.state.exciter = on;
-    const tt = this.ctx.currentTime;
-    this.exciterWet.gain.setTargetAtTime(on ? 0.35 : 0, tt, 0.05);
-    this.exciterDry.gain.setTargetAtTime(1, tt, 0.05);
+  syncLiveEffects(){for(const kind of ['compressor','reverb','exciter'])this.syncLiveEffect(kind);}
+  syncLiveEffect(kind){
+    if(!this.ctx||!this.liveEffects)return;
+    const stage=this.liveEffects[kind],ctx=this.ctx;
+    const target=this.webEffectsSelected()&&this.state[kind]?(kind==='compressor'?1:WaveframeAudio.effectMix(this.state[kind+'Amount'],kind==='reverb'?.28:.35)):0;
+    let node=this[stage.property];
+    // Repeated disabled-state sync must not keep extending a pending release.
+    if(target>0||ctx.state!=='running'){clearTimeout(stage.timer);stage.timer=0;}
+    if(target>0&&!node){
+      if(kind==='compressor'){
+        node=ctx.createDynamicsCompressor();const params=WaveframeAudio.compressorParams(this.state.compressorMode);
+        for(const k of Object.keys(params))node[k].value=params[k];
+      }else if(kind==='reverb'){node=ctx.createConvolver();node.buffer=this._makeImpulseResponse(2.2,2.0);}
+      else{node=ctx.createWaveShaper();node.curve=this._makeSaturationCurve();node.oversample='4x';}
+      stage.input.connect(node);node.connect(stage.wet);this[stage.property]=node;
+    }
+    const dry=kind==='compressor'?1-target:1;
+    const at=ctx.currentTime;
+    const set=(param,value,immediate=false)=>{param.cancelScheduledValues(at);if(immediate||ctx.state!=='running')param.setValueAtTime(value,at);else param.setTargetAtTime(value,at,.05);};
+    if(stage.target!==target){set(stage.dry.gain,dry);set(stage.wet.gain,target);stage.target=target;}
+    if(target===0&&node&&!stage.timer){
+      const release=()=>{
+        stage.timer=0;
+        if(stage.target!==0||this[stage.property]!==node)return;
+        const now=ctx.currentTime;
+        stage.wet.gain.cancelScheduledValues(now);stage.wet.gain.setValueAtTime(0,now);
+        stage.dry.gain.cancelScheduledValues(now);stage.dry.gain.setValueAtTime(1,now);
+        try{stage.input.disconnect(node);}catch{}
+        try{node.disconnect();}catch{}
+        this[stage.property]=null;
+      };
+      // Let the wet path fade out before dropping the processor. A suspended
+      // context has no audible tail and can release it immediately.
+      if(ctx.state==='running')stage.timer=setTimeout(release,350);else release();
+    }
   }
+  setCompressorMode(mode){
+    this.state.compressorMode=['gentle','standard','night'].includes(mode)?mode:'standard';
+    if(this.compressorNode){
+      const p=WaveframeAudio.compressorParams(this.state.compressorMode),tt=this.ctx.currentTime;
+      for(const k of Object.keys(p))this.compressorNode[k].setTargetAtTime(p[k],tt,.03);
+    }
+    this.syncWorkletSettings();
+  }
+  setCompressor(on){this.state.compressor=!!on;this.syncLiveEffect('compressor');this.syncWorkletSettings();}
+  setEffectAmount(kind,value){
+    if(!['reverb','exciter'].includes(kind))return;
+    this.state[kind+'Amount']=Math.max(0,Math.min(100,Number.isFinite(Number(value))?Number(value):100));
+    this.syncLiveEffect(kind);this.syncWorkletSettings();
+  }
+  setReverb(on){this.state.reverb=!!on;this.syncLiveEffect('reverb');this.syncWorkletSettings();}
+  setExciter(on){this.state.exciter=!!on;this.syncLiveEffect('exciter');this.syncWorkletSettings();}
   resetEffects() {
-    this.setBassBoost(0);
+    this.setBassBoost(0);this.setPresence(0);this.setBalance(0);
     this.setVolumeBoostDb(0);
     this.setSurround(0);
-    this.setCompressor(false);
-    this.setReverb(false);
-    this.setExciter(false);
+    this.setCompressor(false);this.setCompressorMode('standard');
+    this.setReverb(false);this.setEffectAmount('reverb',100);
+    this.setExciter(false);this.setEffectAmount('exciter',100);
   }
 
   // opts.tempo / opts.rate override the live tempo and the buffer's rate (the converter renders at tempo 1 and at the chosen sample rate).
   async renderOffline(buffer, opts = {}) {
     const rate = opts.rate || buffer.sampleRate;
     const tempo = opts.tempo || this.state.tempo;
-    const offline = new OfflineAudioContext(2, Math.ceil(buffer.duration / tempo * rate) + rate, rate);
+    const frames = Math.ceil(buffer.duration / tempo * rate) + rate;
+    if (!Number.isSafeInteger(frames) || frames < 1 || frames * 8 > 600 * 1024 * 1024) throw new Error('offline-render-too-large');
+    const offline = new OfflineAudioContext(2, frames, rate);
 
     const src = offline.createBufferSource();
     src.buffer = buffer;
@@ -495,20 +739,29 @@ class AudioEngine {
     let chainEnd = volBoost;
     src.connect(eqNodes[0]);
     eqNodes[eqNodes.length - 1].connect(bassBoost);
-    bassBoost.connect(volBoost);
+    const presence=offline.createBiquadFilter(), pp=WaveframeAudio.presenceParams(this.state.presence);presence.type='peaking';presence.frequency.value=pp.frequency;presence.Q.value=pp.q;presence.gain.value=pp.gain;
+    bassBoost.connect(presence);presence.connect(volBoost);
 
+    if (this.state.surround > 0) {
+      const stereo = offline.createGain(); stereo.channelCount = 2; stereo.channelCountMode = 'explicit'; stereo.channelInterpretation = 'speakers';
+      const split = offline.createChannelSplitter(2), merge = offline.createChannelMerger(2);
+      const mid = offline.createGain(), side = offline.createGain(), invert = offline.createGain(), invertR = offline.createGain();
+      mid.gain.value=.5; side.gain.value=.5*(1+Math.max(0,Math.min(100,this.state.surround))/100*.6); invert.gain.value=-1; invertR.gain.value=-1;
+      chainEnd.connect(stereo); stereo.connect(split); split.connect(mid,0); split.connect(mid,1); split.connect(side,0); split.connect(invert,1); invert.connect(side);
+      mid.connect(merge,0,0); mid.connect(merge,0,1); side.connect(merge,0,0); side.connect(invertR); invertR.connect(merge,0,1); chainEnd=merge;
+    }
+    if(this.state.balance){const balance=offline.createStereoPanner();balance.pan.value=WaveframeAudio.balanceValue(this.state.balance);chainEnd.connect(balance);chainEnd=balance;}
     if (this.state.compressor) {
       const comp = offline.createDynamicsCompressor();
-      comp.threshold.value = -24; comp.knee.value = 30; comp.ratio.value = 8;
-      comp.attack.value = 0.003; comp.release.value = 0.25;
+      const cp=WaveframeAudio.compressorParams(this.state.compressorMode);for(const k of Object.keys(cp))comp[k].value=cp[k];
       chainEnd.connect(comp);
       chainEnd = comp;
     }
     if (this.state.reverb) {
       const conv = offline.createConvolver();
-      conv.buffer = this._makeImpulseResponse(2.2, 2.0);
+      conv.buffer = this._makeImpulseResponse(2.2, 2.0,offline);
       const dry = offline.createGain(); dry.gain.value = 1;
-      const wet = offline.createGain(); wet.gain.value = 0.28;
+      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(this.state.reverbAmount,.28);
       const sum = offline.createGain();
       chainEnd.connect(dry); dry.connect(sum);
       chainEnd.connect(conv); conv.connect(wet); wet.connect(sum);
@@ -519,7 +772,7 @@ class AudioEngine {
       shaper.curve = this._makeSaturationCurve();
       shaper.oversample = '4x';
       const dry = offline.createGain(); dry.gain.value = 1;
-      const wet = offline.createGain(); wet.gain.value = 0.35;
+      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(this.state.exciterAmount,.35);
       const sum = offline.createGain();
       chainEnd.connect(dry); dry.connect(sum);
       chainEnd.connect(shaper); shaper.connect(wet); wet.connect(sum);
@@ -605,6 +858,7 @@ inputModalField.addEventListener('keydown', (e) => {
 });
 
 function showInputDialog(title, initial = '') {
+  if(modalResolver)return Promise.resolve(null);
   inputModalTitle.textContent = title;
   inputModalMessage.style.display = 'none';
   inputModalField.style.display = 'block';
@@ -615,7 +869,16 @@ function showInputDialog(title, initial = '') {
   return new Promise((resolve) => { modalResolver = resolve; });
 }
 
+function showConfirmDialog(title,message){
+  if(modalResolver)return Promise.resolve(false);
+  inputModalTitle.textContent=title;inputModalMessage.textContent=message;
+  inputModalMessage.style.display='block';inputModalField.style.display='none';
+  inputModalCancel.style.display='inline-block';inputModalOverlay.classList.add('open');
+  inputModalCancel.focus();
+  return new Promise(resolve=>{modalResolver=value=>resolve(value===true);});
+}
 function showAlertDialog(title, message) {
+  if(modalResolver)return Promise.resolve();
   inputModalTitle.textContent = title;
   inputModalMessage.textContent = message;
   inputModalMessage.style.display = 'block';
@@ -639,7 +902,6 @@ const els = {
   btnRepeat: document.getElementById('btnRepeat'),
   btnMute: document.getElementById('btnMute'),
   volume: document.getElementById('volume'),
-  fileInput: document.getElementById('fileInput'),
   btnUrl: document.getElementById('btnUrl'),
   btnMic: document.getElementById('btnMic'),
   btnTestTone: document.getElementById('btnTestTone'),
@@ -714,14 +976,22 @@ document.getElementById('aboutVersion').textContent = `v${window.waveframe.versi
 
 /* ---- Mini/compact always-on-top mode ---- */
 function syncMiniBar() {
-  const item = playlist[currentTrackIndex];
-  const nameEl = document.getElementById('miniBarName');
-  const artEl = document.getElementById('miniBarArt');
-  const artImg = document.getElementById('miniBarArtImg');
-  if (!nameEl) return;
-  nameEl.textContent = (item && item.name) || t('player.noTrack');
-  if (item && item.picture) { artImg.src = item.picture; artEl.classList.add('has-art'); }
-  else { artImg.removeAttribute('src'); artEl.classList.remove('has-art'); }
+  const media=currentOsMedia(),isVideo=media.owner==='video';
+  const nameEl=document.getElementById('miniBarName'),artEl=document.getElementById('miniBarArt'),artImg=document.getElementById('miniBarArtImg');
+  if(!nameEl)return;
+  const title=media.title||t('player.noTrack'),picture=isVideo?'':media.picture||'';
+  if(nameEl.textContent!==title)nameEl.textContent=title;
+  if(picture){if(artImg.getAttribute('src')!==picture)artImg.src=picture;}
+  else if(artImg.hasAttribute('src'))artImg.removeAttribute('src');
+  artEl.classList.toggle('has-art',!!picture);
+  const fallback=document.getElementById('miniBarArtFallback'),icon=isVideo?'▶':'🎵';
+  if(fallback.textContent!==icon)fallback.textContent=icon;
+  const play=document.getElementById('miniBarPlay'),symbol=media.playing?'⏸':'▶';
+  if(play.textContent!==symbol)play.textContent=symbol;
+  const vis=document.getElementById('miniBarVis');
+  vis.disabled=isVideo;
+  document.getElementById('miniVis').hidden=isVideo;
+  document.body.classList.toggle('mini-video-owner',isVideo);
 }
 // In mini mode the live visualization replaces the animated page background: the SAME canvas is moved into the mini bar
 // (so there is only ever one drawing loop) and the page background is switched off while it is compact.
@@ -744,60 +1014,161 @@ document.getElementById('btnMiniMode').addEventListener('click', enterMiniMode);
 document.getElementById('miniBarExpand').addEventListener('click', leaveMiniMode);
 // next visualization (skips the album-art-only entry); the choice is shared with the Player tab
 document.getElementById('miniBarVis').addEventListener('click', () => {
+  if(currentOsMedia().owner==='video')return;
   const modes = VIS_MODES.filter((m) => m.key !== 'none');
   const i = modes.findIndex((m) => m.key === visMode);
   const next = modes[(i + 1) % modes.length];
   visMode = next.key;
-  localStorage.setItem('waveframe.visMode', visMode);
+  window.dispatchEvent(new Event('waveframe:visual-changed'));
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
   [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c.dataset.mode === visMode));
   visualizerWrap.classList.toggle('mode-none', false);
   document.getElementById('miniBarVis').title = next.label;
 });
-document.getElementById('miniBarPlay').addEventListener('click', async () => {
-  if (currentTrackIndex === -1 && playlist.length > 0) { playTrackAt(0); return; }
-  await engine.togglePlay();
-  syncPlayButton();
-});
-document.getElementById('miniBarPrev').addEventListener('click', goPrev);
-document.getElementById('miniBarNext').addEventListener('click', goNext);
+// Compact controls share the existing OS/flyout command owner; no music-only copy.
+for(const [id,action] of [['miniBarPlay','playpause'],['miniBarPrev','prev'],['miniBarNext','next']]){
+  document.getElementById(id).addEventListener('click',()=>routeMediaCommand(action));
+}
 els.btnOpenHelp.addEventListener('click', () => window.waveframe.openHelp());
 
 /* ---- tabs ---- */
+const mediaNav=document.getElementById('mediaNav'),mediaModeNav=document.getElementById('mediaModeNav');
+let lastMediaMode='player';
+// Presentation only: a navigation click does not start or switch playback.
+function syncMediaNavigation(tab){
+  const media=tab==='player'||tab==='video';
+  if(media)lastMediaMode=tab;
+  mediaNav.classList.toggle('active',media);
+  mediaNav.setAttribute('aria-pressed',String(media));
+  mediaModeNav.hidden=!media;
+  for(const mode of mediaModeNav.querySelectorAll('.tab-btn'))mode.setAttribute('aria-pressed',String(media&&mode.dataset.tab===tab));
+}
+mediaNav.addEventListener('click',()=>showTab(lastMediaMode));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
+    syncMediaNavigation(btn.dataset.tab);
     if (btn.dataset.tab === 'player') resizeCanvas();
-    if (btn.dataset.tab === 'converter') loadConverter();
-    if (btn.dataset.tab === 'video') loadVideoPlayer();
-    if (btn.dataset.tab === 'photo') loadPhoto();
+    if (btn.dataset.tab === 'converter') loadConverter().catch(e=>reportTabLoad('converter',e));
+    if (btn.dataset.tab === 'video') loadVideoPlayer().catch(e=>reportTabLoad('video',e));
+    if (btn.dataset.tab === 'photo') loadPhoto().catch(e=>reportTabLoad('photo',e));
+    if (btn.dataset.tab === 'settings') void refreshDepsStatus();
+    window.dispatchEvent(new CustomEvent('waveframe:tab-selected',{detail:btn.dataset.tab}));
   });
 });
 
 /* Video player and photo editor are fetched the first time they are needed. */
-const lazyScripts = {};
-function loadScripts(key, files) {
-  if (lazyScripts[key]) return lazyScripts[key];
-  const load = (src) => new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
-  lazyScripts[key] = files.reduce((p, f) => p.then(() => load(f)), Promise.resolve()).catch((e) => { delete lazyScripts[key]; throw e; });
-  return lazyScripts[key];
+// One loader for all lazy modules. A failed tail must not re-execute already
+// loaded scripts (duplicate listeners, subscriptions and DOM owners).
+function createLazyLoader(load){
+  const groups=new Map(),loaded=new Set();
+  return (key,files)=>{
+    if(groups.has(key))return groups.get(key);
+    const pending=files.reduce((p,file)=>p.then(async()=>{
+      if(loaded.has(file))return;
+      await load(file);loaded.add(file);
+    }),Promise.resolve()).catch(error=>{groups.delete(key);throw error;});
+    groups.set(key,pending);return pending;
+  };
 }
-function loadVideoPlayer() { return loadScripts('video', ['vplib.js', 'videoplayer.js']); }
+const loadScripts=createLazyLoader(src=>new Promise((resolve,reject)=>{
+  const el=document.createElement('script');el.src=src;
+  el.onload=()=>resolve();el.onerror=()=>{el.remove();reject(Error('Module load failed: '+src));};
+  document.head.appendChild(el);
+}));
+function reportTabLoad(tab,error){
+  if(document.querySelector('.tab-btn.active')?.dataset.tab!==tab)return;
+  void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);
+}
+function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
 function loadPhoto() { return loadScripts('photo', ['photolib.js', 'photo.js']); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
+function initFeatureGuide(){
+ const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
+ const group=document.getElementById('featureGuideGroup'),search=document.getElementById('featureGuideSearch'),popover=document.getElementById('featureGuidePopover'),clear=document.getElementById('featureGuideClear');
+ const key='waveframe.featureGuideGroup';
+ const lang=()=>localStorage.getItem('waveframe.lang')||'el';
+ const gr=()=>lang()==='el';
+ const dictionary=()=>I18N[lang()]||I18N.en||{};
+ let navGeneration=0;
+ function renderGroups(){
+  const chosen=group.options.length?group.value:(localStorage.getItem(key)||'');
+  group.replaceChildren();
+  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,dictionary()['tab.'+k]||v[gr()?0:1]])]){
+   const opt=document.createElement('option');opt.value=k;opt.textContent=label;group.append(opt);
+  }
+  group.value=Object.hasOwn(OpsisFeatureGuide.tabs,chosen)?chosen:'';
+ }
+ function close(restoreFocus=false){
+  popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';
+  if(restoreFocus){input.focus({preventScroll:true});popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';}
+ }
+ async function navigate(row){
+  const generation=++navGeneration;
+  close();showTab(row.tab);
+  try{if(row.tab==='converter')await loadConverter();if(row.tab==='video')await loadVideoPlayer();if(row.tab==='photo')await loadPhoto();}
+  catch{if(generation===navGeneration&&document.querySelector('.tab-btn.active')?.dataset.tab===row.tab){await showAlertDialog(OpsisFeatureGuide.ui(lang()).title,OpsisFeatureGuide.ui(lang()).loadFailed);}return;}
+  if(generation!==navGeneration||document.querySelector('.tab-btn.active')?.dataset.tab!==row.tab)return;
+  if(row.tab==='player'&&(row.target?.startsWith('metadata')||row.target==='crossfade'))document.getElementById('playlistDrawer').classList.add('open');
+  const target=row.target&&document.getElementById(row.target);
+  if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
+  if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+  const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
+  const dest=visible?target:document.querySelector('.tab-btn[data-tab="'+row.tab+'"]');
+  dest?.scrollIntoView({block:'nearest'});dest?.focus({preventScroll:true});
+  if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
+  else if(row.target)await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);
+ }
+ function labels(){
+  const l=OpsisFeatureGuide.ui(lang());
+  document.getElementById('featureGuideTitle').textContent=gr()?'Ρυθμίσεις αναζήτησης':(dictionary()['tab.settings']||'Settings')+' — '+l.title;
+  document.getElementById('featureGuideHint').textContent=l.hint;
+  document.getElementById('featureGuideGroupLabel').textContent=l.tab;
+  input.placeholder=l.placeholder;input.title=l.title;input.setAttribute('aria-label',l.title);
+  clear.title=l.clear;clear.setAttribute('aria-label',l.clear);
+  popover.setAttribute('aria-label',l.results);
+ }
+ function render(){
+  const l=OpsisFeatureGuide.ui(lang());clear.disabled=!input.value;
+  if(popover.hidden)return;
+  const rows=OpsisFeatureGuide.list(lang(),input.value,dictionary()).filter(r=>!group.value||r.tab===group.value);
+  results.replaceChildren();
+  for(const row of rows){const btn=document.createElement('button');btn.type='button';btn.className='small-btn feature-guide-result';const name=document.createElement('strong');name.textContent=row.title;name.lang=row.descriptionLang;const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');alias.textContent=row.controlLabel;btn.append(alias);}const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);btn.addEventListener('click',()=>navigate(row));results.append(btn);}
+  status.textContent=rows.length?l.results+': '+rows.length:l.empty;
+ }
+ function open(){popover.hidden=false;input.setAttribute('aria-expanded','true');render();}
+ clear.addEventListener('click',()=>{input.value='';input.focus();open();});
+ input.addEventListener('focus',open);input.addEventListener('click',()=>{if(popover.hidden)open();});
+ input.addEventListener('input',open);
+ search.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);return;}
+  if(e.target===input&&(e.key==='ArrowDown'||e.key==='Enter')){
+   e.preventDefault();if(popover.hidden)open();const first=results.querySelector('button');
+   if(e.key==='Enter')first?.click();else first?.focus();
+  }else if(e.target.closest('.feature-guide-result')&&['ArrowDown','ArrowUp'].includes(e.key)){
+   e.preventDefault();const next=e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
+   (next||(e.key==='ArrowUp'?input:e.target))?.focus();
+  }
+ });
+ document.addEventListener('pointerdown',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
+ document.addEventListener('focusin',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
+ window.addEventListener('blur',()=>close());
+ document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>close()));
+ group.addEventListener('change',()=>{if(WaveframeBackup.canPersist(key))OpsisFeatureGuide.setIfChanged(localStorage,key,group.value);render();});
+ document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();});
+ renderGroups();labels();render();
+}
+initFeatureGuide();
 // "Open with" a video file (installer option / command line) or a video dropped on the window: show the video tab and play it
-window.waveframe.onOpenVideo((filePath) => { showTab('video'); loadVideoPlayer().then(() => window.WaveframeVideoPlayer.open(filePath)); });
-// only one thing plays at a time
-window.addEventListener('waveframe:video-playing', () => { try { engine.pauseActive(); syncPlayButton(); } catch (_) { /* nothing playing */ } });
+window.waveframe.onOpenVideo(filePath=>void openSelectedMedia([filePath]));
+// Only live audio sources are mutually exclusive. A new video intent also
+// invalidates an audio start that is waiting for a native stop acknowledgement.
+window.addEventListener('waveframe:video-intent',()=>engine.cancelLiveStart());
+window.addEventListener('waveframe:video-playing', () => { try { engine.pauseActive();engine.stopAlternateSources();syncPlayButton(); } catch (_) { /* nothing playing */ } });
 
 /* The converter (UI + helpers) is only fetched and run the first time its tab is opened. */
-let converterLoading = null;
-function loadConverter() {
-  if (converterLoading) return converterLoading;
-  const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
-  converterLoading = load('convlib.js').then(() => load('vidlib.js')).then(() => load('converter.js')).then(() => load('video.js')).catch((e) => { converterLoading = null; throw e; });
-  return converterLoading;
-}
+function loadConverter() {return loadScripts('converter',['convlib.js','vidlib.js','converter.js','video.js']);}
 
 els.btnTogglePlaylist.addEventListener('click', () => {
   els.playlistDrawer.classList.toggle('open');
@@ -806,10 +1177,18 @@ els.btnTogglePlaylist.addEventListener('click', () => {
 /* ---- resizable playlist ---- */
 const playlistResizeHandle = document.getElementById('playlistResizeHandle');
 let playlistDragStartY = null, playlistDragStartH = null;
+let pendingPlaylistHeight=null;
 function setPlaylistHeight(px) {
-  const clamped = Math.max(120, Math.min(500, px));
+  const clamped = Math.round(Math.max(120, Math.min(500, px)));
+  if(clamped===pendingPlaylistHeight)return;
+  pendingPlaylistHeight=clamped;
   els.playlist.style.setProperty('--playlist-h', `${clamped}px`);
-  localStorage.setItem('waveframe.playlistHeight', String(clamped));
+}
+function commitPlaylistHeight(){
+  if(pendingPlaylistHeight===null)return;
+  if(!WaveframeBackup.canPersist('waveframe.playlistHeight')){pendingPlaylistHeight=null;return;}
+  try{const value=String(pendingPlaylistHeight);if(localStorage.getItem('waveframe.playlistHeight')!==value)localStorage.setItem('waveframe.playlistHeight',value);}catch{}
+  pendingPlaylistHeight=null;
 }
 playlistResizeHandle.addEventListener('mousedown', (e) => {
   playlistDragStartY = e.clientY;
@@ -820,7 +1199,10 @@ window.addEventListener('mousemove', (e) => {
   if (playlistDragStartY === null) return;
   setPlaylistHeight(playlistDragStartH + (e.clientY - playlistDragStartY));
 });
-window.addEventListener('mouseup', () => { playlistDragStartY = null; });
+function finishPlaylistResize(){playlistDragStartY=null;commitPlaylistHeight();}
+window.addEventListener('mouseup',finishPlaylistResize);
+window.addEventListener('blur',finishPlaylistResize);
+window.addEventListener('beforeunload',finishPlaylistResize);
 const savedPlaylistH = localStorage.getItem('waveframe.playlistHeight');
 if (savedPlaylistH) els.playlist.style.setProperty('--playlist-h', `${savedPlaylistH}px`);
 
@@ -979,9 +1361,12 @@ function highlightActivePreset() {
 
 /* ---- user presets ---- */
 function loadUserPresets() {
-  try { return JSON.parse(localStorage.getItem(USER_PRESET_KEY)) || []; } catch { return []; }
+  try { const list=JSON.parse(localStorage.getItem(USER_PRESET_KEY));return Array.isArray(list)?list.filter(WaveframeBackup.validPreset):[]; } catch { return []; }
 }
-function saveUserPresets(list) { localStorage.setItem(USER_PRESET_KEY, JSON.stringify(list)); }
+function saveUserPresets(list) {
+  if(!WaveframeBackup.canPersist(USER_PRESET_KEY)||!Array.isArray(list)||!list.every(WaveframeBackup.validPreset))return;
+  OpsisFeatureGuide.setIfChanged(localStorage,USER_PRESET_KEY,JSON.stringify(list));
+}
 function renderUserPresets() {
   const list = loadUserPresets();
   els.userPresetList.innerHTML = '';
@@ -1014,6 +1399,7 @@ function renderUserPresets() {
 function applyUserPreset(p) {
   engine.applyEqBands(p.bands);
   setEqUi(p.bands);
+  engine.setPresence(p.presence??0);engine.setBalance(p.balance??0);engine.setCompressorMode(p.compressorMode);engine.setEffectAmount('reverb',p.reverbAmount??100);engine.setEffectAmount('exciter',p.exciterAmount??100);syncProfessionalFx();
   if (typeof p.bassBoost === 'number') {
     engine.setBassBoost(p.bassBoost);
     els.bassBoost.value = String(p.bassBoost);
@@ -1047,6 +1433,7 @@ els.btnSavePreset.addEventListener('click', async () => {
     name,
     bands: [...engine.state.eqBands],
     bassBoost: engine.state.bassBoost,
+    presence:engine.state.presence,balance:engine.state.balance,compressorMode:engine.state.compressorMode,reverbAmount:engine.state.reverbAmount,exciterAmount:engine.state.exciterAmount,
     volumeBoost: engine.state.volumeBoost,
     surround: engine.state.surround,
     compressor: engine.state.compressor,
@@ -1076,69 +1463,154 @@ function updateTrackNameUi() {
   syncMiniBar();
   syncMediaSession();
 }
+const mediaIdentity=OpsisFeatureGuide.createMediaIdentity();
+function currentOsMedia(){
+  const item=playlist[currentTrackIndex],video=window.WaveframeVideoPlayer?.mediaState?.();
+  const audio={title:item?.name||'',artist:item?.artist||'',album:item?.album||'',picture:item?.picture||'',playing:!!(engine.activeEl&&!engine.activeEl.paused&&!engine.activeEl.ended),active:!!(engine.micStream||engine.testOsc)};
+  const media=OpsisFeatureGuide.mediaOwner(video,audio);
+  return {...media,id:mediaIdentity(media.owner==='video'?media.source:item)};
+}
+let lastSessionMetadata=null;
 function syncMediaSession() {
-  // Standard Web MediaSession API — Chromium wires this straight through to
-  // Windows' System Media Transport Controls (volume flyout, lock screen,
-  // Bluetooth headset buttons), no native module needed.
+  // One OS media session; route actions to the active media owner.
   if (!('mediaSession' in navigator)) return;
-  const item = playlist[currentTrackIndex];
-  if (item) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: item.name || '',
-      artist: item.artist || '',
-      album: item.album || '',
-      artwork: item.picture ? [{ src: item.picture, sizes: '512x512', type: 'image/png' }] : [],
-    });
-  } else {
-    navigator.mediaSession.metadata = null;
+  const state=currentOsMedia(),session=navigator.mediaSession;
+  const {title,artist='',album=''}=state;
+  const picture=typeof state.picture==='string'?state.picture:'';
+  // Compare values directly: do not serialize large artwork data URLs on transport updates.
+  const signature=[title,artist,album,picture];
+  if(!lastSessionMetadata||signature.some((value,i)=>value!==lastSessionMetadata[i])){
+    const type=picture.startsWith('data:image/jpeg;')?'image/jpeg':picture.startsWith('data:image/png;')?'image/png':'';
+    session.metadata=title?new MediaMetadata({title,artist,album,artwork:type?[{src:picture,type}]:[]}):null;
+    lastSessionMetadata=signature;
   }
+  const playback=state.playing?'playing':title?'paused':'none';
+  if(session.playbackState!==playback)session.playbackState=playback;
 }
+let flyoutVisible=false,lastFlyoutProgress='';
+function syncFlyoutProgress(){
+ if(!flyoutVisible)return;
+ const media=currentOsMedia();if(!media.title)return;
+ const el=engine.activeEl;
+ const p=media.owner==='video'?window.WaveframeVideoPlayer?.mediaProgress?.():{
+   duration:engine.slots[engine.activeSlot].item===playlist[currentTrackIndex]?el.duration:0,
+   position:el.currentTime,volume:engine.state.volume*100,muted:engine.state.muted};
+ if(!p)return;
+ const duration=Number.isFinite(p.duration)&&p.duration>0&&p.duration<=604800?Math.ceil(p.duration):0;
+ const position=duration&&Number.isFinite(p.position)?Math.min(duration,Math.max(0,Math.floor(p.position))):0;
+ const volume=Number.isFinite(p.volume)?Math.max(0,Math.min(100,Math.round(p.volume))):0;
+ const data={owner:media.owner,id:media.id,title:media.title.slice(0,300),duration,position,volume,muted:p.muted===true};
+ const sig=JSON.stringify(data);if(sig===lastFlyoutProgress)return;
+ lastFlyoutProgress=sig;window.waveframe.updateFlyoutProgress(data);
+}
+window.waveframe.onFlyoutVisible(visible=>{flyoutVisible=visible===true;lastFlyoutProgress='';if(flyoutVisible)syncFlyoutProgress();});
+let lastNowPlaying='';
 function syncOsNowPlaying() {
-  const item = playlist[currentTrackIndex];
-  const title = item ? item.name : null;
-  const playing = !!(engine.activeEl && !engine.activeEl.paused);
-  window.waveframe?.updateNowPlaying?.({ title, playing });
+  const {title,playing,owner,id}=currentOsMedia();
+  const state=JSON.stringify([title,playing,owner,id]);
+  if(state!==lastNowPlaying){lastNowPlaying=state;window.waveframe?.updateNowPlaying?.({title,playing,owner,id});}
+  syncFlyoutProgress();
 }
+function audioVisualActive(){return !!(engine.testOsc||engine.micStream||engine.slots.some(s=>!s.el.paused&&!s.el.ended));}
+let audioIdleTimer=0;
+function scheduleAudioIdle(){
+  clearTimeout(audioIdleTimer);audioIdleTimer=0;
+  if(!engine.ctx||audioVisualActive()||engine.pendingTransition)return;
+  audioIdleTimer=setTimeout(()=>{
+    audioIdleTimer=0;
+    if(engine.ctx&&!audioVisualActive()&&!engine.pendingTransition&&engine.ctx.state==='running')engine.ctx.suspend().catch(()=>{});
+  },1500);
+}
+window.addEventListener('waveframe:audio-activity',scheduleAudioIdle);
+window.addEventListener('waveframe:audio-graph-ready',scheduleAudioIdle);
 function fmtTime(s) {
   if (!isFinite(s)) return '0:00';
   const m = Math.floor(s / 60);
   const sec = Math.floor(s % 60);
   return `${m}:${sec.toString().padStart(2, '0')}`;
 }
-setInterval(() => {
-  const el = engine.activeEl;
-  if (el && el.duration) {
-    els.seek.value = String((el.currentTime / el.duration) * 1000);
-    els.timeLabel.textContent = `${fmtTime(el.currentTime)} / ${fmtTime(el.duration)}`;
+// No permanent transport polling: native media events and visibility/tab changes
+// are sufficient, including paused seeks and switching the crossfade's active slot.
+function syncTransportPosition(){
+  syncFlyoutProgress();
+  if(document.hidden||!document.getElementById('tab-player').classList.contains('active'))return;
+  const el=engine.activeEl;
+  const valid=!!el&&Number.isFinite(el.duration)&&el.duration>0;
+  const time=valid&&Number.isFinite(el.currentTime)?Math.max(0,Math.min(el.currentTime,el.duration)):0;
+  const position=String(valid?Math.round(time/el.duration*1000):0);
+  const label=`${fmtTime(time)} / ${fmtTime(valid?el.duration:0)}`;
+  if(els.seek.value!==position)els.seek.value=position;
+  if(els.timeLabel.textContent!==label)els.timeLabel.textContent=label;
+}
+window.addEventListener('waveframe:tab-selected',syncTransportPosition);
+window.addEventListener('waveframe:audio-activity',syncTransportPosition);
+document.addEventListener('visibilitychange',syncTransportPosition);
+for(const slot of engine.slots){
+  for(const event of ['timeupdate','durationchange','loadedmetadata','seeked','emptied']){
+    slot.el.addEventListener(event,()=>{if(slot===engine.slots[engine.activeSlot])syncTransportPosition();});
   }
-}, 250);
+}
+syncTransportPosition();
 els.seek.addEventListener('input', () => engine.seekTo(parseFloat(els.seek.value) / 1000));
 
 els.btnPlay.addEventListener('click', async () => {
-  if (window.WaveframeVideoPlayer && window.WaveframeVideoPlayer.playing) window.WaveframeVideoPlayer.pause();
   if (currentTrackIndex === -1 && playlist.length > 0) { playTrackAt(0); return; }
   await engine.togglePlay();
   syncPlayButton();
 });
 function syncPlayButton() {
+  window.dispatchEvent(new Event('waveframe:audio-activity'));
   els.btnPlay.textContent = engine.activeEl.paused ? '▶' : '⏸';
   syncOsNowPlaying();
-  const miniPlay = document.getElementById('miniBarPlay');
-  if (miniPlay) miniPlay.textContent = engine.activeEl.paused ? '▶' : '⏸';
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.playbackState = engine.activeEl.paused ? 'paused' : 'playing';
+  syncMiniBar();
+  syncMediaSession();
+}
+function routeMediaCommand(action,value,target){
+  const media=currentOsMedia();
+  if(target&&(target.owner!==media.owner||target.id!==media.id||target.title!==media.title.slice(0,300)))return;
+  if(media.owner==='video'){
+    window.WaveframeVideoPlayer?.mediaCommand?.(action,value);
+    return;
+  }
+  if(action==='playpause'||action==='play'){
+    if(action==='play'&&!engine.activeEl.paused)return;
+    if(currentTrackIndex===-1&&playlist.length)playTrackAt(0);
+    else (action==='play'?engine.play():engine.togglePlay()).then(syncPlayButton).catch(()=>{});
+  // While a track change is loading, the active element still holds the previous item: never seek it.
+  }else if(action==='seek'&&Number.isInteger(value)&&value>=0&&value<=1000&&engine.slots[engine.activeSlot].item===playlist[currentTrackIndex]&&Number.isFinite(engine.activeEl.duration)&&engine.activeEl.duration>0)engine.seekTo(value/1000);
+  else if(action==='volume'&&Number.isInteger(value)&&value>=0&&value<=100){els.volume.value=String(value);els.volume.dispatchEvent(new Event('input'));}
+  else if(action==='mute')els.btnMute.click();
+  else if(action==='pause'){engine.pauseActive();syncPlayButton();}
+  else if(action==='next')goNext();
+  else if(action==='prev')goPrev();
+  else if(action==='stop'){engine.pauseActive();engine.stopAlternateSources();syncPlayButton();}
+}
+window.addEventListener('waveframe:video-media-state',()=>{syncOsNowPlaying();syncMediaSession();syncMiniBar();invalidateVisual();});
+if ('mediaSession' in navigator) {
+  for(const [name,action] of [['play','play'],['pause','pause'],['previoustrack','prev'],['nexttrack','next'],['stop','stop']]){
+    try{navigator.mediaSession.setActionHandler(name,()=>routeMediaCommand(action));}catch{}
   }
 }
-if ('mediaSession' in navigator) {
-  navigator.mediaSession.setActionHandler('play', () => engine.togglePlay().then(syncPlayButton));
-  navigator.mediaSession.setActionHandler('pause', () => engine.togglePlay().then(syncPlayButton));
-  navigator.mediaSession.setActionHandler('previoustrack', () => goPrev());
-  navigator.mediaSession.setActionHandler('nexttrack', () => goNext());
-}
+// One history entry per loaded item, based on actually played media
+// ranges rather than the seek position. No new timer or audio graph.
+const countedPlays=new WeakMap(),autoFadeAttempted=new WeakMap();
 engine.slots.forEach((s) => {
+  const countListen=(ended=false)=>{
+    if(s!==engine.slots[engine.activeSlot]||!s.item||(!ended&&s.el.paused)||s.el.seeking||countedPlays.get(s)===s.item)return;
+    const seconds=OpsisPlayHistory.playedSeconds(s.el.played,s.el.duration);
+    if(!OpsisPlayHistory.listened(seconds,s.el.duration))return;
+    countedPlays.set(s,s.item);notePlay(s.item);
+  };
+  s.el.addEventListener('emptied',()=>{countedPlays.delete(s);autoFadeAttempted.delete(s);});
+  s.el.addEventListener('timeupdate',()=>{countListen();maybeAutoCrossfade(s);});
+  s.el.addEventListener('seeked',()=>{
+    if(!WaveframeAudio.autoFadeDue(s.el.duration,s.el.currentTime,s.el.playbackRate,engine.crossfadeSeconds))autoFadeAttempted.delete(s);
+  });
+  s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('play', syncPlayButton);
+  s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('pause', syncPlayButton);
-  s.el.addEventListener('ended', () => { if (engine.activeSlot === engine.slots.indexOf(s)) onTrackEnded(); });
+  s.el.addEventListener('ended', () => { countListen(true);syncPlayButton();if (engine.activeSlot === engine.slots.indexOf(s)) onTrackEnded(); });
   s.el.addEventListener('error', () => {
     if (!s.el.src || engine.activeSlot !== engine.slots.indexOf(s)) return;
     showAlertDialog(t('player.loadErrorTitle'), t('player.loadErrorMsg'));
@@ -1146,6 +1618,7 @@ engine.slots.forEach((s) => {
 });
 function onTrackEnded() {
   if (sleepWantsStopAtEnd()) return;
+  if(engine.pendingTransition?.automatic)return; // existing candidate owns the advance
   if (repeatOn && playlist.length === 1) { playTrackAt(currentTrackIndex); return; }
   goNext();
 }
@@ -1159,51 +1632,132 @@ function measureLoudness(buffer) {
   return { gain: WaveframeAudio.dbToLinear(gainDb), lufs, gainDb };
 }
 function computeLoudnessGain(buffer) { return measureLoudness(buffer).gain; }
+// Keep only the latest requested track waiting for one bounded analysis.
+let loudnessBusy=false,loudnessNext=null;
+function requestLoudness(item){
+  if(!item||engine.activeEl.paused||playlist[currentTrackIndex]!==item||engine.slots[engine.activeSlot].item!==item||!engine.state.normalizationEnabled||typeof item.normGain==='number')return;
+  const decision=OpsisFeatureGuide.loudnessEligibility({local:!!(item.file||item.path),size:item.file?.size,duration:engine.activeEl.duration});
+  if(decision==='wait')return;
+  if(decision!=='ok'){item.normStatus=decision;showLoudnessInfo(item);return;}
+  loudnessNext=item;void drainLoudness();
+}
+async function drainLoudness(){
+  if(loudnessBusy)return;loudnessBusy=true;
+  try{while(loudnessNext){const item=loudnessNext;loudnessNext=null;
+    if(engine.activeEl.paused||playlist[currentTrackIndex]!==item||engine.slots[engine.activeSlot].item!==item||!engine.state.normalizationEnabled||typeof item.normGain==='number')continue;
+    const gain=await analyzeLoudness(item);
+    if(playlist[currentTrackIndex]===item&&engine.slots[engine.activeSlot].item===item&&engine.state.normalizationEnabled){engine.setNormalizationGain(gain);showLoudnessInfo(item);}
+  }}finally{loudnessBusy=false;}
+}
+async function boundedLoudnessBytes(item){
+  const limit=32*1024*1024;
+  if(item.file){if(item.file.size>limit)throw Error('size-limit');return item.file.arrayBuffer();}
+  if(!item.path||!item.url?.startsWith('file:///'))throw Error('local-only');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  let reader;
+  try{const response=await fetch(item.url,{signal:controller.signal});
+    if(!response.ok||Number(response.headers.get('content-length'))>limit||!response.body)throw Error('read-limit');
+    reader=response.body.getReader();const chunks=[];let total=0;
+    for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit)throw Error('size-limit');chunks.push(value);}
+    const bytes=new Uint8Array(total);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.byteLength;}return bytes.buffer;
+  }finally{clearTimeout(timer);if(reader)await reader.cancel().catch(()=>{});}
+}
+// Ten seconds at a time with a pause between blocks, so the interface keeps responding during long tracks.
+async function measureTruePeak(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)), block = 441000, margin = 16;
+  let peak = -Infinity;
+  for (let from = 0; from < buffer.length; from += block) {
+    peak = Math.max(peak, WaveframeAudio.truePeakDb(channels.map((d) => d.subarray(Math.max(0, from - margin), Math.min(d.length, from + block + margin)))));
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  return peak;
+}
 async function analyzeLoudness(item) {
   if (typeof item.normGain === 'number') return item.normGain;
   try {
-    const arrayBuf = item.file ? await item.file.arrayBuffer() : await (await fetch(item.url)).arrayBuffer();
+    const arrayBuf = await boundedLoudnessBytes(item);
     // OfflineAudioContext: no audio device / audio thread, and (unlike AudioContext) it never counts against Chromium's
     // limit of live contexts, so loudness analysis of many tracks cannot silently start failing.
     const analysisCtx = new OfflineAudioContext(1, 1, 44100);
     const buffer = await analysisCtx.decodeAudioData(arrayBuf);
     const m = measureLoudness(buffer);
-    item.normGain = m.gain; item.lufs = m.lufs; item.normGainDb = m.gainDb;
+    const peak = await measureTruePeak(buffer);
+    const plan=WaveframeAudio.normalizationPlan(m.lufs,peak);
+    // Publish the complete result only once both analyses finish, so a
+    // concurrent track switch cannot consume an uncapped provisional gain.
+    Object.assign(item,{normGain:plan.gain,lufs:m.lufs,normGainDb:plan.gainDb,truePeak:peak,normRequestedDb:plan.requestedDb,normPeakLimited:plan.peakLimited});
+    delete item.normStatus;
   } catch {
-    item.normGain = 1;
+    item.normGain = 1;item.normStatus='unavailable';
+    delete item.lufs;delete item.normGainDb;delete item.truePeak;delete item.normRequestedDb;delete item.normPeakLimited;
   }
   return item.normGain;
 }
 
-function playTrackAt(index) {
+function maybeAutoCrossfade(slot){
+  const el=slot.el,item=slot.item;
+  if(slot!==engine.slots[engine.activeSlot]||!item||playlist[currentTrackIndex]!==item||el.paused||el.seeking||el.ended||engine.pendingTransition||engine.pendingLiveStart||engine.transitionTimer!==null||SLEEP_STEPS[sleepStep]==='end'||autoFadeAttempted.get(slot)===item||!(item.file||item.path))return;
+  if(!WaveframeAudio.autoFadeDue(el.duration,el.currentTime,el.playbackRate,engine.crossfadeSeconds))return;
+  const index=nextMusicIndex(true),next=playlist[index];
+  if(index<0||!next||next===item||!(next.file||next.path))return;
+  autoFadeAttempted.set(slot,item);
+  playTrackAt(index,{automaticFrom:slot});
+}
+function playTrackAt(index,{automaticFrom=null}={}) {
   if (index < 0 || index >= playlist.length) return;
-  currentTrackIndex = index;
-  const item = playlist[index];
-  engine.setNormalizationGain(1);
-  showLoudnessInfo(null);
-  analyzeLoudness(item).then((gain) => {
-    if (playlist[currentTrackIndex] === item) { engine.setNormalizationGain(gain); showLoudnessInfo(item); }
-  });
+  const item = playlist[index],previous=automaticFrom?.item;
+  return engine.runAfterVideoPark(()=>{
+  // Keep the displayed/current item aligned with the actual active slot
+  // during automatic overlap preparation, not the unconfirmed candidate.
+  if(!automaticFrom)currentTrackIndex = playlist.indexOf(item);
+  if(item.path&&!musicArtCache.has(item)&&!noArtwork.has(item))void enrichTrackMetadata(item,true);
   engine.switchTrack((slotIndex) => {
-    const slot = engine.slots[slotIndex];
-    slot.el.src = item.file ? URL.createObjectURL(item.file) : item.url;
-    slot.name = item.name;
-  }, () => { updateTrackNameUi(); syncPlayButton(); renderPlaylist(); });
+    const slot=engine.slots[slotIndex],old=slot.objectUrl;
+    slot.el.pause();
+    slot.objectUrl=item.file?URL.createObjectURL(item.file):null;
+    slot.el.src=slot.objectUrl||item.url;
+    slot.el.load();
+    if(old)URL.revokeObjectURL(old);
+    slot.item=item;slot.name=item.name;
+  },(slot,ok,reason)=>{
+    // On failed or cancelled crossfade keep the previous active track.
+    const selected=ok?item:slot.item;
+    currentTrackIndex=playlist.indexOf(selected);
+    engine.setNormalizationGain(typeof selected?.normGain==='number'?selected.normGain:1);
+    showLoudnessInfo(selected);
+    if(selected&&ok)requestLoudness(selected);
+    updateTrackNameUi();syncPlayButton();renderPlaylist();
+    // Explicit pause/seek/removal/sleep cancellation must never restart
+    // playback from inside the cancellation callback. If the candidate
+    // actually failed at EOF, retry that same item once via direct playback.
+    if(automaticFrom&&!ok&&reason!=='cancelled'&&slot.el.ended){
+      if(sleepWantsStopAtEnd())return;
+      const retry=playlist.indexOf(item);
+      if(retry>=0)playTrackAt(retry);else onTrackEnded();
+    }
+  },{automatic:!!automaticFrom});
+  },()=>playlist.includes(item)&&(!automaticFrom||(engine.slots[engine.activeSlot]===automaticFrom&&automaticFrom.item===previous&&!automaticFrom.el.paused&&!automaticFrom.el.seeking&&SLEEP_STEPS[sleepStep]!=='end')));
 }
 function showLoudnessInfo(item) {
   const el = document.getElementById('loudnessInfo');
   if (!el) return;
+  if(item?.normStatus){el.textContent=(document.documentElement.lang==='el'?'Η ανάλυση LUFS δεν εκτελέστηκε (τοπικά αρχεία έως 32 MiB / 10 λεπτά ή μη διαθέσιμη ανάλυση).':'LUFS analysis skipped (local files up to 32 MiB / 10 minutes, or analysis unavailable).');return;}
   if (!item || !Number.isFinite(item.lufs)) { el.textContent = t('enhance.loudnessNone'); return; }
   const sign = item.normGainDb > 0 ? '+' : '';
-  el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1));
+  el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1))
+    + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '')
+    + (item.normPeakLimited?' · '+(document.documentElement.lang==='el'?'Περιορισμός κορυφής':'Peak limited'):'');
+}
+function nextMusicIndex(automatic=false){
+  if(!playlist.length)return -1;
+  if(shuffleOn){
+    if(automatic){if(playlist.length<2)return -1;const n=Math.floor(Math.random()*(playlist.length-1));return n>=currentTrackIndex?n+1:n;}
+    return Math.floor(Math.random()*playlist.length);
+  }
+  const next=currentTrackIndex+1;return next<playlist.length?next:repeatOn?0:-1;
 }
 function goNext() {
-  if (playlist.length === 0) return;
-  let next;
-  if (shuffleOn) next = Math.floor(Math.random() * playlist.length);
-  else { next = currentTrackIndex + 1; if (next >= playlist.length) next = repeatOn ? 0 : -1; }
-  if (next === -1) return;
-  playTrackAt(next);
+  const next=nextMusicIndex();if(next>=0)playTrackAt(next);
 }
 function goPrev() {
   if (playlist.length === 0) return;
@@ -1218,8 +1772,9 @@ els.btnMute.addEventListener('click', () => {
   engine.setMuted(m);
   els.btnMute.classList.toggle('active', m);
   els.btnMute.textContent = m ? '🔇' : '🔊';
+  syncFlyoutProgress();
 });
-els.volume.addEventListener('input', () => engine.setVolume(parseInt(els.volume.value, 10) / 100));
+els.volume.addEventListener('input', () => {engine.setVolume(parseInt(els.volume.value, 10) / 100);syncFlyoutProgress();});
 
 /* ---- sleep timer: Off -> 15 -> 30 -> 45 -> 60 -> 90 min -> end of track -> Off. Fades the volume out over the last 10 s ---- */
 const SLEEP_STEPS = [0, 15, 30, 45, 60, 90, 'end'];
@@ -1243,13 +1798,17 @@ function refreshSleepButton() {
 function stopSleepTick() { if (sleepTick) { clearInterval(sleepTick); sleepTick = null; } engine.setSleepFactor(1); }
 function fireSleep() {
   stopSleepTick(); sleepStep = 0;
-  engine.activeEl.pause();
+  engine.pauseActive();engine.stopAlternateSources();
   engine.setSleepFactor(1);            // restore the user's volume for the next time they press play
   refreshSleepButton(); syncPlayButton();
 }
 function setSleepStep(step) {
   sleepStep = step; stopSleepTick();
   const s = SLEEP_STEPS[sleepStep];
+  if(s==='end'&&engine.pendingTransition?.automatic){
+    engine.cancelCrossfade(true);
+    if(engine.activeEl.ended){fireSleep();return;}
+  }
   if (typeof s === 'number' && s > 0) {
     sleepEndAt = Date.now() + s * 60000;
     sleepTick = setInterval(() => {
@@ -1283,8 +1842,9 @@ document.getElementById('btnExportApo').addEventListener('click', () => {
 
 /* ---- in-app keyboard shortcuts ---- */
 window.addEventListener('keydown', (e) => {
-  const tag = document.activeElement?.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA') return; // never hijack typing
+  const interactive=!!e.target?.closest?.('input,textarea,select,button,a,[contenteditable="true"],[role="button"],[role="switch"],[role="slider"],summary');
+  const modal=!!document.querySelector('.tutorial-overlay.open');
+  if(!OpsisFeatureGuide.shortcutAllowed({defaultPrevented:e.defaultPrevented,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,interactive,modal},document.querySelector('.tab-btn.active')?.dataset.tab,'player'))return;
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -1322,72 +1882,205 @@ window.addEventListener('keydown', (e) => {
 engine.setVolume(0.8);
 
 /* ---- sources ---- */
-els.fileInput.addEventListener('change', () => {
-  addFilesToPlaylist([...els.fileInput.files]);
-  els.fileInput.value = '';
+// Common local file entry: one picker and routing contract, preserving the
+// existing queues until the mixed-queue migration is ready.
+let mediaOpenEpoch=0,mediaPickerBusy=false;
+async function openSelectedMedia(paths){
+  const plan=WaveframeVp.localSelection(paths);
+  if(!plan.first)return false;
+  const epoch=++mediaOpenEpoch;
+  // Do not load native/video code for a music-only selection. Load before
+  // committing either queue so a failed lazy load cannot half-import a batch.
+  try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
+  if(epoch!==mediaOpenEpoch)return false;
+  const firstMusic=playlist.length;
+  for(const p of plan.audio){
+    const url=pathToFileUrl(p);if(!url)continue;
+    playlist.push({path:p,url,name:WaveframeVp.titleOf(p)});
+  }
+  if(playlist.length!==firstMusic){renderPlaylist();scheduleMetadataScan();}
+  const addedVideo=plan.video.length?window.WaveframeVideoPlayer.enqueue(plan.video,plan.first==='video'):0;
+  if(plan.first==='video'){showTab('video');return addedVideo>0;}
+  if(playlist.length!==firstMusic){showTab('player');playTrackAt(firstMusic);return true;}
+  return false;
+}
+document.getElementById('vpOpen').addEventListener('click',async()=>{
+  if(mediaPickerBusy)return;
+  const button=document.getElementById('vpOpen');mediaPickerBusy=true;button.disabled=true;
+  const epoch=mediaOpenEpoch;
+  try{
+    const paths=await window.waveframe.vpPick('files');
+    if(epoch===mediaOpenEpoch)await openSelectedMedia(paths);
+  }catch{await showAlertDialog(t('player.loadErrorTitle'),t('player.loadErrorMsg'));}
+  finally{mediaPickerBusy=false;button.disabled=false;}
 });
 function addFilesToPlaylist(files) {
   const wasEmpty = playlist.length === 0;
-  const added = files.map((file) => {
-    const item = { file, path: file.path || null, name: file.name.replace(/\.[^/.]+$/, '') };
-    playlist.push(item);
-    return item;
-  });
+  for(const file of files){
+    playlist.push({file,path:window.waveframe.pathForFile(file)||null,name:file.name.replace(/\.[^/.]+$/, '')});
+  }
   renderPlaylist();
   if (wasEmpty && playlist.length > 0) playTrackAt(0);
-  added.forEach((item) => enrichTrackMetadata(item));
+  scheduleMetadataScan();
 }
 
-async function enrichTrackMetadata(item) {
-  if (!item.path) return;
-  const meta = await window.waveframe.readMetadata(item.path);
-  if (!meta) return;
-  if (meta.title) item.name = meta.artist ? `${meta.artist} - ${meta.title}` : meta.title;
-  item.artist = meta.artist || null;
+let metadataUiBusy=false;
+const metadataProgress=document.getElementById('metadataProgress');
+const metadataCancel=document.getElementById('metadataCancel');
+const inferDisplay=document.getElementById('metadataInferDisplay');
+inferDisplay.checked=localStorage.getItem('waveframe.metadata.inferDisplay')==='true';
+inferDisplay.addEventListener('change',()=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.metadata.inferDisplay',String(inferDisplay.checked));scheduleMetadataScan();});
+metadataCancel.addEventListener('click',async()=>{metadataCancel.disabled=true;await window.waveframe.cancelMetadata();});
+window.waveframe.onMetadataProgress(p=>{if(metadataUiBusy&&Number.isInteger(p.done)&&Number.isInteger(p.total))metadataProgress.textContent=p.done+' / '+p.total;});
+async function completeMusicTags(mode){
+  if(metadataUiBusy)return;
+  metadataUiBusy=true;
+  const buttons=metadataButtons();
+  buttons.forEach(b=>b.disabled=true);metadataUndo.disabled=true;
+  try{
+  const values={};
+  if(mode==='manual'){
+    for(const [key,label] of Object.entries({title:'Title / Τίτλος',artist:'Artist / Καλλιτέχνης',album:'Album / Άλμπουμ',genre:'Genre / Είδος',year:'Year / Έτος',composer:'Composer / Συνθέτης',lyricist:'Lyricist / Στιχουργός',albumartist:'Album artist / Καλλιτέχνης άλμπουμ'})){
+      const value=await showInputDialog(label+' (blank = skip / κενό = παράλειψη)','');
+      if(value===null||value===undefined)return;
+      if(value)values[key]=value;
+    }
+  }
+  metadataProgress.textContent='';
+  metadataCancel.hidden=false;metadataCancel.disabled=false;
+    const result=await (mode==='undo'?window.waveframe.undoMetadata():window.waveframe.completeMetadata(mode,values));
+    if(Number.isInteger(result.undo))undoBatches=result.undo;
+    if(result.cancelled)return;
+    if(result.error){await showAlertDialog('Metadata',result.error);return;}
+    const rows=result.rows||[];
+    for(const row of rows.filter(r=>r.status==='updated'||r.status==='restored')){
+      const key=OpsisFeatureGuide.musicPathKey(row.file);
+      if(key)for(const item of playlist.filter(x=>OpsisFeatureGuide.musicPathKey(x.path)===key)){
+        // an undone cover must disappear too
+        if(row.status==='restored'){musicArtCache.delete(item);noArtwork.delete(item);}
+        await enrichTrackMetadata(item,true);
+      }
+    }
+    await showAlertDialog('Metadata',rows.map(r=>r.file+' — '+r.status+(r.error?': '+r.error:'')+(r.backup?' | Backup: '+r.backup:'')).join('\n'));
+  }catch(err){await showAlertDialog('Metadata',String(err.message||err));}
+  finally{metadataUiBusy=false;metadataCancel.hidden=true;buttons.forEach(b=>b.disabled=false);metadataUndo.disabled=!undoBatches;}
+}
+const metadataUndo=document.getElementById('metadataUndo');
+let undoBatches=0;
+function metadataButtons(){return ['metadataAuto','metadataManual','metadataOnline','metadataFingerprint','metadataCover'].map(id=>document.getElementById(id));}
+metadataUndo.addEventListener('click',()=>completeMusicTags('undo'));
+document.getElementById('metadataAuto').addEventListener('click',()=>completeMusicTags('auto'));
+document.getElementById('metadataManual').addEventListener('click',()=>completeMusicTags('manual'));
+document.getElementById('metadataOnline').addEventListener('click',()=>completeMusicTags('online'));
+document.getElementById('metadataFingerprint').addEventListener('click',()=>completeMusicTags('fingerprint'));
+document.getElementById('metadataCover').addEventListener('click',()=>completeMusicTags('cover'));
+
+const metadataReads=new WeakMap(),musicArtCache=new Map(),noArtwork=new WeakSet();
+let metadataRenderTimer=0,metadataSaveTimer=0,metadataScanBusy=false,metadataScanRevision=0;
+const metadataQueue=OpsisFeatureGuide.createSerialQueue(async item=>{
+  if(!playlist.includes(item))return null;
+  const meta=await window.waveframe.readMetadata(item.path);
+  if(!meta||!playlist.includes(item))return null;
+  if(meta.picture){noArtwork.delete(item);retainMusicArt(item,meta.picture);}else{noArtwork.add(item);musicArtCache.delete(item);}
+  const {picture,...text}=meta;return text;
+},64);
+function scheduleMetadataScan(){
+  metadataScanRevision++;
+  if(metadataScanBusy)return;
+  metadataScanBusy=true;
+  void (async()=>{try{
+    let revision;
+    do{
+      revision=metadataScanRevision;
+      // One scan, no array of asynchronous jobs or repeated queued scans.
+      for(let i=0;i<playlist.length;i++){
+        if(revision!==metadataScanRevision)break;
+        const item=playlist[i];if(item?.path)await enrichTrackMetadata(item);
+      }
+    }while(revision!==metadataScanRevision);
+  }finally{metadataScanBusy=false;}})();
+}
+function retainMusicArt(item,picture){
+  for(const key of musicArtCache.keys())if(!playlist.includes(key))musicArtCache.delete(key);
+  if(picture)OpsisFeatureGuide.retainImage(musicArtCache,item,picture);
+  // Items and resolved metadata promises must not retain evicted cover bytes.
+  for(const track of playlist)if(track.picture&&!musicArtCache.has(track))track.picture=null;
+  return musicArtCache.get(item)||null;
+}
+function scheduleMetadataRefresh(){
+  if(!metadataRenderTimer)metadataRenderTimer=setTimeout(()=>{metadataRenderTimer=0;renderPlaylist(false);},200);
+  clearTimeout(metadataSaveTimer);metadataSaveTimer=setTimeout(()=>{metadataSaveTimer=0;savePlaylist();},1000);
+}
+window.addEventListener('beforeunload',()=>{if(metadataSaveTimer)savePlaylist();});
+async function enrichTrackMetadata(item,force=false) {
+  if (!item.path||!playlist.includes(item)) return;
+  let task=metadataReads.get(item);
+  if(!task||force){
+    task=metadataQueue.request(item,force,force);
+    metadataReads.set(item,task);
+  }
+  const meta=await task;
+  if(metadataReads.get(item)!==task||!playlist.includes(item))return;
+  if(!meta){if(metadataReads.get(item)===task)metadataReads.delete(item);return;}
+  const base=item.path.split(/[\\/]/).pop().replace(/\.[^/.]+$/, '');
+  const parts=base.split(' - ');
+  const guess=inferDisplay.checked&&parts.length===2&&parts.every(x=>x.trim());
+  const title=meta.title||(guess?parts[1].trim():null);
+  const artist=meta.artist||(guess?parts[0].trim():null);
+  const name=title?(artist?artist+' - '+title:title):base;
+  const picture=musicArtCache.get(item)||null;
+  if(item.name===name&&item.artist===(artist||null)&&item.album===(meta.album||null)&&item.genre===(meta.genre||null)&&item.picture===picture)return;
+  item.name=name;
+  item.artist = artist || null;
   item.album = meta.album || null;
-  item.picture = meta.picture || null;
-  renderPlaylist();
+  item.genre = meta.genre || null;
+  item.picture = picture;
+  scheduleMetadataRefresh();
   if (playlist[currentTrackIndex] === item) updateTrackNameUi();
 }
 
 const PLAYLIST_KEY = 'waveframe.playlist';
 function pathToFileUrl(p) {
-  return 'file:///' + p.replace(/\\/g, '/').replace(/^\/+/, '');
+  return OpsisPathIdentity.fileUrl(p);
 }
 
 // "Open with Waveframe" from Explorer (file association) or double-clicking
 // an audio file while the app is already running (forwarded via second-instance).
-window.waveframe.onOpenFile((filePath) => {
-  const name = filePath.split(/[\\/]/).pop().replace(/\.[^/.]+$/, '');
-  const item = { path: filePath, url: pathToFileUrl(filePath), name };
-  playlist.push(item);
-  renderPlaylist();
-  playTrackAt(playlist.length - 1);
-  enrichTrackMetadata(item);
-});
+window.waveframe.onOpenFile(filePath=>void openSelectedMedia([filePath]));
 function savePlaylist() {
+  if(!WaveframeBackup.canPersist(PLAYLIST_KEY))return;
   const serializable = playlist
     .filter((item) => item.path || item.url)
     .map((item) => ({ path: item.path || null, url: item.path ? null : item.url || null, name: item.name }));
-  localStorage.setItem(PLAYLIST_KEY, JSON.stringify(serializable));
+  try{const encoded=JSON.stringify(serializable);if(localStorage.getItem(PLAYLIST_KEY)!==encoded)localStorage.setItem(PLAYLIST_KEY,encoded);}catch{}
 }
 function restorePlaylist() {
   let saved = [];
   try { saved = JSON.parse(localStorage.getItem(PLAYLIST_KEY)) || []; } catch { saved = []; }
-  if (saved.length === 0) return;
+  if (!Array.isArray(saved)||saved.length === 0) return;
   saved.forEach((entry) => {
-    if (entry.path) playlist.push({ path: entry.path, url: pathToFileUrl(entry.path), name: entry.name });
-    else if (entry.url) playlist.push({ url: entry.url, name: entry.name });
+    if (!entry||typeof entry!=='object')return;
+    if (typeof entry.path==='string'&&entry.path) {
+      const url=pathToFileUrl(entry.path);if(url)playlist.push({path:entry.path,url,name:entry.name});
+    }
+    else if (typeof entry.url==='string'&&entry.url) playlist.push({ url: entry.url, name: entry.name });
   });
   renderPlaylist();
+  // Refresh tags on restored local files in sequence to avoid unbounded disk IO.
+  scheduleMetadataScan();
 }
 document.body.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('drag-over'); });
 document.body.addEventListener('dragleave', () => document.body.classList.remove('drag-over'));
 document.body.addEventListener('drop', (e) => {
   e.preventDefault();
   document.body.classList.remove('drag-over');
-  const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('audio/'));
-  if (files.length) addFilesToPlaylist(files);
+  if(!['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab))return;
+  const files=[...e.dataTransfer.files];
+  const paths=files.map(f=>window.waveframe.pathForFile(f)).filter(Boolean);
+  if(WaveframeVp.localSelection(paths).first){void openSelectedMedia(paths);return;}
+  // Keep the existing browser File fallback for audio without a native path.
+  const audio=files.filter(f=>!window.waveframe.pathForFile(f)&&f.type.startsWith('audio/'));
+  if(audio.length)addFilesToPlaylist(audio);
 });
 els.btnUrl.addEventListener('click', async () => {
   const url = await showInputDialog(t('player.urlPromptTitle'));
@@ -1398,18 +2091,135 @@ els.btnUrl.addEventListener('click', async () => {
   if (wasEmpty) playTrackAt(playlist.length - 1);
 });
 els.btnMic.addEventListener('click', async () => {
-  try { await engine.startMic(); els.trackName.textContent = t('player.micLabel'); }
+  try { if(await engine.runAfterVideoPark(()=>engine.startMic()))els.trackName.textContent = t('player.micLabel'); }
   catch (err) { await showAlertDialog(t('player.micErrorTitle'), err.message); }
 });
 els.btnTestTone.addEventListener('click', () => {
-  engine.playTestTone();
-  els.trackName.textContent = t('player.toneLabel');
+  engine.runAfterVideoPark(()=>{engine.playTestTone();els.trackName.textContent=t('player.toneLabel');});
 });
 
-function renderPlaylist() {
+const playlistSearch=document.getElementById('playlistSearch');
+const playlistFolder=document.getElementById('playlistFolder'),playlistFolderCancel=document.getElementById('playlistFolderCancel');
+playlistFolderCancel.addEventListener('click',async()=>{
+ playlistFolderCancel.disabled=true;
+ try{await window.waveframe.cancelMusicFolder();}catch{}
+});
+playlistFolder.addEventListener('click',async()=>{
+ if(playlistFolder.disabled)return;playlistFolder.disabled=true;
+ playlistFolderCancel.hidden=false;playlistFolderCancel.disabled=false;
+ try{
+  const result=await window.waveframe.importMusicFolder();
+  if(result?.cancelled)return;
+  if(!result||result.error){await showAlertDialog('Music library',result?.error||'Import unavailable');return;}
+  const existing=new Set(playlist.map(x=>OpsisFeatureGuide.musicPathKey(x.path)).filter(Boolean));
+  let added=0,duplicates=0;
+  for(const p of result.files||[]){
+   const key=OpsisFeatureGuide.musicPathKey(p),url=pathToFileUrl(p);if(!key||!url)continue;
+   if(existing.has(key)){duplicates++;continue;}existing.add(key);
+   playlist.push({path:p,url,name:p.split(/[\\/]/).pop().replace(/\.[^/.]+$/,'')});added++;
+  }
+  renderPlaylist();if(added)scheduleMetadataScan();
+  await showAlertDialog('Music library / Βιβλιοθήκη',added+' added / προστέθηκαν · '+duplicates+' duplicates skipped / διπλότυπα παραλείφθηκαν'+(result.truncated?' · Scan limit reached / Όριο σάρωσης':'')+(result.skipped?' · '+result.skipped+' inaccessible/skipped entries':''));
+ }catch{await showAlertDialog('Music library','Import failed / Αποτυχία εισαγωγής');}
+ finally{playlistFolder.disabled=false;playlistFolderCancel.hidden=true;playlistFolderCancel.disabled=false;}
+});
+// Export reuses the video tab's M3U writer: local paths and web addresses only, never overwrites.
+document.getElementById('playlistExport').addEventListener('click',async()=>{
+ const items=playlist.map(item=>item.path||(/^https?:/i.test(item.url||'')?item.url:null)).filter(Boolean);
+ if(!items.length){await showAlertDialog('M3U8','Nothing to export / Δεν υπάρχει κάτι για εξαγωγή');return;}
+ const result=await window.waveframe.vpExportM3u(items).catch(()=>null);
+ if(result?.canceled)return;
+ const skipped=playlist.length-items.length;
+ await showAlertDialog('M3U8',result?.ok?items.length+' exported / εξήχθησαν'+(skipped?' · '+skipped+' without a path skipped / χωρίς διαδρομή παραλείφθηκαν':''):result?.code==='exists'?'The file already exists / Το αρχείο υπάρχει ήδη':'Export failed / Αποτυχία εξαγωγής');
+});
+document.getElementById('playlistLyrics').addEventListener('click',async()=>{
+ const item=playlist[currentTrackIndex];
+ if(!item?.path){await showAlertDialog('Lyrics / Στίχοι','Select a local track first / Επιλέξτε πρώτα τοπικό κομμάτι');return;}
+ const result=await window.waveframe.readLyrics(item.path).catch(()=>null);
+ await showAlertDialog('Lyrics / Στίχοι — '+item.name,result?.lyrics||(result&&!result.error?'No embedded lyrics in this file / Το αρχείο δεν έχει ενσωματωμένους στίχους':'The file could not be read / Το αρχείο δεν διαβάστηκε'));
+});
+const playlistGroupField=document.getElementById('playlistGroupField'),playlistGroupValue=document.getElementById('playlistGroupValue');
+let musicGroupSignature='';
+const playHistory=OpsisPlayHistory.parse(localStorage.getItem('waveframe.playHistory'));
+const playlistHistoryClear=document.getElementById('playlistHistoryClear');
+const MUSIC_VIEWS_KEY='waveframe.musicViews';
+const playlistSaveView=document.getElementById('playlistSaveView'),playlistDeleteView=document.getElementById('playlistDeleteView');
+let musicViews=[];
+try{const rows=JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY));if(OpsisFeatureGuide.validMusicViews(rows))musicViews=rows;}catch{}
+function persistMusicViews(next){
+ if(!WaveframeBackup.canPersist(MUSIC_VIEWS_KEY)||!OpsisFeatureGuide.validMusicViews(next))return false;
+ try{localStorage.setItem(MUSIC_VIEWS_KEY,JSON.stringify(next));musicViews=next;return true;}catch{return false;}
+}
+function savedGroups(){
+ const now=Date.now(),duplicates=musicViews.some(v=>v.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+ return musicViews.map(v=>({key:v.name,label:v.name,count:playlist.filter(item=>OpsisFeatureGuide.musicViewMatches(v,item,duplicates,playHistory,now)).length}));
+}
+function saveCurrentView(name,filter){
+ const row={name:name.trim(),...filter};
+ if(!persistMusicViews([...musicViews,row]))return false;
+ playlistSearch.value='';playlistDuplicates.checked=false;
+ playlistGroupField.value='saved';playlistGroupValue.value='';renderPlaylist(false);
+ playlistGroupValue.value=row.name;renderPlaylist(false);return true;
+}
+playlistSaveView.addEventListener('click',async()=>{
+ if(playlistGroupField.value==='saved')return;
+ const filter={query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked};
+ if(!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog(t('player.savedViews'),t('player.viewChoose'));return;}
+ const name=await showInputDialog(t('player.viewName'));
+ if(typeof name!=='string'||!name.trim())return;
+ if(!saveCurrentView(name,filter))await showAlertDialog(t('player.savedViews'),t('player.viewInvalid'));
+});
+playlistDeleteView.addEventListener('click',async()=>{
+ const name=playlistGroupField.value==='saved'?playlistGroupValue.value:'';
+ if(!name||!await showConfirmDialog(t('player.savedViews'),t('player.viewDeleteConfirm')))return;
+ if(persistMusicViews(musicViews.filter(v=>v.name!==name))){playlistGroupValue.value='';renderPlaylist(false);}
+ else await showAlertDialog(t('player.savedViews'),t('player.viewSaveFailed'));
+});
+const HISTORY_LABELS={recent:'Πρόσφατα, 30 ημέρες / Recent, 30 days',most:'Συχνά, 3+ φορές / Most played, 3+',never:'Δεν έχουν παιχτεί / Never played'};
+function historyGroups(){
+ const now=Date.now();
+ return OpsisPlayHistory.VIEWS.map(view=>({key:view,label:HISTORY_LABELS[view],count:playlist.filter(item=>OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),view,now)).length}));
+}
+function notePlay(item){
+ if(!WaveframeBackup.canPersist('waveframe.playHistory')||!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
+ OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.playHistory',OpsisPlayHistory.serialize(playHistory));
+ if(['history','saved'].includes(playlistGroupField.value))renderPlaylist(false);
+}
+playlistHistoryClear.addEventListener('click',()=>{
+ if(!WaveframeBackup.canPersist('waveframe.playHistory'))return;
+ try{localStorage.removeItem('waveframe.playHistory');playHistory.clear();renderPlaylist(false);}catch{}
+});
+function refreshMusicGroups(){
+ const field=playlistGroupField.value,groups=field==='saved'?savedGroups():field==='history'?historyGroups():OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
+ playlistHistoryClear.hidden=field!=='history';
+ const signature=JSON.stringify([field,groups]);
+ if(signature!==musicGroupSignature){
+  musicGroupSignature=signature;playlistGroupValue.replaceChildren();
+  const all=document.createElement('option');all.value='';all.textContent='Όλα / All';playlistGroupValue.append(all);
+  for(const group of groups){const opt=document.createElement('option');opt.value=group.key;opt.textContent=(group.label||'Άγνωστο / Unknown')+' ('+group.count+')';playlistGroupValue.append(opt);}
+  if(groups.some(g=>g.key===selected))playlistGroupValue.value=selected;
+ }
+ playlistGroupValue.disabled=!field;
+ playlistSaveView.hidden=field==='saved';playlistDeleteView.hidden=field!=='saved'||!playlistGroupValue.value;
+}
+playlistGroupField.addEventListener('change',()=>{playlistGroupValue.value='';renderPlaylist(false);});
+playlistGroupValue.addEventListener('change',()=>renderPlaylist(false));
+const playlistDuplicates=document.getElementById('playlistDuplicates');
+playlistDuplicates.addEventListener('change',()=>renderPlaylist(false));
+playlistSearch.addEventListener('input',()=>renderPlaylist(false));
+document.getElementById('playlistSearchClear').addEventListener('click',()=>{playlistSearch.value='';renderPlaylist(false);playlistSearch.focus();});
+function renderPlaylist(persist=true) {
   els.playlist.innerHTML = '';
+  refreshMusicGroups();
+  const query=playlistSearch.value,groupField=playlistGroupField.value,groupKey=playlistGroupValue.value;let visible=0;
+  const savedView=groupField==='saved'?musicViews.find(v=>v.name===groupKey):null,now=Date.now();
+  const duplicateKeys=(playlistDuplicates.checked||savedView?.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+  const duplicates=playlistDuplicates.checked?duplicateKeys:null;
   els.playlistEmptyHint.style.display = playlist.length ? 'none' : 'block';
   playlist.forEach((item, idx) => {
+    const inGroup=!groupKey||(savedView?OpsisFeatureGuide.musicViewMatches(savedView,item,duplicateKeys,playHistory,now):groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,now):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
+    if(!OpsisFeatureGuide.trackMatches(item,query)||!inGroup||(duplicates&&!duplicates.has(OpsisFeatureGuide.musicPathKey(item.path))))return;
+    visible++;
     const li = document.createElement('li');
     li.className = idx === currentTrackIndex ? 'active' : '';
     // built with the DOM, not innerHTML: file names, tags and restored/imported playlists must never be interpreted as markup
@@ -1424,15 +2234,30 @@ function renderPlaylist() {
     rm.textContent = '✕';
     rm.addEventListener('click', (e) => {
       e.stopPropagation();
+      const removed=playlist[idx];
+      // A pending crossfade may still reference the removed item. Cancel its
+      // callback before changing indices; keep the actual active slot's item.
+      const wasSelected=playlist[currentTrackIndex]===removed;
+      const isLoaded=engine.slots.some(slot=>slot.item===removed);
+      if(isLoaded&&engine.pendingTransition)engine.cancelCrossfade(true);
+      const activeItem=engine.slots[engine.activeSlot].item;
+      if(activeItem===removed)engine.pauseActive();
       playlist.splice(idx, 1);
-      if (idx === currentTrackIndex) { engine.pauseActive(); currentTrackIndex = -1; updateTrackNameUi(); }
-      else if (idx < currentTrackIndex) currentTrackIndex--;
+      musicArtCache.delete(removed);metadataReads.delete(removed);noArtwork.delete(removed);metadataQueue.remove(removed);metadataScanRevision++;
+      if(activeItem===removed)currentTrackIndex=-1;
+      else if(activeItem&&playlist.includes(activeItem))currentTrackIndex=playlist.indexOf(activeItem);
+      else if(wasSelected)currentTrackIndex=-1;
+      else if(idx<currentTrackIndex)currentTrackIndex--;
+      // Release a removed file even if a paused crossfade slot still holds it.
+      for(const slot of engine.slots)if(slot.item===removed)engine.releaseSlotMedia(slot);
+      updateTrackNameUi();syncPlayButton();
       renderPlaylist();
     });
     li.appendChild(rm);
     els.playlist.appendChild(li);
   });
-  savePlaylist();
+  document.getElementById('playlistSearchCount').textContent=query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
+  if(persist)savePlaylist();
 }
 
 els.crossfade.addEventListener('input', () => { engine.crossfadeSeconds = parseFloat(els.crossfade.value); });
@@ -1459,8 +2284,18 @@ els.volBoost.addEventListener('input', () => {
   els.volBoostVal.textContent = `${db.toFixed(1)} dB`;
   setKnobPct(els.knobVolBoost, db / 12);
 });
+function syncProfessionalFx(){
+  const p=document.getElementById('fxPresence'),b=document.getElementById('fxBalance');
+  p.value=String(engine.state.presence);b.value=String(engine.state.balance);document.getElementById('fxCompressorMode').value=engine.state.compressorMode;for(const k of ['reverb','exciter']){document.getElementById('fx_'+k+'Amount').value=String(engine.state[k+'Amount']);document.getElementById('fx_'+k+'Value').textContent=engine.state[k+'Amount']+'%';}
+  document.getElementById('fxPresenceValue').textContent=WaveframeAudio.presenceParams(engine.state.presence).gain.toFixed(1)+' dB';
+  document.getElementById('fxBalanceValue').textContent=String(engine.state.balance);
+}
+for(const k of ['reverb','exciter'])document.getElementById('fx_'+k+'Amount').addEventListener('input',e=>{engine.setEffectAmount(k,e.target.value);syncProfessionalFx();});
+document.getElementById('fxCompressorMode').addEventListener('change',e=>{engine.setCompressorMode(e.target.value);syncProfessionalFx();});
+document.getElementById('fxPresence').addEventListener('input',e=>{engine.setPresence(e.target.value);syncProfessionalFx();});
+document.getElementById('fxBalance').addEventListener('input',e=>{engine.setBalance(e.target.value);syncProfessionalFx();});
 els.btnResetFx.addEventListener('click', () => {
-  engine.resetEffects();
+  engine.resetEffects();syncProfessionalFx();
   els.bassBoost.value = '0'; els.bassBoostVal.textContent = '0 dB'; setKnobPct(els.knobBassBoost, 0);
   els.surround.value = '0'; els.surroundVal.textContent = '0%'; setKnobPct(els.knobSurround, 0);
   els.volBoost.value = '0'; els.volBoostVal.textContent = '0 dB'; setKnobPct(els.knobVolBoost, 0);
@@ -1468,6 +2303,81 @@ els.btnResetFx.addEventListener('click', () => {
   activePresetKey = null;
 });
 wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.masterEnabled);
+// User-selected live DSP policy. Never switch OS devices or alter export settings.
+(() => {
+  const panel=document.getElementById('fxSoundNotice'),status=document.getElementById('fxSoundStatus'),bypass=document.getElementById('fxSoundBypass'),select=document.getElementById('fxSoundMode');
+  let installed=null,running=null,route=false,deviceSeen=false,revision=0;
+  let mode='native';try{const saved=localStorage.getItem('waveframe.fxSoundMode');if(['native','external','auto'].includes(saved))mode=saved;}catch{}
+  select.value=mode;
+  function show() {
+    const el=document.documentElement.lang==='el';
+    panel.hidden=false; // manual external processing remains available even without detected FxSound
+    engine.setRouteBypass(WaveframeAudio.routeBypass(mode,route));
+    const details=el?['Εγκατάσταση: '+(installed===true?'ναι':installed===false?'δεν εντοπίστηκε':'άγνωστη'),'Διεργασία: '+(running===true?'εντοπίστηκε':running===false?'δεν εντοπίστηκε':'άγνωστη'),'Προεπιλεγμένη έξοδος: '+(route?'FxSound (βάσει ονόματος)':'μη επιβεβαιωμένη')]:['Installed: '+(installed===true?'yes':installed===false?'not detected':'unknown'),'Process: '+(running===true?'detected':running===false?'not detected':'unknown'),'Default output: '+(route?'FxSound (label match)':'unconfirmed')];
+    details.push(engine.state.routeBypass?(el?'Τα ζωντανά εφέ OPSIS παρακάμπτονται.':'OPSIS live effects bypassed.'):(el?'Η ρύθμιση Master DSP διατηρείται.':'Master DSP preference retained.'));
+    details.push(el?'Δεν επιβεβαιώνεται ενεργή επεξεργασία FxSound. Η ένταση/limiter και οι ρυθμίσεις εξαγωγής δεν αλλάζουν.':'FxSound processing is not verified. Volume/limiter and export preferences are unchanged.');
+    status.textContent=details.join(' · ');
+    select.options[0].textContent=t('enhance.dspNative');
+    select.options[1].textContent=t('enhance.dspExternal');
+    select.options[2].textContent=t('enhance.dspAuto');
+    bypass.textContent=t('enhance.dspBypass');
+  }
+  function change(){mode=select.value;OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.fxSoundMode',mode);show();refreshDetection();}
+  async function devices(){
+    const n=++revision;const list=await navigator.mediaDevices?.enumerateDevices().catch(()=>[])||[];
+    if(n!==revision)return;
+    deviceSeen=list.some(d=>d.kind==='audiooutput'&&/fxsound/i.test(d.label));
+    route=list.some(d=>d.kind==='audiooutput'&&d.deviceId==='default'&&/fxsound/i.test(d.label));show();
+  }
+  let detectPending=null;
+  function detect(){if(detectPending)return detectPending;detectPending=window.waveframe.fxSoundStatus().catch(()=>null).then(r=>{installed=r?.installed??null;running=r?.running??null;show();}).finally(()=>{detectPending=null;});return detectPending;}
+  function refreshDetection(){if(mode==='auto'||document.getElementById('tab-enhance').classList.contains('active')){void devices();void detect();}}
+  const experimental=document.getElementById('experimentalWorklet'),workletStatus=document.getElementById('experimentalWorkletStatus');
+  let wasmBytes=null;
+  function showWorklet(failed=false){
+    const el=document.documentElement.lang==='el';
+    experimental.textContent=engine.workletPreference?(el?'Επιστροφή σε Web Audio':'Return to Web Audio'):(el?'Πειραματικός DSP WASM':'Experimental WASM DSP');
+    workletStatus.hidden=!wasmBytes;
+    workletStatus.textContent=failed?(el?'Αποτυχία WASM — επιστροφή στην ασφαλή διαδρομή.':'WASM failed — safe route restored.'):(el?'Πειραματική λειτουργία · ':'Experimental mode · ')+(engine.dspRouteGate?.target||'web');
+  }
+  window.waveframe.experimentalWorkletBytes().then(bytes=>{
+    if(bytes instanceof Uint8Array){wasmBytes=bytes;experimental.hidden=false;showWorklet();}
+  }).catch(()=>{});
+  experimental.addEventListener('click',async()=>{
+    if(!wasmBytes||experimental.disabled)return;
+    experimental.disabled=true;
+    try{
+      if(engine.workletPreference){engine.disableExperimentalWorklet();showWorklet();}
+      else{engine.resume();showWorklet(!(await engine.enableExperimentalWorklet(wasmBytes)));}
+    }finally{experimental.disabled=false;}
+  });
+  window.addEventListener('waveframe:worklet-failed',()=>showWorklet(true));
+  window.addEventListener('waveframe:dsp-route-changed',()=>{if(wasmBytes)showWorklet();});
+  const inventoryButton=document.getElementById('audioEndpointInventory'),inventoryReport=document.getElementById('audioEndpointReport');
+  inventoryButton.addEventListener('click',async()=>{
+    inventoryButton.disabled=true;inventoryReport.hidden=false;
+    const greek=document.documentElement.lang==='el';
+    inventoryReport.textContent=greek?'Ανάγνωση συσκευών…':'Reading devices…';
+    try{
+      const data=await window.waveframe.audioEndpoints();
+      if(!data){inventoryReport.textContent=greek?'Μη διαθέσιμη ανίχνευση Core Audio.':'Core Audio inventory unavailable.';return;}
+      const states=greek?{1:'Ενεργή',2:'Απενεργοποιημένη',4:'Απούσα',8:'Αποσυνδεδεμένη'}:{1:'Active',2:'Disabled',4:'Not present',8:'Unplugged'};
+      const roles=greek?['Κονσόλα','Πολυμέσα','Επικοινωνίες']:['Console','Multimedia','Communications'];
+      const lines=data.rows.map(row=>row.name+' — '+states[row.state]+[row.console,row.multimedia,row.communications].map((on,i)=>on?' · '+roles[i]:'').join(''));
+      if(!lines.length)lines.push(greek?'Δεν εντοπίστηκαν έξοδοι.':'No rendering endpoints found.');
+      if(data.partial||data.rolesKnown.some(x=>!x))lines.push(greek?'Μερικά στοιχεία δεν ήταν διαθέσιμα.':'Some information was unavailable.');
+      lines.push(greek?'Μόνο ανάγνωση — καμία αλλαγή εξόδου ή επιβεβαίωση APO.':'Read only — no output change or APO verification.');
+      inventoryReport.textContent=lines.join('\n');
+    }catch{inventoryReport.textContent=greek?'Αποτυχία ανάγνωσης.':'Inventory failed.';}finally{inventoryButton.disabled=false;}
+  });
+  select.addEventListener('change',change);
+  bypass.addEventListener('click',()=>{select.value='external';change();});
+  navigator.mediaDevices?.addEventListener('devicechange',refreshDetection);
+  window.addEventListener('focus',refreshDetection);
+  window.addEventListener('waveframe:tab-selected',e=>{if(e.detail==='enhance')refreshDetection();});
+  document.addEventListener('waveframe:language-changed',show);
+  show();refreshDetection();
+})();
 // Switches are <button>s: expose them as role=switch and keep aria-checked in step with the 'active' class (whoever toggles it).
 function wireSwitch(btn, onChange, initial = false) {
   btn.setAttribute('role', 'switch');
@@ -1492,6 +2402,7 @@ wireSwitch(document.getElementById('swNormalize'), (on) => {
   engine.setNormalizationEnabled(on);
   const item = playlist[currentTrackIndex];
   engine.setNormalizationGain(item && typeof item.normGain === 'number' ? item.normGain : 1);
+  if(on)requestLoudness(item);else loudnessNext=null;
 }, engine.state.normalizationEnabled);
 wireSwitch(els.swPreservePitch, (on) => engine.setPreservePitch(on), engine.state.preservePitch);
 els.tempo.addEventListener('input', () => {
@@ -1617,11 +2528,11 @@ function isLightSkin(theme) {
 
 function applySkin(theme) {
   document.documentElement.dataset.theme = theme;
-  localStorage.setItem('waveframe.skin', theme);
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.skin', theme);
   [...els.skinGrid.children].forEach((b) => b.classList.toggle('active', b.dataset.theme === theme));
   const light = isLightSkin(theme);
   btnThemeToggle.textContent = light ? '🌙' : '☀️';
-  if (!light) localStorage.setItem('waveframe.lastDarkSkin', theme);
+  if (!light) OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.lastDarkSkin', theme);
   window.waveframe?.sendThemeChange?.(theme);
 }
 
@@ -1677,21 +2588,28 @@ function hslToHex(h, s, l) {
   const toHex = (v) => Math.round(v * 255).toString(16).padStart(2, '0');
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
-function applyAccentColor(hex) {
+let pendingAccent=null,accentTimer=0;
+function commitAccent(){clearTimeout(accentTimer);accentTimer=0;if(pendingAccent!==null){if(WaveframeBackup.canPersist('waveframe.accentColor'))OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',pendingAccent);pendingAccent=null;}}
+function applyAccentColor(hex,persist=true) {
   const [h, s, l] = hexToHsl(hex);
   document.documentElement.style.setProperty('--accent', hex);
   document.documentElement.style.setProperty('--accent-2', hslToHex(h, s, Math.max(0, l - 10)));
   document.documentElement.style.setProperty('--accent-3', hslToHex(h, s, Math.min(100, l + 12)));
-  localStorage.setItem('waveframe.accentColor', hex);
+  if(persist)OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',hex);
 }
 function resetAccentColor() {
+  clearTimeout(accentTimer);accentTimer=0;pendingAccent=null;
   document.documentElement.style.removeProperty('--accent');
   document.documentElement.style.removeProperty('--accent-2');
   document.documentElement.style.removeProperty('--accent-3');
   localStorage.removeItem('waveframe.accentColor');
   document.getElementById('accentColorPicker').value = '#7c6cf0';
 }
-document.getElementById('accentColorPicker').addEventListener('input', (e) => applyAccentColor(e.target.value));
+const accentPicker=document.getElementById('accentColorPicker');
+accentPicker.addEventListener('input',e=>{applyAccentColor(e.target.value,false);pendingAccent=e.target.value;clearTimeout(accentTimer);accentTimer=setTimeout(commitAccent,500);});
+accentPicker.addEventListener('change',commitAccent);
+accentPicker.addEventListener('blur',commitAccent);
+window.addEventListener('beforeunload',commitAccent);
 document.getElementById('btnAccentReset').addEventListener('click', resetAccentColor);
 
 /* ---- track-change notifications ---- */
@@ -1706,6 +2624,17 @@ wireSwitch(swTrackNotif, (on) => {
   swTrackNotif.classList.toggle('active', enabled);
   window.waveframe.setTrackNotifications(enabled);
 }
+
+/* ---- local desktop playback flyout ---- */
+const swMediaFlyout=document.getElementById('swMediaFlyout'),btnMediaFlyout=document.getElementById('btnMediaFlyout');
+function pushFlyoutSettings(){
+ const labels={audio:t('tab.player'),video:t('tab.video'),empty:t('player.noTrack'),prev:t('vp.prev'),next:t('vp.next'),play:t('vp.play'),pause:t('vp.pause'),stop:t('vp.stop'),close:t('splash.close'),seek:t('vp.seek'),volume:t('vp.volume'),mute:t('vp.mute'),unmute:t('vp.unmute')};
+ window.waveframe.setFlyoutSettings({automatic:swMediaFlyout.classList.contains('active'),lang:localStorage.getItem('waveframe.lang')||'el',labels});
+}
+wireSwitch(swMediaFlyout,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.automaticFlyout',on?'1':'0');pushFlyoutSettings();},localStorage.getItem('waveframe.automaticFlyout')==='1');
+btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
+document.addEventListener('waveframe:language-changed',pushFlyoutSettings);
+pushFlyoutSettings();
 
 /* ---- auto-launch on login ---- */
 const swAutostart = document.getElementById('swAutostart');
@@ -1746,7 +2675,7 @@ document.getElementById('crashReload').addEventListener('click', () => location.
 const layoutSeg = document.getElementById('layoutSeg');
 function applyLayout(layout) {
   document.documentElement.dataset.layout = layout;
-  localStorage.setItem('waveframe.layout', layout);
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.layout', layout);
   [...layoutSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
 }
 layoutSeg.addEventListener('click', (e) => {
@@ -1758,7 +2687,7 @@ layoutSeg.addEventListener('click', (e) => {
 const btnStyleSeg = document.getElementById('btnStyleSeg');
 function applyBtnStyle(style) {
   document.documentElement.dataset.btnStyle = style;
-  localStorage.setItem('waveframe.btnStyle', style);
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.btnStyle', style);
   [...btnStyleSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.btnStyle === style));
 }
 btnStyleSeg.addEventListener('click', (e) => {
@@ -1772,7 +2701,7 @@ els.bgGrid.addEventListener('click', (e) => {
   if (!btn) return;
   const mode = btn.dataset.bg;
   Backgrounds.setMode(mode);
-  localStorage.setItem('waveframe.bg', mode);
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.bg', mode);
   [...els.bgGrid.children].forEach((b) => b.classList.toggle('active', b === btn));
 });
 document.getElementById('bgArrowLeft').addEventListener('click', () => els.bgGrid.scrollBy({ left: -220, behavior: 'smooth' }));
@@ -1788,32 +2717,43 @@ let autoHue = 0;
 
 function applyHueMode(mode) {
   hueMode = mode;
-  localStorage.setItem('waveframe.hueMode', mode);
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.hueMode', mode);
   [...hueModeSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.hueMode === mode));
   hueSliderRow.classList.toggle('dep-hidden', mode !== 'manual');
   if (mode === 'manual') bgCanvasEl.style.filter = `hue-rotate(${hueSlider.value}deg)`;
+  syncHueSchedule();
 }
 hueModeSeg.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-hue-mode]');
   if (!btn) return;
   applyHueMode(btn.dataset.hueMode);
 });
+let huePending=false;
+function commitHue(){if(!huePending)return;if(!WaveframeBackup.canPersist('waveframe.hueValue')){huePending=false;return;}try{if(localStorage.getItem('waveframe.hueValue')!==hueSlider.value)localStorage.setItem('waveframe.hueValue',hueSlider.value);}catch{}huePending=false;}
 hueSlider.addEventListener('input', () => {
-  localStorage.setItem('waveframe.hueValue', hueSlider.value);
+  huePending=true;
   if (hueMode === 'manual') bgCanvasEl.style.filter = `hue-rotate(${hueSlider.value}deg)`;
 });
+hueSlider.addEventListener('change',commitHue);
+hueSlider.addEventListener('blur',commitHue);
+window.addEventListener('beforeunload',commitHue);
 // Re-filtering a full-window canvas is GPU work on every change: update at ~15 fps (same visible speed: bigger step) and
 // not at all while the window is hidden/minimized.
-let lastHueTick = 0;
-function tickAutoHue(now) {
-  if (hueMode === 'auto' && !document.hidden && now - lastHueTick >= 66) {
-    autoHue = (autoHue + 0.06 * ((now - lastHueTick) / 16.7)) % 360;
-    lastHueTick = now;
-    bgCanvasEl.style.filter = `hue-rotate(${autoHue}deg)`;
-  }
-  requestAnimationFrame(tickAutoHue);
+let lastHueTick=0,hueTimer=0;
+function hueWanted(){const mode=Backgrounds.getMode();return hueMode==='auto'&&!document.hidden&&!document.body.classList.contains('mini-mode')&&mode!=='none'&&(mode!=='equalizer'||audioVisualActive())&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+function syncHueSchedule(){
+  if(!hueWanted()){clearTimeout(hueTimer);hueTimer=0;return;}
+  if(!hueTimer){lastHueTick=performance.now();hueTimer=setTimeout(tickAutoHue,66);}
 }
-requestAnimationFrame(tickAutoHue);
+function tickAutoHue(){
+  hueTimer=0;if(!hueWanted())return;
+  const now=performance.now();autoHue=(autoHue+.06*Math.min(100,now-lastHueTick)/16.7)%360;lastHueTick=now;
+  bgCanvasEl.style.filter='hue-rotate('+autoHue+'deg)';
+  hueTimer=setTimeout(tickAutoHue,66);
+}
+for(const ev of ['waveframe:audio-activity','waveframe:background-mode'])window.addEventListener(ev,syncHueSchedule);
+document.addEventListener('visibilitychange',syncHueSchedule);
+window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',syncHueSchedule);
 
 function restorePreferences() {
   const lang = localStorage.getItem('waveframe.lang') || 'el';
@@ -1837,7 +2777,7 @@ function restorePreferences() {
   applyHueMode(localStorage.getItem('waveframe.hueMode') || 'auto');
 }
 
-Backgrounds.setAnalyser(engine.analyser, new Uint8Array(engine.analyser.frequencyBinCount));
+window.addEventListener('waveframe:audio-graph-ready',()=>Backgrounds.setAnalyser(engine.analyser,new Uint8Array(engine.analyser.frequencyBinCount)));
 
 /* ------------------------------------------------------------------ */
 /* Tutorial                                                            */
@@ -1900,31 +2840,30 @@ document.addEventListener('waveframe:language-changed', () => { if (tutorialOver
 
 /* ---- Backup & Cloud Sync ---- */
 function collectBackupData() {
-  const data = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key && key.startsWith('waveframe.')) data[key] = localStorage.getItem(key);
-  }
-  return data;
+  finishPlaylistResize();commitAccent();commitHue();
+  if(metadataSaveTimer){clearTimeout(metadataSaveTimer);metadataSaveTimer=0;savePlaylist();}
+  window.WaveframeVideoPlayer?.checkpointForBackup?.();
+  return WaveframeBackup.collect(localStorage);
 }
-els.btnBackupExport.addEventListener('click', async () => {
-  const result = await window.waveframe.exportSettings(collectBackupData());
-  if (result.canceled) return;
-  els.backupStatus.textContent = result.ok ? t('settings.backupExportOk') : (result.error || t('settings.backupError'));
-});
-els.btnBackupImport.addEventListener('click', async () => {
-  const result = await window.waveframe.importSettings();
-  if (result.canceled) return;
-  if (!result.ok) { els.backupStatus.textContent = result.error || t('settings.backupError'); return; }
-  // a backup file is untrusted input: it must be a plain object and only waveframe.* string values are restored
-  const data = result.data && typeof result.data === 'object' && !Array.isArray(result.data) ? result.data : null;
-  if (!data) { els.backupStatus.textContent = t('settings.backupError'); return; }
-  Object.entries(data).forEach(([key, value]) => {
-    if (key.startsWith('waveframe.') && typeof value === 'string' && value.length < 5 * 1024 * 1024) localStorage.setItem(key, value);
-  });
-  await showAlertDialog(t('settings.backupImportTitle'), t('settings.backupImportDone'));
-  location.reload();
-});
+let backupUiBusy=false;
+async function runBackup(importing){
+  if(backupUiBusy)return;
+  backupUiBusy=true;els.btnBackupExport.disabled=els.btnBackupImport.disabled=true;
+  let reloading=false;
+  try{
+    const result=importing?await window.waveframe.importSettings():await window.waveframe.exportSettings(collectBackupData());
+    if(result?.canceled)return;
+    if(!result?.ok){els.backupStatus.textContent=result?.error||t('settings.backupError');return;}
+    if(!importing){els.backupStatus.textContent=t('settings.backupExportOk');return;}
+    if(!WaveframeBackup.restoreForReload(localStorage,result.data)){els.backupStatus.textContent=t('settings.backupError');return;}
+    reloading=true;
+    try{await showAlertDialog(t('settings.backupImportTitle'),t('settings.backupImportDone'));}
+    finally{location.reload();}
+  }catch{els.backupStatus.textContent=t('settings.backupError');}
+  finally{if(!reloading){backupUiBusy=false;els.btnBackupExport.disabled=els.btnBackupImport.disabled=false;}}
+}
+els.btnBackupExport.addEventListener('click',()=>runBackup(false));
+els.btnBackupImport.addEventListener('click',()=>runBackup(true));
 
 /* ------------------------------------------------------------------ */
 /* Visualizer                                                          */
@@ -1960,8 +2899,8 @@ let particles = [];
 
 const canvas = els.visualizer;
 const vctx = canvas.getContext('2d');
-const freqData = new Uint8Array(engine.analyser.frequencyBinCount);
-const timeData = new Uint8Array(engine.analyser.frequencyBinCount);
+const freqData = new Uint8Array(1024);
+const timeData = new Uint8Array(1024);
 const visualizerWrap = document.getElementById('visualizerWrap');
 const visAlbumArt = document.getElementById('visAlbumArt');
 const visAlbumArtImg = document.getElementById('visAlbumArtImg');
@@ -1985,7 +2924,8 @@ visPickerGrid.addEventListener('click', (e) => {
   const card = e.target.closest('.vis-picker-card');
   if (!card) return;
   visMode = card.dataset.mode;
-  localStorage.setItem('waveframe.visMode', visMode);
+  window.dispatchEvent(new Event('waveframe:visual-changed'));
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
   [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c === card));
   visualizerWrap.classList.toggle('mode-none', visMode === 'none');
 });
@@ -1994,8 +2934,9 @@ btnVisPicker.addEventListener('click', () => visPickerGrid.classList.toggle('dep
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
   if (rect.width === 0) return;
-  canvas.width = rect.width * devicePixelRatio;
-  canvas.height = rect.height * devicePixelRatio;
+  const width=Math.round(rect.width*devicePixelRatio),height=Math.round(rect.height*devicePixelRatio);
+  if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+  window.dispatchEvent(new Event('waveframe:visual-changed'));
 }
 setTimeout(resizeCanvas, 0);
 window.addEventListener('resize', resizeCanvas);
@@ -2367,25 +3308,35 @@ function updateMiniMeter() {
   });
 }
 const tabPlayerEl = document.getElementById('tab-player');
-function renderLoop() {
-  if (!document.hidden) {
-    // Skip the (potentially expensive, especially the particle-based) canvas
-    // drawing when the Player tab isn't even visible — real CPU/battery win,
-    // since a hidden `.tab-pane { display: none }` doesn't stop rAF on its own.
-    if (tabPlayerEl.classList.contains('active') || document.body.classList.contains('mini-mode')) {
-      if (visMode !== prevVisMode) { particles = []; prevVisMode = visMode; }
-      if (visMode !== 'none') {
-        engine.analyser.getByteFrequencyData(freqData);
-        engine.analyser.getByteTimeDomainData(timeData);
-        const draw = VIS_DRAW[visMode] || drawBars;
-        draw();
-      }
-    }
-    updateMiniMeter();
-  }
-  requestAnimationFrame(renderLoop);
+let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
+const enhanceTabEl=document.getElementById('tab-enhance');
+function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):tabPlayerEl.classList.contains('active'))&&visMode!=='none';}
+function visibleMeter(){return meterBars.length>0&&enhanceTabEl.classList.contains('active')&&!document.body.classList.contains('mini-mode');}
+function scheduleVisual(){if(!visualFrameId&&!document.hidden&&(visibleVisualizer()||visibleMeter()))visualFrameId=requestAnimationFrame(renderLoop);}
+function invalidateVisual(){
+  visualDirty=true;
+  const active=audioVisualActive();Backgrounds.setAudioActive(active);
+  if(document.hidden||!(visibleVisualizer()||visibleMeter())){if(visualFrameId)cancelAnimationFrame(visualFrameId);visualFrameId=0;return;}
+  scheduleVisual();
 }
-renderLoop();
+function renderLoop(now=performance.now()){
+  visualFrameId=0;if(document.hidden)return;
+  const active=audioVisualActive(),vis=visibleVisualizer(),meter=visibleMeter();
+  if(!vis&&!meter)return;
+  if(visualDirty||(active&&now-lastVisualFrame>=32)){
+    lastVisualFrame=now;visualDirty=false;
+    if(active&&engine.analyser){engine.analyser.getByteFrequencyData(freqData);if(vis)engine.analyser.getByteTimeDomainData(timeData);}
+    else{freqData.fill(0);timeData.fill(128);}
+    if(vis){if(visMode!==prevVisMode||!active){particles=[];prevVisMode=visMode;}(VIS_DRAW[visMode]||drawBars)();}
+    if(meter)updateMiniMeter();
+  }
+  if(active)scheduleVisual();
+}
+for(const ev of ['waveframe:audio-activity','waveframe:visual-changed'])window.addEventListener(ev,invalidateVisual);
+document.addEventListener('visibilitychange',invalidateVisual);
+const visualObserver=new MutationObserver(invalidateVisual);
+for(const node of [tabPlayerEl,enhanceTabEl,document.body])visualObserver.observe(node,{attributes:true,attributeFilter:['class']});
+invalidateVisual();
 
 /* ------------------------------------------------------------------ */
 /* Dependencies (FFmpeg)                                              */
@@ -2395,8 +3346,11 @@ const depFfmpegStatus = document.getElementById('depFfmpegStatus');
 const btnInstallDeps = document.getElementById('btnInstallDeps');
 const depsProgress = document.getElementById('depsProgress');
 
+let depsCheckPending=null;
 async function refreshDepsStatus() {
-  const status = await window.waveframe.checkDeps();
+  if(!depsCheckPending)depsCheckPending=window.waveframe.checkDeps().catch(()=>null).finally(()=>{depsCheckPending=null;});
+  const status = await depsCheckPending;
+  if(!status?.ffmpeg)return;
   const ok = status.ffmpeg.ok;
   depFfmpegStatus.textContent = ok ? t('settings.depsOk') : t('settings.depsMissing');
   depFfmpegStatus.className = 'dep-status ' + (ok ? 'ok' : 'missing');
@@ -2423,7 +3377,7 @@ btnInstallDeps.addEventListener('click', async () => {
   }
 });
 
-document.addEventListener('waveframe:language-changed', () => refreshDepsStatus());
+document.addEventListener('waveframe:language-changed',()=>{if(document.querySelector('.tab-btn.active')?.dataset.tab==='settings')void refreshDepsStatus();});
 
 /* ------------------------------------------------------------------ */
 /* Boot                                                                */
@@ -2434,14 +3388,8 @@ renderUserPresets();
 restorePreferences();
 restorePlaylist();
 updateTrackNameUi();
-refreshDepsStatus();
 
-window.waveframe.onMediaKey((action) => {
-  if (action === 'playpause') { if (currentTrackIndex === -1 && playlist.length > 0) playTrackAt(0); else engine.togglePlay().then(syncPlayButton); }
-  else if (action === 'next') goNext();
-  else if (action === 'prev') goPrev();
-  else if (action === 'stop') { engine.pauseActive(); syncPlayButton(); }
-});
+window.waveframe.onMediaKey(routeMediaCommand);
 
 /* ---- Taskbar thumbnail toolbar icons (drawn on a canvas, no image assets needed) ---- */
 function drawThumbIcon(draw) {
@@ -2478,16 +3426,267 @@ window.__selfTest = async function () {
   const out = [];
   const check = (name, ok, extra) => out.push({ name, ok: !!ok, extra: extra === undefined ? '' : String(extra) });
   try {
+    check('cold renderer does not initialize live audio',engine.ctx===null&&!engine.analyser);
+    {
+      const saved=playlist,field=playlistGroupField.value;
+      playlist=[{name:'history-a',path:'C:\\opsis-history\\a.mp3'},{name:'history-b',path:'C:\\opsis-history\\b.mp3'}];
+      playHistory.clear();notePlay(playlist[0]);
+      playlistGroupField.value='history';playlistGroupValue.value='';renderPlaylist(false);
+      const names=()=>[...els.playlist.querySelectorAll('.playlist-track-name')].map(n=>n.textContent).join();
+      playlistGroupValue.value='recent';renderPlaylist(false);const recent=names();
+      playlistGroupValue.value='never';renderPlaylist(false);const never=names();
+      const noLyrics=await window.waveframe.readLyrics('relative.mp3');
+      check('lyrics route refuses a relative path',!!noLyrics.error,JSON.stringify(noLyrics));
+      check('playlist export and lyrics buttons exist',!!document.getElementById('playlistExport')&&!!document.getElementById('playlistLyrics'));
+      check('tag undo is off until something was written',document.getElementById('metadataUndo').disabled);
+      const nothing=await window.waveframe.undoMetadata();
+      check('tag undo reaches the main process and reports an empty list',/Nothing to undo/.test(nothing.error||''),nothing.error);
+      check('history collections filter the real playlist',recent==='history-a'&&never==='history-b'&&!playlistHistoryClear.hidden,recent+'|'+never);
+      playlistHistoryClear.click();playlistGroupValue.value='never';renderPlaylist(false);
+      check('clear history empties the stored history',playHistory.size===0&&localStorage.getItem('waveframe.playHistory')===null&&names()==='history-a,history-b');
+      const priorViews=musicViews,priorStored=localStorage.getItem(MUSIC_VIEWS_KEY);
+      const oldSearch=playlistSearch.value,oldDuplicates=playlistDuplicates.checked;
+      musicViews=[];playlistGroupField.value='';playlistGroupValue.value='';playlistSearch.value='history-a';playlistDuplicates.checked=false;
+      playlistSaveView.click();inputModalField.value='Selftest view';inputModalOk.click();await Promise.resolve();await Promise.resolve();
+      check('save music view button persists rule and filters real playlist',names()==='history-a'&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY)||'[]')[0]?.query==='history-a');
+      check('saved music view follows matching items without changing playback order',playlist.map(v=>v.name).join()==='history-a,history-b'&&playlistGroupField.value==='saved');
+      playlistDeleteView.click();inputModalCancel.click();await Promise.resolve();await Promise.resolve();
+      check('saved music view deletion cancellation retains filter',musicViews.length===1&&names()==='history-a');
+      playlistDeleteView.click();inputModalOk.click();await Promise.resolve();await Promise.resolve();
+      check('delete saved music view button removes only filter',musicViews.length===0&&names()==='history-a,history-b'&&playlist.length===2&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY)||'[]').length===0);
+      musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
+      playlistSearch.value=oldSearch;playlistDuplicates.checked=oldDuplicates;
+      playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);
+    }
+    // Real Chromium TimeRanges regression: seek alone must not count as
+    // listening. Use an isolated, muted synthetic WAV, then release it.
+    {
+      const rate=8000,count=rate*4,bytes=new Uint8Array(44+count*2),view=new DataView(bytes.buffer);
+      const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i);};
+      ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,count*2,true);
+      const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'})),el=new Audio();
+      el.muted=true;el.preload='auto';
+      const wait=async(fn,ms=5000)=>{const end=performance.now()+ms;while(performance.now()<end){if(fn())return true;await new Promise(r=>setTimeout(r,40));}return !!fn();};
+      const eligible=()=>OpsisPlayHistory.listened(OpsisPlayHistory.playedSeconds(el.played,el.duration),el.duration);
+      try{
+        el.src=url;
+        const loaded=await wait(()=>el.readyState>=2&&Math.abs(el.duration-4)<.1);
+        check('history fixture decodes real WAV',loaded);
+        if(loaded){
+          el.currentTime=3;
+          const sought=await wait(()=>!el.seeking&&Math.abs(el.currentTime-3)<.1);
+          check('history ignores seek beyond listening threshold',sought&&!eligible());
+          await el.play();
+          const progressed=await wait(()=>el.currentTime>3.1);
+          el.pause();
+          check('history rejects short playback after a large seek',progressed&&!eligible());
+          el.currentTime=0;
+          await wait(()=>!el.seeking&&el.currentTime<.1);
+          await el.play();
+          const counted=await wait(eligible,5000);
+          el.pause();
+          check('history counts actual played ranges after sufficient playback',counted,OpsisPlayHistory.playedSeconds(el.played,el.duration));
+        }
+      }finally{el.pause();el.removeAttribute('src');el.load();URL.revokeObjectURL(url);}
+    }
+    const seen=[];let failTail=true;
+    const loader=createLazyLoader(async name=>{seen.push(name);if(name==='tail'&&failTail){failTail=false;throw Error('fixture');}});
+    const first=loader('fixture',['base','tail']);
+    check('concurrent lazy loads share one promise',first===loader('fixture',['base','tail']));
+    await first.catch(()=>{});
+    await loader('fixture',['base','tail']);
+    check('lazy module retry does not execute completed prefix twice',seen.join(',')==='base,tail,tail');
+    await loader('fixture',['base','tail']);
+    check('successful lazy module remains idempotent',seen.length===3);
+    engine.setVolume(.65);engine.setBassBoost(3);
+    check('inactive audio settings retain state without allocating device',engine.ctx===null&&engine.state.volume===.65&&engine.state.bassBoost===3);
+    engine.ensureGraph();
+    check('first audio use allocates real graph and retains settings',!!engine.ctx&&!!engine.analyser&&engine.state.bassBoost===3);
+    engine.setVolume(.8);engine.setBassBoost(0);
+    // Exercise ownership independently of a physical native video device.
+    const gate=Object.create(AudioEngine.prototype);gate.stopAlternateSources=()=>{};
+    let starts=0,blocks=0,resolveStop;
+    const waitStop=new Promise(r=>{resolveStop=r;});
+    const oldRequest=gate.runAfterVideoPark(()=>++starts,()=>true,()=>waitStop,()=>++blocks);
+    const newRequest=gate.runAfterVideoPark(()=>++starts,()=>true,()=>waitStop,()=>++blocks);
+    check('native stop gates audio start while pending',starts===0&&!!gate.pendingLiveStart);
+    resolveStop(true);await Promise.all([oldRequest,newRequest]);
+    check('only newest waiting live source starts',starts===1&&!gate.pendingLiveStart);
+    let cancelStop;const pendingStop=new Promise(r=>{cancelStop=r;});
+    const cancelled=gate.runAfterVideoPark(()=>++starts,()=>true,()=>pendingStop,()=>++blocks);
+    gate.cancelLiveStart();cancelStop(true);await cancelled;
+    check('cancelled live start cannot resume after native close',starts===1);
+    await gate.runAfterVideoPark(()=>++starts,()=>true,()=>Promise.resolve(false),()=>++blocks);
+    check('unconfirmed native stop blocks live source only',starts===1&&blocks===1);
+    gate.runAfterVideoPark(()=>++starts,()=>false,()=>true,()=>++blocks);
+    check('removed queued item cannot start',starts===1);
+    gate.runAfterVideoPark(()=>++starts,()=>true,()=>true,()=>++blocks);
+    check('no native stop uses synchronous fast path',starts===2);
+    // Exercise the real transition methods without opening an audio device.
+    const fake=Object.create(AudioEngine.prototype);
+    const makeSlot=()=>({el:{paused:false,getAttribute(){return null;},removeAttribute(){},load(){},pause(){this.paused=true;},play(){this.paused=false;return new Promise((resolve,reject)=>{this.resolve=resolve;this.reject=reject;});}},gain:{gain:{cancelScheduledValues(){},setValueAtTime(){},linearRampToValueAtTime(){}}}});
+    Object.assign(fake,{slots:[makeSlot(),makeSlot()],activeSlot:0,crossfadeSeconds:1,transitionEpoch:0,transitionTimer:null,pendingTransition:null,ctx:{currentTime:0},state:{tempo:1,preservePitch:true},resume(){}});
+    let committed=0,rejected=0;
+    const ready=(_,ok)=>ok?committed++:rejected++;
+    fake.switchTrack(()=>{},ready);const stale=fake.slots[1].el.resolve;
+    fake.switchTrack(()=>{},ready);stale();await Promise.resolve();
+    check('superseded crossfade cannot commit',fake.activeSlot===0&&committed===0);
+    fake.slots[1].el.reject();await Promise.resolve();
+    check('rejected crossfade keeps previous slot',fake.activeSlot===0&&rejected===1);
+    fake.switchTrack(()=>{},ready);fake.slots[1].el.resolve();await Promise.resolve();
+    check('successful crossfade commits only once',fake.activeSlot===1&&committed===1&&fake.transitionTimer!==null);
+    fake.pauseActive();
+    check('pause cancels crossfade timer and both slots',fake.transitionTimer===null&&fake.slots.every(s=>s.el.paused));
+    fake.crossfadeSeconds=0;let direct=[];
+    fake.switchTrack(()=>{},(_,ok)=>direct.push(ok));
+    check('direct playback waits for play promise',direct.length===0&&!!fake.pendingTransition);
+    fake.slots[fake.activeSlot].el.reject();await Promise.resolve();
+    check('direct playback reports rejected play',direct.length===1&&direct[0]===false&&!fake.pendingTransition);
+    fake.switchTrack(()=>{},(_,ok)=>direct.push(ok));const staleDirect=fake.slots[fake.activeSlot].el.resolve;
+    fake.switchTrack(()=>{},(_,ok)=>direct.push(ok));staleDirect();await Promise.resolve();
+    check('superseded direct playback cannot commit',direct.length===1);
+    fake.slots[fake.activeSlot].el.resolve();await Promise.resolve();
+    check('confirmed direct playback commits once',direct.length===2&&direct[1]===true&&!fake.pendingTransition);
+    fake.pauseActive();
+    // Controlled pending-play regression uses the real production
+    // transition methods and explicitly invokes the timeout path.
+    fake.crossfadeSeconds=1;fake.slots[fake.activeSlot].el.paused=false;
+    const automatic=[];fake.switchTrack(()=>{},(slot,ok,reason)=>automatic.push({slot,ok,reason}),{automatic:true});
+    const oldEpoch=fake.transitionEpoch,late=fake.slots[1-fake.activeSlot].el.resolve;
+    check('automatic candidate owns bounded existing transition timer',fake.pendingTransition?.automatic===true&&fake.transitionTimer!==null);
+    check('automatic timeout releases pending candidate and restores old slot',fake.rejectCrossfade(oldEpoch,'timeout')&&fake.transitionTimer===null&&!fake.pendingTransition&&automatic.length===1&&automatic[0].reason==='timeout'&&automatic[0].slot===fake.slots[fake.activeSlot]);
+    late();await Promise.resolve();
+    check('late automatic completion cannot commit after timeout',automatic.length===1&&!fake.pendingTransition&&fake.transitionTimer===null);
+    fake.slots[fake.activeSlot].el.paused=false;
+    fake.switchTrack(()=>{},(slot,ok,reason)=>automatic.push({slot,ok,reason}),{automatic:true});
+    const cancelledAutomaticPlay=fake.slots[1-fake.activeSlot].el.resolve;
+    fake.cancelCrossfade(true);cancelledAutomaticPlay();await Promise.resolve();
+    check('explicit automatic cancellation is distinct from failure and cannot commit',automatic.length===2&&automatic[1].reason==='cancelled'&&!fake.pendingTransition&&fake.transitionTimer===null);
+    fake.pauseActive();
+    check('disabled effects allocate no heavy processor',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode);
+    await new Promise(r=>setTimeout(r,200));
+    const tone=engine.toneStages;
+    check('neutral tone and width allocate no processing branches',Object.values(tone).every(x=>!x.branch));
+    engine.setEqBand(3,4);engine.setSurround(50);
+    check('EQ and surround activate independently',!!tone.eq.branch&&!!tone.surround.branch&&!tone.bass.branch&&!tone.presence.branch);
+    engine.setBassBoost(4);engine.setPresence(20);
+    check('bass and presence allocate only when selected',!!tone.bass.branch&&!!tone.presence.branch);
+    engine.setMasterEnable(false);
+    await new Promise(r=>setTimeout(r,200));
+    check('master bypass releases all tone branches',Object.values(tone).every(x=>!x.branch)&&engine.state.eqBands[3]===4&&engine.state.surround===50);
+    engine.setMasterEnable(true);
+    check('selected tone settings restored on re-enable',Object.values(tone).every(x=>!!x.branch));
+    engine.setEqBand(3,0);engine.setSurround(0);engine.setBassBoost(0);engine.setPresence(0);
+    await new Promise(r=>setTimeout(r,200));
+    check('returning to neutral releases all tone branches',Object.values(tone).every(x=>!x.branch));
     check('audiolib loaded', typeof WaveframeAudio === 'object' && typeof WaveframeAudio.integratedLufs === 'function');
+    engine.setPresence(100);engine.setBalance(-50);syncProfessionalFx();
+    const response=new Float32Array(1),phase=new Float32Array(1);const testFilter=new OfflineAudioContext(2,480,48000).createBiquadFilter();
+    const pp=WaveframeAudio.presenceParams(engine.state.presence);testFilter.type='peaking';testFilter.frequency.value=pp.frequency;testFilter.Q.value=pp.q;testFilter.gain.value=pp.gain;testFilter.getFrequencyResponse(new Float32Array([2800]),response,phase);
+    check('presence filter boosts 2.8kHz by 6dB',Math.abs(20*Math.log10(response[0])-6)<.1);
+    check('stereo balance setting reaches engine',engine.state.balance===-50);
+    engine.setCompressorMode('night');syncProfessionalFx();check('night compressor profile selected',engine.state.compressorMode==='night'&&document.getElementById('fxCompressorMode').value==='night');engine.setCompressorMode('standard');syncProfessionalFx();
+    const rv=document.getElementById('fx_reverbAmount'),ex=document.getElementById('fx_exciterAmount');
+    rv.value='35';rv.dispatchEvent(new Event('input'));ex.value='60';ex.dispatchEvent(new Event('input'));
+    check('adjustable reverb/exciter mix controls update DSP state',engine.state.reverbAmount===35&&engine.state.exciterAmount===60&&document.getElementById('fx_reverbValue').textContent==='35%');
+    engine.setEffectAmount('reverb',100);engine.setEffectAmount('exciter',100);
+    engine.setPresence(0);engine.setBalance(0);syncProfessionalFx();
+    // Real renderer: one top-level playback destination, two transitional views.
+    showTab('player');
+    const modes=document.getElementById('mediaModeNav'),nav=document.getElementById('mediaNav');
+    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===5&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
+    showTab('video');await loadVideoPlayer();
+    check('video mode uses existing player without autoplay',!modes.hidden&&document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing&&modes.querySelector('[data-tab="video"]').getAttribute('aria-pressed')==='true');
+    showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
+    nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
+    showTab('player');check('music mode uses existing visualizer',document.getElementById('tab-player').classList.contains('active')&&modes.querySelector('[data-tab="player"]').getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#visualizer').length===1);
+    // Real renderer: navigate through the finder without triggering file dialogs or changes.
+    showTab('player');
+    const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup'),popover=document.getElementById('featureGuidePopover'),search=document.getElementById('featureGuideSearch');
+    const theme=document.getElementById('btnThemeToggle');
+    check('finder is unique beside theme and absent from sidebar',search.parentElement===theme.parentElement&&search.nextElementSibling===theme&&document.querySelectorAll('#featureGuideQuery').length===1&&!document.querySelector('.tab-rail #featureGuideQuick')&&group.closest('#tab-settings'));
+    check('finder starts closed without building results',popover.hidden&&!document.querySelector('#featureGuideResults button'));
+    const rect=search.getBoundingClientRect(),themeRect=theme.getBoundingClientRect(),brandRect=document.querySelector('.titlebar-drag').getBoundingClientRect();
+    check('finder fits beside theme without overlap',rect.width>=100&&rect.right<=themeRect.left+1&&rect.left>=0&&themeRect.right<=innerWidth&&(rect.bottom<=brandRect.top+1||rect.left>=brandRect.right-1));
+    showTab('settings');group.value='player';group.dispatchEvent(new Event('change'));
+    check('finder category persists only from settings',localStorage.getItem('waveframe.featureGuideGroup')==='player');
+    showTab('player');finder.focus();finder.value='MusicBrainz';finder.dispatchEvent(new Event('input'));
+    check('finder opens over current tab without navigating',!popover.hidden&&document.getElementById('tab-player').classList.contains('active')&&finder.getAttribute('aria-expanded')==='true');
+    const matches=document.querySelectorAll('#featureGuideResults button');
+    check('finder locates metadata control',matches.length===1);
+    finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    check('finder escape closes results and retains input focus',popover.hidden&&document.activeElement===finder&&finder.getAttribute('aria-expanded')==='false');
+    finder.dispatchEvent(new Event('input'));
+    finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+    check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
+    showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
+    document.getElementById('playlistDrawer').classList.remove('open');
+    finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
+    const photoMatches=document.querySelectorAll('#featureGuideResults button');
+    check('finder locates the lazy film grain control',photoMatches.length===1);
+    if(photoMatches.length===1){
+      photoMatches[0].click();
+      const until=Date.now()+5000;
+      while(Date.now()<until&&document.activeElement?.id!=='ph_grain')await new Promise(r=>setTimeout(r,40));
+      const control=document.getElementById('ph_grain');
+      check('finder opens photo and focuses actual generated grain slider without applying effect',document.getElementById('tab-photo').classList.contains('active')&&document.activeElement===control&&control?.value==='0'&&popover.hidden);
+    }
+    showTab('player');finder.value='';
     check('sleep button present', !!document.getElementById('btnSleep'));
     check('export button present', !!document.getElementById('btnExportApo'));
     check('loudness panel present', !!document.getElementById('loudnessInfo'));
+    // Real DOM, isolated self-test profile: exercise video sleep dialog wiring.
+    showTab('video');await loadVideoPlayer();
+    const sleepButton=document.getElementById('vpSleepVideo'),videoPlayer=window.WaveframeVideoPlayer;
+    const setVideoSleep=async(value)=>{sleepButton.click();inputModalField.value=value;inputModalOk.click();await Promise.resolve();await Promise.resolve();};
+    check('video sleep initially inactive',!videoPlayer.diagnostics().videoSleep);
+    await setVideoSleep('15');
+    check('video sleep dialog arms actual timer',videoPlayer.diagnostics().videoSleep&&sleepButton.getAttribute('aria-pressed')==='true');
+    await setVideoSleep('481');
+    check('invalid video sleep preserves existing timer',videoPlayer.diagnostics().videoSleep);
+    await setVideoSleep('0');
+    check('video sleep dialog cancels actual timer',!videoPlayer.diagnostics().videoSleep&&sleepButton.getAttribute('aria-pressed')==='false');
+    await setVideoSleep('1');document.getElementById('vpCloseMedia').click();
+    check('closing video releases sleep timer',!videoPlayer.diagnostics().videoSleep);
+    // Isolated CI profile only: queue synthetic names without opening media.
+    const vpList=document.getElementById('vpList'),vpClear=document.getElementById('vpClear');
+    const order=()=>Array.from(vpList.querySelectorAll('.vp-name'),b=>b.title);
+    const names=['C:/opsis-ci/a.mp4','C:/opsis-ci/b.mp4','C:/opsis-ci/a.mp4','C:/opsis-ci/c.mp4'];
+    vpClear.click();
+    try{
+      videoPlayer.enqueue(names);
+      vpList.children[1].querySelector('.vp-name').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',altKey:true,bubbles:true,cancelable:true}));
+      check('video playlist real keyboard reorder',JSON.stringify(order())===JSON.stringify([names[0],names[2],names[1],names[3]]));
+      const dt=new DataTransfer();
+      vpList.children[3].querySelector('.vp-name').dispatchEvent(new DragEvent('dragstart',{dataTransfer:dt,bubbles:true,cancelable:true}));
+      vpList.children[0].dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));
+      check('video playlist real DOM drag reorder',JSON.stringify(order())===JSON.stringify([names[3],names[0],names[2],names[1]]));
+      vpList.children[0].dispatchEvent(new DragEvent('drop',{dataTransfer:new DataTransfer(),bubbles:true,cancelable:true}));
+      check('external drag cannot reorder video playlist',order()[0]===names[3]&&order().length===4&&videoPlayer.diagnostics().selected===-1);
+    }finally{vpClear.click();}
+    showTab('player');
     // loudness through a REAL decoded AudioBuffer: stereo 997 Hz sine at -23 dBFS must read -23 LUFS and need +5 dB to reach -18
     const fs = 48000, ctx = new OfflineAudioContext(2, fs * 6, fs);
     const buf = ctx.createBuffer(2, fs * 6, fs);
     for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = Math.pow(10, -23 / 20) * Math.sin(2 * Math.PI * 997 * i / fs); }
     const m = measureLoudness(buf);
+    check('block-wise true peak equals the whole-buffer value', Math.abs((await measureTruePeak(buf)) - WaveframeAudio.truePeakDb(Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c)))) < 0.05);
     check('measureLoudness on an AudioBuffer', Math.abs(m.lufs + 23) < 0.15 && Math.abs(m.gainDb - 5) < 0.15, `${m.lufs.toFixed(2)} LUFS, gain ${m.gainDb.toFixed(2)} dB`);
+    // Quiet material with one near-full-scale transient must not receive the
+    // same positive LUFS gain as a constant quiet tone.
+    for(let c=0;c<buf.numberOfChannels;c++)buf.getChannelData(c)[fs*3]=.99;
+    const transient=measureLoudness(buf),transientPeak=await measureTruePeak(buf);
+    const capped=WaveframeAudio.normalizationPlan(transient.lufs,transientPeak);
+    check('measured true peak limits positive LUFS gain on real AudioBuffer',capped.peakLimited&&capped.requestedDb>0&&transientPeak+capped.gainDb<=-1+1e-8,JSON.stringify(capped));
+    const previousNormalization=engine.state.normalizationEnabled,previousGain=engine.normalizationGain;
+    try{
+      engine.setNormalizationEnabled(true);engine.setNormalizationGain(capped.gain);
+      check('live normalization stores measured capped gain',engine.normalizationGain===capped.gain);
+      engine.setNormalizationEnabled(false);
+      check('disabled normalization retains selected gain for later use',engine.normalizationGain===capped.gain&&!engine.state.normalizationEnabled);
+      engine.setNormalizationGain(NaN);
+      check('invalid normalization gain returns to unity',engine.normalizationGain===1);
+    }finally{engine.setNormalizationGain(previousGain);engine.setNormalizationEnabled(previousNormalization);}
     // sleep timer cycle
     setSleepStep(1); check('sleep timer arms (15 min)', SLEEP_STEPS[sleepStep] === 15 && !!sleepTick && document.getElementById('btnSleep').classList.contains('active'));
     setSleepStep(0); check('sleep timer disarms and restores volume', !sleepTick && engine.sleepFactor === 1);
@@ -2504,11 +3703,75 @@ window.__selfTest = async function () {
     els.swReverb.click();
     await new Promise((r) => setTimeout(r, 0)); // MutationObserver callbacks run as microtasks
     check('aria-checked follows a click', els.swReverb.getAttribute('aria-checked') === 'true' && engine.state.reverb === true);
+    check('enabling reverb allocates impulse on demand',!!engine.reverbNode?.buffer);
     // #8: "reset effects" also closes compressor / reverb / exciter
     els.swCompressor.click(); els.swExciter.click();
+    check('enabling exciter initializes curve on demand',!!engine.exciterNode?.curve&&engine.exciterNode.oversample==='4x');
+    check('enabling compressor creates only its selected processor',!!engine.compressorNode);
+    engine.setReverb(false);engine.setReverb(true);
+    await new Promise(r=>setTimeout(r,400));
+    check('rapid re-enable retains active reverb',!!engine.reverbNode?.buffer);
+    // Exercise release idempotence with the real live-effect method and a
+    // controlled running clock. No physical audio endpoint is needed.
+    const releaseProbe=Object.create(AudioEngine.prototype);
+    const stubParam=()=>({cancelScheduledValues(){},setTargetAtTime(){},setValueAtTime(){}});
+    const probeNode={disconnect(){}};
+    Object.assign(releaseProbe,{ctx:{state:'running',currentTime:1},state:{masterEnabled:true,reverb:false},
+      reverbNode:probeNode,liveEffects:{reverb:{input:{disconnect(){}},wet:{gain:stubParam()},dry:{gain:stubParam()},property:'reverbNode',timer:0,target:1}}});
+    const probeStage=releaseProbe.liveEffects.reverb;
+    releaseProbe.syncLiveEffect('reverb');const releaseId=probeStage.timer;
+    releaseProbe.syncLiveEffect('reverb');releaseProbe.syncLiveEffect('reverb');
+    check('repeated inactive DSP sync retains original release deadline',!!releaseId&&probeStage.timer===releaseId);
+    clearTimeout(probeStage.timer);probeStage.timer=0;releaseProbe.ctx.state='suspended';
+    releaseProbe.syncLiveEffect('reverb');
+    check('suspended DSP releases inactive processor immediately',releaseProbe.reverbNode===null&&!probeStage.timer);
+    engine.setMasterEnable(false);
+    await new Promise(r=>setTimeout(r,400));
+    check('master bypass releases all three optional processors and retains preferences',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode&&engine.state.compressor&&engine.state.reverb&&engine.state.exciter);
+    engine.setMasterEnable(true);
+    check('master re-enable restores only selected effects',!!engine.compressorNode&&!!engine.reverbNode?.buffer&&!!engine.exciterNode?.curve);
     els.btnResetFx.click();
     await new Promise((r) => setTimeout(r, 0));
     check('reset effects turns compressor, reverb and exciter off (engine and UI)', !engine.state.compressor && !engine.state.reverb && !engine.state.exciter && [els.swCompressor, els.swReverb, els.swExciter].every((b) => !b.classList.contains('active') && b.getAttribute('aria-checked') === 'false'));
+    await new Promise(r=>setTimeout(r,400));
+    check('reset releases all optional effect processors',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode);
+    engine.setReverb(true);engine.setEffectAmount('reverb',0);
+    await new Promise(r=>setTimeout(r,400));
+    check('zero wet amount releases optional processor',!engine.reverbNode&&engine.state.reverb);
+    engine.setReverb(false);engine.setEffectAmount('reverb',100);
+    // Real local audio automatic crossfade and inactive decoder cleanup.
+    {
+      const old={list:playlist,index:currentTrackIndex,fade:engine.crossfadeSeconds,muted:engine.state.muted,mediaMuted:engine.slots.map(s=>s.el.muted),shuffle:shuffleOn,repeat:repeatOn};
+      const rate=8000,count=rate*4,bytes=new Uint8Array(44+count*2),view=new DataView(bytes.buffer);
+      const ascii=(at,s)=>{for(let i=0;i<s.length;i++)bytes[at+i]=s.charCodeAt(i);};
+      ascii(0,'RIFF');view.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,rate,true);view.setUint32(28,rate*2,true);view.setUint16(32,2,true);view.setUint16(34,16,true);ascii(36,'data');view.setUint32(40,count*2,true);
+      const wait=async(fn,ms=6000)=>{const end=performance.now()+ms;while(performance.now()<end){if(fn())return true;await new Promise(r=>setTimeout(r,25));}return !!fn();};
+      try{
+        engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));
+        engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);engine.crossfadeSeconds=1.5;shuffleOn=false;repeatOn=false;setSleepStep(0);
+        playlist=['crossfade-a.wav','crossfade-b.wav'].map(name=>({name,file:new File([bytes],name,{type:'audio/wav'})}));currentTrackIndex=-1;renderPlaylist(false);showTab('player');
+        const first=playlist[0],second=playlist[1];playTrackAt(0);
+        const ready=await wait(()=>engine.slots[engine.activeSlot].item===first&&!engine.pendingTransition&&!engine.activeEl.paused&&engine.activeEl.readyState>=2);
+        check('automatic crossfade fixture actually plays first track',ready);
+        if(ready){
+          const previous=engine.slots[engine.activeSlot];
+          const overlapped=await wait(()=>engine.slots[engine.activeSlot].item===second&&!engine.pendingTransition&&engine.transitionTimer!==null&&previous.item===first&&!previous.el.ended&&!previous.el.paused);
+          check('automatic crossfade starts next real track before previous EOF',overlapped,previous.el.currentTime);
+          check('completed crossfade releases previous decoder and object URL',await wait(()=>engine.slots[engine.activeSlot].item===second&&engine.transitionTimer===null&&!previous.objectUrl&&!previous.item&&!previous.el.getAttribute('src')));
+          // Real end-of-track sleep must suppress otherwise eligible auto fade.
+          engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));
+          setSleepStep(6);playTrackAt(0);
+          const sleepingReady=await wait(()=>engine.slots[engine.activeSlot].item===first&&!engine.pendingTransition&&!engine.activeEl.paused&&engine.activeEl.readyState>=2);
+          if(sleepingReady){
+            const stopped=await wait(()=>sleepStep===0&&engine.activeEl.ended&&engine.activeEl.paused);
+            check('end-of-track sleep stops real first track without automatic advance',stopped&&currentTrackIndex===0&&engine.slots[engine.activeSlot].item===first&&engine.slots[1-engine.activeSlot].item==null&&!engine.pendingTransition&&engine.transitionTimer===null);
+          }else check('end-of-track sleep fixture starts',false);
+        }
+      }finally{
+        setSleepStep(0);
+        engine.pauseActive();engine.slots.forEach(s=>engine.releaseSlotMedia(s));playlist=old.list;currentTrackIndex=old.index;engine.crossfadeSeconds=old.fade;engine.setMuted(old.muted);engine.slots.forEach((s,i)=>s.el.muted=old.mediaMuted[i]);shuffleOn=old.shuffle;repeatOn=old.repeat;renderPlaylist(false);updateTrackNameUi();syncPlayButton();
+      }
+    }
     // bug audit: names from files / backups are text, never markup
     const savedList = playlist, savedIdx = currentTrackIndex;
     playlist = [{ name: '<b id="xss-probe">bold</b>', picture: '" onerror="1' }]; currentTrackIndex = -1;
@@ -2518,4 +3781,111 @@ window.__selfTest = async function () {
     check('i18n has the new keys', t('player.sleep') !== 'player.sleep' && t('enhance.exportApo') !== 'enhance.exportApo');
   } catch (e) { check('self-test threw', false, e && e.stack || e); }
   return out;
+};
+
+
+// Test-only soak, invoked by the isolated Electron CI profile after normal tests.
+// Local generated media, muted playback, real DOM/transport. No external files.
+window.__resourceSoak=async function(requestedCycles=20){
+  const cycles=Math.max(20,Math.min(1200,Number.isInteger(requestedCycles)?requestedCycles:20));
+  const out=[],check=(name,ok,extra='')=>out.push({name,ok:!!ok,extra:String(extra)});
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const until=async(fn,ms=2000)=>{const end=performance.now()+ms;while(performance.now()<end){if(fn())return true;await wait(50);}return !!fn();};
+  const old={list:playlist,index:currentTrackIndex,crossfade:engine.crossfadeSeconds,normalize:engine.state.normalizationEnabled,muted:engine.state.muted,mediaMuted:engine.slots.map(s=>s.el.muted)};
+  let completed=0,advancing=0,removed=0,transitions=0;const failures=[];
+  try{
+    window.WaveframeVideoPlayer?.parkForAudio();
+    engine.pauseActive();engine.stopAlternateSources();engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);
+    setSleepStep(0);engine.setTempo(1);
+    engine.setNormalizationEnabled(false);engine.setNormalizationGain(1);engine.crossfadeSeconds=.15;
+    const rate=22050,n=rate*10;
+    const samples=new Float32Array(n);for(let i=0;i<n;i++)samples[i]=.02*Math.sin(2*Math.PI*440*i/rate);
+    const bytes=WaveframeConv.writeWav([samples],rate,16);
+    const files=[new File([bytes],'soak-a.wav',{type:'audio/wav'}),new File([bytes],'soak-b.wav',{type:'audio/wav'})];
+    playlist=[];currentTrackIndex=-1;renderPlaylist();
+    showTab('player');
+    for(let i=0;i<cycles;i++){
+      const started=performance.now();
+      if(!playlist.length)playlist.push(...files.map(file=>({file,name:file.name})));
+      renderPlaylist(false);
+      const index=i%playlist.length,item=playlist[index];
+      playTrackAt(index);
+      const confirmed=()=>{const slot=engine.slots[engine.activeSlot];return !engine.pendingTransition&&slot.item===item&&slot.objectUrl&&slot.el.currentSrc===slot.objectUrl&&!slot.el.paused&&slot.el.readyState>=2;};
+      let before=null;
+      if(await until(confirmed,3000)){
+        transitions++;
+        before=engine.activeEl.currentTime;
+        if(await until(()=>confirmed()&&engine.activeEl.currentTime>before+.04,2500))advancing++;
+        else if(failures.length<30)failures.push({cycle:i+1,before,after:engine.activeEl.currentTime,paused:engine.activeEl.paused,ready:engine.activeEl.readyState,network:engine.activeEl.networkState,ended:engine.activeEl.ended,ctx:engine.ctx.state,pending:!!engine.pendingTransition});
+      }else if(failures.length<30)failures.push({cycle:i+1,reason:'not-confirmed',paused:engine.activeEl.paused,ready:engine.activeEl.readyState,ctx:engine.ctx.state,pending:!!engine.pendingTransition});
+      showTab(i%2?'enhance':'settings');
+      if(i===0){
+        const previousLabel=els.timeLabel.textContent;
+        engine.activeEl.dispatchEvent(new Event('timeupdate'));
+        check('inactive player tab does not update transport UI',els.timeLabel.textContent===previousLabel);
+      }
+      await wait(100);showTab('player');
+      if(i===0&&!document.hidden&&confirmed()){
+        const el=engine.activeEl;
+        check('returning to player refreshes transport position',Math.abs(Number(els.seek.value)-Math.round(el.currentTime/el.duration*1000))<=2);
+      }
+      if(i%4===3){
+        const idx=playlist.indexOf(item),button=els.playlist.children[idx]?.querySelector('.remove-track');
+        if(button){button.click();if(engine.slots.every(s=>s.item!==item&&!((s.item===null)&&s.objectUrl)))removed++;}
+      }
+      completed++;
+      await wait(Math.max(0,3000-(performance.now()-started)));
+    }
+    check('audio/tab soak completed',completed===cycles,completed+' cycles');
+    check('real audio transitions settle on requested track',transitions===cycles,transitions+'/'+cycles);
+    check('real playback time advances',advancing===cycles,advancing+'/'+cycles+(failures.length?' '+JSON.stringify(failures):''));
+    check('removed audio sources release all slot references',removed===Math.floor(cycles/4),removed+'/'+Math.floor(cycles/4));
+    check('metadata queue remains bounded',metadataQueue.diagnostics().peak<=64,JSON.stringify(metadataQueue.diagnostics()));
+  }catch(e){check('audio soak threw',false,e?.stack||e);}
+  finally{
+    engine.pauseActive();engine.stopAlternateSources();
+    for(const slot of engine.slots)engine.releaseSlotMedia(slot);
+    check('audio soak final cleanup',engine.transitionTimer===null&&engine.slots.every(s=>s.el.paused&&!s.objectUrl&&!s.item));
+    playlist=old.list;currentTrackIndex=old.index;engine.crossfadeSeconds=old.crossfade;engine.setNormalizationEnabled(old.normalize);engine.setMuted(old.muted);engine.slots.forEach((s,i)=>s.el.muted=old.mediaMuted[i]);renderPlaylist();updateTrackNameUi();syncPlayButton();
+    const previousBg=Backgrounds.getMode();Backgrounds.setMode('equalizer');showTab('player');invalidateVisual();syncHueSchedule();
+    await wait(350);
+    check('idle equalizer, hue and visualizer stop scheduling frames',!audioVisualActive()&&!visualFrameId&&!hueTimer&&!Backgrounds.diagnostics().framePending);
+    Backgrounds.setMode(previousBg);syncHueSchedule();
+  }
+  return out;
+};
+
+// Developer-page-only fixture exercises the actual AudioEngine methods with
+// a real OfflineAudioContext because hosted VMs may lack audio endpoints.
+window.__workletPlayerTest=async function(){
+  const bytes=await window.waveframe.experimentalWorkletBytes();
+  if(!(bytes instanceof Uint8Array))throw Error('developer capability missing');
+  const ctx=new OfflineAudioContext(2,48000*3,48000);
+  const x=Object.create(AudioEngine.prototype);
+  const web=ctx.createGain(),dry=ctx.createGain(),wet=ctx.createGain(),sum=ctx.createGain();
+  const norm=ctx.createGain(),source=ctx.createOscillator();source.frequency.value=1000;
+  const amplitude=ctx.createGain();amplitude.gain.value=.025;source.connect(amplitude);amplitude.connect(norm);
+  norm.connect(web);norm.connect(dry);web.connect(sum);dry.connect(sum);wet.connect(sum);sum.connect(ctx.destination);
+  Object.assign(x,{ctx,normGain:norm,workletGain:wet,dspRouteGate:new OpsisDspRouting.RouteGate(ctx,{web,dry,worklet:wet}),state:{masterEnabled:true,routeBypass:false,eqBands:[0,0,0,0,0,6],bassBoost:0},workletNode:null,workletPreference:false,workletReady:false,workletEpoch:0,workletTimer:null,workletSent:''});
+  // Construction readiness can be asynchronous until rendering begins.
+  await ctx.audioWorklet.addModule('dsp-dev/processor.mjs');x.workletModuleLoaded=true;
+  const compiled=await WebAssembly.compile(bytes);
+  const enabled=x.enableExperimentalWorklet(bytes,compiled);
+  const hold=ctx.suspend(.5).then(async()=>{
+    if(!await enabled||x.dspRouteGate.target!=='worklet')throw Error('activation failed');
+    return ctx.resume();
+  });
+  const fallback=ctx.suspend(2).then(()=>{
+    // Exercise the real failover method; not a spontaneous device fault.
+    x.disableExperimentalWorklet(true);
+    if(x.dspRouteGate.target!=='web'||x.workletNode!==null)throw Error('fallback failed');
+    return ctx.resume();
+  });
+  source.start();
+  const rendered=await ctx.startRendering();await Promise.all([hold,fallback]);
+  const data=rendered.getChannelData(0);
+  function gain(start,end){let s=0;for(let i=start;i<end;i++)s+=data[i]**2;return 10*Math.log10(s/(end-start)/(.025*.025/2));}
+  const active=gain(48000,72000),safe=gain(108000,132000);
+  if(Math.abs(active-6)>.2||Math.abs(safe)>.2)throw Error('unexpected Player response '+active+'/'+safe);
+  return {active,safe};
 };
