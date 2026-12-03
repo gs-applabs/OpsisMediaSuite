@@ -2587,10 +2587,9 @@ playlistDeleteView.addEventListener('click',async()=>{
  if(persistMusicViews(musicViews.filter(v=>v.name!==name))){playlistGroupValue.value='';renderPlaylist(false);}
  else await showAlertDialog(t('player.savedViews'),t('player.viewSaveFailed'));
 });
-const HISTORY_LABELS={recent:'Πρόσφατα, 30 ημέρες / Recent, 30 days',most:'Συχνά, 3+ φορές / Most played, 3+',never:'Δεν έχουν παιχτεί / Never played'};
 function historyGroups(){
- const now=Date.now();
- return OpsisPlayHistory.VIEWS.map(view=>({key:view,label:HISTORY_LABELS[view],count:playlist.filter(item=>OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),view,now)).length}));
+ const now=Date.now(),labels={recent:t('pld.recent'),most:t('pld.most'),never:t('pld.never')};
+ return OpsisPlayHistory.VIEWS.map(view=>({key:view,label:labels[view],count:playlist.filter(item=>OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),view,now)).length}));
 }
 function notePlay(item){
  if(!WaveframeBackup.canPersist('waveframe.playHistory')||!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
@@ -2607,14 +2606,15 @@ function refreshMusicGroups(){
  const signature=JSON.stringify([field,groups]);
  if(signature!==musicGroupSignature){
   musicGroupSignature=signature;playlistGroupValue.replaceChildren();
-  const all=document.createElement('option');all.value='';all.textContent='Όλα / All';playlistGroupValue.append(all);
-  for(const group of groups){const opt=document.createElement('option');opt.value=group.key;opt.textContent=(group.label||'Άγνωστο / Unknown')+' ('+group.count+')';playlistGroupValue.append(opt);}
+  const all=document.createElement('option');all.value='';all.textContent=t('pld.all');playlistGroupValue.append(all);
+  for(const group of groups){const opt=document.createElement('option');opt.value=group.key;opt.textContent=(group.label||t('pld.unknown'))+' ('+group.count+')';playlistGroupValue.append(opt);}
   if(groups.some(g=>g.key===selected))playlistGroupValue.value=selected;
  }
  playlistGroupValue.disabled=!field;
  playlistSaveView.hidden=field==='saved';playlistDeleteView.hidden=field!=='saved'||!playlistGroupValue.value;
 }
 playlistGroupField.addEventListener('change',()=>{playlistGroupValue.value='';renderPlaylist(false);});
+document.addEventListener('waveframe:language-changed',()=>{musicGroupSignature='';renderPlaylist(false);});
 playlistGroupValue.addEventListener('change',()=>renderPlaylist(false));
 const playlistDuplicates=document.getElementById('playlistDuplicates');
 playlistDuplicates.addEventListener('change',()=>renderPlaylist(false));
