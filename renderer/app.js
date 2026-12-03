@@ -2090,6 +2090,12 @@ function syncCommonTransport(){
   const title=m.title||t('player.noTrack'),time=WaveframeVp.displayTime(position,p?.duration,m.owner==='video'&&p?.remaining===true);
   const name=document.getElementById('mixedNow'),clock=document.getElementById('mixedTime');
   if(name.textContent!==title)name.textContent=title;if(clock.textContent!==time)clock.textContent=time;
+  // One "now playing" block, as in other players: cover and artist sit with the title above the full-width bar.
+  const sub=m.owner==='audio'?[m.artist,m.album].filter(Boolean).join(' — '):'',picture=m.owner==='audio'&&String(m.picture||'').startsWith('data:image/')?m.picture:'';
+  const subLine=document.getElementById('mixedSub'),art=document.getElementById('mixedArt'),image=document.getElementById('mixedArtImg'),icon=document.getElementById('mixedArtIcon');
+  if(subLine.textContent!==sub)subLine.textContent=sub;
+  if(picture){if(image.getAttribute('src')!==picture)image.src=picture;}else if(image.hasAttribute('src'))image.removeAttribute('src');
+  art.classList.toggle('has-art',!!picture);const mark=m.owner==='video'?'🎬':'🎵';if(icon.textContent!==mark)icon.textContent=mark;
   const symbol=m.playing?'⏸':'▶',muted=p?.muted===true||p?.volume===0,volumeIcon=muted?'🔇':'🔊';
   if(play.textContent!==symbol)play.textContent=symbol;if(mute.textContent!==volumeIcon)mute.textContent=volumeIcon;
   play.setAttribute('aria-label',t(m.playing?'vp.pause':'vp.play'));mute.setAttribute('aria-label',t(muted?'vp.unmute':'vp.mute'));mute.setAttribute('aria-pressed',String(muted));
@@ -3847,6 +3853,12 @@ window.__selfTest = async function () {
   const check = (name, ok, extra) => out.push({ name, ok: !!ok, extra: extra === undefined ? '' : String(extra) });
   try {
     check('cold renderer does not initialize live audio',engine.ctx===null&&!engine.analyser);
+    {
+      // every player's seek bar uses the width of its row, however long the media is
+      const short=['seek','mixedSeek','vpSeek'].filter(id=>getComputedStyle(document.getElementById(id)).flexGrow!=='1');
+      check('all three seek bars stretch across their row',!short.length,short.join());
+      check('the common player shows a single now-playing block',!!document.getElementById('mixedArt')&&getComputedStyle(document.querySelector('#tab-player .now-playing')).display===(document.body.classList.contains('mixed-session')?'none':'block'));
+    }
     {
       const saved=playlist,field=playlistGroupField.value;
       playlist=[{name:'history-a',path:'C:\\opsis-history\\a.mp3'},{name:'history-b',path:'C:\\opsis-history\\b.mp3'}];

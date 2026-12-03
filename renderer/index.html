@@ -115,7 +115,10 @@
         </div>
       </section>
       <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
-        <div id="mixedNow" class="track-name"></div>
+        <div class="now-playing-row">
+          <div class="album-art" id="mixedArt"><span id="mixedArtIcon">🎵</span><img id="mixedArtImg" alt="" /></div>
+          <div class="now-playing-info"><div id="mixedNow" class="track-name"></div><div id="mixedSub" class="track-sub"></div></div>
+        </div>
         <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" data-i18n-aria="vp.mixedTimeToggle" aria-label="Εναλλαγή χρόνου">0:00 / 0:00</button></div>
         <div class="transport">
           <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
