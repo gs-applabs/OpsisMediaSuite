@@ -1364,9 +1364,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; buf[i] = 40 + x * 2; buf[i + 1] = 90; buf[i + 2] = 160 - y; buf[i + 3] = 255; } // BGRA
       const png = path.join(dir, 'photo.png'); fs.writeFileSync(png, nativeImage.createFromBitmap(buf, { width: W, height: H }).toPNG());
       if(ff){
-        const tif=path.join(dir,'import-fixture.tiff');
+        let tif=path.join(dir,'import-fixture.tiff');
         const made=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-i',png,'-frames:v','1','-c:v','tiff','-pix_fmt','rgb24',tif],{timeoutMs:15000}).promise;
         if(made.code===0&&fs.existsSync(tif)){
+          // Gallery rows and batch grants use the canonical path; a temp folder given as a Windows 8.3
+          // short name (CI runners) must be expanded before the fixture compares or copies it.
+          tif=require('./local-media-policy').localPath(tif)||tif;
           const original=fs.readFileSync(tif);
           check('TIFF import denies unapproved file',await js("waveframe.photoRead("+JSON.stringify(tif)+")")===null);
           approveImage(tif);
