@@ -968,7 +968,9 @@ const btnMaximize = document.getElementById('btnMaximize');
 btnMaximize.addEventListener('click', () => window.waveframe.maximizeToggle());
 window.waveframe?.onMaximizedState?.((isMaximized) => {
   btnMaximize.innerHTML = isMaximized ? '&#10064;' : '&#9633;';
-  btnMaximize.title = isMaximized ? 'Επαναφορά' : 'Μεγιστοποίηση';
+  const key = isMaximized ? 'win.restore' : 'win.maximize';
+  btnMaximize.setAttribute('data-i18n-title', key); btnMaximize.setAttribute('data-i18n-aria', key);
+  btnMaximize.title = t(key); btnMaximize.setAttribute('aria-label', t(key));
 });
 document.getElementById('brandVersion').textContent = `v${window.waveframe.version}`;
 document.getElementById('aboutVersion').textContent = `v${window.waveframe.version}`;
@@ -1975,9 +1977,9 @@ function persistMixedQueue(rows){
       for(const [key,data] of [[PLAYLIST_KEY,projection.audio],[VIDEO_QUEUE_KEY,projection.video]]){
         const encoded=JSON.stringify(data);if(localStorage.getItem(key)!==encoded)localStorage.setItem(key,encoded);
       }
-    }catch{status.textContent='Αποθηκεύτηκε η κοινή λίστα· τα παλιά αντίγραφα δεν ενημερώθηκαν. / Queue saved; legacy mirrors not updated.';return true;}
+    }catch{status.textContent=t('mu.queueMirrorFailed');return true;}
     status.textContent='';return true;
-  }catch{status.textContent='Η λίστα δεν αποθηκεύτηκε. Το προηγούμενο αντίγραφο διατηρήθηκε. / Queue not saved; previous copy retained.';return false;}
+  }catch{status.textContent=t('mu.queueNotSaved');return false;}
 }
 function currentMixedRows(){
   const sources=videoSources(),ids=mixedVideoIdentity(sources.length);
@@ -2401,8 +2403,8 @@ async function completeMusicTags(mode){
   try{
   const values={};
   if(mode==='manual'){
-    for(const [key,label] of Object.entries({title:'Title / Τίτλος',artist:'Artist / Καλλιτέχνης',album:'Album / Άλμπουμ',genre:'Genre / Είδος',year:'Year / Έτος',composer:'Composer / Συνθέτης',lyricist:'Lyricist / Στιχουργός',albumartist:'Album artist / Καλλιτέχνης άλμπουμ'})){
-      const value=await showInputDialog(label+' (blank = skip / κενό = παράλειψη)','');
+    for(const [key,label] of Object.entries({title:t('tag.title'),artist:t('tag.artist'),album:t('tag.album'),genre:t('tag.genre'),year:t('tag.year'),composer:t('tag.composer'),lyricist:t('tag.lyricist'),albumartist:t('tag.albumartist')})){
+      const value=await showInputDialog(label+' ('+t('tag.blankSkips')+')','');
       if(value===null||value===undefined)return;
       if(value)values[key]=value;
     }
@@ -2615,24 +2617,24 @@ playlistFolder.addEventListener('click',async()=>{
    playlist.push({path:p,url,name:p.split(/[\\/]/).pop().replace(/\.[^/.]+$/,'')});added++;
   }
   renderPlaylist();if(added)scheduleMetadataScan();
-  await showAlertDialog('Music library / Βιβλιοθήκη',added+' added / προστέθηκαν · '+duplicates+' duplicates skipped / διπλότυπα παραλείφθηκαν'+(result.truncated?' · Scan limit reached / Όριο σάρωσης':'')+(result.skipped?' · '+result.skipped+' inaccessible/skipped entries':''));
- }catch{await showAlertDialog('Music library','Import failed / Αποτυχία εισαγωγής');}
+  await showAlertDialog(t('mu.library'),t('mu.imported').replace('{n}',added).replace('{d}',duplicates)+(result.truncated?' · '+t('mu.scanLimit'):'')+(result.skipped?' · '+t('mu.entriesSkipped').replace('{n}',result.skipped):''));
+ }catch{await showAlertDialog(t('mu.library'),t('mu.importFailed'));}
  finally{playlistFolder.disabled=false;playlistFolderCancel.hidden=true;playlistFolderCancel.disabled=false;}
 });
 // Export reuses the video tab's M3U writer: local paths and web addresses only, never overwrites.
 document.getElementById('playlistExport').addEventListener('click',async()=>{
  const items=playlist.map(item=>item.path||(/^https?:/i.test(item.url||'')?item.url:null)).filter(Boolean);
- if(!items.length){await showAlertDialog('M3U8','Nothing to export / Δεν υπάρχει κάτι για εξαγωγή');return;}
+ if(!items.length){await showAlertDialog('M3U8',t('mu.nothingToExport'));return;}
  const result=await window.waveframe.vpExportM3u(items).catch(()=>null);
  if(result?.canceled)return;
  const skipped=playlist.length-items.length;
- await showAlertDialog('M3U8',result?.ok?items.length+' exported / εξήχθησαν'+(skipped?' · '+skipped+' without a path skipped / χωρίς διαδρομή παραλείφθηκαν':''):result?.code==='exists'?'The file already exists / Το αρχείο υπάρχει ήδη':'Export failed / Αποτυχία εξαγωγής');
+ await showAlertDialog('M3U8',result?.ok?t('mu.exported').replace('{n}',items.length)+(skipped?' · '+t('mu.noPathSkipped').replace('{n}',skipped):''):result?.code==='exists'?t('mu.fileExists'):t('mu.exportFailed'));
 });
 document.getElementById('playlistLyrics').addEventListener('click',async()=>{
  const item=playlist[currentTrackIndex];
- if(!item?.path){await showAlertDialog('Lyrics / Στίχοι','Select a local track first / Επιλέξτε πρώτα τοπικό κομμάτι');return;}
+ if(!item?.path){await showAlertDialog(t('mu.lyrics'),t('mu.selectLocalTrack'));return;}
  const result=await window.waveframe.readLyrics(item.path).catch(()=>null);
- await showAlertDialog('Lyrics / Στίχοι — '+item.name,result?.lyrics||(result&&!result.error?'No embedded lyrics in this file / Το αρχείο δεν έχει ενσωματωμένους στίχους':'The file could not be read / Το αρχείο δεν διαβάστηκε'));
+ await showAlertDialog(t('mu.lyrics')+' — '+item.name,result?.lyrics||(result&&!result.error?t('mu.noLyrics'):t('mu.fileUnreadable')));
 });
 const playlistGroupField=document.getElementById('playlistGroupField'),playlistGroupValue=document.getElementById('playlistGroupValue');
 let musicGroupSignature='';

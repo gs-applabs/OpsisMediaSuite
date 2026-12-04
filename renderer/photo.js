@@ -40,7 +40,7 @@
     const source=bmp,signature=P.editSignature(params,cropKey);
     return ()=>{const ok=bmp===source&&P.editSignature(params,cropKey)===signature;if(!ok)info(t('ph.editsChanged'));return ok;};
   }
-  async function allowReplace(guard){if(!hasUnsavedEdits())return guard();const gr=document.documentElement.lang==='el';return await showConfirmDialog(gr?'Αντικατάσταση φωτογραφίας':'Replace photo',gr?'Οι μη αποθηκευμένες αλλαγές θα χαθούν. Συνέχεια;':'Unsaved edits will be discarded. Continue?')&&guard();}
+  async function allowReplace(guard){if(!hasUnsavedEdits())return guard();return await showConfirmDialog(t('ph.replaceTitle'),t('ph.replaceBody'))&&guard();}
   let history=P.createHistory({params,cropKey}),view={scale:1,x:0,y:0},pan=null;
   function updateViewport(){
     const c=$('phCanvas'),box=$('phDrop');
@@ -273,7 +273,7 @@
       control.addEventListener('change',checkpoint);
       control.addEventListener('dblclick',()=>{control.value='0';change();checkpoint();});
     }
-    for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?'Ελεύθερη / Free':k; $('phCrop').append(o); }
+    for (const [k] of CROPS) { const o = document.createElement('option'); o.value = k; o.textContent = k === 'none' ? t('ph.cropNone') : k==='free'?t('ph.cropFree'):k; $('phCrop').append(o); }
     const pickGallery=async mode=>{
       if(opening||busy||picking)return;
       picking=true;syncActions();
@@ -477,7 +477,7 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');renderRecipeLibrary();syncActions();renderBatchReport();if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');const free=[...$('phCrop').options].find(o=>o.value==='free');if(free)free.textContent=t('ph.cropFree');renderRecipeLibrary();syncActions();renderBatchReport();if(orig)schedule(); });
     syncDocumentControls();
   }
 
@@ -801,8 +801,8 @@
       exportPhase='saving';$('phCancelExport').disabled=true;
       const r=pdf?await api.photoPdf({name:sourceName,bytes,options:pdfOptions}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
       if(r?.ok&&!pdf&&bmp===source)savedSignature=exportSignature;
-      info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα αρχείου':r?.code==='capture-date-unavailable'?'Capture date unavailable / Μη διαθέσιμη ημερομηνία λήψης':t('ph.saveFailed'));
-    }catch(error){info(controller.signal.aborted?'Export cancelled / Ακυρώθηκε η εξαγωγή':t('ph.saveFailed'));}
+      info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?t('ph.chooseNewName'):r?.code==='capture-date-unavailable'?t('ph.captureUnavailable'):t('ph.saveFailed'));
+    }catch(error){info(controller.signal.aborted?t('ph.exportCancelled'):t('ph.saveFailed'));}
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }
 
