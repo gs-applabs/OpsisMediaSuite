@@ -545,6 +545,34 @@
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
+            <div id="phSliders">
+              <details class="ph-group" id="phGroup_light" open><summary><h3 data-i18n="ph.groupLight">Φως</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_light"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_curve"><summary><h3 data-i18n="ph.groupCurve">Καμπύλη τόνων</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_curve"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_color"><summary><h3 data-i18n="ph.groupColor">Χρώμα</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_color"></div>
+            <details id="phHslControls">
+              <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>
+              <div class="vp-bar"><label><span data-i18n="ph.hslColor">Χρωματική περιοχή</span> <select id="phHslBand"><option value="Red" data-i18n="ph.red">Κόκκινο</option><option value="Yellow" data-i18n="ph.yellow">Κίτρινο</option><option value="Green" data-i18n="ph.green">Πράσινο</option><option value="Cyan" data-i18n="ph.cyan">Κυανό</option><option value="Blue" data-i18n="ph.blue">Μπλε</option><option value="Magenta" data-i18n="ph.magenta">Ματζέντα</option></select></label></div>
+              <div class="ph-slider"><label for="phHslHue" data-i18n="ph.hue">Απόχρωση</label><input id="phHslHue" type="range" min="-180" max="180" step="1" value="0"><output for="phHslHue">0</output></div>
+              <div class="ph-slider"><label for="phHslSat" data-i18n="ph.saturation">Κορεσμός</label><input id="phHslSat" type="range" min="-100" max="100" step="1" value="0"><output for="phHslSat">0</output></div>
+              <div class="ph-slider"><label for="phHslLight" data-i18n="ph.hslLightness">Φωτεινότητα HSL</label><input id="phHslLight" type="range" min="-100" max="100" step="1" value="0"><output for="phHslLight">0</output></div>
+            </details>
+              </div></details>
+              <details class="ph-group" id="phGroup_detail"><summary><h3 data-i18n="ph.groupDetail">Λεπτομέρεια</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_detail"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_effects"><summary><h3 data-i18n="ph.groupEffects">Εφέ</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_effects"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_geometry"><summary><h3 data-i18n="ph.groupGeometry">Γεωμετρία</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_geometry"></div>
+              </div></details>
+            </div>
+              <details class="ph-group" id="phGroup_presets"><summary><h3 data-i18n="ph.groupPresets">Αντιγραφή και πρότυπα</h3></summary><div class="ph-group-body">
             <div class="vp-bar" role="group" aria-labelledby="phRecipeState">
               <button type="button" class="small-btn" id="phRecipeCopy" disabled data-i18n="ph.recipeCopy">Αντιγραφή ρυθμίσεων</button>
               <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
@@ -565,14 +593,7 @@
               <div class="vp-bar"><label><span data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</span> <select id="phRecipeSelect" disabled></select></label><button type="button" class="small-btn" id="phRecipeApplyNamed" disabled data-i18n="ph.recipeApplyNamed">Εφαρμογή</button><button type="button" class="small-btn" id="phRecipeDeleteNamed" disabled data-i18n="ph.recipeDeleteNamed">Διαγραφή</button></div>
               <p class="hint" id="phRecipeLibraryStatus" role="status" aria-live="polite"></p>
             </details>
-            <div id="phSliders"></div>
-            <details id="phHslControls">
-              <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>
-              <div class="vp-bar"><label><span data-i18n="ph.hslColor">Χρωματική περιοχή</span> <select id="phHslBand"><option value="Red" data-i18n="ph.red">Κόκκινο</option><option value="Yellow" data-i18n="ph.yellow">Κίτρινο</option><option value="Green" data-i18n="ph.green">Πράσινο</option><option value="Cyan" data-i18n="ph.cyan">Κυανό</option><option value="Blue" data-i18n="ph.blue">Μπλε</option><option value="Magenta" data-i18n="ph.magenta">Ματζέντα</option></select></label></div>
-              <div class="ph-slider"><label for="phHslHue" data-i18n="ph.hue">Απόχρωση</label><input id="phHslHue" type="range" min="-180" max="180" step="1" value="0"><output for="phHslHue">0</output></div>
-              <div class="ph-slider"><label for="phHslSat" data-i18n="ph.saturation">Κορεσμός</label><input id="phHslSat" type="range" min="-100" max="100" step="1" value="0"><output for="phHslSat">0</output></div>
-              <div class="ph-slider"><label for="phHslLight" data-i18n="ph.hslLightness">Φωτεινότητα HSL</label><input id="phHslLight" type="range" min="-100" max="100" step="1" value="0"><output for="phHslLight">0</output></div>
-            </details>
+              </div></details>
             <h2 data-i18n="ph.export">Εξαγωγή</h2>
             <div class="vp-bar">
               <label class="vp-inline"><span data-i18n="ph.format">Μορφή</span>

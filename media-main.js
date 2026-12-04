@@ -1411,6 +1411,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.focus();q.value='Film grain';q.dispatchEvent(new Event('input'));const b=document.querySelector('#featureGuideResults button');if(b)b.click();return 1})()");
       check('finder focuses enabled photo grain control without changing pixels',await until("document.activeElement?.id==='ph_grain'&&document.getElementById('ph_grain').value==='0'&&document.getElementById('featureGuidePopover').hidden",5000));
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.value='';return 1})()");
+      check('photo adjustments are grouped in sections; the finder opens the right one and changes are marked',await js("(()=>{const all=[...document.querySelectorAll('#phList_light input,#phList_curve input,#phList_color input,#phList_detail input,#phList_effects input,#phList_geometry input')];const s=document.getElementById('ph_vignette'),g=document.getElementById('phGroup_effects');if(all.length!==29||!g.open||g.classList.contains('ph-changed'))return false;s.value='40';s.dispatchEvent(new Event('input'));const marked=g.classList.contains('ph-changed');s.dispatchEvent(new MouseEvent('dblclick'));return marked&&!g.classList.contains('ph-changed')&&s.value==='0'})()"));
       const before = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       await js("(() => { const s = document.getElementById('ph_exposure'); s.value = '1'; s.dispatchEvent(new Event('input')); return 1; })()");
       await new Promise((r) => setTimeout(r, 300));
@@ -1829,6 +1830,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
             for (const tab of tabs) {
               document.querySelector('.tab-btn[data-tab="' + tab + '"]').click();
               if(tab==='video')document.getElementById('vpSettings').open=true; // audit the settings controls too
+              if(tab==='photo')for(const d of document.querySelectorAll('.ph-group'))d.open=true;
               await new Promise((r) => setTimeout(r, 30));
               const root = document.getElementById('tab-' + tab);
               const roots=tab==='video'?[root,document.getElementById('commonMediaStage'),document.getElementById('mixedTransport'),document.getElementById('mixedQueuePanel')]:[root];
