@@ -1638,13 +1638,17 @@ engine.slots.forEach((s) => {
   s.el.addEventListener('seeked',()=>{
     if(!WaveframeAudio.autoFadeDue(s.el.duration,s.el.currentTime,s.el.playbackRate,engine.crossfadeSeconds))autoFadeAttempted.delete(s);
   });
-  s.el.addEventListener('loadedmetadata',()=>{if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
+  s.el.addEventListener('loadedmetadata',()=>{applyMusicResume(s);if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
+  for(const event of ['playing','pause','seeked'])s.el.addEventListener(event,()=>{if(event==='playing')s.restored=false;saveMusicPosition(s);});
+  s.el.addEventListener('timeupdate',()=>{if(!s.el.paused&&Math.abs(s.el.currentTime-(s.savedAt||0))>=15)saveMusicPosition(s);});
   s.el.addEventListener('play', syncPlayButton);
   s.el.addEventListener('playing',()=>{syncPlayButton();if(s===engine.slots[engine.activeSlot])requestLoudness(s.item);});
   s.el.addEventListener('pause', syncPlayButton);
   s.el.addEventListener('ended', () => { countListen(true);syncPlayButton();if (engine.activeSlot === engine.slots.indexOf(s)) onTrackEnded(); });
   s.el.addEventListener('error', () => {
     if (!s.el.src || engine.activeSlot !== engine.slots.indexOf(s)) return;
+    // A remembered file that is gone at startup is dropped quietly: nobody asked to play it yet.
+    if(s.restored){dropRestoredTrack(s);return;}
     showAlertDialog(t('player.loadErrorTitle'), t('player.loadErrorMsg'));
   });
 });
@@ -1746,6 +1750,10 @@ function playTrackAt(index,{automaticFrom=null}={}) {
   }
   const item = playlist[index],previous=automaticFrom?.item;
   return engine.runAfterVideoPark(()=>{
+  const leaving=engine.slots[engine.activeSlot],left=leaving.item,fresh=left!==item||!!leaving.restored;
+  saveMusicPosition(leaving);
+  if(left&&left!==item)writeMusicResume(WaveframeVp.musicResumeLeave(readMusicResume(),left.path,leaving.el.duration*1000));
+  const resumeAt=fresh&&item.path?(readMusicResume().positions[item.path]||0)/1000:0;
   // Keep the displayed/current item aligned with the actual active slot
   // during automatic overlap preparation, not the unconfirmed candidate.
   if(!automaticFrom)currentTrackIndex = playlist.indexOf(item);
@@ -1753,6 +1761,7 @@ function playTrackAt(index,{automaticFrom=null}={}) {
   engine.switchTrack((slotIndex) => {
     const slot=engine.slots[slotIndex],old=slot.objectUrl;
     slot.el.pause();
+    slot.restored=false;slot.resumeAt=resumeAt;slot.savedAt=0;
     slot.objectUrl=item.file?URL.createObjectURL(item.file):null;
     slot.el.src=slot.objectUrl||item.url;
     slot.el.load();
@@ -2490,6 +2499,43 @@ async function enrichTrackMetadata(item,force=false) {
   scheduleMetadataRefresh();
   if (playlist[currentTrackIndex] === item) updateTrackNameUi();
 }
+
+const MUSIC_RESUME_KEY='waveframe.music.resume';
+function readMusicResume(){
+  try{return WaveframeVp.musicResumeState(JSON.parse(localStorage.getItem(MUSIC_RESUME_KEY)||'null'));}catch{return WaveframeVp.musicResumeState(null);}
+}
+function writeMusicResume(next){
+  if(!next||!WaveframeBackup.canPersist(MUSIC_RESUME_KEY))return;
+  try{localStorage.setItem(MUSIC_RESUME_KEY,JSON.stringify(next));}catch{}
+}
+function saveMusicPosition(slot){
+  const el=slot.el,file=slot.item?.path;
+  // Nothing to read while a new source loads or before the remembered place is applied.
+  if(slot!==engine.slots[engine.activeSlot]||!file||!el.readyState||!(el.duration>0)||slot.resumeAt)return;
+  slot.savedAt=el.currentTime;
+  writeMusicResume(WaveframeVp.musicResumeSave(readMusicResume(),file,el.currentTime*1000,el.duration*1000));
+}
+function applyMusicResume(slot){
+  const at=slot.resumeAt;if(!at)return;
+  slot.resumeAt=0;
+  if(Number.isFinite(slot.el.duration)&&at<slot.el.duration-10){slot.savedAt=at;slot.el.currentTime=at;}
+}
+// Startup: show the last track paused at its place. No playback and no audio device until the user asks.
+function restoreMusicSession(){
+  const state=readMusicResume(),slot=engine.slots[engine.activeSlot];
+  const index=state.last?playlist.findIndex(i=>i.path===state.last):-1;
+  if(index<0||currentTrackIndex!==-1||slot.el.getAttribute('src'))return;
+  const item=playlist[index];
+  currentTrackIndex=index;slot.item=item;slot.name=item.name;slot.restored=true;slot.resumeAt=(state.positions[item.path]||0)/1000;
+  slot.el.src=item.url;slot.el.load();
+  updateTrackNameUi();renderPlaylist(false);syncPlayButton();
+}
+function dropRestoredTrack(slot){
+  slot.restored=false;slot.resumeAt=0;
+  engine.releaseSlotMedia(slot);currentTrackIndex=-1;
+  updateTrackNameUi();renderPlaylist(false);syncPlayButton();
+}
+window.addEventListener('beforeunload',()=>saveMusicPosition(engine.slots[engine.activeSlot]));
 
 const PLAYLIST_KEY = 'waveframe.playlist';
 function pathToFileUrl(p) {
@@ -3298,6 +3344,7 @@ function collectBackupData() {
   finishPlaylistResize();commitAccent();commitHue();
   if(metadataSaveTimer){clearTimeout(metadataSaveTimer);metadataSaveTimer=0;savePlaylist();}
   window.WaveframeVideoPlayer?.checkpointForBackup?.();
+  saveMusicPosition(engine.slots[engine.activeSlot]);
   return WaveframeBackup.collect(localStorage);
 }
 let backupUiBusy=false;
@@ -3848,6 +3895,8 @@ initMixedQueue();
 updateTrackNameUi();
 
 window.waveframe.onMediaKey(routeMediaCommand);
+// after the whole script has run; a file opened from Explorer still wins
+setTimeout(restoreMusicSession,0);
 
 /* ---- Taskbar thumbnail toolbar icons (drawn on a canvas, no image assets needed) ---- */
 function drawThumbIcon(draw) {

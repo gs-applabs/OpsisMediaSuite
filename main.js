@@ -292,9 +292,17 @@ function createWindow() {
           if(queuePhase==='migrate'){
             if(!await js("(()=>{const all=readCommonSavedLists();if(!Array.isArray(all?.legacy))return false;all.mixed=WaveframeVp.mixedSnapshot(currentMixedRows().map(({id,...r})=>r),mixedMode);return writeCommonSavedLists(all)})()"))throw Error('named list migration failed');
             fs.writeFileSync(expectedFile,JSON.stringify(state.ids),'utf8');
+            const rate=8000,seconds=40,wav=Buffer.alloc(44+rate*seconds*2);
+            wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(rate*seconds*2,40);
+            fs.writeFileSync(audio,wav);
+            const left=await js("(async()=>{const until=async f=>{for(let i=0;i<100&&!f();i++)await new Promise(r=>setTimeout(r,100));return f()};playTrackAt(0);if(!await until(()=>engine.activeEl.duration>39&&!engine.activeEl.paused&&engine.activeEl.currentTime>0))return false;engine.pauseActive();engine.activeEl.currentTime=20;return until(()=>readMusicResume().positions[playlist[0].path]===20000)})()");
+            if(!left)throw Error('music place was not saved');
           }else{
             const expected=JSON.parse(fs.readFileSync(expectedFile,'utf8'));
             if(!same(state.ids,expected))throw Error('occurrence IDs changed on restart');
+            const back=await js("(async()=>{const until=async f=>{for(let i=0;i<100&&!f();i++)await new Promise(r=>setTimeout(r,100));return f()};const shown=await until(()=>currentTrackIndex===0&&Math.abs(engine.activeEl.currentTime-20)<0.5&&Math.abs(Number(document.getElementById('seek').value)-500)<15);const quiet=engine.activeEl.paused&&engine.ctx===null;document.getElementById('btnPlay').click();const resumes=await until(()=>!engine.activeEl.paused&&engine.activeEl.currentTime>20.2&&engine.activeEl.currentTime<30);engine.pauseActive();return {shown,quiet,resumes,index:currentTrackIndex,at:engine.activeEl.currentTime}})()");
+            if(!back.shown||!back.quiet||!back.resumes)throw Error('music place restart mismatch: '+JSON.stringify(back));
+            console.log('PASS music returns paused at its place after restart and resumes from there');
             const loaded=await js("(async()=>{const lists=readCommonSavedLists(),plan=WaveframeVp.savedListPlan(lists?.mixed);await loadVideoPlayer();WaveframeVideoPlayer.show();return {ids:currentMixedRows().map(r=>r.id),video:videoSources(),kinds:plan?.rows.map(r=>r.kind),legacy:lists?.legacy,playing:currentOsMedia().playing}})()");
             if(!same(loaded.ids,expected)||!same(loaded.video,[video])||!same(loaded.kinds,['audio','video','audio'])||!same(loaded.legacy,[video])||loaded.playing)throw Error('lazy video or saved-list restart mismatch');
           }

@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'photo.recipes', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'music.resume', 'photo.recipes', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat', 'video.settingsOpen',
@@ -42,6 +42,7 @@ const WaveframeBackup = (() => {
     'waveframe.mixedQueueOrder': data => mixedLib().validMixedSnapshot(data)||isRecord(data)&&data.version===1&&(data.mode===undefined||['off','list','file','shuffle'].includes(data.mode))&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
     'waveframe.photo.recipes': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).validRecipeLibrary(data),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),
+    'waveframe.music.resume': item => isRecord(item) && typeof item.last === 'string' && isRecord(item.positions) && Object.values(item.positions).every(v=>Number.isFinite(v)&&v>=0),
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
     'waveframe.video.bookmarks': (list) => Array.isArray(list) && list.every((item) =>
