@@ -1229,3 +1229,20 @@ test('native audio track restoration waits for full inventory and never requests
  assert.deepEqual(V.nativeAudioTrackPreference({audioTrack:-1}),{kind:'unavailable'});
  assert.deepEqual(V.nativeAudioTrackRestoreStep({kind:'unavailable'},full,1),{id:null,matched:false});
 });
+
+test('music place: last track returns, a skipped short song starts over, long recordings keep their place', () => {
+  const { musicResumeState, musicResumeSave, musicResumeLeave } = V;
+  const empty = musicResumeState(null);
+  assert.deepEqual(empty, { last: '', positions: {} });
+  assert.deepEqual(musicResumeState({ last: 7, positions: { a: -1, b: 'x', c: 12000 } }), { last: '', positions: { c: 12000 } });
+  const playing = musicResumeSave(empty, 'C:/a.mp3', 60000, 200000);
+  assert.deepEqual(playing, { last: 'C:/a.mp3', positions: { 'C:/a.mp3': 60000 } });
+  assert.deepEqual(musicResumeLeave(playing, 'C:/a.mp3', 200000), { last: 'C:/a.mp3', positions: {} });
+  assert.equal(musicResumeLeave(playing, 'C:/a.mp3', 600000), null);
+  assert.equal(musicResumeLeave(playing, 'C:/other.mp3', 200000), null);
+  // finished: the last track stays, its place does not
+  assert.deepEqual(musicResumeSave(playing, 'C:/a.mp3', 199000, 200000), { last: 'C:/a.mp3', positions: {} });
+  // the first seconds of a new track still make it the last one
+  assert.deepEqual(musicResumeSave(playing, 'C:/b.mp3', 1000, 200000), { last: 'C:/b.mp3', positions: { 'C:/a.mp3': 60000 } });
+  assert.equal(musicResumeSave({ last: 'C:/b.mp3', positions: {} }, 'C:/b.mp3', 1000, 200000), null);
+});

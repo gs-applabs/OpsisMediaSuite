@@ -228,7 +228,7 @@
     const target = h('input', { id: 'convTarget', type: 'number', min: -40, max: -5, step: 1, value: saved.targetLufs });
     const fx = h('input', { id: 'convFx', type: 'checkbox', checked: !!saved.effects });
     const nativeFx=h('input',{id:'convNativeDsp',type:'checkbox',checked:false,disabled:true});
-    const nativeRow=h('label',{class:'conv-check',hidden:true},[nativeFx,h('span',{text:'Native DSP (experimental / πειραματικό, ≤5 min / 128 MiB, mono/stereo)'})]);
+    const nativeRow=h('label',{class:'conv-check',hidden:true},[nativeFx,h('span',{text:t('conv.nativeDsp')})]);
     api.nativeDspAvailable().then(ok=>{nativeRow.hidden=!ok;nativeFx.disabled=!ok||!fx.checked;}).catch(()=>{});
     const suffix = h('input', { id: 'convSuffix', type: 'text', maxLength: 40, value: saved.suffix });
 

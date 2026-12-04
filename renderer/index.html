@@ -29,11 +29,11 @@
           <p id="featureGuideStatus" class="hint" role="status" aria-live="polite"></p>
         </div>
       </div>
-      <button id="btnThemeToggle" class="win-btn win-btn-theme" title="Φωτεινή / Σκοτεινή λειτουργία" aria-label="Φωτεινή / Σκοτεινή λειτουργία">☀️</button>
-      <button id="btnMiniMode" class="win-btn" title="Μίνι λειτουργία" aria-label="Μίνι λειτουργία">&#8865;</button>
-      <button id="btnMinimize" class="win-btn" title="Ελαχιστοποίηση" aria-label="Ελαχιστοποίηση">&#8211;</button>
-      <button id="btnMaximize" class="win-btn" title="Μεγιστοποίηση" aria-label="Μεγιστοποίηση">&#9633;</button>
-      <button id="btnCloseWin" class="win-btn win-btn-close" title="Κλείσιμο" aria-label="Κλείσιμο">&#10005;</button>
+      <button id="btnThemeToggle" class="win-btn win-btn-theme" data-i18n-title="win.theme" title="Φωτεινή / Σκοτεινή λειτουργία" data-i18n-aria="win.theme" aria-label="Φωτεινή / Σκοτεινή λειτουργία">☀️</button>
+      <button id="btnMiniMode" class="win-btn" data-i18n-title="win.mini" title="Μίνι λειτουργία" data-i18n-aria="win.mini" aria-label="Μίνι λειτουργία">&#8865;</button>
+      <button id="btnMinimize" class="win-btn" data-i18n-title="win.minimize" title="Ελαχιστοποίηση" data-i18n-aria="win.minimize" aria-label="Ελαχιστοποίηση">&#8211;</button>
+      <button id="btnMaximize" class="win-btn" data-i18n-title="win.maximize" title="Μεγιστοποίηση" data-i18n-aria="win.maximize" aria-label="Μεγιστοποίηση">&#9633;</button>
+      <button id="btnCloseWin" class="win-btn win-btn-close" data-i18n-title="ui.close" title="Κλείσιμο" data-i18n-aria="ui.close" aria-label="Κλείσιμο">&#10005;</button>
     </div>
   </header>
 
@@ -96,7 +96,7 @@
               </div>
               <div class="time-row vp-timerow">
                 <input type="range" id="vpSeek" min="0" max="1000" value="0" step="1" />
-                <button id="vpTime" type="button" class="vp-time small-btn" aria-label="Toggle elapsed or remaining time / Εναλλαγή χρόνου">0:00 / 0:00</button>
+                <button id="vpTime" type="button" class="vp-time small-btn" data-i18n-aria="vp.timeToggle" aria-label="Εναλλαγή χρόνου που πέρασε ή απομένει">0:00 / 0:00</button>
               </div>
               <div class="transport vp-transport">
                 <button id="vpPrev">⏮</button>
@@ -172,13 +172,13 @@
         </div>
 
         <div class="transport">
-          <button id="btnPrev" title="Προηγούμενο" aria-label="Προηγούμενο">⏮</button>
-          <button id="btnPlay" class="play-btn" title="Αναπαραγωγή" aria-label="Αναπαραγωγή">▶</button>
-          <button id="btnNext" title="Επόμενο" aria-label="Επόμενο">⏭</button>
-          <button id="btnShuffle" class="toggle-icon" title="Τυχαία αναπαραγωγή" aria-label="Τυχαία αναπαραγωγή">🔀</button>
-          <button id="btnRepeat" class="toggle-icon" title="Επανάληψη" aria-label="Επανάληψη">🔁</button>
-          <button id="btnSleep" class="toggle-icon" title="Χρονοδιακόπτης ύπνου" aria-label="Χρονοδιακόπτης ύπνου" data-i18n-title="player.sleep">⏾</button>
-          <button id="btnMute" class="toggle-icon" title="Σίγαση" aria-label="Σίγαση">🔊</button>
+          <button id="btnPrev" data-i18n-title="vp.prev" title="Προηγούμενο" data-i18n-aria="vp.prev" aria-label="Προηγούμενο">⏮</button>
+          <button id="btnPlay" class="play-btn" data-i18n-title="tab.player" title="Αναπαραγωγή" data-i18n-aria="tab.player" aria-label="Αναπαραγωγή">▶</button>
+          <button id="btnNext" data-i18n-title="splash.next" title="Επόμενο" data-i18n-aria="splash.next" aria-label="Επόμενο">⏭</button>
+          <button id="btnShuffle" class="toggle-icon" data-i18n-title="player.shuffleAll" title="Τυχαία αναπαραγωγή" data-i18n-aria="player.shuffleAll" aria-label="Τυχαία αναπαραγωγή">🔀</button>
+          <button id="btnRepeat" class="toggle-icon" data-i18n-title="ph.redo" title="Επανάληψη" data-i18n-aria="ph.redo" aria-label="Επανάληψη">🔁</button>
+          <button id="btnSleep" class="toggle-icon" title="Χρονοδιακόπτης ύπνου" data-i18n-aria="player.sleep" aria-label="Χρονοδιακόπτης ύπνου" data-i18n-title="player.sleep">⏾</button>
+          <button id="btnMute" class="toggle-icon" data-i18n-title="vp.mute" title="Σίγαση" data-i18n-aria="vp.mute" aria-label="Σίγαση">🔊</button>
           <input type="range" id="volume" min="0" max="100" value="80" />
         </div>
 
@@ -201,7 +201,7 @@
           <div class="playlist-drawer-header metadata-tools"><label for="playlistGroupField" data-i18n="pld.collections">Συλλογές</label><select id="playlistGroupField"><option value="" data-i18n="pld.all">Όλα</option><option value="artist" data-i18n="pld.artist">Καλλιτέχνης</option><option value="album" data-i18n="pld.album">Άλμπουμ</option><option value="genre" data-i18n="pld.genre">Είδος</option><option value="history" data-i18n="pld.history">Ιστορικό</option><option value="saved" data-i18n="player.savedViews">Αποθηκευμένα φίλτρα</option></select><select id="playlistGroupValue" disabled aria-label="Συλλογή" data-i18n-aria="pld.collection"><option value="">Όλα</option></select><button class="small-btn" id="playlistHistoryClear" hidden data-i18n="pld.clearHistory">Καθαρισμός ιστορικού</button><button class="small-btn" id="playlistSaveView" data-i18n="player.saveView">Αποθήκευση φίλτρου</button><button class="small-btn" id="playlistDeleteView" hidden data-i18n="player.deleteView">Διαγραφή φίλτρου</button></div>
           <ul id="playlist" class="playlist"></ul>
           <p class="empty-hint" id="playlistEmptyHint" data-i18n="player.playlistEmpty">Η playlist είναι άδεια. Πρόσθεσε αρχεία ή σύρε τα εδώ.</p>
-          <div class="playlist-resize-handle" id="playlistResizeHandle" title="Σύρε για αλλαγή μεγέθους">⋯</div>
+          <div class="playlist-resize-handle" id="playlistResizeHandle" data-i18n-title="player.resizeHandle" title="Σύρε για αλλαγή μεγέθους">⋯</div>
         </div>
       </section>
 
@@ -378,7 +378,7 @@
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGSub" open><summary><h3 id="vpGSub" data-i18n="vp.subtitles">Υπότιτλοι</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.subtitles">Υπότιτλοι</span>
-                    <select id="vpSubTrack"></select></label><label>Preferred / Προτίμηση <select id="vpSubPreferredLanguage" aria-label="Preferred subtitle language"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
+                    <select id="vpSubTrack"></select></label><label><span data-i18n="vp.subPreferred">Προτίμηση</span> <select id="vpSubPreferredLanguage" data-i18n-aria="vp.subPreferredAria" aria-label="Προτιμώμενη γλώσσα υποτίτλων"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
                   <div id="vpNativeSubtitleGroup" hidden><label for="vpNativeSubtitleTrack" data-i18n="vp.nativeSubTrack">Ροή LibVLC</label> <select id="vpNativeSubtitleTrack" disabled aria-label="LibVLC subtitle track"></select><button type="button" class="small-btn" id="vpNativeSubtitleText" data-i18n="vp.nativeSubEditor">Υπότιτλος επεξεργαστή</button><span id="vpNativeSubtitleStatus" class="hint" role="status"></span></div>
                   <button class="small-btn" id="vpSubLoad" data-i18n="vp.subLoad">Φόρτωση αρχείου…</button>
                   <button class="small-btn" id="vpSubOnlineToggle" data-i18n="vp.onlineSubs">Λήψη υποτίτλων</button>
@@ -387,43 +387,43 @@
                 <div class="vp-bar vp-row">
                   <button class="small-btn" id="vpSubMinus" aria-label="-0.5 s">−0,5″</button>
                   <span class="vp-delay" id="vpSubDelay" aria-live="polite">0 s</span>
-                  <button class="small-btn" id="vpSubReset" aria-label="Reset subtitle delay / Μηδενισμός καθυστέρησης">0 s</button>
+                  <button class="small-btn" id="vpSubReset" data-i18n-aria="vp.subDelayReset" aria-label="Μηδενισμός καθυστέρησης υποτίτλων">0 s</button>
                   <label>MicroDVD FPS <select id="vpMicroFps" aria-label="MicroDVD source FPS"><option value="0">Header / Auto</option><option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option><option value="29.97">29.97</option><option value="30">30</option></select></label>
                   <label>FPS <select id="vpSubFps" aria-label="Subtitle frame rate conversion"><option value="1">1:1</option><option value="0.95904">23.976 → 25</option><option value="1.042709375">25 → 23.976</option><option value="0.96">24 → 25</option><option value="1.0416666667">25 → 24</option><option value="custom" hidden>Custom drift</option></select></label>
                   <button class="small-btn" id="vpSubPlus" aria-label="+0.5 s">+0,5″</button>
                 </div>
                 <div id="vpSubOnline" hidden>
                   <div class="vp-field"><label for="vpSubProvider" data-i18n="vp.provider">Πάροχος</label><select id="vpSubProvider"><option value="opensubtitles">OpenSubtitles</option><option value="subdl">SubDL</option><option value="both" data-i18n="vp.bothApis">Και οι δύο πάροχοι</option></select></div>
-                  <p class="hint">SubDL uses its own API key and sends the title and language, not the video. / Χρησιμοποιήστε το ξεχωριστό API key του SubDL.</p>
-                  <p class="hint">OpenSubtitles.com — sends title, language and API credentials to the provider. Credentials stay in memory. Optional fingerprint sends only a 64-bit hash, not the video. / Προαιρετικά αποστέλλεται μόνο το αποτύπωμα, όχι το βίντεο.</p>
+                  <p class="hint" data-i18n="vp.subdlHint">Το SubDL χρησιμοποιεί δικό του API key και στέλνει τον τίτλο και τη γλώσσα, όχι το βίντεο.</p>
+                  <p class="hint" data-i18n="vp.osHint">OpenSubtitles.com: στέλνονται στον πάροχο ο τίτλος, η γλώσσα και τα διαπιστευτήρια API. Τα διαπιστευτήρια μένουν μόνο στη μνήμη. Το προαιρετικό αποτύπωμα στέλνει μόνο ένα hash 64 bit, όχι το βίντεο.</p>
                   <div class="vp-field"><label for="vpSubKey">API key</label><input id="vpSubKey" type="password" maxlength="256" autocomplete="off"></div>
                   <div class="vp-field" id="vpSubBothKeyRow" hidden><label for="vpSubBothKey">SubDL API key (both mode)</label><input id="vpSubBothKey" type="password" maxlength="256" autocomplete="off"></div>
                   <div class="vp-field"><label for="vpSubUser">Username (optional)</label><input id="vpSubUser" maxlength="256" autocomplete="off"></div>
                   <div class="vp-field"><label for="vpSubPassword">Password (optional)</label><input id="vpSubPassword" type="password" maxlength="512" autocomplete="off"></div>
-                  <div class="vp-field"><label for="vpSubQuery">Title / Τίτλος</label><input id="vpSubQuery" maxlength="160" type="text"></div>
+                  <div class="vp-field"><label for="vpSubQuery" data-i18n="vp.subTitle">Τίτλος</label><input id="vpSubQuery" maxlength="160" type="text"></div>
                   <div class="vp-bar vp-row"><label><span data-i18n="settings.language">Γλώσσα</span> <select id="vpSubLanguage"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option><option value="pt">Português</option><option value="ru">Русский</option><option value="tr">Türkçe</option><option value="pl">Polski</option><option value="nl">Nederlands</option><option value="sv">Svenska</option><option value="da">Dansk</option><option value="no">Norsk</option><option value="fi">Suomi</option><option value="cs">Čeština</option><option value="sk">Slovenčina</option><option value="hu">Magyar</option><option value="ro">Română</option><option value="uk">Українська</option></select></label><button class="small-btn" id="vpSubSearch">Search</button><button class="small-btn" id="vpSubDisconnect">Disconnect</button></div>
-                  <div class="vp-field"><label><input id="vpSubHash" type="checkbox"> Match video fingerprint (optional) / Αντιστοίχιση αποτυπώματος</label></div>
-                  <div class="vp-field"><label for="vpSubResults">Results / Αποτελέσματα</label><select id="vpSubResults"></select></div>
-                  <label><input id="vpSubSaveBeside" type="checkbox" checked> Save beside video / Αποθήκευση δίπλα στο βίντεο</label>
+                  <div class="vp-field"><label><input id="vpSubHash" type="checkbox"> <span data-i18n="vp.subHash">Αντιστοίχιση με αποτύπωμα βίντεο (προαιρετικό)</span></label></div>
+                  <div class="vp-field"><label for="vpSubResults" data-i18n="vp.subResults">Αποτελέσματα</label><select id="vpSubResults"></select></div>
+                  <label><input id="vpSubSaveBeside" type="checkbox" checked> <span data-i18n="vp.subSaveBeside">Αποθήκευση δίπλα στο βίντεο</span></label>
                   <button class="small-btn" id="vpSubDownload" disabled data-i18n="vp.downloadDisplay">Λήψη και εμφάνιση</button>
                   <div class="vp-bar vp-row"><button class="small-btn" id="vpSubs4Series">Subs4Series (browser)</button><button class="small-btn" id="vpSubs4Free">Subs4Free (browser)</button><button class="small-btn" id="vpSubImportBeside" data-i18n="vp.importDownloaded">Εισαγωγή λήψης</button></div>
-                  <p class="hint">Complete any verification in your browser. Import ZIP or SRT/VTT/ASS/SSA directly. RAR requires installed 7-Zip 25.01+ and confirmation. / Εισαγωγή ZIP ή υποτίτλου. Για RAR απαιτείται εγκατεστημένο 7-Zip 25.01+ και επιβεβαίωση.</p>
-                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAudit" data-i18n="vp.checkPlaylist">Έλεγχος λίστας</button><label><input type="checkbox" id="vpSubAuditEmbedded"> Include MKV track tags (up to 20) / Ενσωματωμένοι υπότιτλοι MKV</label><select id="vpSubAuditResults" aria-label="Videos requiring subtitles"></select><button class="small-btn" id="vpSubAuditOpen" disabled>Open selected / Άνοιγμα</button></div>
+                  <p class="hint" data-i18n="vp.subImportHint">Ολοκλήρωσε τυχόν επαλήθευση στον browser. Κάνε εισαγωγή ZIP ή SRT/VTT/ASS/SSA. Για RAR απαιτείται εγκατεστημένο 7-Zip 25.01+ και επιβεβαίωση.</p>
+                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAudit" data-i18n="vp.checkPlaylist">Έλεγχος λίστας</button><label><input type="checkbox" id="vpSubAuditEmbedded"> <span data-i18n="vp.subAuditTags">Και ετικέτες υποτίτλων MKV (έως 20)</span></label><select id="vpSubAuditResults" aria-label="Videos requiring subtitles"></select><button class="small-btn" id="vpSubAuditOpen" disabled data-i18n="vp.subAuditOpen">Άνοιγμα επιλεγμένου</button></div>
                   <p class="hint" id="vpSubAuditStatus" role="status"></p>
-                  <div class="vp-bar vp-row"><label>Start at item / Από θέση <input type="number" id="vpSubBatchOffset" min="1" max="2000" step="1" value="1"></label><button class="small-btn" id="vpSubBatchStart" data-i18n="vp.searchSeason">Αναζήτηση σεζόν</button><button class="small-btn" id="vpSubBatchCancel" disabled data-i18n="common.cancel">Ακύρωση</button><label><input type="checkbox" id="vpSubBatchAuto"> Save single exact OpenSubtitles hash match / Αυτόματη λήψη ακριβούς hash</label></div>
-                  <p class="hint">Greek only, up to 10 approved episodes per run. Existing or uncertain local subtitles are skipped. / Έως 10 εγκεκριμένα επεισόδια, χωρίς παράλληλες λήψεις.</p>
+                  <div class="vp-bar vp-row"><label><span data-i18n="vp.subBatchFrom">Από τη θέση</span> <input type="number" id="vpSubBatchOffset" min="1" max="2000" step="1" value="1"></label><button class="small-btn" id="vpSubBatchStart" data-i18n="vp.searchSeason">Αναζήτηση σεζόν</button><button class="small-btn" id="vpSubBatchCancel" disabled data-i18n="common.cancel">Ακύρωση</button><label><input type="checkbox" id="vpSubBatchAuto"> <span data-i18n="vp.subBatchAuto">Αυτόματη αποθήκευση της μοναδικής ακριβούς αντιστοιχίας hash του OpenSubtitles</span></label></div>
+                  <p class="hint" data-i18n="vp.subBatchHint">Μόνο ελληνικοί, έως 10 εγκεκριμένα επεισόδια ανά εκτέλεση. Υπάρχοντες ή αβέβαιοι τοπικοί υπότιτλοι παραλείπονται.</p>
                   <select id="vpSubBatchResults" aria-label="Season subtitle results"></select><button class="small-btn" id="vpSubBatchOpen" disabled data-i18n="vp.reviewEpisode">Έλεγχος επεισοδίου</button><p class="hint" id="vpSubBatchStatus" role="status"></p>
                   <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEmbeddedList" data-i18n="vp.listMkv">Ενσωματωμένοι υπότιτλοι</button><select id="vpSubEmbeddedTracks" aria-label="Embedded subtitle track"></select><button class="small-btn" id="vpSubEmbeddedExtract" disabled data-i18n="vp.extractSrt">Εξαγωγή SRT</button></div><p class="hint" id="vpSubEmbeddedStatus" role="status"></p>
                   <p class="hint" id="vpSubOnlineStatus" role="status"></p>
                 </div>
-                <div class="vp-bar vp-row"><label>Delay (s) <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere">Align selected cue to video time</button><label>Page / Σελίδα <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select><button type="button" class="small-btn" id="vpSubPreviewCue" data-i18n="vp.previewCue" disabled>Προεπισκόπηση υποτίτλου</button></div>
+                <div class="vp-bar vp-row"><label>Delay (s) <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere">Align selected cue to video time</button><label><span data-i18n="vp.subCuePage">Σελίδα</span> <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select><button type="button" class="small-btn" id="vpSubPreviewCue" data-i18n="vp.previewCue" disabled>Προεπισκόπηση υποτίτλου</button></div>
                 <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAnchorA">Mark A</button><button class="small-btn" id="vpSubAnchorB">Mark B &amp; sync</button><button class="small-btn" id="vpSubAnchorReset">Reset markers</button><span class="hint" id="vpSubAnchorStatus" role="status"></span></div>
                 <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAutoSync" data-i18n="vp.suggestSync">Πρόταση συγχρονισμού</button><label>Audio stream # <input id="vpSubAudioIndex" type="number" min="1" max="64" step="1" value="1"></label><button class="small-btn" id="vpSubAutoCancel" disabled data-i18n="common.cancel">Ακύρωση</button><button class="small-btn" id="vpSubApplySync" disabled>Apply suggestion</button><span class="hint" id="vpSubAutoStatus" role="status"></span></div>
                 <details id="vpSubEditor">
                   <summary data-i18n="vp.editCue">Επεξεργασία φράσης</summary>
                   <p class="hint">Original cue timing (before global sync). Edits create a separate subtitle track.</p>
                   <div class="vp-bar vp-row"><label>Start (s) <input id="vpSubEditStart" type="number" min="0" step="0.001"></label><label>End (s) <input id="vpSubEditEnd" type="number" min="0" step="0.001"></label></div>
-                  <div class="vp-field"><label for="vpSubEditText">Text / Κείμενο</label><textarea id="vpSubEditText" rows="3" maxlength="4000"></textarea></div>
+                  <div class="vp-field"><label for="vpSubEditText" data-i18n="vp.subCueText">Κείμενο</label><textarea id="vpSubEditText" rows="3" maxlength="4000"></textarea></div>
                   <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEditApply" disabled>Apply cue edit</button><button class="small-btn" id="vpSubEditUndo" disabled>Undo last edit</button><span class="hint" id="vpSubEditStatus" role="status"></span></div>
                 </details>
                 <div class="vp-field"><label for="vpSubSize" data-i18n="vp.subSize">Μέγεθος</label><input type="range" id="vpSubSize" min="8" max="48" step="1" value="16" /></div>
@@ -437,7 +437,7 @@
                   <button class="small-btn" id="vpInfo" data-i18n="vp.info">Πληροφορίες αρχείου</button>
                   <button class="small-btn" id="vpCodecs" data-i18n="vp.codecManager">Διαχείριση codecs</button><button class="small-btn" id="vpGpuDiagnostics" data-i18n="vp.gpuDiagnostics">Διαγνωστικά GPU</button><button class="small-btn" id="vpResourceDiagnostics" data-i18n="vp.resourceDiagnostics">Διαγνωστικά CPU / RAM</button>
                   <label><span data-i18n="vp.decoder">Αποκωδικοποιητής LibVLC</span> <select id="vpNativeDecode"><option value="auto" data-i18n="vp.decoderAuto">Αυτόματα</option><option value="d3d11va">D3D11VA</option><option value="dxva2">DXVA2</option><option value="none" data-i18n="vp.decoderSoftware">CPU / Λογισμικό</option></select></label>
-                  <button class="small-btn" id="vpNative" hidden>LibVLC (Native window)</button><button class="small-btn" id="vpNativeEmbed" hidden>LibVLC (embedded experimental) / Ενσωματωμένη προβολή</button>
+                  <button class="small-btn" id="vpNative" hidden>LibVLC (Native window)</button><button class="small-btn" id="vpNativeEmbed" hidden data-i18n="vp.nativeEmbed">LibVLC (ενσωματωμένη προβολή, πειραματική)</button>
                   <button class="small-btn" id="vpDirectShow" hidden>DirectShow (LAV experimental)</button>
                   <button class="small-btn" id="vpMediaFoundation" hidden>Media Foundation (experimental)</button>
                   <button class="small-btn" id="vpNativeStop" hidden data-i18n="vp.closeNative">Κλείσιμο native player</button>
@@ -474,7 +474,7 @@
             <h2 data-i18n="ph.title">Βελτίωση φωτογραφιών</h2>
             <div class="ph-drop" id="phDrop">
               <canvas id="phBeforeCanvas" class="ph-canvas ph-before-canvas" width="0" height="0" hidden data-i18n-aria="ph.beforeSide" aria-label="Πριν"></canvas>
-              <canvas id="phCanvas" class="ph-canvas" tabindex="0" aria-label="Προεπισκόπηση φωτογραφίας / Photo preview"></canvas>
+              <canvas id="phCanvas" class="ph-canvas" tabindex="0" data-i18n-aria="ph.previewAria" aria-label="Προεπισκόπηση φωτογραφίας"></canvas>
               <p class="vp-empty" id="phEmpty" data-i18n="ph.empty">Άνοιξε ή σύρε εδώ μια φωτογραφία</p>
             </div>
             <div class="vp-bar">
@@ -603,13 +603,13 @@
             </div>
             <label class="vp-inline" id="phMatteField"><span data-i18n="ph.matte">Φόντο JPEG</span> <input type="color" id="phMatte" value="#ffffff"></label>
             <div class="vp-bar"><label class="vp-inline"><span data-i18n="ph.maxEdge">Μέγιστη πλευρά</span> <select id="phResize"><option value="0" data-i18n="ph.original">Αρχική</option><option value="4096">4096 px</option><option value="2048">2048 px</option><option value="1280">1280 px</option><option value="640">640 px</option></select></label><span id="phDimensions" class="hint" aria-live="polite"></span></div>
-            <label class="vp-inline"><input type="checkbox" id="phKeepDate" disabled /> Διατήρηση μόνο ημερομηνίας λήψης / Keep capture date only (JPEG/PNG/WebP)</label><span id="phCaptureDate" class="hint" aria-live="polite"></span>
+            <label class="vp-inline"><input type="checkbox" id="phKeepDate" disabled /> <span data-i18n="ph.keepDate">Διατήρηση μόνο της ημερομηνίας λήψης (JPEG/PNG/WebP)</span></label><span id="phCaptureDate" class="hint" aria-live="polite"></span>
             <button class="small-btn" id="phSave" data-i18n="ph.save">Αποθήκευση στην αρχική ανάλυση…</button><details id="phPdfLayout"><summary data-i18n="ph.pdf">PDF</summary><div class="vp-bar">
               <label><span data-i18n="ph.pdfPaper">Χαρτί</span> <select id="phPdfPaper" disabled><option>A4</option><option>A5</option><option>Letter</option><option value="4x6">10 × 15 cm (4 × 6 in)</option></select></label>
               <label><span data-i18n="ph.pdfOrientation">Προσανατολισμός</span> <select id="phPdfOrientation" disabled><option value="auto" data-i18n="ph.pdfAuto">Αυτόματος</option><option value="portrait" data-i18n="ph.pdfPortrait">Κατακόρυφος</option><option value="landscape" data-i18n="ph.pdfLandscape">Οριζόντιος</option></select></label>
               <label><span data-i18n="ph.pdfMargin">Περιθώριο</span> <select id="phPdfMargin" disabled><option>5</option><option>10</option><option selected>12</option><option>15</option><option>20</option></select> mm</label>
               <label><span data-i18n="ph.pdfFit">Προσαρμογή</span> <select id="phPdfFit" disabled><option value="contain" data-i18n="ph.pdfContain">Ολόκληρη εικόνα</option><option value="cover" data-i18n="ph.pdfCover">Γέμισμα (περικοπή)</option></select></label>
-              <button type="button" class="small-btn opsis-ui6-button" id="phPdf" disabled data-i18n="ph.pdf">PDF</button></div><p class="hint" data-i18n="ph.pdfHint">PDF μίας σελίδας, έως 4096 px / 8 MiB JPEG. Το πρωτότυπο και οι αλλαγές παραμένουν.</p></details><button class="small-btn" id="phCancelExport" hidden>Cancel export / Ακύρωση εξαγωγής</button>
+              <button type="button" class="small-btn opsis-ui6-button" id="phPdf" disabled data-i18n="ph.pdf">PDF</button></div><p class="hint" data-i18n="ph.pdfHint">PDF μίας σελίδας, έως 4096 px / 8 MiB JPEG. Το πρωτότυπο και οι αλλαγές παραμένουν.</p></details><button class="small-btn" id="phCancelExport" hidden data-i18n="ph.cancelExport">Ακύρωση εξαγωγής</button>
           </div>
         </div>
       </section>
@@ -743,11 +743,11 @@
     <div class="mini-bar-info">
       <div class="mini-bar-name" id="miniBarName" data-i18n="player.noTrack">Κανένα κομμάτι φορτωμένο</div>
       <div class="mini-bar-controls">
-        <button id="miniBarPrev" title="Προηγούμενο" aria-label="Προηγούμενο">⏮</button>
-        <button id="miniBarPlay" title="Αναπαραγωγή/Παύση" aria-label="Αναπαραγωγή/Παύση">▶</button>
-        <button id="miniBarNext" title="Επόμενο" aria-label="Επόμενο">⏭</button>
+        <button id="miniBarPrev" data-i18n-title="vp.prev" title="Προηγούμενο" data-i18n-aria="vp.prev" aria-label="Προηγούμενο">⏮</button>
+        <button id="miniBarPlay" data-i18n-title="player.playPause" title="Αναπαραγωγή/Παύση" data-i18n-aria="player.playPause" aria-label="Αναπαραγωγή/Παύση">▶</button>
+        <button id="miniBarNext" data-i18n-title="splash.next" title="Επόμενο" data-i18n-aria="splash.next" aria-label="Επόμενο">⏭</button>
         <button id="miniBarVis" title="Visualization" aria-label="Visualization" data-i18n-title="mini.vis">🎨</button>
-        <button id="miniBarExpand" title="Επαναφορά" aria-label="Επαναφορά">&#8865;</button>
+        <button id="miniBarExpand" data-i18n-title="enhance.reset" title="Επαναφορά" data-i18n-aria="enhance.reset" aria-label="Επαναφορά">&#8865;</button>
       </div>
     </div>
   </div>

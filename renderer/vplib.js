@@ -274,6 +274,27 @@
     if(old===value||(!force&&Number.isFinite(old)&&Math.abs(value-old)<15000))return null;
     const next={...map};delete next[file];Object.defineProperty(next,file,{value,enumerable:true,writable:true,configurable:true});return limitResume(next);
   }
+  // Music: the track that was playing when the app closed comes back where it was. A short song that is
+  // skipped starts over next time; long recordings (10 minutes or more) keep their place per file.
+  const LONG_AUDIO_MS=600000;
+  function musicResumeState(value){
+    const ok=value&&typeof value==='object'&&!Array.isArray(value);
+    const positions={};
+    if(ok&&value.positions&&typeof value.positions==='object'&&!Array.isArray(value.positions))
+      for(const [file,pos] of Object.entries(value.positions))if(Number.isFinite(pos)&&pos>0)Object.defineProperty(positions,file,{value:pos,enumerable:true,writable:true,configurable:true});
+    return {last:ok&&typeof value.last==='string'?value.last:'',positions};
+  }
+  function musicResumeSave(state,file,pos,dur){
+    if(typeof file!=='string'||!file)return null;
+    const map=resumeUpdate(state.positions,file,pos,dur,true);
+    if(!map&&state.last===file)return null;
+    return {last:file,positions:map||state.positions};
+  }
+  function musicResumeLeave(state,file,dur){
+    if(dur>=LONG_AUDIO_MS||typeof file!=='string'||!Object.hasOwn(state.positions,file))return null;
+    const positions={...state.positions};delete positions[file];
+    return {last:state.last,positions};
+  }
   function pushRecent(list, p, max) {
     const l = (Array.isArray(list) ? list : []).filter((x) => x !== p);
     l.unshift(p);
@@ -653,5 +674,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

@@ -1487,7 +1487,7 @@
 
 
     syncResumeTimer();
-    window.addEventListener('beforeunload', () => { clearInterval(saveTimer);cancelStreamRetry();cancelVideoSleep();stopNative();saveResume(); releaseTicket(); });
+    window.addEventListener('beforeunload', () => { window.WaveframeVideoPlayer.checkpointForBackup();clearInterval(saveTimer);cancelStreamRetry();cancelVideoSleep();stopNative();saveResume(); releaseTicket(); });
     window.addEventListener('waveframe:storage-changed', () => { fillRecent(); renderBookmarks(); const s = get(K.subs, {}); if (s.fontSize) $('vpSubSize').value = String(s.fontSize); if (s.color) $('vpSubColor').value = s.color; applySubStyle(); });
     document.addEventListener('waveframe:language-changed', () => { fillSubSelect(); fillRecent(); });
     window.addEventListener('waveframe:dsp-route-changed',refreshFx);
