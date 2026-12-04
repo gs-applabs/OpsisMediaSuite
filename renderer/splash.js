@@ -10,7 +10,7 @@
   if (!init) return;
 
   const lang = I18N[init.lang] ? init.lang : 'en';
-  // New splash strings exist in Greek and English; other languages fall back to English (not Greek) here.
+  // A string missing from the chosen language falls back to English, not Greek.
   const tr = (k, vars) => {
     let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k] || k;
     if (vars) for (const [n, v] of Object.entries(vars)) s = s.split(`{${n}}`).join(String(v));
@@ -73,8 +73,8 @@
       const ul = document.createElement('ul');
       for (const line of tr(`splash.p${i}.l`).split('\n')) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
       // Keep eight pages and existing first-run behavior. Add concise pointers to the shared guide.
-      const extra={2:lang==='el'?'Λίστα → metadata MP3/FLAC, MusicBrainz και προαιρετικό AcoustID.':'Playlist → MP3/FLAC tags, MusicBrainz and optional AcoustID.',3:lang==='el'?'Δρομολόγηση DSP / FxSound: όταν είναι διαθέσιμη.':'DSP / FxSound routing: when available.',6:OpsisFeatureGuide.ui(lang).welcome,7:lang==='el'?'Υπότιτλοι: online αναζήτηση, μαζικός έλεγχος, συγχρονισμός και διαγνωστικά codecs.':'Subtitles: online search, batch audit, sync and codec diagnostics.'};
-      if(i===5){p.textContent=lang==='el'?'Οι εξαγωγές κρατούν τα πρωτότυπα· η εγγραφή metadata χρειάζεται επιβεβαίωση.':'Exports preserve originals; writing tags needs confirmation.';if(ul.lastElementChild)ul.lastElementChild.textContent=lang==='el'?'Οι online υπηρεσίες χρησιμοποιούνται κατόπιν επιλογής και συγκατάθεσης όπου απαιτείται.':'Online services are used on request and with consent where required.';}
+      const extra={2:tr('splash.x2'),3:tr('splash.x3'),6:OpsisFeatureGuide.ui(lang).welcome,7:tr('splash.x7')};
+      if(i===5){p.textContent=tr('splash.x5p');if(ul.lastElementChild)ul.lastElementChild.textContent=tr('splash.x5l');}
       if(extra[i]){const li=document.createElement('li');li.textContent=extra[i];ul.append(li);}
       el.append(h, p, ul);
       pages.appendChild(el);
