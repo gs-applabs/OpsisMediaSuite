@@ -278,13 +278,16 @@ body { display: flex; flex-direction: column; }
 .vp-source-panel { margin:0; }
 /* Mixed session owns the visible shared transport. Specialist controls
    remain mounted for compatibility and parity tests, not visible duplicates. */
-.mixed-session #btnPrev,.mixed-session #btnPlay,.mixed-session #btnNext,.mixed-session #btnShuffle,.mixed-session #btnRepeat,.mixed-session #btnMute,.mixed-session #volume,.mixed-session #seek,.mixed-session #timeLabel,
+.mixed-session #btnSleep,.mixed-session #btnPrev,.mixed-session #btnPlay,.mixed-session #btnNext,.mixed-session #btnShuffle,.mixed-session #btnRepeat,.mixed-session #btnMute,.mixed-session #volume,.mixed-session #seek,.mixed-session #timeLabel,
 .mixed-session #vpStage:not(:fullscreen) #vpPrev,.mixed-session #vpStage:not(:fullscreen) #vpPlay,.mixed-session #vpStage:not(:fullscreen) #vpNext,.mixed-session #vpStage:not(:fullscreen) #vpStop,.mixed-session #vpStage:not(:fullscreen) #vpMute,.mixed-session #vpStage:not(:fullscreen) #vpVolume,.mixed-session #vpStage:not(:fullscreen) #vpSeek,.mixed-session #vpStage:not(:fullscreen) #vpTime,.mixed-session .legacy-video-repeat { display:none; }
 #mixedTransport .transport { flex-wrap:wrap; }
 #mixedTransport .now-playing-row { margin-bottom:6px; }
 /* the common transport already shows cover, title and position */
 .mixed-session #tab-player .now-playing { display:none; }
 #mixedTransport #mixedVolume { max-width:110px; min-width:60px; }
+#mixedTransport #mixedSubs { max-width:170px; }
+#mixedTransport #mixedSleep.active { color:var(--accent); width:auto; min-width:36px; padding:0 8px; }
+#mixedTransport #mixedSettings { margin-inline-start:auto; }
 .mixed-queue-panel summary { cursor:pointer; }
 .mixed-queue-panel .vp-list { max-height:220px; overflow:auto; margin:4px 0; padding:0; }
 .mixed-queue-panel .vp-name { text-align:start; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

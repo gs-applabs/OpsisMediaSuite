@@ -127,6 +127,11 @@
           <button type="button" id="mixedStop" data-i18n-aria="vp.stop" aria-label="Stop">⏹</button>
           <button type="button" id="mixedMute" aria-label="Mute">🔊</button>
           <input id="mixedVolume" type="range" min="0" max="100" value="80" data-i18n-aria="vp.volume" aria-label="Volume">
+          <select id="mixedSubs" class="mixed-video-only" data-i18n-aria="vp.subtitles" data-i18n-title="vp.subtitles" aria-label="Υπότιτλοι" hidden></select>
+          <select id="mixedSpeed" class="mixed-video-only" data-i18n-aria="vp.speed" data-i18n-title="vp.speed" aria-label="Ταχύτητα" hidden></select>
+          <button type="button" id="mixedSleep" class="toggle-icon" hidden>⏾</button>
+          <button type="button" id="mixedFull" class="mixed-video-only" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" hidden>⛶</button>
+          <button type="button" id="mixedSettings" data-i18n-aria="tab.settings" data-i18n-title="tab.settings" aria-label="Ρυθμίσεις" aria-controls="vpSettings">⚙</button>
           <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
         </div>
       </section>
@@ -328,7 +333,7 @@
               </div>
             </div>
             <p class="hint" id="vpBackendNotice" role="status" hidden></p>
-            <details id="vpSettings" class="vp-settings" open>
+            <details id="vpSettings" class="vp-settings">
               <summary><span data-i18n="tab.settings">Ρυθμίσεις</span></summary>
               <div class="vp-cards">
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGPlay" open><summary><h3 id="vpGPlay" data-i18n="vp.groupPlayback">Αναπαραγωγή</h3></summary><div class="vp-setting-body">

@@ -2099,6 +2099,23 @@ function syncCommonTransport(){
   const symbol=m.playing?'⏸':'▶',muted=p?.muted===true||p?.volume===0,volumeIcon=muted?'🔇':'🔊';
   if(play.textContent!==symbol)play.textContent=symbol;if(mute.textContent!==volumeIcon)mute.textContent=volumeIcon;
   play.setAttribute('aria-label',t(m.playing?'vp.pause':'vp.play'));mute.setAttribute('aria-label',t(muted?'vp.unmute':'vp.mute'));mute.setAttribute('aria-pressed',String(muted));
+  syncCommonExtras();
+}
+// Subtitles, speed and full screen for video, the sleep timer for music: mirrors of the existing controls, no second owner.
+function mirrorSelect(from,to){
+  const source=document.getElementById(from),copy=document.getElementById(to);
+  const signature=source?[...source.options].map(o=>o.value+'\u0001'+o.textContent+'\u0001'+o.disabled).join('\u0002'):'';
+  if(copy.dataset.signature!==signature){copy.dataset.signature=signature;copy.replaceChildren(...[...(source?.options||[])].map(o=>{const n=new Option(o.textContent,o.value);n.disabled=o.disabled;return n;}));}
+  if(source&&document.activeElement!==copy)copy.value=source.value;
+  copy.disabled=!source||source.disabled||!copy.options.length;
+}
+function syncCommonExtras(){
+  const video=document.querySelector('.tab-btn.active')?.dataset.tab==='video';
+  for(const el of document.querySelectorAll('.mixed-video-only'))el.hidden=!video;
+  const sleep=document.getElementById('mixedSleep'),original=document.getElementById('btnSleep');
+  sleep.hidden=video;sleep.textContent=original.textContent;sleep.title=original.title;sleep.setAttribute('aria-label',original.title);sleep.classList.toggle('active',original.classList.contains('active'));
+  document.getElementById('mixedSettings').setAttribute('aria-expanded',String(video&&document.getElementById('vpSettings').open));
+  if(video){mirrorSelect('vpSubTrack','mixedSubs');mirrorSelect('vpSpeed','mixedSpeed');}
 }
 async function playMixedRow(row,explicit=false){
   if(!mixedRowMatches(row))return false;const epoch=++mixedEpoch,prior=mixedAudioState();
@@ -2162,6 +2179,21 @@ document.getElementById('mixedQueueMode').addEventListener('change',e=>setMixedM
 document.getElementById('mixedTime').addEventListener('click',()=>{if(currentOsMedia().owner==='video')document.getElementById('vpTime').click();});
 document.getElementById('mixedStop').addEventListener('click',()=>routeMediaCommand('stop'));
 document.getElementById('mixedMute').addEventListener('click',()=>routeMediaCommand('mute'));
+for(const [copy,source] of [['mixedSubs','vpSubTrack'],['mixedSpeed','vpSpeed']]){
+  const mine=document.getElementById(copy);
+  mine.addEventListener('change',()=>{const target=document.getElementById(source);target.value=mine.value;target.dispatchEvent(new Event('change',{bubbles:true}));syncCommonExtras();});
+  mine.addEventListener('pointerdown',()=>syncCommonExtras());mine.addEventListener('focus',()=>syncCommonExtras());
+}
+document.getElementById('mixedSleep').addEventListener('click',()=>{document.getElementById('btnSleep').click();syncCommonExtras();});
+document.getElementById('mixedFull').addEventListener('click',()=>document.getElementById('vpFull').click());
+// the video settings remember whether they were left open; on the music tab the gear opens the audio enhancer
+const videoSettings=document.getElementById('vpSettings');
+videoSettings.open=localStorage.getItem('waveframe.video.settingsOpen')==='1';
+videoSettings.addEventListener('toggle',()=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.video.settingsOpen',videoSettings.open?'1':'0');syncCommonExtras();});
+document.getElementById('mixedSettings').addEventListener('click',()=>{
+  if(document.querySelector('.tab-btn.active')?.dataset.tab!=='video'){showTab('enhance');return;}
+  videoSettings.open=!videoSettings.open;if(videoSettings.open)videoSettings.scrollIntoView({block:'nearest'});
+});
 for(const [id,action] of [['mixedSeek','seek'],['mixedVolume','volume']]){
   const el=document.getElementById(id);
   const native=()=>currentOsMedia().owner==='video'&&window.WaveframeVideoPlayer?.diagnostics()?.nativeActive;
