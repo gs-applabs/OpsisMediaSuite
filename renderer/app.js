@@ -279,7 +279,7 @@ class AudioEngine {
   // conversion, photo work and metadata jobs do not acquire this gate.
   cancelLiveStart(){this.liveStartEpoch=(this.liveStartEpoch||0)+1;this.pendingLiveStart=null;}
   runAfterVideoPark(action,valid=()=>true,park=()=>window.WaveframeVideoPlayer?.parkForAudio()??true,blocked=()=>{
-    void showAlertDialog(t('player.loadErrorTitle'),document.documentElement.lang==='el'?'Ο τερματισμός του προηγούμενου μηχανισμού βίντεο δεν επιβεβαιώθηκε. Δοκίμασε ξανά.':'Previous video engine stop was not confirmed. Please retry.');
+    void showAlertDialog(t('player.loadErrorTitle'),t('app.videoStopUnconfirmed'));
   }){
     this.cancelLiveStart();
     const epoch=this.liveStartEpoch;
@@ -1151,7 +1151,7 @@ function initFeatureGuide(){
  }
  function labels(){
   const l=OpsisFeatureGuide.ui(lang());
-  document.getElementById('featureGuideTitle').textContent=gr()?'Ρυθμίσεις αναζήτησης':(dictionary()['tab.settings']||'Settings')+' — '+l.title;
+  document.getElementById('featureGuideTitle').textContent=t('fg.searchSettings');
   document.getElementById('featureGuideHint').textContent=l.hint;
   document.getElementById('featureGuideGroupLabel').textContent=l.tab;
   input.placeholder=l.placeholder;input.title=l.title;input.setAttribute('aria-label',l.title);
@@ -1791,12 +1791,12 @@ function playTrackAt(index,{automaticFrom=null}={}) {
 function showLoudnessInfo(item) {
   const el = document.getElementById('loudnessInfo');
   if (!el) return;
-  if(item?.normStatus){el.textContent=(document.documentElement.lang==='el'?'Η ανάλυση LUFS δεν εκτελέστηκε (τοπικά αρχεία έως 32 MiB / 10 λεπτά ή μη διαθέσιμη ανάλυση).':'LUFS analysis skipped (local files up to 32 MiB / 10 minutes, or analysis unavailable).');return;}
+  if(item?.normStatus){el.textContent=t('enh.lufsSkipped');return;}
   if (!item || !Number.isFinite(item.lufs)) { el.textContent = t('enhance.loudnessNone'); return; }
   const sign = item.normGainDb > 0 ? '+' : '';
   el.textContent = t('enhance.loudnessInfo').replace('{lufs}', item.lufs.toFixed(1)).replace('{gain}', sign + item.normGainDb.toFixed(1))
     + (Number.isFinite(item.truePeak) ? ' · ' + item.truePeak.toFixed(1) + ' dBTP' : '')
-    + (item.normPeakLimited?' · '+(document.documentElement.lang==='el'?'Περιορισμός κορυφής':'Peak limited'):'');
+    + (item.normPeakLimited?' · '+t('enh.peakLimited'):'');
 }
 function goNext(){navigateCommonQueue('audio',currentTrackIndex,1);}
 function goPrev(){navigateCommonQueue('audio',currentTrackIndex,-1);}
@@ -2813,12 +2813,11 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
   let mode='native';try{const saved=localStorage.getItem('waveframe.fxSoundMode');if(['native','external','auto'].includes(saved))mode=saved;}catch{}
   select.value=mode;
   function show() {
-    const el=document.documentElement.lang==='el';
     panel.hidden=false; // manual external processing remains available even without detected FxSound
     engine.setRouteBypass(WaveframeAudio.routeBypass(mode,route));
-    const details=el?['Εγκατάσταση: '+(installed===true?'ναι':installed===false?'δεν εντοπίστηκε':'άγνωστη'),'Διεργασία: '+(running===true?'εντοπίστηκε':running===false?'δεν εντοπίστηκε':'άγνωστη'),'Προεπιλεγμένη έξοδος: '+(route?'FxSound (βάσει ονόματος)':'μη επιβεβαιωμένη')]:['Installed: '+(installed===true?'yes':installed===false?'not detected':'unknown'),'Process: '+(running===true?'detected':running===false?'not detected':'unknown'),'Default output: '+(route?'FxSound (label match)':'unconfirmed')];
-    details.push(engine.state.routeBypass?(el?'Τα ζωντανά εφέ OPSIS παρακάμπτονται.':'OPSIS live effects bypassed.'):(el?'Η ρύθμιση Master DSP διατηρείται.':'Master DSP preference retained.'));
-    details.push(el?'Δεν επιβεβαιώνεται ενεργή επεξεργασία FxSound. Η ένταση/limiter και οι ρυθμίσεις εξαγωγής δεν αλλάζουν.':'FxSound processing is not verified. Volume/limiter and export preferences are unchanged.');
+    const state=(value,yes)=>t(value===true?yes:value===false?'fxs.notDetected':'fxs.unknown');
+    const details=[t('fxs.installed').replace('{x}',state(installed,'fxs.yes')),t('fxs.process').replace('{x}',state(running,'fxs.detected')),t('fxs.output').replace('{x}',t(route?'fxs.byName':'fxs.unconfirmed'))];
+    details.push(t(engine.state.routeBypass?'fxs.bypassed':'fxs.retained'),t('fxs.notVerified'));
     status.textContent=details.join(' · ');
     select.options[0].textContent=t('enhance.dspNative');
     select.options[1].textContent=t('enhance.dspExternal');
@@ -2838,10 +2837,9 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
   const experimental=document.getElementById('experimentalWorklet'),workletStatus=document.getElementById('experimentalWorkletStatus');
   let wasmBytes=null;
   function showWorklet(failed=false){
-    const el=document.documentElement.lang==='el';
-    experimental.textContent=engine.workletPreference?(el?'Επιστροφή σε Web Audio':'Return to Web Audio'):(el?'Πειραματικός DSP WASM':'Experimental WASM DSP');
+    experimental.textContent=t(engine.workletPreference?'dsp.returnWebAudio':'dsp.experimentalWasm');
     workletStatus.hidden=!wasmBytes;
-    workletStatus.textContent=failed?(el?'Αποτυχία WASM — επιστροφή στην ασφαλή διαδρομή.':'WASM failed — safe route restored.'):(el?'Πειραματική λειτουργία · ':'Experimental mode · ')+(engine.dspRouteGate?.target||'web');
+    workletStatus.textContent=failed?t('dsp.wasmFailed'):t('dsp.experimentalMode').replace('{x}',engine.dspRouteGate?.target||'web');
   }
   window.waveframe.experimentalWorkletBytes().then(bytes=>{
     if(bytes instanceof Uint8Array){wasmBytes=bytes;experimental.hidden=false;showWorklet();}
@@ -2854,6 +2852,7 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
       else{engine.resume();showWorklet(!(await engine.enableExperimentalWorklet(wasmBytes)));}
     }finally{experimental.disabled=false;}
   });
+  document.addEventListener('waveframe:language-changed',()=>{if(wasmBytes)showWorklet();});
   window.addEventListener('waveframe:worklet-failed',()=>showWorklet(true));
   window.addEventListener('waveframe:dsp-route-changed',()=>{if(wasmBytes)showWorklet();});
   const inventoryButton=document.getElementById('audioEndpointInventory'),inventoryReport=document.getElementById('audioEndpointReport');

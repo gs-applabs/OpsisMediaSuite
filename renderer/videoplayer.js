@@ -18,6 +18,8 @@
   let lastAudibleVolume = 1, audioProbeEpoch = -1, autoNativeSuppressedEpoch=-1;
   let ab = { stage: 'off', a: 0, b: 0 }, pic = { brightness: 100, contrast: 100, saturation: 100, rotate: 0, flipH: false, flipV: false }, stopAfter = false;
   let generation = 0, subRevision = 0, resumePath = null, eventController = null, activeTicket = null, nativeSubtitleTrack = null;
+  // A second subtitle shown at the top of the built-in player; held as the source object, so list changes cannot repoint it.
+  let secondSubtitle = null, secondSubtitleTrack = null;
   let video, list = [], idx = -1, subSrc = [], subSel = -1, subDelay = 0, subScale = 1, subFps=0, saveTimer = 0, built = false, fx = null;
 
   const say = (text) => { const e = $('vpStatus'); if (e) e.textContent = text || ''; };
@@ -505,12 +507,35 @@
   let syncAnchor=null,autoSuggestion=null;
   function clearSuggestion(){autoSuggestion=null;$('vpSubApplySync').disabled=true;$('vpSubAutoStatus').textContent='';}
   function clearAnchors(){clearSuggestion();syncAnchor=null;$('vpSubAnchorStatus').textContent='';}
-  function clearSubs() { directSubPreference=null;nativeAudioPreference=null;$('vpSubEmbeddedTracks').textContent='';$('vpSubEmbeddedExtract').disabled=true;$('vpSubEmbeddedStatus').textContent=''; if(!$('vpSubAutoCancel').disabled)api.vpSubAutoCancel().catch(()=>{});clearAnchors(); $('vpSubQuery').value='';$('vpSubResults').textContent='';$('vpSubDownload').disabled=true;$('vpSubCue').textContent='';$('vpSubDelayExact').value='0'; ++subRevision; subSrc = []; subSel = -1;editUndo=null;$('vpSubEditStatus').textContent=''; subDelay = 0; subScale=1;subFps=0;$('vpSubFps').value='1';$('vpMicroFps').value='0'; $('vpSubDelay').textContent = '0 s'; rebuildTrack(); fillSubSelect(); }
+  function clearSubs() { directSubPreference=null;nativeAudioPreference=null;$('vpSubEmbeddedTracks').textContent='';$('vpSubEmbeddedExtract').disabled=true;$('vpSubEmbeddedStatus').textContent=''; if(!$('vpSubAutoCancel').disabled)api.vpSubAutoCancel().catch(()=>{});clearAnchors(); $('vpSubQuery').value='';$('vpSubResults').textContent='';$('vpSubDownload').disabled=true;$('vpSubCue').textContent='';$('vpSubDelayExact').value='0'; ++subRevision; subSrc = []; subSel = -1;secondSubtitle=null;editUndo=null;$('vpSubEditStatus').textContent=''; subDelay = 0; subScale=1;subFps=0;$('vpSubFps').value='1';$('vpMicroFps').value='0'; $('vpSubDelay').textContent = '0 s'; rebuildTrack(); fillSubSelect(); }
   function fillSubSelect() {
     const sel = $('vpSubTrack'); sel.textContent = '';
     const off = document.createElement('option'); off.value = '-1'; off.textContent = t('vp.subOff'); sel.append(off);
     subSrc.forEach((s, i) => { const o = document.createElement('option'); o.value = String(i); o.textContent = s.name; sel.append(o); });
     sel.value = String(subSel);
+    const second = $('vpSubSecond'); second.textContent = '';
+    for (const o of sel.options) second.append(o.cloneNode(true));
+    if (!subSrc.includes(secondSubtitle)) secondSubtitle = null;
+    second.value = String(secondSubtitle ? subSrc.indexOf(secondSubtitle) : -1);
+  }
+  function rebuildSecondSubtitle() {
+    if (secondSubtitleTrack) {
+      secondSubtitleTrack.mode = 'hidden';
+      for (const cue of Array.from(secondSubtitleTrack.cues || [])) secondSubtitleTrack.removeCue(cue);
+      secondSubtitleTrack.mode = 'disabled';
+    }
+    if (!secondSubtitle || handoff || directSubPreference || !subSrc.includes(secondSubtitle) || subSrc[subSel] === secondSubtitle) return;
+    // The file's own timing: delay and scale belong to the main subtitle.
+    const r = VP.subtitleToVtt(secondSubtitle.text, secondSubtitle.ext, 0, 1, subFps);
+    if (!r.cues) { say(r.needsFps ? t('vpm.chooseFps') : t('vp.subEmpty')); return; }
+    if (!secondSubtitleTrack) secondSubtitleTrack = video.addTextTrack('subtitles', 'OPSIS second subtitles');
+    secondSubtitleTrack.mode = 'hidden';
+    for (const entry of r.entries) {
+      const cue = new VTTCue(entry.start, entry.end, entry.text);
+      cue.snapToLines = false; cue.line = 5;
+      secondSubtitleTrack.addCue(cue);
+    }
+    secondSubtitleTrack.mode = 'showing';
   }
   let rawCues=[],editorSource=null,editUndo=null,cuePage=0;
   const CUE_PAGE=500;
@@ -519,6 +544,7 @@
   function showCueEditor(){const c=rawCues[cueIndex()];$('vpSubEditStart').value=c?String(c.start):'';$('vpSubEditEnd').value=c?String(c.end):'';$('vpSubEditText').value=c?c.text:'';$('vpSubEditApply').disabled=!c;$('vpSubPreviewCue').disabled=!c;$('vpSubEditUndo').disabled=!editUndo||editUndo.track!==subSrc[subSel];}
   function rebuildTrack() {
     syncNativeSubtitle();
+    rebuildSecondSubtitle();
     // Programmatic WebVTT cues avoid the asynchronous blob: fetch and the
     // file-origin/CORS differences between Electron releases.
     if (nativeSubtitleTrack) {
@@ -942,7 +968,7 @@
   }
   function syncBackendControls(){
     const native=!!handoff,notice=$('vpBackendNotice');
-    const unsupportedSub=['vpSubSize','vpSubColor'];
+    const unsupportedSub=['vpSubSize','vpSubColor','vpSubSecond'];
     for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?t('vpm.chromiumSubStyle'):'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
@@ -1000,7 +1026,7 @@
     if (fx) { releaseVideoFxBranch(fx);const closing=fx.ctx.close().catch(()=>{});fxClosing=closing;closing.finally(()=>{if(fxClosing===closing)fxClosing=null;});fx=null; }
     const fresh = old.cloneNode(false);
     fresh.removeAttribute('crossorigin');
-    old.replaceWith(fresh); video = fresh; nativeSubtitleTrack = null;
+    old.replaceWith(fresh); video = fresh; nativeSubtitleTrack = null; secondSubtitleTrack = null;
     video.volume = volume; video.muted = muted;
     $('vpFx').setAttribute('aria-pressed','false'); $('vpFx').classList.remove('active');
     bindVideoEvents(); applyPicture(); applySubStyle(); syncTime(); syncTransport();syncResumeTimer();
@@ -1133,6 +1159,7 @@
       const marker=handoff;if(!marker?.directSubtitle||!subSrc[subSel])return;
       selectEditorSubtitle();syncNativeSubtitle();syncNativeSubtitleTracks(marker);
     });
+    $('vpSubSecond').addEventListener('change', () => { secondSubtitle = subSrc[Number($('vpSubSecond').value)] || null; rebuildTrack(); });
     $('vpSubTrack').addEventListener('change', () => { clearAnchors();++subRevision; subSel = Number($('vpSubTrack').value);selectEditorSubtitle(); rebuildTrack(); });
     $('vpSubLoad').addEventListener('click', loadSubFile);
     $('vpSubPreferredLanguage').addEventListener('change',()=>{const lang=$('vpSubPreferredLanguage').value;put(K.subs,{...get(K.subs,{}),languages:VP.subtitleLanguages([lang,'el','en'])});});

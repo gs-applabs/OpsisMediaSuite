@@ -378,7 +378,7 @@
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGSub" open><summary><h3 id="vpGSub" data-i18n="vp.subtitles">Υπότιτλοι</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
                   <label class="vp-inline"><span data-i18n="vp.subtitles">Υπότιτλοι</span>
-                    <select id="vpSubTrack"></select></label><label><span data-i18n="vp.subPreferred">Προτίμηση</span> <select id="vpSubPreferredLanguage" data-i18n-aria="vp.subPreferredAria" aria-label="Προτιμώμενη γλώσσα υποτίτλων"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
+                    <select id="vpSubTrack"></select></label><label class="vp-inline"><span data-i18n="vp.subSecond">Δεύτερος υπότιτλος (πάνω)</span> <select id="vpSubSecond"></select></label><label><span data-i18n="vp.subPreferred">Προτίμηση</span> <select id="vpSubPreferredLanguage" data-i18n-aria="vp.subPreferredAria" aria-label="Προτιμώμενη γλώσσα υποτίτλων"><option value="el">Ελληνικά</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="es">Español</option></select></label>
                   <div id="vpNativeSubtitleGroup" hidden><label for="vpNativeSubtitleTrack" data-i18n="vp.nativeSubTrack">Ροή LibVLC</label> <select id="vpNativeSubtitleTrack" disabled aria-label="LibVLC subtitle track"></select><button type="button" class="small-btn" id="vpNativeSubtitleText" data-i18n="vp.nativeSubEditor">Υπότιτλος επεξεργαστή</button><span id="vpNativeSubtitleStatus" class="hint" role="status"></span></div>
                   <button class="small-btn" id="vpSubLoad" data-i18n="vp.subLoad">Φόρτωση αρχείου…</button>
                   <button class="small-btn" id="vpSubOnlineToggle" data-i18n="vp.onlineSubs">Λήψη υποτίτλων</button>
@@ -578,7 +578,7 @@
               <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
               <button type="button" class="small-btn" id="phRecipeClear" disabled data-i18n="ph.recipeClear">Εκκαθάριση αντιγραφής</button>
             </div>
-            <p class="hint" id="phRecipeState" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
+            <p class="hint" id="phRecipeState" data-i18n="ph.recipeEmpty" role="status" aria-live="polite">Δεν έχουν αντιγραφεί ρυθμίσεις.</p>
             <div class="vp-bar" role="group" aria-labelledby="phRecipeGroupTitle">
               <span id="phRecipeGroupTitle" data-i18n="ph.recipeGroups">Ομάδες εφαρμογής</span>
               <label class="vp-inline"><input type="checkbox" id="phRecipeGroup_tone" checked> <span data-i18n="ph.recipeTone">Τόνοι και φως</span></label>
@@ -616,9 +616,9 @@
 
       <section id="tab-settings" class="tab-pane">
         <div class="panel" id="featureGuidePanel">
-          <h2 id="featureGuideTitle">Ρυθμίσεις αναζήτησης / Search settings</h2>
+          <h2 id="featureGuideTitle" data-i18n="fg.searchSettings">Ρυθμίσεις αναζήτησης</h2>
           <p class="hint" id="featureGuideHint"></p>
-          <div class="feature-guide-filter"><label id="featureGuideGroupLabel" for="featureGuideGroup">Κατηγορία / Category</label> <select id="featureGuideGroup"></select></div>
+          <div class="feature-guide-filter"><label id="featureGuideGroupLabel" for="featureGuideGroup">Κατηγορία</label> <select id="featureGuideGroup"></select></div>
         </div>
         <div class="panel" id="depsPanel">
           <h2 data-i18n="settings.deps">Πρόσθετα εξαρτήματα</h2>

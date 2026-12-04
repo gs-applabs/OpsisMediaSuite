@@ -77,7 +77,7 @@
     $('phRecipeGroupAll').disabled=locked;
     $('phRecipeGroupStatus').textContent=t(noGroups?'ph.recipeGroupNone':'ph.recipeGroupHint');
     $('phRecipeClear').disabled=locked||!sessionRecipe;
-    $('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
+    $('phRecipeState').setAttribute('data-i18n',sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');$('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
     syncRecipeLibrary();syncGalleryActions();
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
