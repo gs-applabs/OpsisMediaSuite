@@ -81,3 +81,14 @@ test('subtitle and live DSP labels are available in all supported languages',()=
  test('saved music views are localized in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["player.savedViews","player.saveView","player.deleteView","player.viewName","player.viewChoose","player.viewInvalid","player.viewDeleteConfirm","player.viewSaveFailed"])assert.ok(I18N[lang][key],lang+':'+key);});
 
  test('selective HSL labels exist in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["ph.selectiveHsl","ph.hslColor","ph.yellow","ph.cyan","ph.magenta","ph.hslLightness"])assert.ok(I18N[lang][key],lang+':'+key);});
+
+test('video player status messages come from the dictionary in all 20 languages', () => {
+  const keys = Object.keys(I18N.el).filter((k) => k.startsWith('vpm.'));
+  assert.ok(keys.length > 150);
+  for (const l of LANGS.filter((x) => x !== 'el')) {
+    assert.deepEqual(keys.filter((k) => /[Ͱ-Ͽ]/.test(I18N[l][k])), [], `${l}: Greek text`);
+    if (l !== 'en') assert.deepEqual(keys.filter((k) => I18N.en[k].length >= 30 && I18N[l][k] === I18N.en[k]), [], `${l}: English leftovers`);
+  }
+  const code = fs.readFileSync(path.join(root, 'videoplayer.js'), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\*)/.test(line));
+  assert.deepEqual(code.filter((line) => /[Ͱ-Ͽ]/.test(line)).map((line) => line.trim().slice(0, 80)), []);
+});
