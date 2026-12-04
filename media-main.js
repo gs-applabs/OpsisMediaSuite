@@ -867,7 +867,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
             await js("document.getElementById('vpFx').click();1");
             check('video EQ off restores dry route',await until("WaveframeVideoPlayer.diagnostics().fxRoute==='dry'&&document.getElementById('vpFx').getAttribute('aria-pressed')==='false'",3500));
             await js("document.getElementById('vpVideo').pause();1");
-            for(const [id,marker] of [['vpAudioStatus','Decoded audio bytes:'],['vpPlaybackStats','Resolution:'],['vpInfo','Playback engine:'],['vpResourceDiagnostics','Working set total:'],['vpGpuDiagnostics','GPU capabilities'],['vpCodecs','Active engine']]){
+            for(const [id,key] of [['vpAudioStatus','vpm.audioBytes'],['vpPlaybackStats','vpm.resolution'],['vpInfo','vpm.playbackEngine'],['vpResourceDiagnostics','vpm.workingSet'],['vpGpuDiagnostics','vpm.gpuHeader'],['vpCodecs','vpm.activeEngine']]){
+              const marker=await js("t("+JSON.stringify(key)+").split('{x}')[0]");
               await js("document.getElementById("+JSON.stringify(id)+").click();1");
               // Registry inventory may legitimately take two bounded 20s attempts.
               const seen=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes("+JSON.stringify(marker)+")",id==='vpCodecs'?45000:15000);
@@ -902,7 +903,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           await js("document.getElementById('vpAB').click();document.getElementById('vpVideo').currentTime=3;1");
           const bReady=await until("!document.getElementById('vpVideo').seeking&&Math.abs(document.getElementById('vpVideo').currentTime-3)<.1",4000);
           await js("WaveframeVideoUi.clearItems();document.getElementById('vpAB').click();document.getElementById('vpABExport').click();1");
-          const abDialog=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes('MKV stream-copy cut')",3000);
+          const abDialog=await until("document.getElementById('inputModalOverlay').classList.contains('open')&&document.getElementById('inputModalMessage').textContent.includes(t('vpm.abBody'))",3000);
           check('A-B transfer opens its own confirmation, not a stale diagnostics dialog',abDialog);
           if(abDialog)await js("inputModalOk.click();1");
           const transferred=await until("document.getElementById('tab-converter').classList.contains('active')&&document.getElementById('vidOperation').value==='remux'&&Math.abs(Number(document.getElementById('vidTrimStart').value)-1)<.1&&Math.abs(Number(document.getElementById('vidTrimEnd').value)-3)<.1&&!WaveframeVideoUi.busy()",4000);
@@ -967,7 +968,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
           }finally{subtitleProvider=savedProvider;server.closeAllConnections();await new Promise(r=>server.close(r));}
           await js("document.getElementById('vpFx').click(); 1");
           await new Promise((r) => setTimeout(r, 400));
-          check('equalizer on the video sound turns on (CORS-enabled wfmedia: source)', await js("document.getElementById('vpFx').getAttribute('aria-pressed') === 'true' && !/./.test(document.getElementById('vpStatus').textContent.match(/equalizer|ισοσταθμιστ/i) || '')"), await js("document.getElementById('vpStatus').textContent"));
+          check('equalizer on the video sound turns on (CORS-enabled wfmedia: source)', await js("document.getElementById('vpFx').getAttribute('aria-pressed') === 'true' && ![t('vp.fxFailed'),t('vp.fxLocalOnly')].includes(document.getElementById('vpStatus').textContent)"), await js("document.getElementById('vpStatus').textContent"));
           const fxState=await js("({bass:engine.state.bassBoost,master:engine.state.masterEnabled,bypass:engine.state.routeBypass})");
           await js("engine.setMasterEnable(true);engine.setRouteBypass(false);engine.setBassBoost(6);1");
           check('video DSP constructs processing branch only when selected and nonneutral',await until("WaveframeVideoPlayer.diagnostics().fxProcessors>0&&WaveframeVideoPlayer.diagnostics().fxRoute==='web'",2000));

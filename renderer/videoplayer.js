@@ -62,7 +62,7 @@
     const added=list.length-first;
     renderList();
     if (play && added) playAt(first);
-    if(added<ok.length)say('Playlist limit: '+VP.LIMITS.playlist+' / Όριο λίστας');
+    if(added<ok.length)say(fmt(t('vpm.playlistLimit'),{n:VP.LIMITS.playlist}));
     return added;
   }
   function removeAt(i) {
@@ -93,7 +93,7 @@
   function scheduleStreamRetry(){
     const path=current(),epoch=generation,delay=VP.streamRetryDelay(retryCount);
     if(!path||!VP.clipboardUrl(path)||parked||handoff||retryTimer||!$('vpReconnect').checked||delay===null)return;
-    retryCount++;say('Stream reconnect '+retryCount+'/3 / Επανασύνδεση');
+    retryCount++;say(fmt(t('vpm.reconnect'),{n:retryCount}));
     retryTimer=setTimeout(()=>{retryTimer=0;if(epoch===generation&&current()===path&&!parked&&$('vpReconnect').checked)void playAt(idx,true);},delay);
   }
   let videoSleep=0;
@@ -113,7 +113,7 @@
     // Keep the selected subtitle and unsaved edits; release only the playback machinery.
     saveResume();++generation;const stopped=stopNative();releaseTicket();disposeSession();playbackEngine=null;resumePath=null;
     replaceVideo();
-    say(document.documentElement.lang==='el'?'Το βίντεο τέθηκε σε αναστολή. Πάτησε αναπαραγωγή για συνέχεια.':'Video parked. Press play to resume.');
+    say(t('vpm.parked'));
     return stopped;
   }
 
@@ -141,7 +141,7 @@
     if(handoff||!p||VP.isUrl(p)||g!==generation)return false;
     // Do not race a manual native switch with Chromium's unresolved open.
     // Automatic fallback arrives only after the open has failed.
-    if(session?.state==='opening'){say('Wait for media to open / Αναμονή ανοίγματος βίντεο');return false;}
+    if(session?.state==='opening'){say(t('vpm.waitOpen'));return false;}
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const wasPlaying=!video.paused;
     const resume=VP.handoffResumeMs(VP.parkedOccurrence(parked,p,mixedVideoIdentity(list.length)[idx])?parked.seconds:null,session&&video.readyState>0?video.currentTime:null,Number(get(K.resume,{})[p]));
@@ -166,7 +166,7 @@
       // A prior timeout is sticky until an explicit retry is acknowledged.
       const stopped=await (nativeStopping||requestNativeStop(g));
       if(handoff!==marker||g!==generation)return false;
-      if(!stopped){handoff=null;syncBackendControls();$('vpNativeStop').hidden=true;say('Native stop not confirmed');return false;}
+      if(!stopped){handoff=null;syncBackendControls();$('vpNativeStop').hidden=true;say(t('vpm.stopUnconfirmed'));return false;}
     }
     // Native hosts may produce sound before the ready event reaches Electron.
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
@@ -177,7 +177,7 @@
       // fallback until the host acknowledges that the process is gone.
       const stopped=stopNative(),ok=await stopped;
       if(g!==generation||handoff)return false;
-      say(engine+' — '+(r?.code||'unavailable')+(!ok?' · Native stop not confirmed':''));
+      say(engine+' — '+(r?.code||'unavailable')+(!ok?' · '+t('vpm.stopUnconfirmed'):''));
       if(ok&&wasPlaying)void resumeChromium();return false;
     }
     clearChapters();marker.session=r.session;marker.engine=engine;marker.embedded=r.embedded===true;marker.audioOutputRequested=r.audioOutputRequested||audioOutput;
@@ -190,7 +190,7 @@
     syncBackendControls();publishMediaState();
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     if(marker.embedded)startViewport(marker);marker.subtitle.accepted=r.subtitleAccepted===true;if(engine==='libvlc'&&sub&&(!marker.subtitle.accepted||payload.kind==='clipped'))marker.subtitleDesired=null;playbackEngine=engine;resumePath=null;
-    say(engine+' — native playback ready'+(engine==='libvlc'?' · decoder requested: '+decode+' · audio output requested: '+audioOutput:'')+(text?(r.subtitleAccepted?' · '+(text?.format?'ASS/SSA styling accepted':(['ass','ssa'].includes(sub?.ext)?'ASS/SSA → plain SRT (timing or unsupported script)':'synced subtitle accepted')):' · subtitle not accepted'):'')+(engine!=='libvlc'&&sub?' · subtitle handoff unavailable':''));
+    say(fmt(t('vpm.nativeReady'),{x:engine})+(engine==='libvlc'?' · '+fmt(t('vpm.decoderRequested'),{x:decode})+' · '+fmt(t('vpm.outputRequested'),{x:audioOutput}):'')+(text?(r.subtitleAccepted?' · '+(text?.format?t('vpm.assAccepted'):(['ass','ssa'].includes(sub?.ext)?t('vpm.assPlain'):t('vpm.syncedAccepted'))):' · '+t('vpm.subNotAccepted')):'')+(engine!=='libvlc'&&sub?' · '+t('vpm.subHandoffUnavailable'):''));
     const poll=async()=>{
       if(handoff!==marker)return;
       const s=await api.vpNativeStatus().catch(()=>null);
@@ -199,7 +199,7 @@
         const force=s.ended===true&&!marker.endHandled||s.playing===false&&marker.status?.playing!==false||['closed','error','stopping'].includes(s.phase);
         if(force||!marker.lastResumeAt||Date.now()-marker.lastResumeAt>=15000){checkpoint(p,s.positionMs,s.durationMs,force);marker.lastResumeAt=Date.now();}
       }
-      if(s?.session===marker.session){marker.status=s;restoreDirectSubtitle(marker,s);syncAudioTrackIntent(marker,s);syncChapterSelection(marker);marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say('Η αρχική ένταση/σίγαση δεν επιβεβαιώθηκε από LibVLC / Initial audio state unconfirmed');}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
+      if(s?.session===marker.session){marker.status=s;restoreDirectSubtitle(marker,s);syncAudioTrackIntent(marker,s);syncChapterSelection(marker);marker.audioState=VP.nativeAudioState(marker.engine,s,marker.audioState);syncTime();syncTransport();if(Number.isFinite(s.audioDelayMs)&&!marker.dispatching&&!marker.commands.some(c=>c.name==='audio-delay')&&document.activeElement!==$('vpAudioDelay'))$('vpAudioDelay').value=String(s.audioDelayMs);if(s.initialAudioState==='unconfirmed'&&!marker.initialAudioWarned){marker.initialAudioWarned=true;say(t('vpm.initialAudio'));}if(!volumeGesture&&!marker.dispatching&&!marker.commands.some(c=>['audio-level','audio-toggle','volume','mute'].includes(c.name))&&marker.audioState){const a=marker.audioState;$('vpVolume').value=String(a.muted?0:a.volume);if(a.volume>0)lastAudibleVolume=a.volume/100;}}
       if(!s||['closed','error','stopping'].includes(s.phase)||s.session!==marker.session){parkNative(marker,false);say(engine+(s?.phase==='error'?' — native playback failed':' — native window closed'));return;}
       if(s.ended===true&&!marker.endHandled&&['libvlc','directshow','media-foundation'].includes(engine)){
         marker.endHandled=true;
@@ -305,7 +305,7 @@
           }
           if(handoff!==marker)return;
           if(!result?.ok&&marker.subtitleDesired===next)marker.subtitleDesired=null;
-          if(marker.subtitleDesired===next||!result?.ok)say(result?.ok?'LibVLC subtitle update accepted · '+(['ass','ssa'].includes(next.track?.ext)?(['ass','ssa'].includes(marker.subtitle.format)?'ASS/SSA styles':'plain SRT fallback'):'Ελέγξτε την εμφάνιση'):'Subtitle update failed: '+(result?.code||'unavailable'));
+          if(marker.subtitleDesired===next||!result?.ok)say(result?.ok?t('vpm.subUpdateAccepted')+' · '+(['ass','ssa'].includes(next.track?.ext)?(['ass','ssa'].includes(marker.subtitle.format)?t('vpm.assStyles'):t('vpm.plainSrt')):t('vpm.checkLook')):fmt(t('vpm.subUpdateFailed'),{x:result?.code||t('vpm.unavailable')}));
         }else result=await api.vpNativeCommand(marker.session,name,value).catch(()=>null);
         if(handoff!==marker)return;
         if(name==='subtitle-track'){
@@ -331,20 +331,20 @@
             if(!result?.ok)syncNativeTracks(marker,true);
           }
         }
-        if(name==='audio-delay'){$('vpAudioDelayStatus').textContent=result?.ok?'LibVLC: '+value+' ms':'Αποτυχία συγχρονισμού / Audio sync rejected';if(!result?.ok&&Number.isFinite(marker.status?.audioDelayMs))$('vpAudioDelay').value=String(marker.status.audioDelayMs);}
+        if(name==='audio-delay'){$('vpAudioDelayStatus').textContent=result?.ok?'LibVLC: '+value+' ms':t('vpm.audioSyncRejected');if(!result?.ok&&Number.isFinite(marker.status?.audioDelayMs))$('vpAudioDelay').value=String(marker.status.audioDelayMs);}
         if(name==='picture-view'){
           if(result?.ok)marker.nativeViewAccepted=VP.nativeViews[value];
-          if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say('LibVLC view rejected / Αποτυχία προβολής');}
+          if(marker.nativeView===VP.nativeViews[value]&&!result?.ok){marker.nativeView=marker.nativeViewAccepted||'contain';$('vpViewMode').value=marker.nativeView;say(t('vpm.viewRejected'));}
         }
-        if(name==='chapter'){if(!result?.ok){syncChapterSelection(marker);say('Chapter selection rejected / Αποτυχία επιλογής κεφαλαίου');}}
+        if(name==='chapter'){if(!result?.ok){syncChapterSelection(marker);say(t('vpm.chapterRejected'));}}
         if(name==='deinterlace'){
           if(result?.ok)marker.deinterlaceRequested=value;
           $('vpDeinterlace').value=String(marker.deinterlaceRequested??0);
-          $('vpDeinterlaceStatus').textContent=result?.ok?'Requested / Ζητήθηκε':'Unconfirmed / Μη επιβεβαιωμένο';
+          $('vpDeinterlaceStatus').textContent=result?.ok?t('vpm.requested'):t('vpm.unconfirmed');
         }
-        if(name==='picture-adjust'&&!result?.ok)say('LibVLC picture adjustment rejected / Αποτυχία ρύθμισης εικόνας');
+        if(name==='picture-adjust'&&!result?.ok)say(t('vpm.pictureRejected'));
         if(['audio-level','audio-toggle','volume','mute'].includes(name)&&!result?.ok&&marker.audioState){$('vpVolume').value=String(marker.audioState.muted?0:marker.audioState.volume);if(marker.audioState.volume>0)lastAudibleVolume=marker.audioState.volume/100;syncTransport();}
-        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say('Native command unavailable');if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.directSubtitleRequest=null;marker.directSubtitleConfirm=null;marker.restoreSubtitle=null;marker.audioTrackRequest=null;marker.audioTrackConfirm=null;marker.restoreAudioTrack=null;const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc'){$('vpViewMode').value=restored;if(marker.deinterlaceRequested!==undefined)$('vpDeinterlaceStatus').textContent='Unconfirmed / Μη επιβεβαιωμένο';}say('Native command interrupted; settings unconfirmed / Οι ρυθμίσεις δεν επιβεβαιώθηκαν');break;}}
+        if(!result?.ok){if(name!=='subtitle-sync'&&name!=='picture-adjust'&&name!=='picture-view')say(t('vpm.commandUnavailable'));if(!result||['timeout','unavailable','pipe-error','native-closed','native-playback-failed'].includes(result.code)){marker.directSubtitleRequest=null;marker.directSubtitleConfirm=null;marker.restoreSubtitle=null;marker.audioTrackRequest=null;marker.audioTrackConfirm=null;marker.restoreAudioTrack=null;const restored=VP.nativeQueueLost(marker);if(marker.engine==='libvlc'){$('vpViewMode').value=restored;if(marker.deinterlaceRequested!==undefined)$('vpDeinterlaceStatus').textContent=t('vpm.unconfirmed');}say(t('vpm.commandInterrupted'));break;}}
       }
     }finally{marker.dispatching=false;}
   }
@@ -353,7 +353,7 @@
     const queue=marker.commands,last=queue[queue.length-1];
     if(last?.name===name&&['seek','volume','audio-level','audio-delay','picture-adjust','picture-view','deinterlace','chapter','rate','subtitle-sync'].includes(name))last.value=value;
     else if(queue.length<8)queue.push({name,value,request});
-    else{say('Native command queue full');return false;}
+    else{say(t('vpm.queueFull'));return false;}
     drainNativeCommands(marker);return true;
   }
   function syncNativeSubtitle(){
@@ -373,7 +373,7 @@
     pending.then(ok=>{
       if(nativeStopping!==pending)return;
       nativeStopping=null;nativeStopUnconfirmed=!ok;
-      if(!ok&&!handoff&&generation===g)say('Native stop not confirmed');
+      if(!ok&&!handoff&&generation===g)say(t('vpm.stopUnconfirmed'));
     });
     return pending;
   }
@@ -407,7 +407,7 @@
     if(nativeStopping||nativeStopUnconfirmed){
       const ok=await (nativeStopping||requestNativeStop(g));
       if(g!==generation||el!==video||handoff)return false;
-      if(!ok){say('Native stop not confirmed');return false;}
+      if(!ok){say(t('vpm.stopUnconfirmed'));return false;}
     }
     if(g!==generation||el!==video||handoff)return false;
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
@@ -438,7 +438,7 @@
     const restoreFx = !VP.isUrl(p) && (resumeParked?.fx||$('vpFx').getAttribute('aria-pressed') === 'true');
     replaceVideo();
     renderList(); renderBookmarks();
-    if(stopped!==true){const ok=await stopped;if(g!==generation)return;if(!ok){parked=resumeParked;say('Native stop not confirmed');return;}}
+    if(stopped!==true){const ok=await stopped;if(g!==generation)return;if(!ok){parked=resumeParked;say(t('vpm.stopUnconfirmed'));return;}}
     const source = VP.isUrl(p) ? p : await api.vpOpenSource(p).catch(() => null);
     if (g !== generation) { if (source && !VP.isUrl(p)) api.vpReleaseSource(source).catch(() => {}); return; }
     if (!source) { parked=resumeParked;$('vpFrame').classList.remove('has-media'); say(t('vp.cantPlay'));syncTransport();return; }
@@ -496,7 +496,7 @@
   function addBookmark() {
     const it = current(); if (!it||parked) return;
     const ms=handoff?VP.playbackPositionMs(handoff.status?.positionMs,handoff.status?.durationMs):VP.playbackPositionMs(video.currentTime*1000,video.duration*1000);
-    if(ms===null){say('Bookmark unavailable / Μη διαθέσιμος σελιδοδείκτης');return;}
+    if(ms===null){say(t('vpm.bookmarkUnavailable'));return;}
     put(K.bookmarks, VP.addBookmark(get(K.bookmarks, []), it, ms)); renderBookmarks();
     say(fmt(t('vp.bookmarkAdded'), { time: VP.clock(ms) }));
   }
@@ -538,9 +538,9 @@
     // but do not allocate another set of Chromium VTTCue objects or parse
     // shifted text that the native queue will export independently.
     if(directSubPreference&&!handoff?.session)return;
-    if(handoff?.session){if(!rawCues.length)say(editorSource.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty'));return;}
+    if(handoff?.session){if(!rawCues.length)say(editorSource.needsFps?t('vpm.chooseFps'):t('vp.subEmpty'));return;}
     const r=VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps);
-    if (!r.cues) { say(r.needsFps?'MicroDVD: choose source FPS / Επιλέξτε αρχικά FPS':t('vp.subEmpty')); return; }
+    if (!r.cues) { say(r.needsFps?t('vpm.chooseFps'):t('vp.subEmpty')); return; }
     if (!nativeSubtitleTrack) nativeSubtitleTrack = video.addTextTrack('subtitles','OPSIS subtitles');
     // Hidden mode allows cues to be populated before native rendering begins.
     nativeSubtitleTrack.mode = 'hidden';
@@ -637,7 +637,7 @@
     else if(ctx.state==='suspended')ctx.resume().catch(()=>{});
   }
   async function toggleFx() {
-    if (!current() || !video.getAttribute('src')) {say('Ανοίξτε πρώτα ένα βίντεο / Open a video first');return;}
+    if (!current() || !video.getAttribute('src')) {say(t('vpm.openFirst'));return;}
     const btn = $('vpFx'), on = btn.getAttribute('aria-pressed') !== 'true';
     if (on && VP.isUrl(current())) { say(t('vp.fxLocalOnly')); return; }
     if (!fx) {
@@ -653,7 +653,7 @@
     }
     btn.setAttribute('aria-pressed',String(on));btn.classList.toggle('active',on);
     refreshFx();syncVideoFxActivity();
-    say(on?(fx?.gate?.target==='web'?'Video EQ active / Ενεργός ισοσταθμιστής':'Video EQ selected; neutral or external route / Ουδέτερη ή εξωτερική επεξεργασία'):'Video EQ bypass / Παράκαμψη ισοσταθμιστή');
+    say(on?(fx?.gate?.target==='web'?t('vpm.eqActive'):t('vpm.eqNeutral')):t('vpm.eqBypass'));
   }
 
   /* ---------------- saved playlists, recent ---------------- */
@@ -668,9 +668,9 @@
   function clearChapters(){chapters=[];chapterGeneration=-1;chapterOwner=null;const sel=$('vpChapterSelect');sel.replaceChildren();sel.hidden=true;}
   function showChapters(rows,owner){
     chapters=rows;chapterGeneration=generation;chapterOwner=owner;const sel=$('vpChapterSelect');sel.replaceChildren();
-    const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Choose chapter / Επιλέξτε κεφάλαιο';sel.append(placeholder);
-    rows.forEach((c,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=owner?'Chapter / Κεφάλαιο '+(i+1):VP.clock(c.start*1000)+' · '+(c.title||'Chapter '+(i+1));sel.append(o);});
-    sel.hidden=!rows.length;if(!rows.length)say('No chapters / Δεν υπάρχουν κεφάλαια');
+    const placeholder=document.createElement('option');placeholder.value='';placeholder.setAttribute('data-i18n','vpm.chooseChapter');placeholder.textContent=t('vpm.chooseChapter');sel.append(placeholder);
+    rows.forEach((c,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=owner?fmt(t('vpm.chapterN'),{n:i+1}):VP.clock(c.start*1000)+' · '+(c.title||fmt(t('vpm.chapterN'),{n:i+1}));sel.append(o);});
+    sel.hidden=!rows.length;if(!rows.length)say(t('vpm.noChapters'));
   }
   function syncChapterSelection(marker){
     if(chapterOwner!==marker||chapterGeneration!==generation)return;
@@ -705,7 +705,7 @@
     const decision=VP.playbackEndDecision(mode,idx,list.length,stopAfter);
     if(decision.consumeStopAfter){stopAfter=false;$('vpStopAfter').checked=false;}
     if(decision.action==='replay'){
-      if(marker){if(!nativeCommand('play'))say('Native replay unavailable / Μη διαθέσιμη επανάληψη');}
+      if(marker){if(!nativeCommand('play'))say(t('vpm.replayUnavailable'));}
       else{video.currentTime=0;void resumeChromium();}
       return false;
     }
@@ -718,8 +718,8 @@
     handlePlaybackEnd();
   }
   function stepFrame(d) {
-    if(handoff){if(d===1&&handoff.engine==='libvlc'&&handoff.session)nativeCommand('frame-next');else say('Native previous frame unavailable / Μη διαθέσιμο προηγούμενο καρέ');return;}
-    if (!Number.isFinite(video.duration)) {say('Frame stepping unavailable / Μη διαθέσιμο καρέ');return;} video.pause(); seekTo(video.currentTime + d / 25);
+    if(handoff){if(d===1&&handoff.engine==='libvlc'&&handoff.session)nativeCommand('frame-next');else say(t('vpm.prevFrameUnavailable'));return;}
+    if (!Number.isFinite(video.duration)) {say(t('vpm.frameUnavailable'));return;} video.pause(); seekTo(video.currentTime + d / 25);
   }
   function toggleAB() {
     ab = VP.abStep(ab, video.currentTime);
@@ -733,7 +733,7 @@
     if(handoff){
       const marker=handoff,source=current(),g=generation;
       if(marker.engine!=='libvlc'||!marker.session)return;
-      if(marker.dispatching||marker.viewportInFlight||marker.commands.length){say('Native player busy / Δοκιμάστε ξανά');return;}
+      if(marker.dispatching||marker.viewportInFlight||marker.commands.length){say(t('vpm.playerBusy'));return;}
       snapshotBusy=true;marker.snapshotInFlight=true;
       try{
         const r=await api.vpNativeSnapshot(marker.session);
@@ -741,15 +741,15 @@
         // while a user considers the save dialog or writes to the clipboard.
         marker.snapshotInFlight=false;if(handoff===marker)drainNativeCommands(marker);
         if(handoff!==marker||generation!==g||source!==current())return;
-        if(!r?.ok){say('LibVLC snapshot failed / Αποτυχία στιγμιότυπου: '+(r?.code||'unknown'));return;}
-        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?'Frame copied / Το καρέ αντιγράφηκε':'Clipboard unavailable / Μη διαθέσιμο πρόχειρο');}
+        if(!r?.ok){say(fmt(t('vpm.snapshotFailed'),{x:r?.code||t('vpm.unavailable')}));return;}
+        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));}
         else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(handoff===marker)say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
       }catch{if(handoff===marker)say(t('ph.saveFailed'));}
       finally{marker.snapshotInFlight=false;snapshotBusy=false;if(handoff===marker)drainNativeCommands(marker);}
       return;
     }
     if(!video.videoWidth||!video.videoHeight)return;
-    if(video.videoWidth*video.videoHeight>(toClipboard===true?16000000:80000000)){say('Frame exceeds export limit / Το καρέ υπερβαίνει το όριο εξαγωγής');return;}
+    if(video.videoWidth*video.videoHeight>(toClipboard===true?16000000:80000000)){say(t('vpm.frameTooLarge'));return;}
     snapshotBusy=true;const source=current(),g=generation;let c;
     try {
       c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
@@ -757,7 +757,7 @@
       const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
       if(!blob||generation!==g||source!==current())return;
       const bytes=await blob.arrayBuffer();if(generation!==g||source!==current())return;
-      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);say(ok?'Frame copied / Το καρέ αντιγράφηκε':'Clipboard unavailable / Μη διαθέσιμο πρόχειρο');return;}
+      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));return;}
       const r = await api.photoSave({ format: 'png', name: VP.titleOf(source), bytes });
       say(r && r.ok ? t('vp.snapSaved') : r && r.canceled ? '' : t('ph.saveFailed'));
     } catch (_) { say(t('ph.saveFailed')); }finally{if(c){c.width=0;c.height=0;}snapshotBusy=false;}
@@ -766,7 +766,7 @@
     const it = current(); if (!it) return;
     const p = VP.isUrl(it) ? null : await api.vpProbe(it).catch(() => null);
     if (it !== current()) return;
-    const lines = [VP.titleOf(it), 'Playback engine: ' + (playbackEngine || '—')];
+    const lines = [VP.titleOf(it), fmt(t('vpm.playbackEngine'),{x:playbackEngine || '—'})];
     if (video.videoWidth) lines.push(`${video.videoWidth}×${video.videoHeight} · ${VP.clock(video.duration * 1000)}`);
     if (p) {
       if (p.video) lines.push(`${p.video.codec} ${p.video.width}×${p.video.height}${p.video.fps ? ' · ' + p.video.fps + ' fps' : ''}`);
@@ -872,12 +872,14 @@
 
   // One bounded local probe per playback generation; keep a dedicated
   // warning separate from transient transport/subtitle status.
+  let audioNoticeInfo=null;
   function showAudioNotice(state,info=null){
+    audioNoticeInfo=info;
     const notice=$('vpAudioNotice'),button=$('vpAudioTryNative');
     notice.dataset.state=state;
     notice.hidden=!['missing-decode','no-stream','unknown'].includes(state);
     const codecs=Array.isArray(info?.audio)?info.audio.map(a=>String(a.codec||'?')).slice(0,8).join(', '):'';
-    $('vpAudioNoticeText').textContent=state==='missing-decode'?'Δεν αποκωδικοποιείται ήχος ('+codecs+'). / No decoded audio.':state==='no-stream'?'Το αρχείο δεν περιέχει ροή ήχου. / No audio stream in file.':state==='unknown'?'Δεν επιβεβαιώθηκε αποκωδικοποίηση ήχου. / Audio decode not confirmed.':'';
+    $('vpAudioNoticeText').textContent=state==='missing-decode'?fmt(t('vpm.noDecodedAudio'),{x:codecs}):state==='no-stream'?t('vpm.noAudioStream'):state==='unknown'?t('vpm.audioUnconfirmed'):'';
     button.hidden=state!=='missing-decode'||!current()||VP.isUrl(current())||$('vpNative').hidden||!!handoff;
   }
   async function checkVideoAudio() {
@@ -896,11 +898,11 @@
   }
   async function toggleVideoFullscreen() {
     const stage=$('vpStage');
-    if(handoff&&!handoff.embedded){if(handoff.engine==='libvlc'&&handoff.session)nativeCommand('fullscreen-toggle');else say('Η πλήρης οθόνη ελέγχεται από το ξεχωριστό native παράθυρο. / Use the native window for fullscreen.');return;}
+    if(handoff&&!handoff.embedded){if(handoff.engine==='libvlc'&&handoff.session)nativeCommand('fullscreen-toggle');else say(t('vpm.fullscreenNative'));return;}
     try{
       if(document.fullscreenElement)await document.exitFullscreen();
       else await stage.requestFullscreen();
-    }catch(error){say('Αποτυχία πλήρους οθόνης / Fullscreen failed: '+(error?.name||'unavailable'));}
+    }catch(error){say(fmt(t('vpm.fullscreenFailed'),{x:error?.name||t('vpm.unavailable')}));}
   }
   const chromiumOnlyControls=['vpBright','vpContrast','vpSat','vpRot','vpFlipH','vpFlipV','vpPicReset','vpCopyFrame','vpViewMode','vpZoom','vpPip','vpFx','vpFramePrev','vpFrameNext','vpAB','vpABExport','vpSnap'];
   function syncNativeTracks(marker,force=false){
@@ -920,8 +922,8 @@
       const selected=marker.status?.audioTrack;
       select.value=Number.isInteger(selected)?String(selected):'';
     }
-    if(!rows.length)status.textContent='Δεν εντοπίστηκαν ροές / No audio tracks reported';
-    else if(marker.status?.audioTracksTruncated&&!status.textContent)status.textContent='Εμφανίζονται έως 16 ροές / Up to 16 tracks shown';
+    if(!rows.length)status.textContent=t('vpm.noAudioTracks');
+    else if(marker.status?.audioTracksTruncated&&!status.textContent)status.textContent=t('vpm.tracks16');
   }
   function syncNativeSubtitleTracks(marker,force=false){
     const select=$('vpNativeSubtitleTrack'),group=$('vpNativeSubtitleGroup'),status=$('vpNativeSubtitleStatus');
@@ -941,12 +943,12 @@
   function syncBackendControls(){
     const native=!!handoff,notice=$('vpBackendNotice');
     const unsupportedSub=['vpSubSize','vpSubColor'];
-    for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?'Chromium subtitle style only / Μόνο ενσωματωμένοι υπότιτλοι Chromium':'';}
+    for(const id of unsupportedSub){$(id).disabled=native;$(id).title=native?t('vpm.chromiumSubStyle'):'';}
     for(const id of chromiumOnlyControls){
       const control=$(id);if(!control)continue;
       const unsupported=native&&!(handoff.engine==='libvlc'&&handoff.session&&['vpBright','vpContrast','vpSat','vpPicReset','vpSnap','vpCopyFrame','vpFrameNext','vpViewMode'].includes(id));
       control.disabled=unsupported;
-      if(unsupported){if(!control.hasAttribute('data-native-title'))control.setAttribute('data-native-title',control.title||'');control.title='Διαθέσιμο μόνο στον ενσωματωμένο player / Chromium only';}
+      if(unsupported){if(!control.hasAttribute('data-native-title'))control.setAttribute('data-native-title',control.title||'');control.title=t('vpm.chromiumOnly');}
       else if(control.hasAttribute('data-native-title')){control.title=control.getAttribute('data-native-title');control.removeAttribute('data-native-title');}
     }
     const nativeView=!!handoff?.session&&handoff.engine==='libvlc',view=$('vpViewMode');
@@ -966,7 +968,7 @@
     if(!enabled){$('vpAudioDelay').value='0';$('vpAudioDelayStatus').textContent='';}
     notice.hidden=!native;
     if(native)$('vpAudioTryNative').hidden=true;
-    if(native)notice.textContent='Native: '+(handoff.engine||'…')+' — οι ανενεργές ρυθμίσεις εικόνας/ήχου λειτουργούν μόνο στον ενσωματωμένο player. / Disabled controls require Chromium.';
+    if(native)notice.textContent=fmt(t('vpm.nativeNotice'),{x:handoff.engine||'…'});
   }
   function bindVideoEvents() {
     eventController = new AbortController();
@@ -1021,8 +1023,8 @@
 
     $('vpCloseMedia').addEventListener('click',closeMedia);
     $('vpReconnect').addEventListener('change',()=>{cancelStreamRetry();});
-    $('vpReveal').addEventListener('click',async()=>{if(current()&&!await api.vpReveal(current()).catch(()=>false))say('File not approved or unavailable / Μη διαθέσιμο αρχείο');});
-    $('vpCopyPath').addEventListener('click',async()=>{if(current()&&await api.vpCopyPath(current()).catch(()=>false))say('Copied / Αντιγράφηκε');});
+    $('vpReveal').addEventListener('click',async()=>{if(current()&&!await api.vpReveal(current()).catch(()=>false))say(t('vpm.fileUnavailable'));});
+    $('vpCopyPath').addEventListener('click',async()=>{if(current()&&await api.vpCopyPath(current()).catch(()=>false))say(t('vpm.copied'));});
     $('vpChapters').addEventListener('click',async()=>{
       const path=current(),g=generation,btn=$('vpChapters'),owner=handoff;if(!path||VP.isUrl(path)||btn.disabled)return;
       const count=owner?.status?.chapterCount;
@@ -1033,14 +1035,14 @@
       try{
         const result=await api.vpChapters(path);
         if(g!==generation||path!==current()||owner!==handoff)return;
-        if(!result?.ok){say('Chapters unavailable / Μη διαθέσιμα κεφάλαια');return;}
+        if(!result?.ok){say(t('vpm.chaptersUnavailable'));return;}
         showChapters(result.chapters,null);
-      }catch{say('Chapter probe failed');}finally{btn.disabled=false;}
+      }catch{say(t('vpm.chapterProbeFailed'));}finally{btn.disabled=false;}
     });
     $('vpChapterSelect').addEventListener('change',()=>{
       const sel=$('vpChapterSelect');if(sel.value===''||chapterGeneration!==generation||parked)return;
       const i=Number(sel.value),c=chapters[i];if(!c)return;
-      if(chapterOwner){if(chapterOwner===handoff&&chapterOwner.session&&nativeCommand('chapter',i))say('Chapter requested / Ζητήθηκε κεφάλαιο');return;}
+      if(chapterOwner){if(chapterOwner===handoff&&chapterOwner.session&&nativeCommand('chapter',i))say(t('vpm.chapterRequested'));return;}
       const duration=handoff?Number(handoff.status?.durationMs)/1000:video.duration;
       if(!Number.isFinite(duration)||c.start>duration)return;
       if(handoff)nativeCommand('seek',Math.round(c.start*1000));else seekTo(c.start);
@@ -1067,24 +1069,24 @@
       const p=current(),g=generation,marker=handoff;
       if(!p||parked)return;
       const duration=marker?Number(marker.status?.durationMs)/1000:video.duration;
-      if(!Number.isFinite(duration)||duration<=0){say('Seeking unavailable / Η μετάβαση δεν είναι διαθέσιμη');return;}
-      const value=await showInputDialog('Time in seconds, M:SS or H:MM:SS / Χρόνος');
+      if(!Number.isFinite(duration)||duration<=0){say(t('vpm.seekUnavailable'));return;}
+      const value=await showInputDialog(t('vpm.timePrompt'));
       if(value==null||generation!==g||current()!==p||handoff!==marker)return;
       const seconds=VP.parseSeekTime(value);
-      if(seconds===null||seconds>duration){say('Invalid time / Μη έγκυρος χρόνος');return;}
+      if(seconds===null||seconds>duration){say(t('vpm.invalidTime'));return;}
       if(marker)nativeCommand('seek',Math.round(seconds*1000));else seekTo(seconds);
     });
     $('vpPlaybackStats').addEventListener('click',async()=>{
       const lines=['Backend: '+(playbackEngine||'—')];
       if(handoff){
         const s=handoff.status?.playbackStats;
-        if(s)lines.push('Decoded video blocks: '+s.decodedVideo,'Displayed frames: '+s.displayedPictures,'Lost frames: '+s.lostPictures,'Decoded audio blocks: '+s.decodedAudio,'Played audio buffers: '+s.playedAudioBuffers,'Lost audio buffers: '+s.lostAudioBuffers,'Audio buffers do not prove physical speaker output.','VLC statistics may remain unchanged while paused.');
-        else lines.push('Native frame counters unavailable / Μη διαθέσιμοι μετρητές native');
+        if(s)lines.push(fmt(t('vpm.decodedVideo'),{x:s.decodedVideo}),fmt(t('vpm.displayedFrames'),{x:s.displayedPictures}),fmt(t('vpm.lostFrames'),{x:s.lostPictures}),fmt(t('vpm.decodedAudio'),{x:s.decodedAudio}),fmt(t('vpm.playedBuffers'),{x:s.playedAudioBuffers}),fmt(t('vpm.lostBuffers'),{x:s.lostAudioBuffers}),t('vpm.buffersNote'),t('vpm.pausedNote'));
+        else lines.push(t('vpm.countersUnavailable'));
       }
       else if(video.getAttribute('src')&&typeof video.getVideoPlaybackQuality==='function'){
-        const q=video.getVideoPlaybackQuality();lines.push('Decoded/displayed frame counter: '+q.totalVideoFrames,'Dropped frames: '+q.droppedVideoFrames,'Resolution: '+video.videoWidth+' × '+video.videoHeight,'Audio decoded bytes: '+(video.webkitAudioDecodedByteCount??'unavailable'),'Volume: '+Math.round(video.volume*100)+'%','Muted: '+video.muted,'Audio FX context: '+(fx?.ctx?.state||'direct'));
-      }else lines.push('No active video / Δεν υπάρχει ενεργό βίντεο');
-      await showAlertDialog('Playback stats / Στατιστικά',lines.join('\n'));
+        const q=video.getVideoPlaybackQuality();lines.push(fmt(t('vpm.frameCounter'),{x:q.totalVideoFrames}),fmt(t('vpm.droppedFrames'),{x:q.droppedVideoFrames}),fmt(t('vpm.resolution'),{x:video.videoWidth+' × '+video.videoHeight}),fmt(t('vpm.audioBytes'),{x:video.webkitAudioDecodedByteCount??t('vpm.unavailable')}),fmt(t('vpm.volumeLine'),{x:Math.round(video.volume*100)+'%'}),fmt(t('vpm.mutedLine'),{x:video.muted?t('vpm.yes'):t('vpm.no')}),fmt(t('vpm.fxContext'),{x:fx?.ctx?.state||'direct'}));
+      }else lines.push(t('vpm.noActiveVideo'));
+      await showAlertDialog(t('vpm.statsTitle'),lines.join('\n'));
     });
     $('vpSpeed').addEventListener('change', () => { if(handoff){nativeCommand('rate',Number($('vpSpeed').value)||1);return;} video.playbackRate = Number($('vpSpeed').value) || 1; put(K.speed, video.playbackRate); });
     $('vpFx').addEventListener('click', toggleFx);
@@ -1096,7 +1098,7 @@
     function requestAudioDelay(value){
       if(handoff?.engine!=='libvlc'||!handoff.session||!Number.isInteger(handoff.status?.audioTrack)||handoff.status.audioTrack<0)return;
       if(value===''||!Number.isInteger(Number(value))||Math.abs(Number(value))>10000){
-        $('vpAudioDelayStatus').textContent='Μη έγκυρη καθυστέρηση / Invalid delay';
+        $('vpAudioDelayStatus').textContent=t('vpm.invalidDelay');
         $('vpAudioDelay').value=String(handoff.status?.audioDelayMs??0);return;
       }
       if(nativeCommand('audio-delay',Number(value)))$('vpAudioDelayStatus').textContent='…';
@@ -1105,20 +1107,20 @@
     $('vpAudioDelayReset').addEventListener('click',()=>{$('vpAudioDelay').value='0';requestAudioDelay(0);});
     $('vpAudioStatus').addEventListener('click',async()=>{
       const p=current(),g=generation,el=video;
-      const lines=['Backend / Μηχανισμός: '+(playbackEngine||'—')];
-      if(handoff){const s=handoff.status;lines.push('Native volume: '+(s?.volume??'unknown'),'Native muted: '+(s?.muted??'unknown'),'Initial audio state: '+(s?.initialAudioState||'unknown'),'Audio output requested: '+(handoff.audioOutputRequested||'auto')+' (actual output not verified)');}
-      else {lines.push('Volume / Ένταση: '+Math.round(el.volume*100)+'%','Muted / Σίγαση: '+el.muted,'Decoded audio bytes: '+(el.webkitAudioDecodedByteCount??'unknown'),'FX route: '+(fx?.gate?.target||'direct'),'AudioContext: '+(fx?.ctx?.state||'direct'));}
-      if(p&&!VP.isUrl(p)){const info=await api.vpProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push('Audio streams / Ροές ήχου: '+(Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'none':'unknown'));}
+      const lines=[fmt(t('vpm.backend'),{x:playbackEngine||'—'})];
+      if(handoff){const s=handoff.status;lines.push(fmt(t('vpm.nativeVolume'),{x:s?.volume??'—'}),fmt(t('vpm.nativeMuted'),{x:s?.muted==null?'—':s.muted?t('vpm.yes'):t('vpm.no')}),fmt(t('vpm.initialState'),{x:s?.initialAudioState||'—'}),fmt(t('vpm.outputNotVerified'),{x:handoff.audioOutputRequested||'auto'}));}
+      else {lines.push(fmt(t('vpm.volumeLine'),{x:Math.round(el.volume*100)+'%'}),fmt(t('vpm.mutedLine'),{x:el.muted?t('vpm.yes'):t('vpm.no')}),fmt(t('vpm.audioBytes'),{x:el.webkitAudioDecodedByteCount??t('vpm.unavailable')}),fmt(t('vpm.fxRoute'),{x:fx?.gate?.target||'direct'}),'AudioContext: '+(fx?.ctx?.state||'direct'));}
+      if(p&&!VP.isUrl(p)){const info=await api.vpProbe(p).catch(()=>null);if(g!==generation||el!==video)return;lines.push(fmt(t('vpm.audioStreams'),{x:Array.isArray(info?.audio)?info.audio.map(a=>a.codec+(a.channels?' / '+a.channels+' ch':'')).join(', ')||'—':'—'}));}
       const endpoints=await api.audioEndpoints().catch(()=>null);if(g!==generation||el!==video)return;
       if(endpoints&&Array.isArray(endpoints.rows)){
         const active=endpoints.rows.filter(row=>row.state===1);
-        lines.push('Windows active audio outputs / Ενεργές έξοδοι: '+active.length);
-        for(const row of active.slice(0,8))lines.push(row.name+(row.multimedia?' — default multimedia':''));
-        if(endpoints.rolesKnown?.[1]&&!active.some(row=>row.multimedia))lines.push('No active default multimedia endpoint / Δεν βρέθηκε ενεργή προεπιλεγμένη έξοδος.');
-        if(endpoints.partial)lines.push('Partial endpoint inventory / Μερική ανίχνευση.');
-      }else lines.push('Windows audio endpoint inventory unavailable / Μη διαθέσιμη ανίχνευση εξόδων.');
-      lines.push('Η αποκωδικοποίηση δεν πιστοποιεί την έξοδο στα ηχεία. / Decoder status does not certify speakers.');
-      await showAlertDialog('Έλεγχος ήχου / Audio status',lines.join('\n'));
+        lines.push(fmt(t('vpm.activeOutputs'),{n:active.length}));
+        for(const row of active.slice(0,8))lines.push(row.name+(row.multimedia?' — '+t('vpm.defaultOutput'):''));
+        if(endpoints.rolesKnown?.[1]&&!active.some(row=>row.multimedia))lines.push(t('vpm.noDefaultOutput'));
+        if(endpoints.partial)lines.push(t('vpm.partialInventory'));
+      }else lines.push(t('vpm.outputsUnavailable'));
+      lines.push(t('vpm.decoderNote'));
+      await showAlertDialog(t('vpm.audioStatusTitle'),lines.join('\n'));
     });
     $('vpFull').addEventListener('click', toggleVideoFullscreen);
     document.addEventListener('fullscreenchange',()=>{const active=document.fullscreenElement===$('vpStage');$('vpFull').setAttribute('aria-pressed',String(active));$('vpFull').classList.toggle('active',active);applyPicture();});
@@ -1154,7 +1156,7 @@
       }
       if(Array.from(batchResults.options).some(o=>o.value===selected))batchResults.value=selected;
       $('vpSubBatchOpen').disabled=!batchResults.options.length||batchBusy;
-      batchStatus.textContent=(state.done??state.rows?.length??0)+' / '+state.total+(state.running?' · Searching…':'')+(state.stopped?' · '+state.stopped:'')+(Number.isInteger(state.offset)?' · Items '+(state.offset+1)+'–'+(state.offset+state.total)+' / '+state.seasonTotal:'')+(state.nextOffset!=null?' · Next starts at '+(state.nextOffset+1):'');
+      batchStatus.textContent=(state.done??state.rows?.length??0)+' / '+state.total+(state.running?' · '+t('vpm.searching'):'')+(state.stopped?' · '+state.stopped:'')+(Number.isInteger(state.offset)?' · '+fmt(t('vpm.items'),{a:state.offset+1,b:state.offset+state.total,n:state.seasonTotal}):'')+(state.nextOffset!=null?' · '+fmt(t('vpm.nextStarts'),{n:state.nextOffset+1}):'');
     }
     const batchVisible=()=>!document.hidden&&$('tab-video').classList.contains('active');
     function syncBatchPolling(){
@@ -1172,26 +1174,26 @@
     document.addEventListener('visibilitychange',syncBatchPolling);
     $('vpSubBatchStart').addEventListener('click',async()=>{
       const anchor=current();
-      if(batchBusy||$('vpSubProvider').value==='both'||!anchor||VP.isUrl(anchor)||VP.releaseInfo(anchor).season===null){batchStatus.textContent='Select a local single episode / Επιλέξτε επεισόδιο S01E01';return;}
+      if(batchBusy||$('vpSubProvider').value==='both'||!anchor||VP.isUrl(anchor)||VP.releaseInfo(anchor).season===null){batchStatus.textContent=t('vpm.selectEpisode');return;}
       batchBusy=true;const epoch=++batchEpoch;
       for(const id of ['vpSubBatchStart','vpSubSearch','vpSubDownload','vpSubDisconnect','vpSubProvider','vpSubBatchOpen'])$(id).disabled=true;
       $('vpSubBatchCancel').disabled=false;
       ++searchGeneration;resultsProvider=null;$('vpSubResults').textContent='';
-      batchResults.textContent='';batchStatus.textContent='Preparing / Προετοιμασία…';
+      batchResults.textContent='';batchStatus.textContent=t('vpm.preparing');
       const req={anchor,offset:Number($('vpSubBatchOffset').value)-1,videos:list.filter(p=>!VP.isUrl(p)&&VP.kindOf(p)==='video'),provider:$('vpSubProvider').value,apiKey:$('vpSubKey').value,username:$('vpSubUser').value,password:$('vpSubPassword').value,hashEnabled:$('vpSubHash').checked&&!$('vpSubHash').disabled,autoSave:$('vpSubBatchAuto').checked};
       for(const id of ['vpSubKey','vpSubUser','vpSubPassword'])$(id).value='';
       syncBatchPolling();
-      try{const res=await api.vpSubBatchStart(req);if(res?.ok){showBatch(res);if(res.nextOffset!=null)$('vpSubBatchOffset').value=String(res.nextOffset+1);}else batchStatus.textContent=res?.code||'Batch failed';}
-      catch{batchStatus.textContent='Batch failed';}
+      try{const res=await api.vpSubBatchStart(req);if(res?.ok){showBatch(res);if(res.nextOffset!=null)$('vpSubBatchOffset').value=String(res.nextOffset+1);}else batchStatus.textContent=res?.code||t('vpm.batchFailed');}
+      catch{batchStatus.textContent=t('vpm.batchFailed');}
       finally{++batchEpoch;clearTimeout(batchPoll);batchPoll=null;batchBusy=false;
         for(const id of ['vpSubBatchStart','vpSubSearch','vpSubDisconnect','vpSubProvider'])$(id).disabled=false;
         $('vpSubBatchCancel').disabled=true;$('vpSubBatchOpen').disabled=!batchResults.options.length;
       }
     });
-    $('vpSubBatchCancel').addEventListener('click',async()=>{if(await api.vpSubBatchCancel().catch(()=>false))batchStatus.textContent='Cancellation requested / Ζητήθηκε ακύρωση';});
+    $('vpSubBatchCancel').addEventListener('click',async()=>{if(await api.vpSubBatchCancel().catch(()=>false))batchStatus.textContent=t('vpm.cancelRequested');});
     $('vpSubBatchOpen').addEventListener('click',()=>{
       const file=batchResults.value,i=list.findIndex(p=>p===file||p.toLowerCase()===file.toLowerCase());
-      if(i<0){batchStatus.textContent='Playlist changed — scan again';return;}
+      if(i<0){batchStatus.textContent=t('vpm.rescan');return;}
       playAt(i);
     });
     let embeddedGeneration=0;
@@ -1201,60 +1203,60 @@
       if(!p||!VP.embeddedSubtitleContainer(p)){status.textContent='MKV / WebM / MP4 / M4V / MOV';return;}
       $('vpSubEmbeddedList').disabled=true;
       try{const res=await api.vpSubEmbeddedList(p);if(g!==generation||n!==embeddedGeneration)return;
-        if(!res?.ok){status.textContent=res?.code||'Probe failed';return;}
-        for(const track of res.tracks){const o=document.createElement('option');o.value=String(track.index);o.textContent=track.index+' · '+(track.language||'und')+' · '+track.codec+(track.title?' · '+track.title:'')+(track.default?' · Default':'')+(track.forced?' · Forced':'')+(track.hearingImpaired?' · SDH':'')+(track.extractable?'':' · image/unsupported');o.disabled=!track.extractable;sel.append(o);}
+        if(!res?.ok){status.textContent=res?.code||t('vpm.probeFailed');return;}
+        for(const track of res.tracks){const o=document.createElement('option');o.value=String(track.index);o.textContent=track.index+' · '+(track.language||'und')+' · '+track.codec+(track.title?' · '+track.title:'')+(track.default?' · '+t('vpm.flagDefault'):'')+(track.forced?' · '+t('vpm.flagForced'):'')+(track.hearingImpaired?' · SDH':'')+(track.extractable?'':' · '+t('vpm.flagImage'));o.disabled=!track.extractable;sel.append(o);}
         const preferred=res.tracks.find(t=>t.extractable&&t.default)||res.tracks.find(t=>t.extractable);
         const first=preferred?Array.from(sel.options).find(o=>o.value===String(preferred.index)):null;if(first)sel.value=first.value;
-        $('vpSubEmbeddedExtract').disabled=!first;status.textContent=res.tracks.length+' subtitle tracks / ροές';
-      }catch{if(g===generation)status.textContent='Probe failed';}finally{$('vpSubEmbeddedList').disabled=false;}
+        $('vpSubEmbeddedExtract').disabled=!first;status.textContent=fmt(t('vpm.subTracks'),{n:res.tracks.length});
+      }catch{if(g===generation)status.textContent=t('vpm.probeFailed');}finally{$('vpSubEmbeddedList').disabled=false;}
     });
     $('vpSubEmbeddedExtract').addEventListener('click',async()=>{
       const p=current(),g=generation,rev=++subRevision,sel=$('vpSubEmbeddedTracks'),status=$('vpSubEmbeddedStatus');
       if(!p||!sel.value||sel.selectedOptions[0]?.disabled||(handoff&&handoff.engine!=='libvlc'))return;
       $('vpSubEmbeddedExtract').disabled=true;
       try{const res=await api.vpSubEmbeddedExtract(p,Number(sel.value),$('vpSubSaveBeside').checked);if(g!==generation||rev!==subRevision)return;
-        if(!res?.ok){status.textContent=res?.code||'Extract failed';return;}
-        attachSubtitle(res.subtitle);status.textContent='Extracted / Εξήχθη'+(res.saved?.ok?' · '+res.saved.name:res.saved?' · '+res.saved.code:'');
-      }catch{if(g===generation)status.textContent='Extract failed';}finally{if(g===generation)$('vpSubEmbeddedExtract').disabled=!sel.value||!!sel.selectedOptions[0]?.disabled;}
+        if(!res?.ok){status.textContent=res?.code||t('vpm.extractFailed');return;}
+        attachSubtitle(res.subtitle);status.textContent=t('vpm.extracted')+(res.saved?.ok?' · '+res.saved.name:res.saved?' · '+res.saved.code:'');
+      }catch{if(g===generation)status.textContent=t('vpm.extractFailed');}finally{if(g===generation)$('vpSubEmbeddedExtract').disabled=!sel.value||!!sel.selectedOptions[0]?.disabled;}
     });
     const onlineStatus=t=>{$('vpSubOnlineStatus').textContent=t;};
     $('vpSubAudit').addEventListener('click',async()=>{
       const snapshot=list.filter(p=>!VP.isUrl(p)&&VP.kindOf(p)==='video'),results=$('vpSubAuditResults'),status=$('vpSubAuditStatus');
       results.textContent='';$('vpSubAuditOpen').disabled=true;$('vpSubAudit').disabled=true;
-      status.textContent='Checking approved videos / Έλεγχος…';
+      status.textContent=t('vpm.checking');
       try{
         const embedded=$('vpSubAuditEmbedded').checked,result=await api.vpSubAudit(snapshot,embedded);
-        if(!result?.ok){status.textContent='Audit unavailable';return;}
+        if(!result?.ok){status.textContent=t('vpm.auditUnavailable');return;}
         const counts={greek:0,'embedded-greek':0,missing:0,'other-language':0,unknown:0,'not-approved':0,incomplete:0};
-        const labels={missing:'Missing / Λείπουν','other-language':'Other language / Άλλη γλώσσα',unknown:'Unlabeled / Άγνωστη γλώσσα','not-approved':'Not approved / Χωρίς έγκριση',incomplete:'Incomplete / Μερικός έλεγχος'};
+        const labels={missing:t('vpm.labelMissing'),'other-language':t('vpm.labelOther'),unknown:t('vpm.labelUnknown'),'not-approved':t('vpm.labelNotApproved'),incomplete:t('vpm.labelIncomplete')};
         for(const row of result.rows){
           counts[row.status]=(counts[row.status]||0)+1;
           if(row.status==='greek'||row.status==='embedded-greek')continue;
           const o=document.createElement('option');o.value=row.path;o.textContent=(labels[row.status]||row.status)+' — '+VP.titleOf(row.path);results.append(o);
         }
         $('vpSubAuditOpen').disabled=!results.options.length;
-        status.textContent='Greek external / Ελληνικοί εξωτερικοί: '+counts.greek+' · MKV EL tag: '+counts['embedded-greek']+' · Missing/other: '+(counts.missing+counts['other-language'])+' · Unknown: '+counts.unknown+' · Unchecked: '+(counts['not-approved']+counts.incomplete)+(result.truncated?' · First 200 only':'')+(embedded&&!result.probeAvailable?' · FFprobe unavailable':'')+' — bounded text/filename and optional track tags / ενδείξεις, όχι πλήρης πιστοποίηση';
-      }catch{status.textContent='Audit failed';}finally{$('vpSubAudit').disabled=false;}
+        status.textContent=fmt(t('vpm.auditSummary'),{a:counts.greek,b:counts['embedded-greek'],c:counts.missing+counts['other-language'],d:counts.unknown,e:counts['not-approved']+counts.incomplete})+(result.truncated?' · '+t('vpm.first200'):'')+(embedded&&!result.probeAvailable?' · '+t('vpm.noFfprobe'):'')+' — '+t('vpm.auditNote');
+      }catch{status.textContent=t('vpm.auditFailed');}finally{$('vpSubAudit').disabled=false;}
     });
     $('vpSubAuditOpen').addEventListener('click',()=>{
       const p=$('vpSubAuditResults').value,i=list.indexOf(p);
-      if(i<0){$('vpSubAuditStatus').textContent='Playlist changed — scan again';return;}
+      if(i<0){$('vpSubAuditStatus').textContent=t('vpm.rescan');return;}
       playAt(i);
     });
     $('vpSubSaveBeside').checked=get('waveframe.video.subSaveBeside',true)!==false;
     $('vpSubSaveBeside').addEventListener('change',()=>put('waveframe.video.subSaveBeside',$('vpSubSaveBeside').checked));
-    function providerStatus(result){const code=result?.code||'unavailable';return ['provider-blocked','provider-cooldown','quota','rate-limited'].includes(code)?'Provider paused / Περιορισμός παρόχου'+(result?.retryAfter?(' · '+result.retryAfter+' s'):'')+' — use browser or try later':code;}
+    function providerStatus(result){const code=result?.code||'unavailable';return ['provider-blocked','provider-cooldown','quota','rate-limited'].includes(code)?t('vpm.providerPaused')+(result?.retryAfter?(' · '+result.retryAfter+' s'):'')+' — '+t('vpm.useBrowser'):code;}
     for(const [button,site] of [['vpSubs4Series','subs4series'],['vpSubs4Free','subs4free']]){
-      $(button).addEventListener('click',async()=>{if(await api.vpSubWebsite(site).catch(()=>false))onlineStatus('Complete download in browser, then Import / Κατεβάστε και εισαγάγετε τον υπότιτλο');else onlineStatus('Browser unavailable');});
+      $(button).addEventListener('click',async()=>{if(await api.vpSubWebsite(site).catch(()=>false))onlineStatus(t('vpm.downloadThenImport'));else onlineStatus(t('vpm.browserUnavailable'));});
     }
     $('vpSubImportBeside').addEventListener('click',async()=>{
-      const p=current(),g=generation,rev=++subRevision;if(!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc')){onlineStatus('Choose a local video first / Επιλέξτε τοπικό βίντεο');return;}
+      const p=current(),g=generation,rev=++subRevision;if(!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc')){onlineStatus(t('vpm.chooseLocalVideo'));return;}
       $('vpSubImportBeside').disabled=true;
       try{const result=await api.vpSubImportBeside(p,$('vpSubLanguage').value);
         if(g!==generation||rev!==subRevision)return;
         if(!result?.ok){if(result?.code!=='cancelled')onlineStatus(providerStatus(result));return;}
-        attachSubtitle(result.subtitle);onlineStatus('Imported and saved / Αποθηκεύτηκε: '+result.saved.name);
-      }catch{onlineStatus('Import failed');}finally{$('vpSubImportBeside').disabled=false;}
+        attachSubtitle(result.subtitle);onlineStatus(fmt(t('vpm.importedSaved'),{x:result.saved.name}));
+      }catch{onlineStatus(t('mu.importFailed'));}finally{$('vpSubImportBeside').disabled=false;}
     });
     $('vpSubOnlineToggle').addEventListener('click',()=>{$('vpSubOnline').hidden=!$('vpSubOnline').hidden;if(current()&&!$('vpSubQuery').value)$('vpSubQuery').value=VP.titleOf(current());});
     $('vpSubSearch').addEventListener('click',async()=>{
@@ -1268,39 +1270,39 @@
         const providerNotes=r?.statuses?.map(s=>s.provider+': '+(s.ok?'OK':providerStatus(s))).join(' · ');
         if(!r?.ok){onlineStatus(providerNotes||providerStatus(r));return;}
         resultsProvider=req.provider;
-        for(const row of r.items){const o=document.createElement('option');o.value=row.selection;o.textContent=(row.provider?row.provider+' · ':'')+row.name+' — '+row.release+' · '+row.downloads+(row.hearingImpaired?' · SDH':'')+(row.hashMatch?' · exact hash match':row.matchScore>0?' · release match '+row.matchScore:'');$('vpSubResults').append(o);}
-        $('vpSubDownload').disabled=!r.items.length;onlineStatus(r.items.length+' results / αποτελέσματα'+(providerNotes?' · '+providerNotes:''));
-      }catch{onlineStatus('Search failed');}finally{$('vpSubSearch').disabled=batchBusy;}
+        for(const row of r.items){const o=document.createElement('option');o.value=row.selection;o.textContent=(row.provider?row.provider+' · ':'')+row.name+' — '+row.release+' · '+row.downloads+(row.hearingImpaired?' · SDH':'')+(row.hashMatch?' · '+t('vpm.hashMatch'):row.matchScore>0?' · '+fmt(t('vpm.releaseMatch'),{n:row.matchScore}):'');$('vpSubResults').append(o);}
+        $('vpSubDownload').disabled=!r.items.length;onlineStatus(fmt(t('vpm.results'),{n:r.items.length})+(providerNotes?' · '+providerNotes:''));
+      }catch{onlineStatus(t('vpm.searchFailed'));}finally{$('vpSubSearch').disabled=batchBusy;}
     });
     $('vpSubDownload').addEventListener('click',async()=>{
       if(!current()||!resultsProvider||resultsProvider!==$('vpSubProvider').value||(handoff&&handoff.engine!=='libvlc'))return;const g=generation,n=searchGeneration,revision=++subRevision,id=$('vpSubResults').value;
       $('vpSubDownload').disabled=true;onlineStatus('Downloading…');
       try{const r=await api.vpSubDownload(id,current(),$('vpSubSaveBeside').checked&&!VP.isUrl(current()),resultsProvider);if(g!==generation||n!==searchGeneration||revision!==subRevision)return;
         if(!r?.ok){onlineStatus(providerStatus(r));return;}
-        attachSubtitle(r.subtitle);onlineStatus('Downloaded and selected / Λήψη και επιλογή'+(r.saved?.ok?(r.saved.reused?' · Already saved / Υπάρχει ήδη: ':' · Saved / Αποθηκεύτηκε: ')+r.saved.name:r.saved?' · Not saved / Δεν αποθηκεύτηκε: '+r.saved.code:'')+(r.remaining===null?'':' · remaining '+r.remaining));
-      }catch{onlineStatus('Download failed');}finally{if(g===generation&&n===searchGeneration)$('vpSubDownload').disabled=!$('vpSubResults').options.length;}
+        attachSubtitle(r.subtitle);onlineStatus(t('vpm.downloadedSelected')+(r.saved?.ok?' · '+fmt(r.saved.reused?t('vpm.alreadySaved'):t('vpm.savedAs'),{x:r.saved.name}):r.saved?' · '+fmt(t('vpm.notSaved'),{x:r.saved.code}):'')+(r.remaining===null?'':' · '+fmt(t('vpm.remaining'),{n:r.remaining})));
+      }catch{onlineStatus(t('vpm.downloadFailed'));}finally{if(g===generation&&n===searchGeneration)$('vpSubDownload').disabled=!$('vpSubResults').options.length;}
     });
     $('vpSubDisconnect').addEventListener('click',async()=>{if(await api.vpSubDisconnect($('vpSubProvider').value)){++searchGeneration;$('vpSubResults').textContent='';$('vpSubDownload').disabled=true;onlineStatus('Disconnected');}});
     $('vpSubDelayExact').addEventListener('change',()=>setDelay(Number($('vpSubDelayExact').value)));
     function marker(){const pos=handoff?(handoff.engine==='libvlc'&&handoff.status?.playing===false?handoff.status.positionMs/1000:NaN):video.currentTime;return $('vpSubCue').options.length&&Number.isFinite(pos)?{subtitle:Number($('vpSubCue').value),video:pos}:null;}
-    $('vpSubSyncHere').addEventListener('click',()=>{const a=marker();if(a)setDelay(a.video-a.subtitle*subScale);else if(handoff)say('Pause native playback before aligning a cue');});
-    $('vpSubAnchorA').addEventListener('click',()=>{syncAnchor=marker();$('vpSubAnchorStatus').textContent=syncAnchor?'A: '+syncAnchor.subtitle.toFixed(2)+' → '+syncAnchor.video.toFixed(2)+' s':'Select a cue first';});
-    $('vpSubAnchorB').addEventListener('click',()=>{const r=VP.twoPointSync(syncAnchor,marker());if(!r){$('vpSubAnchorStatus').textContent='Select two ordered cues at least 2s apart';return;}subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAnchorStatus').textContent='Scale '+r.scale.toFixed(6)+' · '+subDelay.toFixed(3)+' s';});
+    $('vpSubSyncHere').addEventListener('click',()=>{const a=marker();if(a)setDelay(a.video-a.subtitle*subScale);else if(handoff)say(t('vpm.pauseBeforeAlign'));});
+    $('vpSubAnchorA').addEventListener('click',()=>{syncAnchor=marker();$('vpSubAnchorStatus').textContent=syncAnchor?'A: '+syncAnchor.subtitle.toFixed(2)+' → '+syncAnchor.video.toFixed(2)+' s':t('vpm.selectCueFirst');});
+    $('vpSubAnchorB').addEventListener('click',()=>{const r=VP.twoPointSync(syncAnchor,marker());if(!r){$('vpSubAnchorStatus').textContent=t('vpm.selectTwoCues');return;}subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAnchorStatus').textContent=fmt(t('vpm.scaleLine'),{a:r.scale.toFixed(6),b:subDelay.toFixed(3)});});
     $('vpSubAutoSync').addEventListener('click',async()=>{
-      const s=subSrc[subSel],p=current();if(!s||!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc')){say('Choose a local video and subtitle / Επιλέξτε τοπικό βίντεο και υπότιτλο');return;}
+      const s=subSrc[subSel],p=current();if(!s||!p||VP.isUrl(p)||(handoff&&handoff.engine!=='libvlc')){say(t('vpm.chooseVideoAndSub'));return;}
       const g=generation,rev=subRevision,selected=subSel,sourceFps=subFps,original=VP.subtitleToVtt(s.text,s.ext,0,1,subFps);
-      clearSuggestion();$('vpSubAutoSync').disabled=true;$('vpSubAutoCancel').disabled=false;$('vpSubAutoStatus').textContent='Analyzing local audio (up to 30 min of media)…';
+      clearSuggestion();$('vpSubAutoSync').disabled=true;$('vpSubAutoCancel').disabled=false;$('vpSubAutoStatus').textContent=t('vpm.analyzing');
       try{
         const audioIndex=Math.max(0,Math.min(63,Math.floor(Number($('vpSubAudioIndex').value)||1)-1));
         const r=await api.vpSubAutoSync({path:p,audioIndex,cues:original.entries.map(c=>({start:c.start,end:c.end}))});
         if(g!==generation||rev!==subRevision||selected!==subSel||sourceFps!==subFps)return;
-        if(!r?.ok){$('vpSubAutoStatus').textContent='No reliable suggestion: '+(r?.code||'unavailable');return;}
+        if(!r?.ok){$('vpSubAutoStatus').textContent=fmt(t('vpm.noSuggestion'),{x:r?.code||t('vpm.unavailable')});return;}
         autoSuggestion=r;$('vpSubApplySync').disabled=false;
-        $('vpSubAutoStatus').textContent='Suggested '+r.delay.toFixed(3)+' s · scale '+r.scale.toFixed(6)+' · activity score '+r.score.toFixed(3)+' (verify dialogue manually)';
-      }catch{$('vpSubAutoStatus').textContent='Audio analysis unavailable';}finally{$('vpSubAutoSync').disabled=false;$('vpSubAutoCancel').disabled=true;}
+        $('vpSubAutoStatus').textContent=fmt(t('vpm.suggested'),{a:r.delay.toFixed(3),b:r.scale.toFixed(6),c:r.score.toFixed(3)});
+      }catch{$('vpSubAutoStatus').textContent=t('vpm.analysisUnavailable');}finally{$('vpSubAutoSync').disabled=false;$('vpSubAutoCancel').disabled=true;}
     });
     $('vpSubAutoCancel').addEventListener('click',()=>{++subRevision;clearSuggestion();api.vpSubAutoCancel().catch(()=>{});$('vpSubAutoCancel').disabled=true;});
-    $('vpSubApplySync').addEventListener('click',()=>{if(!autoSuggestion)return;const r=autoSuggestion;clearAnchors();subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAutoStatus').textContent='Suggestion applied — verify dialogue / Ελέγξτε την ομιλία';});
+    $('vpSubApplySync').addEventListener('click',()=>{if(!autoSuggestion)return;const r=autoSuggestion;clearAnchors();subScale=r.scale;$('vpSubFps').value='custom';setDelay(r.delay);$('vpSubAutoStatus').textContent=t('vpm.suggestionApplied');});
     $('vpSubCuePage').addEventListener('change',()=>fillCuePage(Number($('vpSubCuePage').value)*CUE_PAGE));
     $('vpSubCue').addEventListener('change',showCueEditor);
     $('vpSubPreviewCue').addEventListener('click',()=>{
@@ -1314,16 +1316,16 @@
       const start=$('vpSubEditStart').value,end=$('vpSubEditEnd').value;
       const next=start!==''&&end!==''?VP.editCue(rawCues,i,{start:Number(start),end:Number(end),text:$('vpSubEditText').value}):null;
       const text=next&&VP.exportSubtitles(next,'vtt');
-      if(!text||new TextEncoder().encode(text).length>5*1024*1024){$('vpSubEditStatus').textContent='Invalid cue or subtitle too large';return;}
+      if(!text||new TextEncoder().encode(text).length>5*1024*1024){$('vpSubEditStatus').textContent=t('vpm.invalidCue');return;}
       let track=original;
-      if(!track.edited){if(subSrc.length>=24){$('vpSubEditStatus').textContent='Subtitle track limit reached';return;}track={name:original.name.replace(/\.[^.]+$/,'')+'-edited.vtt',ext:'vtt',text:original.text,edited:true};subSrc.push(track);subSel=subSrc.length-1;}
-      editUndo={track,text:track.text,original:original===track?null:original};track.text=text;++subRevision;clearAnchors();fillSubSelect();rebuildTrack();$('vpSubEditStatus').textContent='Edited copy updated / Ενημερώθηκε το αντίγραφο';
+      if(!track.edited){if(subSrc.length>=24){$('vpSubEditStatus').textContent=t('vpm.trackLimit');return;}track={name:original.name.replace(/\.[^.]+$/,'')+'-edited.vtt',ext:'vtt',text:original.text,edited:true};subSrc.push(track);subSel=subSrc.length-1;}
+      editUndo={track,text:track.text,original:original===track?null:original};track.text=text;++subRevision;clearAnchors();fillSubSelect();rebuildTrack();$('vpSubEditStatus').textContent=t('vpm.copyUpdated');
     });
     $('vpSubEditUndo').addEventListener('click',()=>{
       if(!editUndo||editUndo.track!==subSrc[subSel])return;
       const u=editUndo;editUndo=null;
       if(u.original){subSrc.splice(subSel,1);subSel=subSrc.indexOf(u.original);}else u.track.text=u.text;
-      ++subRevision;clearAnchors();fillSubSelect();rebuildTrack();$('vpSubEditStatus').textContent='Last edit undone';
+      ++subRevision;clearAnchors();fillSubSelect();rebuildTrack();$('vpSubEditStatus').textContent=t('vpm.undone');
     });
     $('vpSubAnchorReset').addEventListener('click',()=>{clearAnchors();subScale=1;$('vpSubFps').value='1';setDelay(0);});
     async function saveSubtitle(format){
@@ -1331,18 +1333,18 @@
       const r=VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps),text=VP.exportSubtitles(r.entries,format);
       if(!text){say(t('vp.subEmpty'));return;}
       const result=await api.vpSaveSub({format,text,name:s.name}).catch(()=>null);
-      if(!result?.canceled)say(result?.ok?'Synced subtitles saved / Αποθηκεύτηκαν οι υπότιτλοι':'Subtitle save failed (choose a new filename) / Αποτυχία αποθήκευσης');
+      if(!result?.canceled)say(result?.ok?t('vpm.syncedSaved'):t('vpm.subSaveFailed'));
     }
     $('vpSubSaveSyncedBeside').addEventListener('click',async()=>{
       const p=current(),s=subSrc[subSel],g=generation;
-      if(!p||VP.isUrl(p)||!s){say('Choose local video and subtitle');return;}
+      if(!p||VP.isUrl(p)||!s){say(t('vpm.chooseVideoAndSub'));return;}
       const text=VP.exportSubtitles(VP.subtitleToVtt(s.text,s.ext,subDelay*1000,subScale,subFps).entries,'srt');
       if(!text){say(t('vp.subEmpty'));return;}
       const button=$('vpSubSaveSyncedBeside');button.disabled=true;
       try{
         const result=await api.vpSubSaveSynced(p,text,$('vpSubLanguage').value);
-        if(g===generation)say(result?.ok?(result.reused?'Already saved / Υπάρχει ήδη: ':'Saved / Αποθηκεύτηκε: ')+result.name:'Save failed: '+(result?.code||'unavailable'));
-      }catch{if(g===generation)say('Save failed');}finally{button.disabled=false;}
+        if(g===generation)say(result?.ok?fmt(result.reused?t('vpm.alreadySaved'):t('vpm.savedAs'),{x:result.name}):fmt(t('vpm.saveFailedCode'),{x:result?.code||t('vpm.unavailable')}));
+      }catch{if(g===generation)say(t('vpm.saveFailed'));}finally{button.disabled=false;}
     });
     $('vpSubSaveSrt').addEventListener('click',()=>saveSubtitle('srt'));
     $('vpSubSaveVtt').addEventListener('click',()=>saveSubtitle('vtt'));
@@ -1361,9 +1363,9 @@
     $('vpMoveDown').addEventListener('click',()=>reorder('move',idx+1));
     $('vpExportM3u').addEventListener('click',async()=>{
       if(!list.length)return;
-      const snapshot=list.slice();if(!await showConfirmDialog('Export M3U / Εξαγωγή M3U','The playlist includes full file paths and URLs. / Η λίστα περιλαμβάνει πλήρεις διαδρομές και URL.'))return;
+      const snapshot=list.slice();if(!await showConfirmDialog(t('vpm.exportM3u'),t('vpm.exportM3uBody')))return;
       const r=await api.vpExportM3u(snapshot).catch(()=>null);
-      if(r?.ok)say('Playlist exported / Η λίστα εξήχθη');else if(!r?.canceled)say(r?.code==='exists'?'Choose a new filename / Επιλέξτε νέο όνομα':'Export failed / Αποτυχία εξαγωγής');
+      if(r?.ok)say(t('vpm.playlistExported'));else if(!r?.canceled)say(r?.code==='exists'?t('ph.chooseNewName'):t('mu.exportFailed'));
     });
     $('vpRecent').addEventListener('change', () => { const p = $('vpRecent').value; if (p) addPaths([p], true); $('vpRecent').value = ''; });
 
@@ -1377,36 +1379,36 @@
     $('vpAB').addEventListener('click', toggleAB);
     $('vpABExport').addEventListener('click',async()=>{
       const path=current(),epoch=generation,range=VP.exportAB(ab,video.duration);
-      if(!path||VP.isUrl(path)||handoff||parked||!range){say('Set A–B on a local Chromium video / Ορίστε A–B σε τοπικό βίντεο');return;}
-      if(!await showConfirmDialog('A–B to converter / Μεταφορά A–B','Prepare one MKV stream-copy cut (keyframe-based, not frame-exact). No conversion starts. / Προετοιμασία κοπής MKV σε καρέ-κλειδί, χωρίς αυτόματη εκκίνηση.'))return;
+      if(!path||VP.isUrl(path)||handoff||parked||!range){say(t('vpm.abLocal'));return;}
+      if(!await showConfirmDialog(t('vpm.abTitle'),t('vpm.abBody')))return;
       if(epoch!==generation||path!==current())return;
       try{await loadConverter();if(epoch!==generation||path!==current())return;
-        if(!window.WaveframeVideoUi?.prepareAB(path,range)){say('Converter busy or queue contains other files / Η ουρά περιέχει άλλα αρχεία ή εκτελείται');return;}
+        if(!window.WaveframeVideoUi?.prepareAB(path,range)){say(t('vpm.converterBusy'));return;}
         showTab('converter');
-      }catch{say('Converter unavailable / Μη διαθέσιμη μετατροπή');}
+      }catch{say(t('vpm.converterUnavailable'));}
     });
     $('vpSleepVideo').setAttribute('aria-pressed','false');
     $('vpSleepVideo').addEventListener('click',async()=>{
       const epoch=generation;
-      const value=await showInputDialog('Video sleep in minutes (1–480), 0 cancels / Λεπτά έως το κλείσιμο βίντεο, 0 ακύρωση');
+      const value=await showInputDialog(t('vpm.sleepPrompt'));
       if(epoch!==generation)return;
-      if(value==null)return;const minutes=VP.videoSleepMinutes(value);if(minutes===null){say('Invalid minutes / Μη έγκυρα λεπτά');return;}
+      if(value==null)return;const minutes=VP.videoSleepMinutes(value);if(minutes===null){say(t('vpm.invalidMinutes'));return;}
       cancelVideoSleep();
-      if(!minutes){say('Video sleep cancelled / Ακυρώθηκε');return;}
+      if(!minutes){say(t('vpm.sleepCancelled'));return;}
       videoSleep=setTimeout(()=>{videoSleep=0;closeMedia();},minutes*60000);
       $('vpSleepVideo').setAttribute('aria-pressed','true');
-      say('Video closes in '+minutes+' min / Κλείσιμο βίντεο σε '+minutes+' λεπτά');
+      say(fmt(t('vpm.sleepSet'),{n:minutes}));
     });
     $('vpSnap').addEventListener('click',()=>snapshot(false));
     $('vpCopyFrame').addEventListener('click',()=>snapshot(true));
     $('vpDeinterlace').addEventListener('change',()=>{
       const marker=handoff,control=$('vpDeinterlace');
       if(marker?.engine!=='libvlc'||!marker.session||!nativeCommand('deinterlace',Number(control.value)))control.value=String(marker?.deinterlaceRequested??0);
-      else $('vpDeinterlaceStatus').textContent='Pending / Αναμονή';
+      else $('vpDeinterlaceStatus').textContent=t('vpm.pending');
     });
     $('vpViewMode').addEventListener('change',()=>{const v=$('vpViewMode').value;if(handoff){if(!setNativeView(v))$('vpViewMode').value=handoff.nativeView||'contain';return;}if(['contain','cover','fill'].includes(v)){pic.view=v;applyPicture();}});
     $('vpZoom').addEventListener('input',()=>{pic.zoom=Number($('vpZoom').value)/100;applyPicture();});
-    $('vpPip').addEventListener('click',async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else if(!handoff&&video.videoWidth&&document.pictureInPictureEnabled)await video.requestPictureInPicture();else say('PiP unavailable / Μη διαθέσιμο');}catch{say('PiP unavailable / Μη διαθέσιμο');}});
+    $('vpPip').addEventListener('click',async()=>{try{if(document.pictureInPictureElement)await document.exitPictureInPicture();else if(!handoff&&video.videoWidth&&document.pictureInPictureEnabled)await video.requestPictureInPicture();else say(t('vpm.pipUnavailable'));}catch{say(t('vpm.pipUnavailable'));}});
     $('vpInfo').addEventListener('click', fileInfo);
     api.vpNativeStatus().then(r=>{$('vpNative').hidden=!r?.available;$('vpNativeEmbed').hidden=!r?.available;$('vpDirectShow').hidden=!r?.available;$('vpMediaFoundation').hidden=!r?.available;$('vpNativeFallbackLabel').hidden=!r?.available;$('vpNativeAudioOutputLabel').hidden=!r?.available;}).catch(()=>{});
     $('vpDirectShow').addEventListener('click',()=>nativeHandoff('directshow',current(),generation));
@@ -1429,34 +1431,34 @@
     $('vpNativeAudioOutput').value=['auto','mmdevice','directsound','waveout'].includes(outputPref)?outputPref:'auto';
     $('vpNativeAudioOutput').addEventListener('change',()=>{
       put('waveframe.video.nativeAudioOutput',$('vpNativeAudioOutput').value);
-      say('Η έξοδος ήχου θα χρησιμοποιηθεί στην επόμενη εκκίνηση LibVLC / Applies to next LibVLC session');
+      say(t('vpm.outputNext'));
     });
     const decoderPref=get('waveframe.video.nativeDecoder','auto');
     $('vpNativeDecode').value=['auto','d3d11va','dxva2','none'].includes(decoderPref)?decoderPref:'auto';
-    $('vpNativeDecode').addEventListener('change',()=>{put('waveframe.video.nativeDecoder',$('vpNativeDecode').value);say('Decoder preference applies to next LibVLC session / Ισχύει στην επόμενη αναπαραγωγή');});
+    $('vpNativeDecode').addEventListener('change',()=>{put('waveframe.video.nativeDecoder',$('vpNativeDecode').value);say(t('vpm.decoderNext'));});
     $('vpResourceDiagnostics').addEventListener('click',async()=>{
       const button=$('vpResourceDiagnostics');button.disabled=true;
-      try{const report=await api.vpResourceDiagnostics();if(!report){say('Resource diagnostics unavailable');return;}
-        const lines=['Electron process snapshot / Στιγμιότυπο διεργασιών','Working set total: '+(report.workingSetKiB===null?'unavailable':(report.workingSetKiB/1024).toFixed(1)+' MiB')];
-        lines.push('Private bytes (Electron): '+(Number.isFinite(report.privateBytesKiB)?(report.privateBytesKiB/1024).toFixed(1)+' MiB':'unavailable'));
+      try{const report=await api.vpResourceDiagnostics();if(!report){say(t('vpm.resourceUnavailable'));return;}
+        const lines=[t('vpm.processSnapshot'),fmt(t('vpm.workingSet'),{x:report.workingSetKiB===null?t('vpm.unavailable'):(report.workingSetKiB/1024).toFixed(1)+' MiB'})];
+        lines.push(fmt(t('vpm.privateBytes'),{x:Number.isFinite(report.privateBytesKiB)?(report.privateBytesKiB/1024).toFixed(1)+' MiB':t('vpm.unavailable')}));
         for(const row of report.rows)lines.push(row.type+' · PID '+row.pid+' · CPU '+(row.cpuPercent===null?'—':row.cpuPercent+'%')+' · RAM '+(row.workingSetKiB===null?'—':(row.workingSetKiB/1024).toFixed(1)+' MiB'));
-        lines.push('Shared pages may be counted twice. Native/FFmpeg subprocesses and physical SSD writes not included.');
+        lines.push(t('vpm.sharedNote'));
         await showAlertDialog(t('vp.resourceDiagnostics'),lines.join('\n'));
-      }catch{say('Resource diagnostics unavailable');}finally{button.disabled=false;}
+      }catch{say(t('vpm.resourceUnavailable'));}finally{button.disabled=false;}
     });
     $('vpGpuDiagnostics').addEventListener('click',async()=>{
       const button=$('vpGpuDiagnostics');button.disabled=true;
       try{
         const report=await api.vpGpuDiagnostics();
-        if(!report){say('GPU diagnostics unavailable');return;}
-        const lines=['GPU capabilities / Δυνατότητες — not per-video proof'];
+        if(!report){say(t('vpm.gpuUnavailable'));return;}
+        const lines=[t('vpm.gpuHeader')];
         for(const [key,value] of Object.entries(report.features||{}))lines.push(key+': '+value);
-        for(const device of report.devices||[])lines.push((device.active?'Active GPU: ':'GPU: ')+(device.deviceString||'device '+String(device.deviceId??'unknown'))+(device.driverVersion?' · driver '+device.driverVersion:''));
-        lines.push('FFmpeg compiled hardware methods: '+(report.ffmpegMethods?.join(', ')||'none reported'));
-        lines.push('LibVLC requested decoder: '+(report.native?.decoderRequested||'not started'));
-        lines.push('Actual hardware decoder for this video: not verified / Μη πιστοποιημένο');
+        for(const device of report.devices||[])lines.push((device.active?fmt(t('vpm.activeGpu'),{x:''}):'GPU: ')+(device.deviceString||'ID '+String(device.deviceId??'—'))+(device.driverVersion?' · '+fmt(t('vpm.driver'),{x:device.driverVersion}):''));
+        lines.push(fmt(t('vpm.ffmpegMethods'),{x:report.ffmpegMethods?.join(', ')||t('vpm.noneReported')}));
+        lines.push(fmt(t('vpm.libvlcDecoder'),{x:report.native?.decoderRequested||t('vpm.notStarted')}));
+        lines.push(t('vpm.hwNotVerified'));
         await showAlertDialog(t('vp.gpuDiagnostics'),lines.join('\n'));
-      }catch{say('GPU diagnostics unavailable');}finally{button.disabled=false;}
+      }catch{say(t('vpm.gpuUnavailable'));}finally{button.disabled=false;}
     });
     $('vpCodecs').addEventListener('click', async () => {
       const button=$('vpCodecs'),g=generation,source=current();
@@ -1467,12 +1469,12 @@
       // Do not open stale diagnostics over another source, tab or modal.
       if(g!==generation||source!==current()||!document.getElementById('tab-video').classList.contains('active')||document.getElementById('inputModalOverlay').classList.contains('open'))return;
       if(!report){await showAlertDialog(t('vp.codecManager'),t('vp.inventoryUnavailable'));return;}
-      const lines=['Active engine / Ενεργός μηχανισμός: '+(playbackEngine||'—'), 'Architecture: '+report.arch, 'Inventory only / Μόνο ανίχνευση — not loaded / χωρίς φόρτωση'];
+      const lines=[fmt(t('vpm.activeEngine'),{x:playbackEngine||'—'}), fmt(t('vpm.architecture'),{x:report.arch}), t('vpm.inventoryOnly')];
       for(const row of report.packs)lines.push(row.name+' '+row.version+' ['+row.view+']');
       for(const row of report.filters)lines.push(row.name+' ['+row.view+']');
       for(const row of (report.lav||[]))lines.push(row.name+' ['+row.view+'] '+row.status+' ('+row.hive+')');
       for(const row of report.transforms)lines.push(row.name+' [Media Foundation '+row.view+']');
-      if(report.status!=='ok')lines.push('Scan status: '+report.status+(report.reason?' · '+report.reason:''));
+      if(report.status!=='ok')lines.push(fmt(t('vpm.scanStatus'),{x:report.status})+(report.reason?' · '+report.reason:''));
       await showAlertDialog(t('vp.codecManager'),lines.join('\n'));
       }finally{button.disabled=false;button.removeAttribute('aria-busy');}
     });
@@ -1489,7 +1491,7 @@
     syncResumeTimer();
     window.addEventListener('beforeunload', () => { window.WaveframeVideoPlayer.checkpointForBackup();clearInterval(saveTimer);cancelStreamRetry();cancelVideoSleep();stopNative();saveResume(); releaseTicket(); });
     window.addEventListener('waveframe:storage-changed', () => { fillRecent(); renderBookmarks(); const s = get(K.subs, {}); if (s.fontSize) $('vpSubSize').value = String(s.fontSize); if (s.color) $('vpSubColor').value = s.color; applySubStyle(); });
-    document.addEventListener('waveframe:language-changed', () => { fillSubSelect(); fillRecent(); });
+    document.addEventListener('waveframe:language-changed', () => { fillSubSelect(); fillRecent(); syncBackendControls(); if(!$('vpAudioNotice').hidden)showAudioNotice($('vpAudioNotice').dataset.state,audioNoticeInfo); });
     window.addEventListener('waveframe:dsp-route-changed',refreshFx);
     window.addEventListener('waveframe:video-fx-settings',refreshFx);
 
