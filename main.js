@@ -14,6 +14,11 @@ media.registerScheme(); // the read-only wfmedia: protocol of the video player m
 
 // Isolated profile for tests/self-test (never touches the real settings).
 if (process.env.WAVEFRAME_USER_DATA) app.setPath('userData', process.env.WAVEFRAME_USER_DATA);
+// Run from source (not installed), Windows labels the taskbar button with the generic Electron identity and its
+// atom icon, whatever the window icon says. Give every window of such a run its own identity and our icon.
+if (process.platform === 'win32' && !app.isPackaged) {
+  app.on('browser-window-created', (event, window) => window.setAppDetails({ appId: 'gs-applabs.opsis-media-suite.dev', appIconPath: path.join(__dirname, 'icon.ico'), appIconIndex: 0 }));
+}
 
 const FALLBACK_DIR = () => path.join(app.getPath('userData'), 'bin');
 const FALLBACK_FFMPEG = () => path.join(FALLBACK_DIR(), 'ffmpeg.exe');
