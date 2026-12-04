@@ -2090,9 +2090,32 @@ function syncCommonTransport(){
   const title=m.title||t('player.noTrack'),time=WaveframeVp.displayTime(position,p?.duration,m.owner==='video'&&p?.remaining===true);
   const name=document.getElementById('mixedNow'),clock=document.getElementById('mixedTime');
   if(name.textContent!==title)name.textContent=title;if(clock.textContent!==time)clock.textContent=time;
+  // One "now playing" block, as in other players: cover and artist sit with the title above the full-width bar.
+  const sub=m.owner==='audio'?[m.artist,m.album].filter(Boolean).join(' — '):'',picture=m.owner==='audio'&&String(m.picture||'').startsWith('data:image/')?m.picture:'';
+  const subLine=document.getElementById('mixedSub'),art=document.getElementById('mixedArt'),image=document.getElementById('mixedArtImg'),icon=document.getElementById('mixedArtIcon');
+  if(subLine.textContent!==sub)subLine.textContent=sub;
+  if(picture){if(image.getAttribute('src')!==picture)image.src=picture;}else if(image.hasAttribute('src'))image.removeAttribute('src');
+  art.classList.toggle('has-art',!!picture);const mark=m.owner==='video'?'🎬':'🎵';if(icon.textContent!==mark)icon.textContent=mark;
   const symbol=m.playing?'⏸':'▶',muted=p?.muted===true||p?.volume===0,volumeIcon=muted?'🔇':'🔊';
   if(play.textContent!==symbol)play.textContent=symbol;if(mute.textContent!==volumeIcon)mute.textContent=volumeIcon;
   play.setAttribute('aria-label',t(m.playing?'vp.pause':'vp.play'));mute.setAttribute('aria-label',t(muted?'vp.unmute':'vp.mute'));mute.setAttribute('aria-pressed',String(muted));
+  syncCommonExtras();
+}
+// Subtitles, speed and full screen for video, the sleep timer for music: mirrors of the existing controls, no second owner.
+function mirrorSelect(from,to){
+  const source=document.getElementById(from),copy=document.getElementById(to);
+  const signature=source?[...source.options].map(o=>o.value+'\u0001'+o.textContent+'\u0001'+o.disabled).join('\u0002'):'';
+  if(copy.dataset.signature!==signature){copy.dataset.signature=signature;copy.replaceChildren(...[...(source?.options||[])].map(o=>{const n=new Option(o.textContent,o.value);n.disabled=o.disabled;return n;}));}
+  if(source&&document.activeElement!==copy)copy.value=source.value;
+  copy.disabled=!source||source.disabled||!copy.options.length;
+}
+function syncCommonExtras(){
+  const video=document.querySelector('.tab-btn.active')?.dataset.tab==='video';
+  for(const el of document.querySelectorAll('.mixed-video-only'))el.hidden=!video;
+  const sleep=document.getElementById('mixedSleep'),original=document.getElementById('btnSleep');
+  sleep.hidden=video;sleep.textContent=original.textContent;sleep.title=original.title;sleep.setAttribute('aria-label',original.title);sleep.classList.toggle('active',original.classList.contains('active'));
+  document.getElementById('mixedSettings').setAttribute('aria-expanded',String(video&&document.getElementById('vpSettings').open));
+  if(video){mirrorSelect('vpSubTrack','mixedSubs');mirrorSelect('vpSpeed','mixedSpeed');}
 }
 async function playMixedRow(row,explicit=false){
   if(!mixedRowMatches(row))return false;const epoch=++mixedEpoch,prior=mixedAudioState();
@@ -2156,6 +2179,21 @@ document.getElementById('mixedQueueMode').addEventListener('change',e=>setMixedM
 document.getElementById('mixedTime').addEventListener('click',()=>{if(currentOsMedia().owner==='video')document.getElementById('vpTime').click();});
 document.getElementById('mixedStop').addEventListener('click',()=>routeMediaCommand('stop'));
 document.getElementById('mixedMute').addEventListener('click',()=>routeMediaCommand('mute'));
+for(const [copy,source] of [['mixedSubs','vpSubTrack'],['mixedSpeed','vpSpeed']]){
+  const mine=document.getElementById(copy);
+  mine.addEventListener('change',()=>{const target=document.getElementById(source);target.value=mine.value;target.dispatchEvent(new Event('change',{bubbles:true}));syncCommonExtras();});
+  mine.addEventListener('pointerdown',()=>syncCommonExtras());mine.addEventListener('focus',()=>syncCommonExtras());
+}
+document.getElementById('mixedSleep').addEventListener('click',()=>{document.getElementById('btnSleep').click();syncCommonExtras();});
+document.getElementById('mixedFull').addEventListener('click',()=>document.getElementById('vpFull').click());
+// the video settings remember whether they were left open; on the music tab the gear opens the audio enhancer
+const videoSettings=document.getElementById('vpSettings');
+videoSettings.open=localStorage.getItem('waveframe.video.settingsOpen')==='1';
+videoSettings.addEventListener('toggle',()=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.video.settingsOpen',videoSettings.open?'1':'0');syncCommonExtras();});
+document.getElementById('mixedSettings').addEventListener('click',()=>{
+  if(document.querySelector('.tab-btn.active')?.dataset.tab!=='video'){showTab('enhance');return;}
+  videoSettings.open=!videoSettings.open;if(videoSettings.open)videoSettings.scrollIntoView({block:'nearest'});
+});
 for(const [id,action] of [['mixedSeek','seek'],['mixedVolume','volume']]){
   const el=document.getElementById(id);
   const native=()=>currentOsMedia().owner==='video'&&window.WaveframeVideoPlayer?.diagnostics()?.nativeActive;
@@ -3847,6 +3885,12 @@ window.__selfTest = async function () {
   const check = (name, ok, extra) => out.push({ name, ok: !!ok, extra: extra === undefined ? '' : String(extra) });
   try {
     check('cold renderer does not initialize live audio',engine.ctx===null&&!engine.analyser);
+    {
+      // every player's seek bar uses the width of its row, however long the media is
+      const short=['seek','mixedSeek','vpSeek'].filter(id=>getComputedStyle(document.getElementById(id)).flexGrow!=='1');
+      check('all three seek bars stretch across their row',!short.length,short.join());
+      check('the common player shows a single now-playing block',!!document.getElementById('mixedArt')&&getComputedStyle(document.querySelector('#tab-player .now-playing')).display===(document.body.classList.contains('mixed-session')?'none':'block'));
+    }
     {
       const saved=playlist,field=playlistGroupField.value;
       playlist=[{name:'history-a',path:'C:\\opsis-history\\a.mp3'},{name:'history-b',path:'C:\\opsis-history\\b.mp3'}];

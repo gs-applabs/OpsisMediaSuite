@@ -115,7 +115,10 @@
         </div>
       </section>
       <section id="mixedTransport" class="mixed-queue-panel" hidden aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
-        <div id="mixedNow" class="track-name"></div>
+        <div class="now-playing-row">
+          <div class="album-art" id="mixedArt"><span id="mixedArtIcon">🎵</span><img id="mixedArtImg" alt="" /></div>
+          <div class="now-playing-info"><div id="mixedNow" class="track-name"></div><div id="mixedSub" class="track-sub"></div></div>
+        </div>
         <div class="time-row"><input id="mixedSeek" type="range" min="0" max="1000" value="0" data-i18n-aria="vp.seek" aria-label="Playback position"><button type="button" class="vp-time small-btn" id="mixedTime" data-i18n-aria="vp.mixedTimeToggle" aria-label="Εναλλαγή χρόνου">0:00 / 0:00</button></div>
         <div class="transport">
           <button type="button" id="mixedQueuePrev" data-i18n-aria="vp.prev" aria-label="Previous">⏮</button>
@@ -124,6 +127,11 @@
           <button type="button" id="mixedStop" data-i18n-aria="vp.stop" aria-label="Stop">⏹</button>
           <button type="button" id="mixedMute" aria-label="Mute">🔊</button>
           <input id="mixedVolume" type="range" min="0" max="100" value="80" data-i18n-aria="vp.volume" aria-label="Volume">
+          <select id="mixedSubs" class="mixed-video-only" data-i18n-aria="vp.subtitles" data-i18n-title="vp.subtitles" aria-label="Υπότιτλοι" hidden></select>
+          <select id="mixedSpeed" class="mixed-video-only" data-i18n-aria="vp.speed" data-i18n-title="vp.speed" aria-label="Ταχύτητα" hidden></select>
+          <button type="button" id="mixedSleep" class="toggle-icon" hidden>⏾</button>
+          <button type="button" id="mixedFull" class="mixed-video-only" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" hidden>⛶</button>
+          <button type="button" id="mixedSettings" data-i18n-aria="tab.settings" data-i18n-title="tab.settings" aria-label="Ρυθμίσεις" aria-controls="vpSettings">⚙</button>
           <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
         </div>
       </section>
@@ -319,13 +327,13 @@
               <div class="vp-head">
                 <h2 data-i18n="vp.title">Αναπαραγωγή βίντεο</h2>
                 <div class="vp-open">
-                  <label><input type="checkbox" id="vpReconnect"> Reconnect (3 attempts) / Επανασύνδεση</label>
-                  <button class="small-btn" id="vpCloseMedia">Close / Κλείσιμο</button>
+                  <label><input type="checkbox" id="vpReconnect"> <span data-i18n="vpl.reconnect">Επανασύνδεση (3 προσπάθειες)</span></label>
+                  <button class="small-btn" id="vpCloseMedia" data-i18n="ui.close">Κλείσιμο</button>
                 </div>
               </div>
             </div>
             <p class="hint" id="vpBackendNotice" role="status" hidden></p>
-            <details id="vpSettings" class="vp-settings" open>
+            <details id="vpSettings" class="vp-settings">
               <summary><span data-i18n="tab.settings">Ρυθμίσεις</span></summary>
               <div class="vp-cards">
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGPlay" open><summary><h3 id="vpGPlay" data-i18n="vp.groupPlayback">Αναπαραγωγή</h3></summary><div class="vp-setting-body">
@@ -346,7 +354,7 @@
                 <div class="vp-bar vp-row">
                   <button class="small-btn" id="vpFramePrev">◂|</button>
                   <button class="small-btn" id="vpFrameNext">|▸</button>
-                  <button class="small-btn" id="vpAB" data-i18n="vp.abLoop">Επανάληψη A-B</button><button class="small-btn" id="vpABExport">A–B to converter / A–B στη μετατροπή</button><button class="small-btn" id="vpSleepVideo">Video sleep / Χρονοδιακόπτης</button><button class="small-btn" id="vpChapters">Chapters / Κεφάλαια</button><select id="vpChapterSelect" aria-label="Chapter / Κεφάλαιο" hidden></select><button class="small-btn" id="vpGoTime">Go to time / Μετάβαση σε χρόνο</button><button class="small-btn" id="vpPlaybackStats">Playback stats / Στατιστικά</button>
+                  <button class="small-btn" id="vpAB" data-i18n="vp.abLoop">Επανάληψη A-B</button><button class="small-btn" id="vpABExport" data-i18n="vpl.abExport">A–B στη μετατροπή</button><button class="small-btn" id="vpSleepVideo" data-i18n="vpl.videoSleep">Χρονοδιακόπτης βίντεο</button><button class="small-btn" id="vpChapters" data-i18n="vpl.chapters">Κεφάλαια</button><select id="vpChapterSelect" aria-label="Κεφάλαιο" data-i18n-aria="vpl.chapter" hidden></select><button class="small-btn" id="vpGoTime" data-i18n="vpl.goTime">Μετάβαση σε χρόνο</button><button class="small-btn" id="vpPlaybackStats" data-i18n="vpl.stats">Στατιστικά αναπαραγωγής</button>
                 </div>
               </div></details>
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGPic" open><summary><h3 id="vpGPic" data-i18n="vp.picture">Εικόνα</h3></summary><div class="vp-setting-body">
@@ -357,13 +365,13 @@
                   <button class="small-btn" id="vpRot" data-i18n="ph.rotR">↷ 90°</button>
                   <button class="small-btn" id="vpFlipH" data-i18n="ph.flipH">Αναστροφή ↔</button>
                   <button class="small-btn" id="vpFlipV" data-i18n="ph.flipV">Αναστροφή ↕</button>
-                  <button class="small-btn" id="vpPicReset" data-i18n="ph.reset">Επαναφορά</button><button class="small-btn" id="vpCopyFrame">Copy frame / Αντιγραφή καρέ</button>
-                </div><div class="vp-bar vp-row"><label>View / Προβολή <select id="vpViewMode"><option value="contain">Fit / Προσαρμογή</option><option value="cover" data-chromium-view>Crop / Περικοπή</option><option value="fill" data-chromium-view>Stretch / Τέντωμα</option><option value="aspect-4-3" data-native-view hidden disabled>Aspect / Αναλογία 4:3</option><option value="aspect-16-9" data-native-view hidden disabled>Aspect / Αναλογία 16:9</option><option value="aspect-21-9" data-native-view hidden disabled>Aspect / Αναλογία 21:9</option><option value="crop-4-3" data-native-view hidden disabled>Crop / Περικοπή 4:3</option><option value="crop-16-9" data-native-view hidden disabled>Crop / Περικοπή 16:9</option><option value="crop-21-9" data-native-view hidden disabled>Crop / Περικοπή 21:9</option><option value="scale-100" data-native-view hidden disabled>Native 1:1 pixels</option><option value="scale-150" data-native-view hidden disabled>Native 1.5× pixels</option><option value="scale-200" data-native-view hidden disabled>Native 2× pixels</option></select></label><label>Zoom <input id="vpZoom" type="range" min="100" max="200" value="100" step="5"></label><button class="small-btn" id="vpPip">Picture-in-Picture</button><label id="vpDeinterlaceGroup" hidden>Deinterlace / Αποπλέξη <select id="vpDeinterlace" disabled><option value="0">Off / Ανενεργό</option><option value="1">Blend</option><option value="2">Yadif</option><option value="3">Yadif 2×</option></select><span id="vpDeinterlaceStatus" role="status"></span></label>
+                  <button class="small-btn" id="vpPicReset" data-i18n="ph.reset">Επαναφορά</button><button class="small-btn" id="vpCopyFrame" data-i18n="vpl.copyFrame">Αντιγραφή καρέ</button>
+                </div><div class="vp-bar vp-row"><label><span data-i18n="vpl.view">Προβολή</span> <select id="vpViewMode"><option value="contain" data-i18n="vpl.fit">Προσαρμογή</option><option value="cover" data-chromium-view data-i18n="vpl.crop">Περικοπή</option><option value="fill" data-chromium-view data-i18n="vpl.stretch">Τέντωμα</option><option value="aspect-4-3" data-native-view hidden disabled data-i18n="vpl.aspect" data-i18n-suffix=" 4:3">Αναλογία 4:3</option><option value="aspect-16-9" data-native-view hidden disabled data-i18n="vpl.aspect" data-i18n-suffix=" 16:9">Αναλογία 16:9</option><option value="aspect-21-9" data-native-view hidden disabled data-i18n="vpl.aspect" data-i18n-suffix=" 21:9">Αναλογία 21:9</option><option value="crop-4-3" data-native-view hidden disabled data-i18n="vpl.crop" data-i18n-suffix=" 4:3">Περικοπή 4:3</option><option value="crop-16-9" data-native-view hidden disabled data-i18n="vpl.crop" data-i18n-suffix=" 16:9">Περικοπή 16:9</option><option value="crop-21-9" data-native-view hidden disabled data-i18n="vpl.crop" data-i18n-suffix=" 21:9">Περικοπή 21:9</option><option value="scale-100" data-native-view hidden disabled>Native 1:1 pixels</option><option value="scale-150" data-native-view hidden disabled>Native 1.5× pixels</option><option value="scale-200" data-native-view hidden disabled>Native 2× pixels</option></select></label><label>Zoom <input id="vpZoom" type="range" min="100" max="200" value="100" step="5"></label><button class="small-btn" id="vpPip">Picture-in-Picture</button><label id="vpDeinterlaceGroup" hidden><span data-i18n="vpl.deinterlace">Αποπλέξη</span> <select id="vpDeinterlace" disabled><option value="0" data-i18n="vpl.off">Ανενεργό</option><option value="1">Blend</option><option value="2">Yadif</option><option value="3">Yadif 2×</option></select><span id="vpDeinterlaceStatus" role="status"></span></label>
                 </div>
               </div></details>
               <details class="panel vp-card vp-setting-group" aria-labelledby="vpGSound" open><summary><h3 id="vpGSound" data-i18n="vp.groupSound">Ήχος</h3></summary><div class="vp-setting-body">
                 <div class="vp-bar vp-row">
-                  <button class="small-btn" id="vpFx" aria-pressed="false" data-i18n="vp.fx">Ισοσταθμιστής ήχου</button><button class="small-btn" id="vpAudioStatus">Έλεγχος ήχου / Audio status</button><label id="vpNativeAudioOutputLabel" hidden>Έξοδος LibVLC / Audio output <select id="vpNativeAudioOutput"><option value="auto" data-i18n="vp.decoderAuto">Αυτόματα</option><option value="mmdevice">WASAPI (MMDevice)</option><option value="directsound">DirectSound</option><option value="waveout">WaveOut</option></select></label><div id="vpNativeTracks" hidden><label for="vpNativeAudioTrack">Ηχητική ροή / Audio track</label> <select id="vpNativeAudioTrack" aria-label="Audio track" disabled></select><span id="vpNativeTrackStatus" class="hint" role="status"></span></div><div id="vpAudioSync" hidden><label for="vpAudioDelay">Συγχρονισμός ήχου / Audio delay (ms)</label> <input id="vpAudioDelay" type="number" min="-10000" max="10000" step="50" value="0" aria-label="Audio delay in milliseconds"> <button type="button" class="small-btn" id="vpAudioDelayReset">Μηδενισμός / Reset</button><span class="hint" id="vpAudioDelayStatus" role="status"></span></div>
+                  <button class="small-btn" id="vpFx" aria-pressed="false" data-i18n="vp.fx">Ισοσταθμιστής ήχου</button><button class="small-btn" id="vpAudioStatus" data-i18n="vpl.audioStatus">Έλεγχος ήχου</button><label id="vpNativeAudioOutputLabel" hidden><span data-i18n="vpl.vlcOutput">Έξοδος ήχου LibVLC</span> <select id="vpNativeAudioOutput"><option value="auto" data-i18n="vp.decoderAuto">Αυτόματα</option><option value="mmdevice">WASAPI (MMDevice)</option><option value="directsound">DirectSound</option><option value="waveout">WaveOut</option></select></label><div id="vpNativeTracks" hidden><label for="vpNativeAudioTrack" data-i18n="vpl.audioTrack">Ηχητική ροή</label> <select id="vpNativeAudioTrack" aria-label="Audio track" disabled></select><span id="vpNativeTrackStatus" class="hint" role="status"></span></div><div id="vpAudioSync" hidden><label for="vpAudioDelay"><span data-i18n="vpl.audioDelay">Συγχρονισμός ήχου</span> (ms)</label> <input id="vpAudioDelay" type="number" min="-10000" max="10000" step="50" value="0" aria-label="Audio delay in milliseconds"> <button type="button" class="small-btn" id="vpAudioDelayReset" data-i18n="vpl.reset">Μηδενισμός</button><span class="hint" id="vpAudioDelayStatus" role="status"></span></div>
                 </div>
                 <p class="hint" data-i18n="vp.fxHint">Εφαρμόζει τον ισοσταθμιστή της καρτέλας Ενισχυτής Ήχου στον ήχο του βίντεο (τοπικά αρχεία).</p>
               </div></details>
@@ -445,8 +453,8 @@
             <ul class="vp-list" id="vpList"></ul>
             <div class="vp-bar vp-row">
               <button class="small-btn" id="vpClear" data-i18n="vp.clear">Εκκαθάριση</button>
-              <button class="small-btn" id="vpExportM3u">Export M3U / Εξαγωγή M3U</button>
-            </div><div class="vp-bar vp-row"><button class="small-btn" id="vpSort">Sort A–Z / Ταξινόμηση</button><button class="small-btn" id="vpMoveUp" aria-label="Move current up / Μετακίνηση πάνω">↑</button><button class="small-btn" id="vpMoveDown" aria-label="Move current down / Μετακίνηση κάτω">↓</button><button class="small-btn" id="vpReveal">Show in folder / Στον φάκελο</button><button class="small-btn" id="vpCopyPath">Copy path / Αντιγραφή διαδρομής</button>
+              <button class="small-btn" id="vpExportM3u" data-i18n="vpl.exportM3u">Εξαγωγή M3U</button>
+            </div><div class="vp-bar vp-row"><button class="small-btn" id="vpSort" data-i18n="vpl.sort">Ταξινόμηση A–Z</button><button class="small-btn" id="vpMoveUp" aria-label="Μετακίνηση πάνω" data-i18n-aria="vpl.moveUp">↑</button><button class="small-btn" id="vpMoveDown" aria-label="Μετακίνηση κάτω" data-i18n-aria="vpl.moveDown">↓</button><button class="small-btn" id="vpReveal" data-i18n="vpl.showFolder">Εμφάνιση στον φάκελο</button><button class="small-btn" id="vpCopyPath" data-i18n="vpl.copyPath">Αντιγραφή διαδρομής</button>
             </div>
             <div class="vp-bar vp-row">
               <label class="vp-inline"><span data-i18n="vp.recent">Πρόσφατα</span>
@@ -537,6 +545,34 @@
           </div>
           <div class="panel ph-controls" id="phControls">
             <h2 data-i18n="ph.adjust">Ρυθμίσεις</h2>
+            <div id="phSliders">
+              <details class="ph-group" id="phGroup_light" open><summary><h3 data-i18n="ph.groupLight">Φως</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_light"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_curve"><summary><h3 data-i18n="ph.groupCurve">Καμπύλη τόνων</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_curve"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_color"><summary><h3 data-i18n="ph.groupColor">Χρώμα</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_color"></div>
+            <details id="phHslControls">
+              <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>
+              <div class="vp-bar"><label><span data-i18n="ph.hslColor">Χρωματική περιοχή</span> <select id="phHslBand"><option value="Red" data-i18n="ph.red">Κόκκινο</option><option value="Yellow" data-i18n="ph.yellow">Κίτρινο</option><option value="Green" data-i18n="ph.green">Πράσινο</option><option value="Cyan" data-i18n="ph.cyan">Κυανό</option><option value="Blue" data-i18n="ph.blue">Μπλε</option><option value="Magenta" data-i18n="ph.magenta">Ματζέντα</option></select></label></div>
+              <div class="ph-slider"><label for="phHslHue" data-i18n="ph.hue">Απόχρωση</label><input id="phHslHue" type="range" min="-180" max="180" step="1" value="0"><output for="phHslHue">0</output></div>
+              <div class="ph-slider"><label for="phHslSat" data-i18n="ph.saturation">Κορεσμός</label><input id="phHslSat" type="range" min="-100" max="100" step="1" value="0"><output for="phHslSat">0</output></div>
+              <div class="ph-slider"><label for="phHslLight" data-i18n="ph.hslLightness">Φωτεινότητα HSL</label><input id="phHslLight" type="range" min="-100" max="100" step="1" value="0"><output for="phHslLight">0</output></div>
+            </details>
+              </div></details>
+              <details class="ph-group" id="phGroup_detail"><summary><h3 data-i18n="ph.groupDetail">Λεπτομέρεια</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_detail"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_effects"><summary><h3 data-i18n="ph.groupEffects">Εφέ</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_effects"></div>
+              </div></details>
+              <details class="ph-group" id="phGroup_geometry"><summary><h3 data-i18n="ph.groupGeometry">Γεωμετρία</h3></summary><div class="ph-group-body">
+                <div class="ph-slider-list" id="phList_geometry"></div>
+              </div></details>
+            </div>
+              <details class="ph-group" id="phGroup_presets"><summary><h3 data-i18n="ph.groupPresets">Αντιγραφή και πρότυπα</h3></summary><div class="ph-group-body">
             <div class="vp-bar" role="group" aria-labelledby="phRecipeState">
               <button type="button" class="small-btn" id="phRecipeCopy" disabled data-i18n="ph.recipeCopy">Αντιγραφή ρυθμίσεων</button>
               <button type="button" class="small-btn" id="phRecipePaste" disabled data-i18n="ph.recipePaste">Επικόλληση ρυθμίσεων</button>
@@ -557,14 +593,7 @@
               <div class="vp-bar"><label><span data-i18n="ph.recipeLibrary">Αποθηκευμένα πρότυπα</span> <select id="phRecipeSelect" disabled></select></label><button type="button" class="small-btn" id="phRecipeApplyNamed" disabled data-i18n="ph.recipeApplyNamed">Εφαρμογή</button><button type="button" class="small-btn" id="phRecipeDeleteNamed" disabled data-i18n="ph.recipeDeleteNamed">Διαγραφή</button></div>
               <p class="hint" id="phRecipeLibraryStatus" role="status" aria-live="polite"></p>
             </details>
-            <div id="phSliders"></div>
-            <details id="phHslControls">
-              <summary data-i18n="ph.selectiveHsl">Επιλεκτικό HSL</summary>
-              <div class="vp-bar"><label><span data-i18n="ph.hslColor">Χρωματική περιοχή</span> <select id="phHslBand"><option value="Red" data-i18n="ph.red">Κόκκινο</option><option value="Yellow" data-i18n="ph.yellow">Κίτρινο</option><option value="Green" data-i18n="ph.green">Πράσινο</option><option value="Cyan" data-i18n="ph.cyan">Κυανό</option><option value="Blue" data-i18n="ph.blue">Μπλε</option><option value="Magenta" data-i18n="ph.magenta">Ματζέντα</option></select></label></div>
-              <div class="ph-slider"><label for="phHslHue" data-i18n="ph.hue">Απόχρωση</label><input id="phHslHue" type="range" min="-180" max="180" step="1" value="0"><output for="phHslHue">0</output></div>
-              <div class="ph-slider"><label for="phHslSat" data-i18n="ph.saturation">Κορεσμός</label><input id="phHslSat" type="range" min="-100" max="100" step="1" value="0"><output for="phHslSat">0</output></div>
-              <div class="ph-slider"><label for="phHslLight" data-i18n="ph.hslLightness">Φωτεινότητα HSL</label><input id="phHslLight" type="range" min="-100" max="100" step="1" value="0"><output for="phHslLight">0</output></div>
-            </details>
+              </div></details>
             <h2 data-i18n="ph.export">Εξαγωγή</h2>
             <div class="vp-bar">
               <label class="vp-inline"><span data-i18n="ph.format">Μορφή</span>

@@ -12,6 +12,15 @@
     ['black', 0, 254, 1], ['white', 1, 255, 1], ['gamma', 0.2, 3, 0.01], ['vibrance', -100, 100, 1], ['sepia', 0, 100, 1], ['vignette', 0, 100, 1], ['straighten',-15,15,0.5],['perspectiveX',-100,100,1],['perspectiveY',-100,100,1],['red',-100,100,1], ['green',-100,100,1], ['blue',-100,100,1], ['clarity',-100,100,1],
     ['hue',-180,180,1], ['curveShadows',-100,100,1], ['curveMidtones',-100,100,1], ['curveHighlights',-100,100,1], ['grain',0,100,1], ['grainSize',1,5,0.5], ['dehaze',-100,100,1],
   ];
+  // Collapsible sections in the order photo editors use; every slider belongs to exactly one.
+  const GROUPS = {
+    light: ['exposure', 'contrast', 'highlights', 'shadows', 'black', 'white', 'gamma'],
+    curve: ['curveShadows', 'curveMidtones', 'curveHighlights'],
+    color: ['temperature', 'tint', 'saturation', 'vibrance', 'hue', 'red', 'green', 'blue', 'sepia'],
+    detail: ['sharpen', 'denoise', 'clarity', 'dehaze'],
+    effects: ['vignette', 'grain', 'grainSize'],
+    geometry: ['straighten', 'perspectiveX', 'perspectiveY'],
+  };
   const CROPS = [['none', null], ['free', null], ['1:1', 1], ['4:3', 4 / 3], ['3:2', 3 / 2], ['16:9', 16 / 9], ['3:4', 3 / 4], ['2:3', 2 / 3], ['9:16', 9 / 16]];
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
@@ -235,23 +244,31 @@
   function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();syncActions();schedule();}
   const info = (text) => { $('phInfo').textContent = text || ''; };
 
+  // A dot on a closed section shows that something inside it was changed.
+  function markGroups() {
+    const neutral = P.defaults();
+    for (const [group, keys] of Object.entries(GROUPS)) {
+      const all = group === 'color' ? [...keys, ...Object.keys(params).filter(k => k.startsWith('hsl'))] : keys;
+      $(`phGroup_${group}`).classList.toggle('ph-changed', all.some(k => params[k] !== neutral[k]));
+    }
+  }
+
   function build() {
     if (built) return; built = true;
-    const box = $('phSliders');
-    for (const [key, min, max, step] of SLIDERS) {
+    for (const [group, keys] of Object.entries(GROUPS)) for (const [key, min, max, step] of keys.map(k => SLIDERS.find(s => s[0] === k))) {
       const row = document.createElement('div'); row.className = 'ph-slider';
       const label = document.createElement('label'); label.htmlFor = `ph_${key}`; label.setAttribute('data-i18n', `ph.${key}`); label.textContent = t(`ph.${key}`);
       const input = document.createElement('input'); input.type = 'range'; input.id = `ph_${key}`; input.min = String(min); input.max = String(max); input.step = String(step); input.value = String(P.defaults()[key]);
       const out = document.createElement('output'); out.htmlFor = input.id; out.textContent = input.value;
-      input.addEventListener('input', () => { params[key] = Number(input.value); out.textContent = key === 'exposure' || key === 'gamma' ? Number(input.value).toFixed(2) : input.value; schedule(); });
+      input.addEventListener('input', () => { params[key] = Number(input.value); out.textContent = key === 'exposure' || key === 'gamma' ? Number(input.value).toFixed(2) : input.value; markGroups(); schedule(); });
       input.addEventListener('change',checkpoint);
       input.addEventListener('dblclick', () => { input.value = String(P.defaults()[key]); input.dispatchEvent(new Event('input')); checkpoint(); });
-      row.append(label, input, out); box.append(row);
+      row.append(label, input, out); $(`phList_${group}`).append(row);
     }
     $('phHslBand').addEventListener('change',syncHsl);
     for(const axis of P.HSL_AXES){
       const control=$('phHsl'+axis);
-      const change=()=>{params['hsl'+$('phHslBand').value+axis]=Number(control.value);control.nextElementSibling.textContent=control.value;schedule();};
+      const change=()=>{params['hsl'+$('phHslBand').value+axis]=Number(control.value);control.nextElementSibling.textContent=control.value;markGroups();schedule();};
       control.addEventListener('input',change);
       control.addEventListener('change',checkpoint);
       control.addEventListener('dblclick',()=>{control.value='0';change();checkpoint();});
@@ -506,6 +523,7 @@
       const i = $(`ph_${key}`); i.value = String(params[key]);
       const o = i.nextElementSibling; o.textContent = key === 'exposure' || key === 'gamma' ? Number(params[key]).toFixed(2) : String(params[key]);
     }
+    markGroups();
   }
 
   async function openPath(p,followGallery=false,valid=()=>true) {

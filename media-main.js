@@ -838,6 +838,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
           check('video player plays a local WebM clip through wfmedia (320x180)', ok, info);
           if(ok){
             await decodedAudio('VP8/Vorbis WebM');
+            check('video settings start closed and the gear of the common player opens them',await js("(()=>{const d=document.getElementById('vpSettings'),g=document.getElementById('mixedSettings');const closed=!d.open;g.click();return closed&&d.open&&document.getElementById('vpBright').getClientRects().length>0})()"));
+            check('common player mirrors speed and offers full screen and subtitles for video',await js("(()=>{const c=document.getElementById('mixedSpeed'),s=document.getElementById('vpSpeed');if(c.hidden||document.getElementById('mixedFull').hidden||document.getElementById('mixedSubs').hidden||!document.getElementById('mixedSleep').hidden||c.options.length!==s.options.length)return false;const before=s.value;c.value='1.5';c.dispatchEvent(new Event('change'));const ok=s.value==='1.5'&&document.getElementById('vpVideo').playbackRate===1.5;c.value=before;c.dispatchEvent(new Event('change'));return ok})()"));
             check('settings arrow hides and restores controls without interrupting playback',await js("(()=>{const v=document.getElementById('vpVideo'),d=document.getElementById('vpSettings'),s=d.querySelector('summary'),control=document.getElementById('vpBright'),src=v.currentSrc,before=v.paused;s.click();const hidden=!d.open&&control.getClientRects().length===0;s.click();return hidden&&d.open&&control.getClientRects().length>0&&v===document.getElementById('vpVideo')&&v.currentSrc===src&&v.paused===before})()"));
             check('all five settings group arrows independently hide and restore their controls',await js("(()=>{const groups=[...document.querySelectorAll('.vp-setting-group')];return groups.length===5&&groups.every(d=>{const s=d.querySelector('summary'),c=d.querySelector('.vp-setting-body input,.vp-setting-body button,.vp-setting-body select');s.click();const hidden=!d.open&&c.getClientRects().length===0;s.click();return hidden&&d.open&&c.getClientRects().length>0})})()"));
             // Test real button handlers on a loaded decoded video, not the
@@ -1409,6 +1411,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.focus();q.value='Film grain';q.dispatchEvent(new Event('input'));const b=document.querySelector('#featureGuideResults button');if(b)b.click();return 1})()");
       check('finder focuses enabled photo grain control without changing pixels',await until("document.activeElement?.id==='ph_grain'&&document.getElementById('ph_grain').value==='0'&&document.getElementById('featureGuidePopover').hidden",5000));
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.value='';return 1})()");
+      check('photo adjustments are grouped in sections; the finder opens the right one and changes are marked',await js("(()=>{const all=[...document.querySelectorAll('#phList_light input,#phList_curve input,#phList_color input,#phList_detail input,#phList_effects input,#phList_geometry input')];const s=document.getElementById('ph_vignette'),g=document.getElementById('phGroup_effects');if(all.length!==29||!g.open||g.classList.contains('ph-changed'))return false;s.value='40';s.dispatchEvent(new Event('input'));const marked=g.classList.contains('ph-changed');s.dispatchEvent(new MouseEvent('dblclick'));return marked&&!g.classList.contains('ph-changed')&&s.value==='0'})()"));
       const before = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       await js("(() => { const s = document.getElementById('ph_exposure'); s.value = '1'; s.dispatchEvent(new Event('input')); return 1; })()");
       await new Promise((r) => setTimeout(r, 300));
@@ -1826,6 +1829,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
             document.documentElement.style.setProperty('zoom', String(z));
             for (const tab of tabs) {
               document.querySelector('.tab-btn[data-tab="' + tab + '"]').click();
+              if(tab==='video')document.getElementById('vpSettings').open=true; // audit the settings controls too
+              if(tab==='photo')for(const d of document.querySelectorAll('.ph-group'))d.open=true;
               await new Promise((r) => setTimeout(r, 30));
               const root = document.getElementById('tab-' + tab);
               const roots=tab==='video'?[root,document.getElementById('commonMediaStage'),document.getElementById('mixedTransport'),document.getElementById('mixedQueuePanel')]:[root];

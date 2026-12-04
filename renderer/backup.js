@@ -6,7 +6,7 @@ const WaveframeBackup = (() => {
     'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'photo.recipes', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
-    'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat',
+    'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat', 'video.settingsOpen',
     'video.resume', 'video.speed', 'video.subs', 'visMode',
   ].map((key) => 'waveframe.' + key);
   const allowed = new Set(keys);
@@ -22,6 +22,7 @@ const WaveframeBackup = (() => {
     'waveframe.vidDestMode':['default','source','custom'],
     'waveframe.notifyUpdates':['0','1'],
     'waveframe.trackNotifications':['0','1'],
+    'waveframe.video.settingsOpen':['0','1'],
   };
 
   const isRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
