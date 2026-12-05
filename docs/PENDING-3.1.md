@@ -80,3 +80,6 @@
 
 ### Collage Studio — session 3/5
 - Independent per-cell zoom and pan, swapping by drag or buttons, approved Gallery replacement, bounded cell undo/redo, cancel and tab-hide abort. Existing editor and file grants retained. Security audit gate unresolved; no release.
+
+### Collage Studio — session 4/5
+- High-resolution original-source export to PNG/JPEG/WebP/PDF, title and cell captions, colored frames, validated project save/load with existing Gallery grants only. P0 reviewed lock integrated, full gates pending. No scope removed.

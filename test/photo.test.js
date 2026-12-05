@@ -668,3 +668,15 @@ test('collage cell framing, approved replacement, swap and bounded undo/redo',()
  assert.equal(h.undo()[1].path,'a');assert.equal(h.redo()[1].path,'c');h.undo();assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'b'},allowed)));assert.equal(h.canRedo(),false);
  for(let i=0;i<50;i++)h.push([C.newCell(String(i)),C.newCell('b')]);let n=0;while(h.canUndo()){h.undo();n++;}assert.equal(n,32);const copy=h.current();copy[0].path='external';assert.notEqual(h.current()[0].path,'external');
 });
+
+
+test('collage project schema, captions, resolution and approved path constraints',()=>{
+ const C=require('../renderer/collage');const config={ratio:'16:9',layout:'grid',fit:'cover',background:'#ffffff',gap:12,margin:12,radius:5,title:'Holiday',ink:'#ffffff',frameColor:'#000000',frameWidth:4,textSize:36};
+ const value={version:1,config,output:{edge:4096,format:'pdf',quality:92},cells:[C.newCell('a'),{...C.newCell('b'),caption:'Sea'}]};
+ const data=C.validateProject(value,['a','b']);assert.ok(data);assert.deepEqual(data.output,{w:4096,h:2304,edge:4096,format:'pdf',quality:92});
+ assert.deepEqual(C.parseProject(JSON.stringify(data),['a','b']),data);assert.equal(C.parseProject(JSON.stringify(data),['a']),null);
+ assert.equal(C.validateProject({...value,version:2}),null);assert.equal(C.validateProject({...value,output:{edge:8192,format:'png',quality:90}}),null);
+ assert.equal(C.validateProject({...value,config:{...config,title:'x'.repeat(121)}}),null);assert.equal(C.validateProject({...value,cells:[C.newCell('a'),{...C.newCell('b'),caption:'x'.repeat(101)}]}),null);
+ assert.equal(C.parseProject(' '.repeat(C.PROJECT_LIMIT+1)),null);assert.equal(C.parseProject('{'),null);
+ const next=C.editCells(data.cells,{type:'caption',index:0,caption:'Beach'},['a','b']);assert.equal(next[0].caption,'Beach');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].caption,'Beach');
+});
