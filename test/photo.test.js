@@ -628,3 +628,55 @@ test('TIFF import accepts only bounded single-page classic 8-bit grayscale/RGB',
 });
 
 test('numbered TIFF copies retain their original extension',()=>{assert.equal(P.batchCopyName('album','image.TIFF',0),'album-001.tiff');assert.equal(P.batchCopyName('album','image.tif',1),'album-002.tif');});
+
+
+// Collage session 1: bounded non-overlapping integer geometry and undistorted crop.
+require('node:test')('collage grid and fit',()=>{
+ const a=require('node:assert/strict'), C=require('../renderer/collage');
+ for(let n=2;n<=12;n++){const cells=C.grid(n,1600,1600);a.equal(cells.length,n);for(let i=0;i<n;i++){const r=cells[i];a.ok(r.x>=12&&r.y>=12&&r.x+r.w<=1588&&r.y+r.h<=1588&&r.w>0&&r.h>0);for(const q of cells.slice(0,i))a.ok(r.x>=q.x+q.w||q.x>=r.x+r.w||r.y>=q.y+q.h||q.y>=r.y+r.h);}}
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100}),[100,0,200,200,0,0,100,100]);
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100},'contain'),[0,0,400,200,0,25,100,50]);
+ a.equal(C.grid(13,1600,1600),null);a.equal(C.grid(2,20,20,80,80),null);a.equal(C.fit(0,20,{x:0,y:0,w:100,h:100}),null);
+});
+
+
+test('collage layout matrix preserves integer bounds, gap and zero-gap coverage',()=>{
+ const C=require('../renderer/collage');
+ for(const ratio of Object.keys(C.RATIOS))for(const layout of C.LAYOUTS)for(let n=2;n<=12;n++)for(const [gap,margin] of [[0,0],[12,12],[80,80]]){
+  const {w,h}=C.dimensions(ratio),cells=C.tiles(n,w,h,layout,gap,margin);
+  if(!cells){assert.equal(gap,80);continue;}
+  assert.equal(cells.length,n);let area=0;
+  for(const [i,r] of cells.entries()){assert.ok(Object.values(r).every(Number.isSafeInteger)&&r.x>=margin&&r.y>=margin&&r.x+r.w<=w-margin&&r.y+r.h<=h-margin&&r.w>0&&r.h>0);area+=r.w*r.h;for(const q of cells.slice(0,i))assert.ok(r.x+r.w+gap<=q.x||q.x+q.w+gap<=r.x||r.y+r.h+gap<=q.y||q.y+q.h+gap<=r.y);}
+  if(!gap&&!margin)assert.equal(area,w*h);
+ }
+ assert.deepEqual(C.dimensions('16:9'),{w:1600,h:900});assert.deepEqual(C.dimensions('9:16'),{w:900,h:1600});assert.equal(C.dimensions('__proto__'),null);
+ const opts={ratio:'1:1',layout:'mosaic',fit:'contain',background:'#FF0011',gap:12,margin:12,radius:30};assert.equal(C.options(opts).background,'#ff0011');
+ for(const patch of [{radius:81},{gap:-1},{margin:1.5},{background:'url(x)'},{fit:'bad'},{layout:'bad'},{ratio:'bad'}])assert.equal(C.options({...opts,...patch}),null);
+});
+
+
+test('collage cell framing, approved replacement, swap and bounded undo/redo',()=>{
+ const C=require('../renderer/collage'),d={x:10,y:20,w:100,h:100};
+ assert.deepEqual(C.framedFit(400,200,d,'cover',{zoom:2,x:1,y:-1}),[300,0,100,100,10,20,100,100]);
+ assert.deepEqual(C.framedFit(400,200,d,'contain',{zoom:2,x:1,y:0}),[0,0,400,200,-90,20,200,100]);
+ assert.equal(C.framedFit(400,200,d,'cover',{zoom:9,x:0,y:0}),null);
+ const a=[C.newCell('a'),C.newCell('b')],allowed=['a','b','c'],h=C.cellHistory(a);
+ assert.equal(C.editCells(a,{type:'replace',index:0,path:'outside'},allowed),null);
+ const zoom=C.editCells(a,{type:'frame',index:0,frame:{zoom:2,x:.5,y:0}},allowed);assert.equal(a[0].zoom,1);assert.ok(h.push(zoom));
+ assert.ok(h.push(C.editCells(h.current(),{type:'swap',index:0,target:1},allowed)));assert.equal(h.current()[1].zoom,2);
+ assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'c'},allowed)));assert.deepEqual(h.current()[1],C.newCell('c'));
+ assert.equal(h.undo()[1].path,'a');assert.equal(h.redo()[1].path,'c');h.undo();assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'b'},allowed)));assert.equal(h.canRedo(),false);
+ for(let i=0;i<50;i++)h.push([C.newCell(String(i)),C.newCell('b')]);let n=0;while(h.canUndo()){h.undo();n++;}assert.equal(n,32);const copy=h.current();copy[0].path='external';assert.notEqual(h.current()[0].path,'external');
+});
+
+
+test('collage project schema, captions, resolution and approved path constraints',()=>{
+ const C=require('../renderer/collage');const config={ratio:'16:9',layout:'grid',fit:'cover',background:'#ffffff',gap:12,margin:12,radius:5,title:'Holiday',ink:'#ffffff',frameColor:'#000000',frameWidth:4,textSize:36};
+ const value={version:1,config,output:{edge:4096,format:'pdf',quality:92},cells:[C.newCell('a'),{...C.newCell('b'),caption:'Sea'}]};
+ const data=C.validateProject(value,['a','b']);assert.ok(data);assert.deepEqual(data.output,{w:4096,h:2304,edge:4096,format:'pdf',quality:92});
+ assert.deepEqual(C.parseProject(JSON.stringify(data),['a','b']),data);assert.equal(C.parseProject(JSON.stringify(data),['a']),null);
+ assert.equal(C.validateProject({...value,version:2}),null);assert.equal(C.validateProject({...value,output:{edge:8192,format:'png',quality:90}}),null);
+ assert.equal(C.validateProject({...value,config:{...config,title:'x'.repeat(121)}}),null);assert.equal(C.validateProject({...value,cells:[C.newCell('a'),{...C.newCell('b'),caption:'x'.repeat(101)}]}),null);
+ assert.equal(C.parseProject(' '.repeat(C.PROJECT_LIMIT+1)),null);assert.equal(C.parseProject('{'),null);
+ const next=C.editCells(data.cells,{type:'caption',index:0,caption:'Beach'},['a','b']);assert.equal(next[0].caption,'Beach');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].caption,'Beach');
+});

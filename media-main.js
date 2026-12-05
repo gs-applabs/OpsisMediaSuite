@@ -662,7 +662,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     let tmp=null;
     try{
       if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
-      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):format==='pdf'?'pdf':SAVE_FORMATS[format][0];
+      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):format==='pdf'?'pdf':format==='collage'?'opsis-collage':SAVE_FORMATS[format][0];
       if(format==='copy'&&!imageTypes.has(ext))return {ok:false};
       try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
       const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
@@ -764,6 +764,37 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
     }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
   }
+  // Project files are bounded data only; opening never grants their source paths.
+  ipcMain.handle('photo:collage-project-save',async(e,data)=>{
+    if(!trusted(e)||imageSaveBusy)return {ok:false};
+    const C=require('./renderer/collage'),clean=C.validateProject(data,[...galleryGrants]);
+    if(!clean)return {ok:false};
+    const bytes=Buffer.from(JSON.stringify(clean,null,2)+'\n','utf8');
+    if(bytes.length>C.PROJECT_LIMIT)return {ok:false};
+    imageSaveBusy=true;try{
+      const r=await dialog.showSaveDialog(getMainWin(),{defaultPath:path.join(app.getPath('pictures'),'collage.opsis-collage'),filters:[{name:'OPSIS Collage',extensions:['opsis-collage']}]});
+      if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
+      if(extOf(r.filePath)!=='opsis-collage')return {ok:false};
+      const root=localDirectory(path.dirname(r.filePath));if(!root)return {ok:false};
+      return await writePhotoNew(e,root,path.basename(r.filePath),'collage',bytes,()=>clean.cells.every(c=>galleryGrants.has(c.path)));
+    }catch{return {ok:false};}finally{imageSaveBusy=false;}
+  });
+  ipcMain.handle('photo:collage-project-open',async(e)=>{
+    if(!trusted(e)||imagePickBusy)return {ok:false};
+    const C=require('./renderer/collage');imagePickBusy=true;let handle;
+    try{
+      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openFile'],filters:[{name:'OPSIS Collage',extensions:['opsis-collage']}]});
+      if(r.canceled||!trusted(e))return {canceled:true};
+      const file=allowedFile(r.filePaths[0],new Set(['opsis-collage']));if(!file)return {ok:false};
+      handle=await fs.promises.open(file,'r');const st=await handle.stat();
+      if(!st.isFile()||st.size<1||st.size>C.PROJECT_LIMIT)return {ok:false};
+      const buf=Buffer.alloc(C.PROJECT_LIMIT+1);let offset=0;
+      while(offset<buf.length){const n=(await handle.read(buf,offset,buf.length-offset,offset)).bytesRead;if(!n)break;offset+=n;}
+      if(offset>C.PROJECT_LIMIT||!trusted(e))return {ok:false};
+      const data=C.parseProject(buf.subarray(0,offset).toString('utf8'),[...galleryGrants]);
+      return data?{ok:true,data}:{ok:false};
+    }catch{return {ok:false};}finally{if(handle)await handle.close().catch(()=>{});imagePickBusy=false;}
+  });
   ipcMain.handle('photo:pdf',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
     imageSaveBusy=true;
@@ -1689,6 +1720,44 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('phGalleryQuery'),s=document.getElementById('phGallerySort');q.value='';q.dispatchEvent(new Event('input'));s.value='nameDesc';s.dispatchEvent(new Event('change'));return 1})()");
       check('rapid gallery filter and sort retains all current-page thumbnails',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic10.png|pic2.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
       check('nested image remains outside gallery grants',await js("waveframe.photoThumbnail("+JSON.stringify(path.join(photoFolder,'nested','hidden.png'))+")")===null);
+      // Collage: use two real approved local PNG files, real canvas drawing and controls.
+      const editorBeforeCollage=await js("JSON.stringify([document.getElementById('phCanvas').width,document.getElementById('ph_exposure').value])");
+      await js("(()=>{document.getElementById('phCollage').open=true;document.getElementById('phCollageBuild').click();return 1})()");
+      check('collage builds actual grid without replacing photo editor',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled",10000));
+      await js("(()=>{const q=document.getElementById('phCollageRatio');q.value='16:9';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage ratio automatically rebuilds actual preview',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCanvas').height===900",10000));
+      await js("(()=>{const q=document.getElementById('phCollageBackground');q.value='#ff0000';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage canvas uses configured background and draws real source pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&(()=>{const c=document.getElementById('phCollageCanvas').getContext('2d');return Array.from(c.getImageData(0,0,1,1).data).join(',')==='255,0,0,255'&&Array.from(c.getImageData(100,100,1,1).data).join(',')!=='255,0,0,255'})()",10000));
+      const firstCollageCell=await js("document.getElementById('phCollageCell').options[0].textContent");
+      await js("document.getElementById('phCollageMoveNext').click();1");
+      check('collage swap uses actual controls and changes order',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').value==='1'&&!document.getElementById('phCollageUndo').disabled",10000)&&firstCollageCell!==await js("document.getElementById('phCollageCell').options[0].textContent"));
+      await js("(()=>{const z=document.getElementById('phCollageZoom');z.value='200';z.dispatchEvent(new Event('change'));return 1})()");
+      check('collage zoom commits per cell and can undo',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageZoom').value==='200'",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('collage undo restores framing and enables redo',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageZoom').value==='100'&&!document.getElementById('phCollageRedo').disabled",10000));
+      await js("document.getElementById('phCollageRedo').click();1");
+      check('collage redo restores framing',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageZoom').value==='200'",10000));
+      await js("(()=>{const s=document.getElementById('phCollageReplace');const current=document.getElementById('phCollageCell').selectedOptions[0].textContent.slice(3);s.value=Array.from(s.options).find(o=>o.textContent!==current).value;s.dispatchEvent(new Event('change'));document.getElementById('phCollageReplaceApply').click();return 1})()");
+      check('collage replacement from approved gallery resets framing',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageZoom').value==='100'&&document.getElementById('phCollageCell').options[0].textContent.slice(3)===document.getElementById('phCollageCell').options[1].textContent.slice(3)",10000));
+      await js("(()=>{const q=document.getElementById('phCollageFrameWidth');q.value='10';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage draws a real colored inside frame',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&(()=>{const g=document.getElementById('phCollageCanvas').getContext('2d');return Array.from(g.getImageData(15,100,1,1).data).join(',')==='255,255,255,255'})()",10000));
+      await js("(()=>{const q=document.getElementById('phCollageCaption');q.value='Test caption';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage caption persists after actual rebuild',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
+      await js("(()=>{const q=document.getElementById('phCollageOutputEdge');q.value='4096';q.dispatchEvent(new Event('change'));const f=document.getElementById('phCollageFormat');f.value='webp';f.dispatchEvent(new Event('change'));return 1})()");
+      check('collage high-resolution selection retains bounded preview and enables export',await js("document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageProjectSave').disabled"));
+      for(const format of ['png','jpeg','webp','pdf']){
+        const actual=await js("(async()=>{const r=await WaveframePhotoUi.encodeCollage(4096,"+JSON.stringify(format)+",92);const bytes=new Uint8Array(r.bytes),d=WaveframePhoto.headerSize(bytes.subarray(0,1048576));const im=await createImageBitmap(new Blob([r.bytes],{type:'image/'+r.format}));try{return {d,format:r.format,w:im.width,h:im.height,pdf:"+JSON.stringify(format)+"==='pdf'?Array.from(bytes):null}}finally{im.close()}})()");
+        check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
+        if(format==='pdf')check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(Buffer.from(actual?.pdf||[])))===1);
+      }
+      await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
+      check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
+      await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);
+      await js("(()=>{const q=document.getElementById('phGalleryQuery');q.value='PIC10';q.dispatchEvent(new Event('input'));return 1})()");
+      check('collage stale selection cannot export old preview',await until("document.getElementById('phCollageSave').disabled&&document.getElementById('phCollageStatus').dataset.state==='stale'",3000));
+      await js("(()=>{document.getElementById('phCollageClear').click();const q=document.getElementById('phGalleryQuery');q.value='';q.dispatchEvent(new Event('input'));return 1})()");
+      check('collage clear releases canvas and preserves current editor and originals',await js("document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageCanvas').hidden&&document.getElementById('phCollageSave').disabled")&&editorBeforeCollage===await js("JSON.stringify([document.getElementById('phCanvas').width,document.getElementById('ph_exposure').value])")&&folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes)));
+      await until("Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete)",6000);
       const thumbPath=folderRows[0].path;
       const thumbFirst=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+",'')");
       const thumbSame=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+","+JSON.stringify(thumbFirst?.version)+")");

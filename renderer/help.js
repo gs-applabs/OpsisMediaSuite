@@ -90,6 +90,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 
 {
 const lang=new URLSearchParams(location.search).get('lang')||'el',gr=lang==='el';
+document.querySelectorAll('[data-i18n^="collage."]').forEach(el=>{el.textContent=(I18N[lang]||I18N.en)[el.dataset.i18n]||el.textContent;});
 const target=document.getElementById('featureHelpList');document.getElementById('featureHelpTitle').textContent=OpsisFeatureGuide.ui(lang).helpTitle;const guideUi=OpsisFeatureGuide.ui(lang);document.getElementById('featureHelpIntro').textContent=guideUi.welcome+' '+guideUi.experimental;
 const search=document.getElementById('featureHelpSearch');document.getElementById('featureHelpSearchLabel').textContent=OpsisFeatureGuide.ui(lang).helpSearch;
 function renderGuide(){const rows=OpsisFeatureGuide.list(lang,search.value,I18N[lang]||I18N.en);target.replaceChildren();let last='';for(const r of rows){if(r.tab!==last){const h=document.createElement('h3');h.textContent=r.category;target.append(h);last=r.tab;}const p=document.createElement('p'),b=document.createElement('strong');b.textContent=r.title;b.lang=r.descriptionLang;const d=document.createElement('span');d.lang=r.descriptionLang;d.textContent=': '+r.description;p.append(b);if(r.controlLabel&&r.controlLabel!==r.title)p.append(document.createTextNode(' ('+r.controlLabel+')'));p.append(d);target.append(p);}document.getElementById('featureHelpStatus').textContent=rows.length?guideUi.results+': '+rows.length:guideUi.empty;}

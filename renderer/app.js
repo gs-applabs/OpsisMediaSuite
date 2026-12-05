@@ -1107,7 +1107,7 @@ function reportTabLoad(tab,error){
 }
 function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
 function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
-function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['photo.js'])); }
+function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['collage.js', 'photo.js'])); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
 function initFeatureGuide(){
  const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');

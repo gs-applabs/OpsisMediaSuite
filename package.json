@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "electron": "45.5.0",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.1"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
@@ -144,13 +144,6 @@
     }
   },
   "overrides": {
-    "cross-spawn": "7.1.0",
-    "app-builder-lib": {
-      "minimatch": "11.0.9"
-    },
-    "@electron/universal": {
-      "minimatch": "11.0.9"
-    },
     "tar": "8.0.5"
   }
 }

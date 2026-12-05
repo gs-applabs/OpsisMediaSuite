@@ -104,6 +104,8 @@ contextBridge.exposeInMainWorld('waveframe', {
   photoDateFromBlob: (bytes) => ipcRenderer.invoke('photo:date-from-blob', bytes),
   photoSave: (req) => ipcRenderer.invoke('photo:save', req),
   photoPdf: (req) => ipcRenderer.invoke('photo:pdf',req),
+  collageProjectSave: (data) => ipcRenderer.invoke('photo:collage-project-save',data),
+  collageProjectOpen: () => ipcRenderer.invoke('photo:collage-project-open'),
   photoBatchBegin: (paths,format,prefix=null) => ipcRenderer.invoke('photo:batch-begin',paths,format,prefix),
   photoBatchCopy: (token,source) => ipcRenderer.invoke('photo:batch-copy',token,source),
   photoBatchWrite: (req) => ipcRenderer.invoke('photo:batch-write',req),
