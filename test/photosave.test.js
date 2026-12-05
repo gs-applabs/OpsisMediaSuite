@@ -132,3 +132,6 @@ test('collage project IPC requires gallery grants, new file and validated projec
   assert.deepEqual(fs.readFileSync(a),Buffer.from([1,2,3]));assert.deepEqual(fs.readFileSync(b),Buffer.from([1,2,3]));
  }finally{openTarget=null;fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('collage print IPC rejects wrong sender and malformed image before print dialog',async()=>{const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});const print=handlers['photo:collage-print'];assert.deepEqual(await print({sender,senderFrame:{}},{bytes:new Uint8Array([255,216,255,217])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array([1,2,3])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array(8*1024*1024+1)}),{ok:false});});

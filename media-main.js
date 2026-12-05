@@ -738,7 +738,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Buffer.isBuffer(pdf)||pdf.subarray(0,5).toString()!=='%PDF-')return 0;
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
-  async function createPhotoPdf(bytes,options={}){
+  async function createPhotoPdf(bytes,options={},print=false){
     const P=require('./renderer/photolib');
     if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.length>8*1024*1024||bytes[0]!==255||bytes[1]!==216)return null;
     const d=P.headerSize(bytes.subarray(0,1024*1024));
@@ -758,10 +758,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const source='data:image/jpeg;base64,'+bytes.toString('base64');
         const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
         if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
+        if(print){const printers=await wc.getPrintersAsync();if(!printers.length)return {ok:false,code:'no-printer'};return await new Promise(resolve=>wc.print({silent:false,printBackground:true,pageSize:{width:Math.round(width*1000),height:Math.round(height*1000)},margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));}
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
-      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
+      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),print?300000:30000);})]);
     }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
   }
   // Project files are bounded data only; opening never grants their source paths.
@@ -794,6 +795,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const data=C.parseProject(buf.subarray(0,offset).toString('utf8'),[...galleryGrants]);
       return data?{ok:true,data}:{ok:false};
     }catch{return {ok:false};}finally{if(handle)await handle.close().catch(()=>{});imagePickBusy=false;}
+  });
+  ipcMain.handle('photo:collage-print',async(e,req)=>{
+    if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
+    imageSaveBusy=true;try{const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);return await createPhotoPdf(bytes,req.options,true)||{ok:false};}catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
   ipcMain.handle('photo:pdf',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
@@ -1750,6 +1755,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
         if(format==='pdf')check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(Buffer.from(actual?.pdf||[])))===1);
       }
+      await js("(()=>{const q=document.getElementById('phCollageShape');q.value='circle';q.dispatchEvent(new Event('change'));return 1})()");
+      check('advanced collage non-rectangular mask removes corner pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageShape').value==='circle'&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(810,15,1,1).data).join(',')==='255,0,0,255'",10000));
+      await js("(()=>{const q=document.getElementById('phCollageAngle');q.value='25';q.dispatchEvent(new Event('change'));return 1})()");
+      check('advanced collage rotation commits into cell history',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageAngle').value==='25'",10000));
+      await js("document.getElementById('phCollageOrnamentAdd').click();1");
+      check('advanced collage decorative shape is rendered',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageOrnamentSelect').options.length===1&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(800,450,1,1).data).join(',')==='255,209,102,255'",10000));
+      await js("(()=>{const q=document.getElementById('phCollagePaper');q.value='A3';q.dispatchEvent(new Event('change'));document.getElementById('phCollagePrintPreview').click();return 1})()");
+      check('advanced collage A3 paper preview uses correct landscape ratio',await js("(()=>{const c=document.getElementById('phCollagePaperPreview');return !c.hidden&&c.width===500&&c.height===354})()"));
       await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
       check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
       await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);
