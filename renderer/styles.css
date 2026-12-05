@@ -1040,3 +1040,13 @@ body.mini-mode #bgCanvas { display: none; }
 #phCollagePaperPreview{margin:8px auto;border:1px solid var(--opsis-accent)}
 
 .ph-collage-workspace{position:relative;width:fit-content;max-width:100%}.ph-collage-workspace #phCollageCanvas{touch-action:none}.ph-collage-workspace #phCollageDragPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ph-collage-workspace #phCollageDragPreview[hidden]{display:none}
+
+/* A3: reuse theme tokens in all collage controls; keyboard focus stays visible. */
+#phCollage{--opsis-accent:var(--accent);--opsis-border:var(--panel-border);--opsis-surface:var(--panel-solid);--opsis-text:var(--text);min-width:0}
+#phCollage .ph-collage-section{border-color:var(--opsis-border);background:var(--opsis-surface)}
+#phCollage .ph-collage-section>summary{cursor:pointer;font-weight:600;padding:4px;overflow-wrap:anywhere}
+#phCollage .ph-collage-section[open]>summary{margin-bottom:8px}
+#phCollage .ph-collage-preview:focus-visible{outline:3px solid var(--opsis-accent);outline-offset:3px}
+#phCollage select{max-width:min(100%,240px);text-overflow:ellipsis}
+#phCollage .vp-bar>label>span{overflow-wrap:anywhere}
+#phCollageFontsStatus{overflow-wrap:anywhere;color:var(--text)}

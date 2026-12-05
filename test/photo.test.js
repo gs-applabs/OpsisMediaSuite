@@ -695,3 +695,6 @@ test('advanced A2 validates text layers, filters, background grants and scene hi
 
 
 test('advanced A2 decorative masks include six extra vector stickers',()=>{const C=require('../renderer/collage');assert.equal(C.SHAPES.length,15);for(const shape of ['sparkle','flower','arrow','cloud','speech','cross'])assert.ok(C.appearance({shape}));});
+
+
+test('advanced A3 inverse transform matches rotated cell geometry',()=>{const C=require('../renderer/collage'),d={x:10,y:20,w:200,h:100};for(const angle of [-180,-90,-45,0,25,90,180]){const s=C.rotationScale(d,angle),a=angle*Math.PI/180,cx=110,cy=70,x=30,y=-10;const q=C.inversePoint(d,angle,{x:cx+s*(x*Math.cos(a)-y*Math.sin(a)),y:cy+s*(x*Math.sin(a)+y*Math.cos(a))});assert.ok(Math.abs(q.x-(cx+x))<1e-8);assert.ok(Math.abs(q.y-(cy+y))<1e-8);}});

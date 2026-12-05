@@ -92,3 +92,6 @@
 
 ### Collage Advanced A2
 - Templates, Gallery photo background, extra text layers, individual photo effects and shadows, pointer manipulation and global scene history. Exact-head tests pending.
+
+### Collage Advanced A3
+- A2 certification all three gates PASS (524/524); A3 precise hit testing, keyboard, gallery source invalidation, UI/accessibility, font and paper tests. Integrated candidate must pass same-head CI; physical print acceptance and moderate build-tool advisory resolution remain outstanding.

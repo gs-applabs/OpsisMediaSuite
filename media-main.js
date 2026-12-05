@@ -807,7 +807,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const args=process.platform==='win32'?['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; $f=New-Object System.Drawing.Text.InstalledFontCollection; try { $f.Families | ForEach-Object { $_.Name } } finally { $f.Dispose() }']:['--format','%{family}\\n'];
       const raw=await new Promise((resolve,reject)=>require('node:child_process').execFile(exe,args,{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:512*1024},(err,stdout)=>err?reject(err):resolve(stdout)));
       if(!trusted(e))return [];
-      const C=require('./renderer/collage'),names=[...new Set(raw.split(/\\r?\\n/).flatMap(s=>s.split(',')).map(s=>s.trim()).filter(s=>s&&C.typography({font:s})))].sort((a,b)=>a.localeCompare(b)).slice(0,2048);
+      const C=require('./renderer/collage'),names=[...new Set(raw.split(/\r?\n/).flatMap(s=>s.split(',')).map(s=>s.trim()).filter(s=>s&&C.typography({font:s})))].sort((a,b)=>a.localeCompare(b)).slice(0,2048);
       collageFontCache=names;return names.slice();
     }catch{return [];}finally{collageFontBusy=false;}
   });
@@ -1768,7 +1768,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       for(const format of ['png','jpeg','webp','pdf']){
         const actual=await js("(async()=>{const r=await WaveframePhotoUi.encodeCollage(4096,"+JSON.stringify(format)+",92);const bytes=new Uint8Array(r.bytes),d=WaveframePhoto.headerSize(bytes.subarray(0,1048576));const im=await createImageBitmap(new Blob([r.bytes],{type:'image/'+r.format}));try{return {d,format:r.format,w:im.width,h:im.height,pdf:"+JSON.stringify(format)+"==='pdf'?Array.from(bytes):null}}finally{im.close()}})()");
         check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
-        if(format==='pdf')check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(Buffer.from(actual?.pdf||[])))===1);
+        if(format==='pdf'){const bytes=Buffer.from(actual?.pdf||[]);check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(bytes))===1);for(const paper of ['A3','Legal','4x6'])check('advanced A3 actual PDF '+paper+' single page',pdfPageCount(await createPhotoPdf(bytes,{paper,orientation:'portrait',margin:5,fit:'contain'}))===1);}
       }
       await js("(()=>{const q=document.getElementById('phCollageShape');q.value='circle';q.dispatchEvent(new Event('change'));return 1})()");
       check('advanced collage non-rectangular mask removes corner pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageShape').value==='circle'&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(810,15,1,1).data).join(',')==='255,0,0,255'",10000));
@@ -1788,6 +1788,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('advanced A2 global undo removes extra text',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTextSelect').options.length===0",10000));
       await js("(()=>{document.getElementById('phCollageTemplate').value='travel';document.getElementById('phCollageTemplateApply').click();return 1})()");
       check('advanced A2 editable travel template applied',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTheme').value==='ocean'&&document.getElementById('phCollageLayout').value==='hero-top'",10000));
+      check('advanced A3 precise rotated mask hit-testing',await js("(()=>{const C=WaveframeCollage,g=document.createElement('canvas').getContext('2d'),d={x:100,y:100,w:100,h:100};return C.hitShape(g,d,{shape:'circle',angle:0},0,{x:150,y:150})&&!C.hitShape(g,d,{shape:'circle',angle:0},0,{x:101,y:101})&&C.hitShape(g,d,{shape:'diamond',angle:45},0,{x:150,y:150})&&!C.hitShape(g,d,{shape:'diamond',angle:45},0,{x:101,y:101})})()"));
+      const offsetBefore=Number(await js("document.getElementById('phCollageOffsetX').value"));
+      await js("(()=>{const c=document.getElementById('phCollageCanvas');c.focus();c.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));return 1})()");
+      check('advanced A3 keyboard canvas movement commits to scene',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&Number(document.getElementById('phCollageOffsetX').value)==="+(offsetBefore+1),10000));
+      const fontNames=await js("waveframe.collageFonts()");
+      check('advanced A3 actual installed Windows font enumeration',process.platform!=='win32'||Array.isArray(fontNames)&&fontNames.length>0&&fontNames.every(x=>typeof x==='string'&&x.length<=80));
+      await js("document.getElementById('phCollageFontsLoad').click();1");
+      check('advanced A3 font families loaded into local picker',process.platform!=='win32'||await until("document.getElementById('phCollageFontsStatus').textContent.includes(' · ')&&document.getElementById('phCollageFonts').options.length>=13",12000));
       await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
       check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
       await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);

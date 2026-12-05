@@ -202,7 +202,7 @@
   function setGallery(rows,limited=false,folder=false){
     const clean=P.galleryRows(rows);if(!clean)return false;
     stopSlideshow();thumbnailCache.clear();galleryRatings.clear();$('phGalleryRatingFilter').value='0';batchReport=[];batchSummary=null;renderBatchReport();
-    gallery=clean;galleryIndex=0;galleryLimited=limited===true;galleryFromFolder=folder===true;ratingError=false;loadRatings();
+    collage?.invalidateSources();gallery=clean;galleryIndex=0;galleryLimited=limited===true;galleryFromFolder=folder===true;ratingError=false;loadRatings();
     $('phGalleryQuery').value='';$('phGallerySort').value=folder?'nameAsc':'selection';
     renderGallery();return true;
   }
