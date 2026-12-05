@@ -67,8 +67,43 @@
     if(!size||!LAYOUTS.includes(raw.layout)||!['cover','contain'].includes(raw.fit)||typeof raw.background!=='string'||!/^#[0-9a-f]{6}$/i.test(raw.background)||![raw.gap,raw.margin,raw.radius].every(v=>Number.isSafeInteger(v)&&v>=0&&v<=80))return null;
     return {...size,ratio:raw.ratio,layout:raw.layout,fit:raw.fit,background:raw.background.toLowerCase(),gap:raw.gap,margin:raw.margin,radius:raw.radius};
   }
-  function drawCell(ctx,image,cell,mode,radius){
-    const args=fit(image.width,image.height,cell,mode);
+  function validFrame(frame){
+  return !!frame&&Number.isFinite(frame.zoom)&&frame.zoom>=1&&frame.zoom<=4&&Number.isFinite(frame.x)&&Math.abs(frame.x)<=1&&Number.isFinite(frame.y)&&Math.abs(frame.y)<=1;
+}
+  function framedFit(sw,sh,d,mode,frame={zoom:1,x:0,y:0}){
+  if(!validFrame(frame)||!fit(sw,sh,d,mode))return null;
+  if(mode==='cover'){
+    const scale=Math.max(d.w/sw,d.h/sh)*frame.zoom,w=Math.min(sw,d.w/scale),h=Math.min(sh,d.h/scale);
+    return [(sw-w)*(frame.x+1)/2,(sh-h)*(frame.y+1)/2,w,h,d.x,d.y,d.w,d.h];
+  }
+  const scale=Math.min(d.w/sw,d.h/sh)*frame.zoom,w=sw*scale,h=sh*scale;
+  return [0,0,sw,sh,d.x+(d.w-w)/2-Math.max(0,w-d.w)*frame.x/2,d.y+(d.h-h)/2-Math.max(0,h-d.h)*frame.y/2,w,h];
+}
+  function newCell(path){return {path,zoom:1,x:0,y:0};}
+  function editCells(cells,op,allowed){
+  if(!Array.isArray(cells)||!Array.isArray(allowed)||!op||!Number.isInteger(op.index)||op.index<0||op.index>=cells.length)return null;
+  const next=cells.map(c=>({...c})),i=op.index;
+  if(op.type==='swap'){
+    if(!Number.isInteger(op.target)||op.target<0||op.target>=next.length||i===op.target)return null;
+    [next[i],next[op.target]]=[next[op.target],next[i]];
+  }else if(op.type==='replace'){
+    if(typeof op.path!=='string'||!allowed.includes(op.path)||op.path===next[i].path)return null;
+    next[i]=newCell(op.path);
+  }else if(op.type==='frame'){
+    if(!validFrame(op.frame))return null;
+    next[i]={path:next[i].path,zoom:op.frame.zoom,x:op.frame.x,y:op.frame.y};
+  }else return null;
+  return JSON.stringify(next)===JSON.stringify(cells)?null:next;
+}
+  function cellHistory(initial){
+  let states=[initial.map(c=>({...c}))],index=0;
+  const copy=()=>states[index].map(c=>({...c}));
+  return {current:copy,canUndo:()=>index>0,canRedo:()=>index+1<states.length,
+    push(next){if(!next||JSON.stringify(next)===JSON.stringify(states[index]))return false;states=states.slice(0,index+1);states.push(next.map(c=>({...c})));if(states.length>33)states.shift();index=states.length-1;return true;},
+    undo(){if(index>0)index--;return copy();},redo(){if(index+1<states.length)index++;return copy();}};
+}
+  function drawCell(ctx,image,cell,mode,radius,frame){
+    const args=framedFit(image.width,image.height,cell,mode,frame);
     if(!args)throw Error('fit');
     ctx.save();
     try{
@@ -76,82 +111,140 @@
       ctx.drawImage(image,...args);
     }finally{ctx.restore();}
   }
-  function mount({P,api,rows,locked,visible,previous,waitThumbs,setBusy,syncActions}){
-    const $=id=>document.getElementById(id),canvas=$('phCollageCanvas'),status=$('phCollageStatus');
-    const ids=['Layout','Ratio','Fit','Gap','Margin','Radius','Background'];
-    let readyKey=null;
-    const say=(el,en,state)=>{status.textContent=(localStorage.getItem('waveframe.lang')||'el')==='el'?el:en;status.dataset.state=state;};
-    function config(){return options({layout:$('phCollageLayout').value,ratio:$('phCollageRatio').value,fit:$('phCollageFit').value,gap:Number($('phCollageGap').value),margin:Number($('phCollageMargin').value),radius:Number($('phCollageRadius').value),background:$('phCollageBackground').value});}
-    function key(selected,cfg){return cfg?JSON.stringify([selected.map(r=>r.path),cfg]):null;}
-    function sync(){
-      const selected=rows(),count=selected.length,busy=locked(),cfg=config(),valid=cfg&&tiles(count,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin);
-      const current=!!readyKey&&readyKey===key(selected,cfg);
-      $('phCollageBuild').disabled=busy||!valid;
-      $('phCollageSave').disabled=busy||!current;
-      $('phCollageClear').disabled=busy||!readyKey;
-      for(const id of ids)$('phCollage'+id).disabled=busy;
-      status.dataset.count=String(count);
-      $('phCollageCount').textContent=count+' / '+MAX_IMAGES;
-      if(!busy&&readyKey&&!current&&status.dataset.state!=='error')say('Η επιλογή ή οι ρυθμίσεις άλλαξαν. Δημιουργήστε νέο κολάζ.','Selection or settings changed. Rebuild the collage.','stale');
-      if(!busy&&current&&status.dataset.state==='stale')say('Έτοιμο κολάζ','Collage ready','ready');
+  function mount({P,api,rows,allRows=rows,locked,visible,previous,waitThumbs,setBusy,syncActions}){
+  const $=id=>document.getElementById(id),canvas=$('phCollageCanvas'),status=$('phCollageStatus');
+  const ids=['Layout','Ratio','Fit','Gap','Margin','Radius','Background'];
+  const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','ResetFrame','MovePrev','MoveNext','Undo','Redo'];
+  let readyKey=null,history=null,sourceKey=null,active=0,controller=null,drag=null,renderedListKey=null,previewCells=[];
+  const greek=()=> (localStorage.getItem('waveframe.lang')||'el')==='el';
+  const say=(el,en,state)=>{status.textContent=greek()?el:en;status.dataset.state=state;};
+  function config(){const num=id=>{const el=$('phCollage'+id);return el.value!==''&&el.validity.valid?Number(el.value):NaN;};return options({layout:$('phCollageLayout').value,ratio:$('phCollageRatio').value,fit:$('phCollageFit').value,gap:num('Gap'),margin:num('Margin'),radius:num('Radius'),background:$('phCollageBackground').value});}
+  function selectionKey(){return JSON.stringify([rows().map(r=>r.path),allRows().map(r=>r.path)]);}
+  function modelCurrent(){return history&&sourceKey===selectionKey();}
+  function key(cfg){return cfg&&modelCurrent()?JSON.stringify([sourceKey,history.current(),cfg]):null;}
+  function resetModel(){sourceKey=selectionKey();history=cellHistory(rows().map(r=>newCell(r.path)));active=0;renderedListKey=null;}
+  function release(){readyKey=null;previewCells=[];canvas.width=0;canvas.height=0;canvas.hidden=true;}
+  function labels(){return new Map(allRows().map(r=>[r.path,r.name]));}
+  function renderEditor(cells,busy){
+    const select=$('phCollageCell'),replace=$('phCollageReplace'),list=$('phCollageOrder'),names=labels(),current=cells[active];
+    const lk=JSON.stringify([cells.map(c=>c.path),[...names]]);
+    const rebuilt=lk!==renderedListKey;
+    if(rebuilt){
+      renderedListKey=lk;select.replaceChildren();replace.replaceChildren();list.replaceChildren();
+      for(const [i,c] of cells.entries()){
+        const o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+'. '+(names.get(c.path)||'');select.append(o);
+        const b=document.createElement('button');b.type='button';b.className='small-btn opsis-ui6-tile';b.dataset.cell=String(i);b.textContent=o.textContent;b.title=o.textContent;list.append(b);
+      }
+      for(const [path,name] of names){const o=document.createElement('option');o.value=path;o.textContent=name;replace.append(o);}
     }
-    function clear(){if(locked())return;readyKey=null;canvas.width=0;canvas.height=0;canvas.hidden=true;status.textContent='';status.dataset.state='empty';sync();}
-    function permitted(w,h,bytes){
-      const old=previous();
-      return P.batchInputAllowed(w,h,bytes)&&P.replacementBudget(w,h,bytes,old)&&
-        (old?old.width*old.height*4:0)+bytes*2+w*h*4+16*P.LIMITS.previewEdge**2+MAX_PIXELS*16<=P.LIMITS.exportWorkBytes;
-    }
-    async function build(){
-      if(locked()||!visible())return;
-      const selected=rows().slice(),cfg=config();
-      if(!cfg)return;
-      const {w,h,layout,gap,margin,background,fit:mode,radius}=cfg,cells=tiles(selected.length,w,h,layout,gap,margin);
-      if(!cells)return;
-      const snapshot=key(selected,cfg),current=()=>visible()&&snapshot===key(rows(),config());
-      readyKey=null;canvas.width=0;canvas.height=0;canvas.hidden=true;
-      setBusy(true);syncActions();say('Δημιουργία…','Creating…','building');
-      const scratch=document.createElement('canvas');let image=null;
-      try{
-        await waitThumbs();
-        scratch.width=w;scratch.height=h;
-        const ctx=scratch.getContext('2d');if(!ctx)throw Error('canvas');
-        ctx.fillStyle=background;ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';
-        for(const [i,row] of selected.entries()){
-          if(!current())throw Error('changed');
-          const r=await api.photoRead(row.path);
-          if(!current()||!r||r.error||!(r.bytes instanceof ArrayBuffer))throw Error('read');
-          const bytes=r.bytes.byteLength,header=P.headerSize(new Uint8Array(r.bytes,0,Math.min(bytes,1024*1024)));
-          if(!header||!permitted(header.width,header.height,bytes))throw Error('budget');
-          try{
-            image=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
-            if(!current()||!permitted(image.width,image.height,bytes))throw Error('budget');
-            drawCell(ctx,image,cells[i],mode,radius);
-          }finally{image?.close();image=null;}
-        }
-        if(!current())throw Error('changed');
-        canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(scratch,0,0);
-        canvas.hidden=false;readyKey=snapshot;say('Έτοιμο κολάζ '+w+' × '+h,'Collage ready: '+w+' × '+h,'ready');
-      }catch{canvas.width=0;canvas.height=0;canvas.hidden=true;say('Αποτυχία σύνθεσης. Ελέγξτε τις φωτογραφίες ή τα όρια μεγέθους.','Composition failed. Check images or size limits.','error');}
-      finally{image?.close();scratch.width=0;scratch.height=0;setBusy(false);syncActions();}
-    }
-    async function save(){
-      if(locked()||!visible()||!readyKey||readyKey!==key(rows(),config()))return;
-      setBusy(true);syncActions();
-      try{
-        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
-        if(!blob||blob.type!=='image/png')throw Error('encode');
-        const result=await api.photoSave({format:'png',name:'collage',bytes:await blob.arrayBuffer()});
-        if(result?.ok)say('Το κολάζ αποθηκεύτηκε.','Collage saved.','saved');
-        else if(result?.canceled)say('Η αποθήκευση ακυρώθηκε.','Save cancelled.','cancelled');
-        else say('Αποτυχία αποθήκευσης.','Save failed.','error');
-      }catch{say('Αποτυχία αποθήκευσης.','Save failed.','error');}
-      finally{setBusy(false);syncActions();}
-    }
-    $('phCollageBuild').addEventListener('click',()=>void build());
-    $('phCollageSave').addEventListener('click',()=>void save());
-    $('phCollageClear').addEventListener('click',clear);
-    for(const id of ids)$('phCollage'+id).addEventListener('change',()=>{if(readyKey&&!locked()&&visible())void build();else sync();});
-    sync();return {sync};
+    const enabled=!!current&&!busy;
+    $('phCollageCellEditor').hidden=!current;
+    for(const id of editIds)$('phCollage'+id).disabled=!enabled;
+    for(const b of list.querySelectorAll('button')){b.disabled=!enabled;b.draggable=enabled;b.setAttribute('aria-pressed',String(Number(b.dataset.cell)===active));}
+    if(!current)return;
+    select.value=String(active);
+    if(rebuilt||!names.has(replace.value))replace.value=current.path;
+    $('phCollageZoom').value=String(Math.round(current.zoom*100));
+    $('phCollagePanX').value=String(Math.round(current.x*100));$('phCollagePanY').value=String(Math.round(current.y*100));
+    $('phCollageMovePrev').disabled=!enabled||active===0;$('phCollageMoveNext').disabled=!enabled||active===cells.length-1;
+    $('phCollageUndo').disabled=!enabled||!history.canUndo();$('phCollageRedo').disabled=!enabled||!history.canRedo();
+    $('phCollageReplaceApply').disabled=!enabled||replace.value===current.path||!names.has(replace.value);
   }
-  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,options,drawCell,mount};
+  function sync(){
+    const selected=rows(),count=selected.length,busy=locked(),cfg=config(),valid=cfg&&tiles(count,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin);
+    const current=!!readyKey&&readyKey===key(cfg);
+    $('phCollageBuild').disabled=busy||!valid;$('phCollageSave').disabled=busy||!current;
+    $('phCollageClear').disabled=busy||(!history&&!readyKey);$('phCollageCancel').disabled=!controller||controller.signal.aborted;
+    for(const id of ids)$('phCollage'+id).disabled=busy;
+    status.dataset.count=String(count);$('phCollageCount').textContent=count+' / '+MAX_IMAGES;
+    renderEditor(modelCurrent()?history.current():[],busy);
+    if(!busy&&readyKey&&!current&&status.dataset.state!=='error')say('Η επιλογή ή οι ρυθμίσεις άλλαξαν. Δημιουργήστε νέο κολάζ.','Selection or settings changed. Rebuild the collage.','stale');
+    if(!busy&&current&&status.dataset.state==='stale')say('Έτοιμο κολάζ','Collage ready','ready');
+  }
+  function clear(){if(locked())return;release();history=null;sourceKey=null;active=0;drag=null;status.textContent='';status.dataset.state='empty';sync();}
+  function permitted(w,h,bytes){
+    const old=previous();
+    return P.batchInputAllowed(w,h,bytes)&&P.replacementBudget(w,h,bytes,old)&&
+      (old?old.width*old.height*4:0)+bytes*2+w*h*4+16*P.LIMITS.previewEdge**2+MAX_PIXELS*16<=P.LIMITS.exportWorkBytes;
+  }
+  async function build(){
+    if(locked()||!visible())return;
+    const cfg=config();if(!cfg)return;
+    if(!modelCurrent())resetModel();
+    const selected=history.current(),{w,h,layout,gap,margin,background,fit:mode,radius}=cfg,cells=tiles(selected.length,w,h,layout,gap,margin);
+    if(!cells){sync();return;}
+    const snapshot=key(cfg),job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config());
+    release();setBusy(true);syncActions();say('Δημιουργία…','Creating…','building');
+    const scratch=document.createElement('canvas');let image=null;
+    try{
+      await waitThumbs();if(!current())throw Error('changed');
+      scratch.width=w;scratch.height=h;const ctx=scratch.getContext('2d');if(!ctx)throw Error('canvas');
+      ctx.fillStyle=background;ctx.fillRect(0,0,w,h);ctx.imageSmoothingQuality='high';
+      for(const [i,row] of selected.entries()){
+        if(!current())throw Error('changed');
+        const r=await api.photoRead(row.path);
+        if(!current()||!r||r.error||!(r.bytes instanceof ArrayBuffer))throw Error('read');
+        const bytes=r.bytes.byteLength,header=P.headerSize(new Uint8Array(r.bytes,0,Math.min(bytes,1024*1024)));
+        if(!header||!permitted(header.width,header.height,bytes))throw Error('budget');
+        try{
+          image=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
+          if(!current()||!permitted(image.width,image.height,bytes))throw Error('budget');
+          drawCell(ctx,image,cells[i],mode,radius,row);
+        }finally{image?.close();image=null;}
+      }
+      if(!current())throw Error('changed');
+      canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(scratch,0,0);
+      canvas.hidden=false;previewCells=cells;readyKey=snapshot;say('Έτοιμο κολάζ '+w+' × '+h,'Collage ready: '+w+' × '+h,'ready');
+    }catch{release();if(job.signal.aborted)say('Η σύνθεση ακυρώθηκε.','Composition cancelled.','cancelled');else say('Αποτυχία σύνθεσης. Ελέγξτε τις φωτογραφίες ή τα όρια μεγέθους.','Composition failed. Check images or size limits.','error');}
+    finally{image?.close();scratch.width=0;scratch.height=0;controller=null;setBusy(false);syncActions();}
+  }
+  async function save(){
+    if(locked()||!visible()||!readyKey||readyKey!==key(config()))return;
+    const snapshot=readyKey;setBusy(true);syncActions();
+    try{
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+      if(!blob||blob.type!=='image/png'||!visible()||snapshot!==key(config()))throw Error('encode');
+      const bytes=await blob.arrayBuffer();if(!visible()||snapshot!==key(config()))throw Error('changed');
+      const result=await api.photoSave({format:'png',name:'collage',bytes});
+      if(result?.ok)say('Το κολάζ αποθηκεύτηκε.','Collage saved.','saved');
+      else if(result?.canceled)say('Η αποθήκευση ακυρώθηκε.','Save cancelled.','cancelled');
+      else say('Αποτυχία αποθήκευσης.','Save failed.','error');
+    }catch{say('Αποτυχία αποθήκευσης.','Save failed.','error');}
+    finally{setBusy(false);syncActions();}
+  }
+  function select(index){
+    if(locked()||!modelCurrent()||!Number.isInteger(index)||index<0||index>=history.current().length)return;
+    active=index;$('phCollageReplace').value=history.current()[active].path;sync();
+  }
+  function change(op,newIndex=active){
+    if(locked()||!modelCurrent())return;
+    const next=editCells(history.current(),op,allRows().map(r=>r.path));
+    if(!history.push(next))return;
+    active=newIndex;$('phCollageReplace').value=next[active].path;void build();
+  }
+  $('phCollageBuild').addEventListener('click',()=>void build());
+  $('phCollageSave').addEventListener('click',()=>void save());
+  $('phCollageClear').addEventListener('click',clear);
+  $('phCollageCancel').addEventListener('click',()=>{controller?.abort();sync();});
+  for(const id of ids)$('phCollage'+id).addEventListener('change',()=>{if(modelCurrent()&&!locked()&&visible())void build();else sync();});
+  $('phCollageCell').addEventListener('change',()=>select(Number($('phCollageCell').value)));
+  $('phCollageReplace').addEventListener('change',()=>{const c=modelCurrent()?history.current()[active]:null;$('phCollageReplaceApply').disabled=locked()||!c||$('phCollageReplace').value===c.path||!labels().has($('phCollageReplace').value);});
+  $('phCollageReplaceApply').addEventListener('click',()=>change({type:'replace',index:active,path:$('phCollageReplace').value}));
+  for(const id of ['Zoom','PanX','PanY'])$('phCollage'+id).addEventListener('change',()=>change({type:'frame',index:active,frame:{zoom:Number($('phCollageZoom').value)/100,x:Number($('phCollagePanX').value)/100,y:Number($('phCollagePanY').value)/100}}));
+  $('phCollageResetFrame').addEventListener('click',()=>change({type:'frame',index:active,frame:{zoom:1,x:0,y:0}}));
+  function swap(from,to){change({type:'swap',index:from,target:to},to);}
+  $('phCollageMovePrev').addEventListener('click',()=>swap(active,active-1));$('phCollageMoveNext').addEventListener('click',()=>swap(active,active+1));
+  for(const [id,method] of [['Undo','undo'],['Redo','redo']])$('phCollage'+id).addEventListener('click',()=>{if(locked()||!modelCurrent())return;history[method]();$('phCollageReplace').value=history.current()[active].path;void build();});
+  const list=$('phCollageOrder'),cellButton=e=>e.target.closest?.('button[data-cell]');
+  list.addEventListener('click',e=>{const b=cellButton(e);if(b)select(Number(b.dataset.cell));});
+  list.addEventListener('dragstart',e=>{const b=cellButton(e);if(!b||locked()||!modelCurrent()||!e.dataTransfer){e.preventDefault();return;}drag={index:Number(b.dataset.cell),key:sourceKey};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain','collage-cell');});
+  list.addEventListener('dragover',e=>{if(drag&&modelCurrent()&&drag.key===sourceKey&&cellButton(e)&&!locked()){e.preventDefault();e.dataTransfer.dropEffect='move';}});
+  list.addEventListener('drop',e=>{const b=cellButton(e),d=drag;drag=null;if(!b||!d||d.key!==sourceKey||!modelCurrent()||locked())return;e.preventDefault();swap(d.index,Number(b.dataset.cell));});
+  list.addEventListener('dragend',()=>{drag=null;});
+  canvas.addEventListener('click',e=>{if(locked()||!readyKey||readyKey!==key(config()))return;const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;const x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;const i=previewCells.findIndex(c=>x>=c.x&&y>=c.y&&x<c.x+c.w&&y<c.y+c.h);if(i>=0)select(i);});
+  const onVisibility=()=>{if(!visible()){controller?.abort();drag=null;}};
+  window.addEventListener('waveframe:tab-selected',onVisibility);document.addEventListener('visibilitychange',onVisibility);
+  sync();return {sync};
+}
+  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,options,validFrame,framedFit,newCell,editCells,cellHistory,drawCell,mount};
 });

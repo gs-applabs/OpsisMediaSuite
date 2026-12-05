@@ -77,3 +77,6 @@
 
 ### Collage Studio — session 2/5
 - Seven layouts, nine ratios, configurable spacing, background, rounded corners, fit and automatic committed-control preview refresh. Stale gallery selection blocks save. Fixed staggered columns rather than source-adaptive masonry. Real renderer regression added; security audit remains blocking (see collage roadmap). No previous requirements removed.
+
+### Collage Studio — session 3/5
+- Independent per-cell zoom and pan, swapping by drag or buttons, approved Gallery replacement, bounded cell undo/redo, cancel and tab-hide abort. Existing editor and file grants retained. Security audit gate unresolved; no release.
