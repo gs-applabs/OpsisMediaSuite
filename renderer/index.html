@@ -534,6 +534,23 @@
               <p class="hint" id="phGalleryRatingStatus" role="status" aria-live="polite"></p><button class="small-btn" id="phGalleryRatingReset" disabled data-i18n="ph.galleryRatingReset">Διαγραφή όλων των αξιολογήσεων</button>
               <div class="vp-bar" id="phGalleryItems" role="group" data-i18n-aria="ph.gallery"></div>
               <p class="hint" id="phGalleryHint"></p>
+               <details id="phCollage">
+                 <summary>Κολάζ φωτογραφιών / Photo collage</summary>
+                 <p class="hint">2–12 φωτογραφίες από το τρέχον φίλτρο / 2–12 photos from the current filter · PNG ≤ 1600 px</p>
+                 <div class="vp-bar">
+                   <label>Διάταξη / Layout <select id="phCollageLayout"><option value="grid">Πλέγμα / Grid</option><option value="horizontal">Οριζόντια / Horizontal</option><option value="vertical">Κάθετα / Vertical</option><option value="hero-left">Κύρια αριστερά / Hero left</option><option value="hero-top">Κύρια πάνω / Hero top</option><option value="mosaic">Μωσαϊκό / Mosaic</option><option value="staggered">Κλιμακωτές στήλες / Staggered</option></select></label>
+                   <label>Αναλογία / Ratio <select id="phCollageRatio"><option>1:1</option><option>4:3</option><option>3:2</option><option>16:9</option><option>3:4</option><option>2:3</option><option>9:16</option><option>4:5</option><option>5:4</option></select></label>
+                   <label>Προσαρμογή / Fit <select id="phCollageFit"><option value="cover">Γέμισμα / Cover</option><option value="contain">Ολόκληρη εικόνα / Contain</option></select></label>
+                 </div><div class="vp-bar">
+                   <label>Κενό / Gap (px) <input id="phCollageGap" type="number" min="0" max="80" step="1" value="12" required></label>
+                   <label>Περιθώριο / Margin (px) <input id="phCollageMargin" type="number" min="0" max="80" step="1" value="12" required></label>
+                   <label>Γωνίες / Radius (px) <input id="phCollageRadius" type="number" min="0" max="80" step="1" value="0" required></label>
+                   <label>Φόντο / Background <input id="phCollageBackground" type="color" value="#ffffff"></label>
+                 </div>
+                 <div class="vp-bar"><button type="button" class="small-btn opsis-ui6-button" id="phCollageBuild" disabled>Δημιουργία / Create</button><button type="button" class="small-btn" id="phCollageSave" disabled>Αποθήκευση PNG / Save PNG</button><button type="button" class="small-btn" id="phCollageClear" disabled>Εκκαθάριση / Clear</button><output id="phCollageCount"></output></div>
+                 <p class="hint" id="phCollageStatus" role="status" aria-live="polite"></p>
+                 <canvas id="phCollageCanvas" width="0" height="0" hidden style="max-width:100%;height:auto" role="img" aria-label="Collage preview"></canvas>
+               </details>
               <div class="vp-bar"><button type="button" class="small-btn" id="phBatchStart" disabled data-i18n="ph.batchStart">Εξαγωγή φιλτραρισμένων με επιλεγμένο πρότυπο</button><button type="button" class="small-btn" id="phBatchCancel" disabled data-i18n="ph.batchCancel">Ακύρωση μαζικής εξαγωγής</button></div>
               <div class="vp-bar"><label><span data-i18n="ph.copyPrefix">Πρόθεμα</span> <input type="text" id="phCopyPrefix" maxlength="40" value="photo" disabled></label><button type="button" class="small-btn opsis-ui6-button" id="phCopyStart" disabled data-i18n="ph.copyStart">Αριθμημένα αντίγραφα</button><output id="phCopyPreview" aria-live="polite"></output></div><p class="hint" data-i18n="ph.copyHint">Νέα αντίγραφα με το ίδιο περιεχόμενο, έως 16 MP / 64 MiB ανά στατική εικόνα. Τα πρωτότυπα δεν αλλάζουν.</p>
               <p class="hint" data-i18n="ph.batchHint">Έως 96 εικόνες, 16 MP / 64 MiB ανά αρχείο. Νέα αρχεία μόνο, χωρίς metadata.</p><p class="hint" id="phBatchStatus" role="status" aria-live="polite"></p>

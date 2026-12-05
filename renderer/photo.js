@@ -28,6 +28,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, sideBySide=false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
+  let collage=null;
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map(),RATING_KEY='waveframe.photo.ratings';
   let ratingLibrary=new Map(),ratingAvailable=true,ratingError=false,ratingBusy=false;
@@ -140,7 +141,7 @@
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
     $('phGalleryImagePrev').disabled=locked||!P.galleryNeighbor(visible,currentPhotoPath,-1);
     $('phGalleryImageNext').disabled=locked||!P.galleryNeighbor(visible,currentPhotoPath,1);
-    syncSlideshow();
+    syncSlideshow();collage?.sync();
     $('phGalleryPage').textContent=visible.length?String(page.index+1)+' / '+page.count+' · '+visible.length+' / '+gallery.length:'0 / '+gallery.length;
     $('phGalleryHint').textContent=t(galleryFromFolder?(galleryLimited?'ph.galleryFolderLimited':'ph.galleryFolderHint'):(galleryLimited?'ph.galleryLimited':'ph.galleryHint'));
     for(const button of $('phGalleryItems').querySelectorAll('button')){
@@ -280,6 +281,7 @@
       try{const r=await api.photoGalleryPick(mode);if(r)setGallery(r.rows,r.limited,r.folder);}catch{info(t('ph.cantOpen'));}
       finally{picking=false;syncActions();}
     };
+    collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
     $('phGalleryPick').addEventListener('click',()=>pickGallery('files'));
     $('phGalleryFolder').addEventListener('click',()=>pickGallery('folder'));
     for(const [id,event] of [['phGalleryQuery','input'],['phGallerySort','change']])$(id).addEventListener(event,()=>{galleryIndex=0;renderGallery();});

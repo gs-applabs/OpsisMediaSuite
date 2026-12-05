@@ -71,3 +71,9 @@
 ### R10.3 — Selective HSL and actual saved-view controls
 - Six colour ranges (red/yellow/green/cyan/blue/magenta), independent hue/saturation/lightness (18 parameters, three shared sliders and a range selector). Smooth neighbouring hue weights, grayscale and alpha preserved; stage after global colour/hue. No extra engine or permanent worker. Existing preview/export, undo/redo/reset/look use shared parameters. Labels in 20 locales, guide destination, pure pixel/continuity tests and actual preview/worker assertions. Free-form tone curves, text/watermark, batch and print remain open.
 - Saved music view acceptance now clicks actual save/delete buttons and modal confirm/cancel; verifies persistence, filtering, playlist order and no deletion of tracks. R10.1 General CI 46293207238: 417/417 tests PASS, actual saved view filtering and hue/curve/undo/export PASS; 9/11 workflow PASS, installer/soak still running when checked. New SHA tests pending.
+
+### Collage Studio — session 1/5 (2026-12-05)
+- See [COLLAGE-STUDIO-5-PASSES.md](COLLAGE-STUDIO-5-PASSES.md) for user-requested scope and independent acceptance. Initial local grid UI implemented; full collage acceptance remains open. Existing roadmap and prior work retained.
+
+### Collage Studio — session 2/5
+- Seven layouts, nine ratios, configurable spacing, background, rounded corners, fit and automatic committed-control preview refresh. Stale gallery selection blocks save. Fixed staggered columns rather than source-adaptive masonry. Real renderer regression added; security audit remains blocking (see collage roadmap). No previous requirements removed.
