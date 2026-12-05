@@ -100,3 +100,10 @@ test('collage has 103 localized keys, no inline styling and guide entry in every
  const keys=Object.keys(I18N.el).filter(k=>k.startsWith('collage.'));assert.equal(keys.length,103);
  for(const lang of LANGS){for(const k of keys)assert.ok(I18N[lang][k],lang+':'+k);const match=guide.list(lang,I18N[lang]['collage.name'],I18N[lang]).find(x=>x.target==='phCollageHeading');assert.equal(match?.title,I18N[lang]['collage.name']);assert.equal(match?.descriptionLang,lang);}
 });
+
+test('visual audit regressions: readable preset titles, named controls, no English-only subtitle and crop labels',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'styles.css'),'utf8');
+ assert.match(css,/\.preset-card \{[^}]*color: var\(--text\)/);
+ for(const id of ['crossfade','swMasterEnable','bassBoost','surround','volBoost','swCompressor','swReverb','swExciter','swNormalize','tempo','accentColorPicker','swTrackNotif','swAutostart','swNotifyUpdates'])assert.match(html,new RegExp('id="'+id+'" data-i18n-aria="[a-zA-Z0-9_.]+" aria-label="[^"]+"'),id);
+ for(const text of ['>Delay (s) <','>Align selected cue to video time<','>Mark A<','>Reset markers<','>Audio stream # <','>Apply suggestion<','>Apply cue edit<','>Undo last edit<','>Start (s) <','>Crop X <','>Header / Auto<'])assert.ok(!html.includes(text),text);
+});

@@ -192,7 +192,7 @@
             <h2 data-i18n="player.playlistTitle">Λίστα αναπαραγωγής</h2>
             <div class="crossfade-inline">
               <span data-i18n="player.crossfade">Ομαλή μετάβαση</span>
-              <input type="range" id="crossfade" min="0" max="12" step="0.5" value="0" />
+              <input type="range" id="crossfade" data-i18n-aria="player.crossfade" aria-label="Ομαλή μετάβαση" min="0" max="12" step="0.5" value="0" />
             </div>
           </div>
           <div class="playlist-drawer-header metadata-tools"><button class="small-btn" id="metadataUndo" disabled data-i18n="pld.undoTags">Αναίρεση ετικετών</button><button class="small-btn" id="metadataAuto"><span data-i18n="pld.autoTags">Αυτόματες ετικέτες</span> (MP3 / FLAC / WAV / M4A / OGG / OPUS* / WMA)</button><button class="small-btn" id="metadataManual"><span data-i18n="pld.editTags">Συμπλήρωση ετικετών</span> (MP3 / FLAC / WAV / M4A / OGG / OPUS*)</button><button class="small-btn" id="metadataOnline">MusicBrainz</button><button class="small-btn" id="metadataFingerprint">AcoustID · <span data-i18n="pld.fingerprint">Αποτύπωμα</span></button><button class="small-btn" id="metadataCover" data-i18n="pld.cover">Προσθήκη εξωφύλλου</button><button class="small-btn" id="metadataCancel" hidden data-i18n="pld.cancel">Ακύρωση</button></div>
@@ -215,7 +215,7 @@
             </div>
             <div class="enhancer-master-right">
               <div class="mini-meter" id="miniMeter"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-              <button class="switch active" id="swMasterEnable"></button>
+              <button class="switch active" id="swMasterEnable" data-i18n-aria="tab.enhance" aria-label="Ενισχυτής Ήχου"></button>
             </div>
           </div>
         </div>
@@ -268,17 +268,17 @@
                 <div class="knob-card">
                   <div class="knob" id="knobBassBoost"><div class="knob-value" id="bassBoostVal">0 dB</div></div>
                   <label data-i18n="enhance.bassBoost">Ενίσχυση Μπάσων</label>
-                  <input type="range" id="bassBoost" min="0" max="12" step="0.5" value="0" />
+                  <input type="range" id="bassBoost" data-i18n-aria="enhance.bassBoost" aria-label="Ενίσχυση Μπάσων" min="0" max="12" step="0.5" value="0" />
                 </div>
                 <div class="knob-card">
                   <div class="knob" id="knobSurround"><div class="knob-value" id="surroundVal">0%</div></div>
                   <label data-i18n="enhance.surround">3D Περιβάλλων Ήχος</label>
-                  <input type="range" id="surround" min="0" max="100" step="1" value="0" />
+                  <input type="range" id="surround" data-i18n-aria="enhance.surround" aria-label="3D Περιβάλλων Ήχος" min="0" max="100" step="1" value="0" />
                 </div>
                 <div class="knob-card">
                   <div class="knob" id="knobVolBoost"><div class="knob-value" id="volBoostVal">0 dB</div></div>
                   <label data-i18n="enhance.volBoost">Ενίσχυση Έντασης</label>
-                  <input type="range" id="volBoost" min="0" max="12" step="0.5" value="0" />
+                  <input type="range" id="volBoost" data-i18n-aria="enhance.volBoost" aria-label="Ενίσχυση Έντασης" min="0" max="12" step="0.5" value="0" />
                 </div>
               </div>
             </div>
@@ -288,23 +288,23 @@
               <div class="switch-row"><label for="fxBalance" data-i18n="ui.balance">Ισορροπία καναλιών</label><input id="fxBalance" type="range" min="-100" max="100" step="1" value="0"><output id="fxBalanceValue" for="fxBalance">0</output></div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.compressor">Συμπιεστής</div><div class="switch-sub" data-i18n="enhance.compressorSub">Δυναμικός έλεγχος έντασης — Νυχτερινή λειτουργία &amp; Αυτόματο κέρδος</div></div>
-                <button class="switch" id="swCompressor"></button><label for="fxCompressorMode" data-i18n="ui.mode">Λειτουργία</label><select id="fxCompressorMode"><option value="gentle" data-i18n="ui.gentle">Ήπια</option><option value="standard" selected data-i18n="ui.standard">Κανονική</option><option value="night" data-i18n="ui.night">Νύχτα</option></select>
+                <button class="switch" id="swCompressor" data-i18n-aria="enhance.compressor" aria-label="Συμπιεστής"></button><label for="fxCompressorMode" data-i18n="ui.mode">Λειτουργία</label><select id="fxCompressorMode"><option value="gentle" data-i18n="ui.gentle">Ήπια</option><option value="standard" selected data-i18n="ui.standard">Κανονική</option><option value="night" data-i18n="ui.night">Νύχτα</option></select>
               </div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.reverb">Αντήχηση / Ατμόσφαιρα</div><div class="switch-sub" data-i18n="enhance.reverbSub">Χωρική αντήχηση — Κινηματογραφική &amp; Αίθουσας</div></div>
-                <button class="switch" id="swReverb"></button><label for="fx_reverbAmount">Mix</label><input id="fx_reverbAmount" type="range" min="0" max="100" value="100"><output id="fx_reverbValue">100%</output>
+                <button class="switch" id="swReverb" data-i18n-aria="enhance.reverb" aria-label="Αντήχηση / Ατμόσφαιρα"></button><label for="fx_reverbAmount">Mix</label><input id="fx_reverbAmount" type="range" min="0" max="100" value="100"><output id="fx_reverbValue">100%</output>
               </div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.exciter">Διεγέρτης Αρμονικών / Πιστότητα</div><div class="switch-sub" data-i18n="enhance.exciterSub">Αντιγραφή αρμονικών — Ζωντάνια και καθαρότητα</div></div>
-                <button class="switch" id="swExciter"></button><label for="fx_exciterAmount">Mix</label><input id="fx_exciterAmount" type="range" min="0" max="100" value="100"><output id="fx_exciterValue">100%</output>
+                <button class="switch" id="swExciter" data-i18n-aria="enhance.exciter" aria-label="Διεγέρτης Αρμονικών / Πιστότητα"></button><label for="fx_exciterAmount">Mix</label><input id="fx_exciterAmount" type="range" min="0" max="100" value="100"><output id="fx_exciterValue">100%</output>
               </div>
               <div class="switch-row">
                 <div><div class="switch-title" data-i18n="enhance.normalize">Εξομάλυνση Έντασης</div><div class="switch-sub" data-i18n="enhance.normalizeSub">Ίδια αντιληπτή ένταση σε όλα τα κομμάτια, αυτόματα</div></div>
-                <button class="switch active" id="swNormalize"></button>
+                <button class="switch active" id="swNormalize" data-i18n-aria="enhance.normalize" aria-label="Εξομάλυνση Έντασης"></button>
               </div>
               <div class="fx-row">
                 <div class="fx-label"><span data-i18n="enhance.tempo">Τέμπο</span><span id="tempoVal">1.00x</span></div>
-                <input type="range" id="tempo" min="0.5" max="2" step="0.05" value="1" />
+                <input type="range" id="tempo" data-i18n-aria="enhance.tempo" aria-label="Τέμπο" min="0.5" max="2" step="0.05" value="1" />
               </div>
               <label class="switch-row">
                 <span class="switch-sub" data-i18n="enhance.preservePitch">Διατήρηση τονικού ύψους</span>
@@ -388,7 +388,7 @@
                   <button class="small-btn" id="vpSubMinus" aria-label="-0.5 s">−0,5″</button>
                   <span class="vp-delay" id="vpSubDelay" aria-live="polite">0 s</span>
                   <button class="small-btn" id="vpSubReset" data-i18n-aria="vp.subDelayReset" aria-label="Μηδενισμός καθυστέρησης υποτίτλων">0 s</button>
-                  <label>MicroDVD FPS <select id="vpMicroFps" aria-label="MicroDVD source FPS"><option value="0">Header / Auto</option><option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option><option value="29.97">29.97</option><option value="30">30</option></select></label>
+                  <label>MicroDVD FPS <select id="vpMicroFps" aria-label="MicroDVD source FPS"><option value="0" data-i18n="vp.fpsAuto">Από το αρχείο / αυτόματα</option><option value="23.976">23.976</option><option value="24">24</option><option value="25">25</option><option value="29.97">29.97</option><option value="30">30</option></select></label>
                   <label>FPS <select id="vpSubFps" aria-label="Subtitle frame rate conversion"><option value="1">1:1</option><option value="0.95904">23.976 → 25</option><option value="1.042709375">25 → 23.976</option><option value="0.96">24 → 25</option><option value="1.0416666667">25 → 24</option><option value="custom" hidden>Custom drift</option></select></label>
                   <button class="small-btn" id="vpSubPlus" aria-label="+0.5 s">+0,5″</button>
                 </div>
@@ -416,15 +416,15 @@
                   <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEmbeddedList" data-i18n="vp.listMkv">Ενσωματωμένοι υπότιτλοι</button><select id="vpSubEmbeddedTracks" aria-label="Embedded subtitle track"></select><button class="small-btn" id="vpSubEmbeddedExtract" disabled data-i18n="vp.extractSrt">Εξαγωγή SRT</button></div><p class="hint" id="vpSubEmbeddedStatus" role="status"></p>
                   <p class="hint" id="vpSubOnlineStatus" role="status"></p>
                 </div>
-                <div class="vp-bar vp-row"><label>Delay (s) <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere">Align selected cue to video time</button><label><span data-i18n="vp.subCuePage">Σελίδα</span> <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select><button type="button" class="small-btn" id="vpSubPreviewCue" data-i18n="vp.previewCue" disabled>Προεπισκόπηση υποτίτλου</button></div>
-                <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAnchorA">Mark A</button><button class="small-btn" id="vpSubAnchorB">Mark B &amp; sync</button><button class="small-btn" id="vpSubAnchorReset">Reset markers</button><span class="hint" id="vpSubAnchorStatus" role="status"></span></div>
-                <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAutoSync" data-i18n="vp.suggestSync">Πρόταση συγχρονισμού</button><label>Audio stream # <input id="vpSubAudioIndex" type="number" min="1" max="64" step="1" value="1"></label><button class="small-btn" id="vpSubAutoCancel" disabled data-i18n="common.cancel">Ακύρωση</button><button class="small-btn" id="vpSubApplySync" disabled>Apply suggestion</button><span class="hint" id="vpSubAutoStatus" role="status"></span></div>
+                <div class="vp-bar vp-row"><label><span data-i18n="vp.delaySeconds">Καθυστέρηση (δ)</span> <input id="vpSubDelayExact" type="number" min="-3600" max="3600" step="0.05" value="0"></label><button class="small-btn" id="vpSubSyncHere" data-i18n="vp.alignCue">Ευθυγράμμιση της φράσης με τον χρόνο του βίντεο</button><label><span data-i18n="vp.subCuePage">Σελίδα</span> <select id="vpSubCuePage" aria-label="Subtitle cue page"></select></label><select id="vpSubCue" aria-label="Subtitle cue to synchronize"></select><button type="button" class="small-btn" id="vpSubPreviewCue" data-i18n="vp.previewCue" disabled>Προεπισκόπηση υποτίτλου</button></div>
+                <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAnchorA" data-i18n="vp.markA">Σημείο Α</button><button class="small-btn" id="vpSubAnchorB" data-i18n="vp.markBSync">Σημείο Β και συγχρονισμός</button><button class="small-btn" id="vpSubAnchorReset" data-i18n="vp.resetMarkers">Μηδενισμός σημείων</button><span class="hint" id="vpSubAnchorStatus" role="status"></span></div>
+                <div class="vp-bar vp-row"><button class="small-btn" id="vpSubAutoSync" data-i18n="vp.suggestSync">Πρόταση συγχρονισμού</button><label><span data-i18n="vp.audioStreamNo">Κανάλι ήχου αρ.</span> <input id="vpSubAudioIndex" type="number" min="1" max="64" step="1" value="1"></label><button class="small-btn" id="vpSubAutoCancel" disabled data-i18n="common.cancel">Ακύρωση</button><button class="small-btn" id="vpSubApplySync" disabled data-i18n="vp.applySuggestion">Εφαρμογή πρότασης</button><span class="hint" id="vpSubAutoStatus" role="status"></span></div>
                 <details id="vpSubEditor">
                   <summary data-i18n="vp.editCue">Επεξεργασία φράσης</summary>
-                  <p class="hint">Original cue timing (before global sync). Edits create a separate subtitle track.</p>
-                  <div class="vp-bar vp-row"><label>Start (s) <input id="vpSubEditStart" type="number" min="0" step="0.001"></label><label>End (s) <input id="vpSubEditEnd" type="number" min="0" step="0.001"></label></div>
+                  <p class="hint" data-i18n="vp.cueTimingHint">Αρχικός χρόνος της φράσης (πριν τον γενικό συγχρονισμό). Οι αλλαγές δημιουργούν ξεχωριστό κομμάτι υποτίτλων.</p>
+                  <div class="vp-bar vp-row"><label><span data-i18n="vp.startSeconds">Έναρξη (δ)</span> <input id="vpSubEditStart" type="number" min="0" step="0.001"></label><label><span data-i18n="vp.endSeconds">Λήξη (δ)</span> <input id="vpSubEditEnd" type="number" min="0" step="0.001"></label></div>
                   <div class="vp-field"><label for="vpSubEditText" data-i18n="vp.subCueText">Κείμενο</label><textarea id="vpSubEditText" rows="3" maxlength="4000"></textarea></div>
-                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEditApply" disabled>Apply cue edit</button><button class="small-btn" id="vpSubEditUndo" disabled>Undo last edit</button><span class="hint" id="vpSubEditStatus" role="status"></span></div>
+                  <div class="vp-bar vp-row"><button class="small-btn" id="vpSubEditApply" disabled data-i18n="vp.applyCueEdit">Εφαρμογή αλλαγής</button><button class="small-btn" id="vpSubEditUndo" disabled data-i18n="vp.undoLastEdit">Αναίρεση τελευταίας αλλαγής</button><span class="hint" id="vpSubEditStatus" role="status"></span></div>
                 </details>
                 <div class="vp-field"><label for="vpSubSize" data-i18n="vp.subSize">Μέγεθος</label><input type="range" id="vpSubSize" min="8" max="48" step="1" value="16" /></div>
                 <div class="vp-bar vp-row">
@@ -522,7 +522,7 @@
               <label class="vp-inline"><span data-i18n="ph.crop">Περικοπή</span>
                 <select id="phCrop"></select></label>
             </div>
-            <div class="vp-bar"><label>Crop X <input id="phCropX" type="range" min="0" max="100" value="50"></label><label>Crop Y <input id="phCropY" type="range" min="0" max="100" value="50"></label><label><span data-i18n="ph.histogram">Ιστόγραμμα</span> <select id="phHistMode"><option value="luma" data-i18n="ph.luma">Φωτεινότητα</option><option value="rgb">RGB</option></select></label></div>
+            <div class="vp-bar"><label><span data-i18n="ph.cropX">Περικοπή: οριζόντια θέση</span> <input id="phCropX" type="range" min="0" max="100" value="50"></label><label><span data-i18n="ph.cropY">Περικοπή: κάθετη θέση</span> <input id="phCropY" type="range" min="0" max="100" value="50"></label><label><span data-i18n="ph.histogram">Ιστόγραμμα</span> <select id="phHistMode"><option value="luma" data-i18n="ph.luma">Φωτεινότητα</option><option value="rgb">RGB</option></select></label></div>
             <div class="vp-bar" id="phFreeCrop" hidden><label class="vp-inline" for="phFreeW"><span data-i18n="ui.width">Πλάτος</span> % <input id="phFreeW" type="range" min="1" max="100" step="1" value="100" disabled></label><label class="vp-inline" for="phFreeH"><span data-i18n="ui.height">Ύψος</span> % <input id="phFreeH" type="range" min="1" max="100" step="1" value="100" disabled></label></div>
             <div class="vp-bar"><label class="vp-inline" for="phClipOverlay"><input type="checkbox" id="phClipOverlay" disabled> <span data-i18n="ph.clipOverlay">Προειδοποίηση αποκοπής (κόκκινο / μπλε)</span></label></div>
             <details id="phGallery">
@@ -691,7 +691,7 @@
           </div>
           <label class="field-label" data-i18n="settings.accentColor">Προσαρμοσμένο χρώμα έμφασης</label>
           <div class="accent-color-row">
-            <input type="color" id="accentColorPicker" value="#7c6cf0" />
+            <input type="color" id="accentColorPicker" data-i18n-aria="settings.accentColor" aria-label="Προσαρμοσμένο χρώμα έμφασης" value="#7c6cf0" />
             <button class="small-btn" id="btnAccentReset" data-i18n="settings.accentReset">Επαναφορά θέματος</button>
           </div>
         </div>
@@ -738,15 +738,15 @@
           <div class="switch-row"><div><div class="switch-title" data-i18n="ui.autoFlyout">Αυτόματη εμφάνιση του πλωτού ελέγχου</div><div class="switch-sub" data-i18n="ui.autoFlyoutSub">Σε νέο τίτλο αναπαραγωγής</div></div><button id="swMediaFlyout" class="switch" aria-label="Αυτόματη εμφάνιση του πλωτού ελέγχου" data-i18n-aria="ui.autoFlyout"></button></div>
           <div class="switch-row">
             <div><div class="switch-title" data-i18n="settings.trackNotif">Ειδοποιήσεις τραγουδιού</div><div class="switch-sub" data-i18n="settings.trackNotifSub">Ειδοποίηση Windows όταν αλλάζει το κομμάτι</div></div>
-            <button class="switch active" id="swTrackNotif"></button>
+            <button class="switch active" id="swTrackNotif" data-i18n-aria="settings.trackNotif" aria-label="Ειδοποιήσεις τραγουδιού"></button>
           </div>
           <div class="switch-row">
             <div><div class="switch-title" data-i18n="settings.autostart">Αυτόματη εκκίνηση</div><div class="switch-sub" data-i18n="settings.autostartSub">Εκκίνηση του Waveframe μαζί με τα Windows</div></div>
-            <button class="switch" id="swAutostart"></button>
+            <button class="switch" id="swAutostart" data-i18n-aria="settings.autostart" aria-label="Αυτόματη εκκίνηση"></button>
           </div>
           <div class="switch-row">
             <div><div class="switch-title" data-i18n="settings.notifyUpdates">Ειδοποίηση για νέες εκδόσεις</div><div class="switch-sub" data-i18n="settings.notifyUpdatesSub">Έλεγχος στο GitHub μία φορά την ημέρα· καμία αυτόματη εγκατάσταση</div></div>
-            <button class="switch active" id="swNotifyUpdates"></button>
+            <button class="switch active" id="swNotifyUpdates" data-i18n-aria="settings.notifyUpdates" aria-label="Ειδοποίηση για νέες εκδόσεις"></button>
           </div>
           <div class="settings-btn-row">
             <button class="small-btn" id="btnCheckUpdates" data-i18n="settings.checkUpdates">🔄 Έλεγχος για ενημερώσεις</button>

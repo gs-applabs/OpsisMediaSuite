@@ -1235,6 +1235,14 @@ window.addEventListener('beforeunload',finishPlaylistResize);
 const savedPlaylistH = localStorage.getItem('waveframe.playlistHeight');
 if (savedPlaylistH) els.playlist.style.setProperty('--playlist-h', `${savedPlaylistH}px`);
 
+// On/off switches are plain buttons styled by a class: tell assistive technology their state too.
+for (const toggle of document.querySelectorAll('button.switch')) {
+  const sync = () => toggle.setAttribute('aria-checked', String(toggle.classList.contains('active')));
+  toggle.setAttribute('role', 'switch');
+  sync();
+  new MutationObserver(sync).observe(toggle, { attributes: true, attributeFilter: ['class'] });
+}
+
 /* ---- EQ rack ---- */
 EQ_FREQS.forEach((freq, i) => {
   const wrap = document.createElement('div');
@@ -1245,6 +1253,7 @@ EQ_FREQS.forEach((freq, i) => {
   const input = document.createElement('input');
   input.type = 'range';
   input.min = '-12'; input.max = '12'; input.step = '0.5'; input.value = '0';
+  input.setAttribute('aria-label', `${freq} Hz`);
   input.addEventListener('input', () => {
     const db = parseFloat(input.value);
     engine.setEqBand(i, db);

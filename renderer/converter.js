@@ -196,7 +196,7 @@
     s.value = String(value);
     return s;
   }
-  function field(labelKey, control, id) { return h('div', { class: 'conv-field', id }, [h('label', { class: 'field-label', 'data-i18n': labelKey, text: t(labelKey) }), control]); }
+  function field(labelKey, control, id) { return h('div', { class: 'conv-field', id }, [h('label', { class: 'field-label', 'data-i18n': labelKey, text: t(labelKey), ...(control.id ? { htmlFor: control.id } : {}) }), control]); }
 
   function build() {
     const saved = { ...C.DEFAULTS, effects: true, ...loadSaved() };
@@ -225,7 +225,7 @@
     const tStart = h('input', { id: 'convTrimStart', type: 'text', placeholder: '0:00', value: saved.trimStartText || '' });
     const tEnd = h('input', { id: 'convTrimEnd', type: 'text', placeholder: '', value: saved.trimEndText || '' });
     const norm = h('input', { id: 'convNorm', type: 'checkbox', checked: !!saved.normalize });
-    const target = h('input', { id: 'convTarget', type: 'number', min: -40, max: -5, step: 1, value: saved.targetLufs });
+    const target = h('input', { id: 'convTarget', 'data-i18n-aria': 'conv.target', ariaLabel: t('conv.target'), type: 'number', min: -40, max: -5, step: 1, value: saved.targetLufs });
     const fx = h('input', { id: 'convFx', type: 'checkbox', checked: !!saved.effects });
     const nativeFx=h('input',{id:'convNativeDsp',type:'checkbox',checked:false,disabled:true});
     const nativeRow=h('label',{class:'conv-check',hidden:true},[nativeFx,h('span',{text:t('conv.nativeDsp')})]);
