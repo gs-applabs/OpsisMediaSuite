@@ -2,6 +2,8 @@
 
 const I18N = {
   el: {
+    'collage.ink': "Χρώμα κειμένου",
+    'collage.frameColor': "Χρώμα πλαισίου",
     'collage.name': "Κολάζ φωτογραφιών",
     'collage.layout': "Διάταξη",
     'collage.grid': "Πλέγμα",
@@ -1167,6 +1169,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'collage.ink': "Text color",
+    'collage.frameColor': "Frame color",
     'collage.name': "Photo collage",
     'collage.layout': "Layout",
     'collage.grid': "Grid",
@@ -2331,6 +2335,8 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'collage.ink': "Couleur du texte",
+    'collage.frameColor': "Couleur du cadre",
     'collage.name': "Collage photo",
     'collage.layout': "Disposition",
     'collage.grid': "Grille",
@@ -3417,6 +3423,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'collage.ink': "Textfarbe",
+    'collage.frameColor': "Rahmenfarbe",
     'collage.name': "Fotocollage",
     'collage.layout': "Layout",
     'collage.grid': "Raster",
@@ -4503,6 +4511,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'collage.ink': "Color del texto",
+    'collage.frameColor': "Color del marco",
     'collage.name': "Collage de fotos",
     'collage.layout': "Diseño",
     'collage.grid': "Cuadrícula",
@@ -5589,6 +5599,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'collage.ink': "Colore del testo",
+    'collage.frameColor': "Colore della cornice",
     'collage.name': "Collage fotografico",
     'collage.layout': "Disposizione",
     'collage.grid': "Griglia",
@@ -6675,6 +6687,8 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'collage.ink': "Cor do texto",
+    'collage.frameColor': "Cor da moldura",
     'collage.name': "Colagem de fotos",
     'collage.layout': "Disposição",
     'collage.grid': "Grelha",
@@ -7761,6 +7775,8 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'collage.ink': "Цвет текста",
+    'collage.frameColor': "Цвет рамки",
     'collage.name': "Фотоколлаж",
     'collage.layout': "Макет",
     'collage.grid': "Сетка",
@@ -8847,6 +8863,8 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'collage.ink': "Metin rengi",
+    'collage.frameColor': "Çerçeve rengi",
     'collage.name': "Fotoğraf kolajı",
     'collage.layout': "Düzen",
     'collage.grid': "Izgara",
@@ -9933,6 +9951,8 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'collage.ink': "Kolor tekstu",
+    'collage.frameColor': "Kolor ramki",
     'collage.name': "Kolaż zdjęć",
     'collage.layout': "Układ",
     'collage.grid': "Siatka",
@@ -11019,6 +11039,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'collage.ink': "Tekstkleur",
+    'collage.frameColor': "Kaderkleur",
     'collage.name': "Fotocollage",
     'collage.layout': "Indeling",
     'collage.grid': "Raster",
@@ -12101,6 +12123,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'collage.ink': "Textfärg",
+    'collage.frameColor': "Ramfärg",
     'collage.name': "Fotokollage",
     'collage.layout': "Layout",
     'collage.grid': "Rutnät",
@@ -13183,6 +13207,8 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'collage.ink': "Tekstfarve",
+    'collage.frameColor': "Rammefarve",
     'collage.name': "Fotocollage",
     'collage.layout': "Layout",
     'collage.grid': "Gitter",
@@ -14265,6 +14291,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'collage.ink': "Tekstfarge",
+    'collage.frameColor': "Rammefarge",
     'collage.name': "Fotokollasj",
     'collage.layout': "Oppsett",
     'collage.grid': "Rutenett",
@@ -15347,6 +15375,8 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'collage.ink': "Tekstin väri",
+    'collage.frameColor': "Kehyksen väri",
     'collage.name': "Valokuvakollaasi",
     'collage.layout': "Asettelu",
     'collage.grid': "Ruudukko",
@@ -16429,6 +16459,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'collage.ink': "Barva textu",
+    'collage.frameColor': "Barva rámečku",
     'collage.name': "Fotokoláž",
     'collage.layout': "Rozvržení",
     'collage.grid': "Mřížka",
@@ -17511,6 +17543,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'collage.ink': "Farba textu",
+    'collage.frameColor': "Farba rámu",
     'collage.name': "Fotokoláž",
     'collage.layout': "Rozloženie",
     'collage.grid': "Mriežka",
@@ -18593,6 +18627,8 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'collage.ink': "Szövegszín",
+    'collage.frameColor': "Keretszín",
     'collage.name': "Fotókollázs",
     'collage.layout': "Elrendezés",
     'collage.grid': "Rács",
@@ -19675,6 +19711,8 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'collage.ink': "Culoarea textului",
+    'collage.frameColor': "Culoarea ramei",
     'collage.name': "Colaj foto",
     'collage.layout': "Aranjament",
     'collage.grid': "Grilă",
@@ -20757,6 +20795,8 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'collage.ink': "Колір тексту",
+    'collage.frameColor': "Колір рамки",
     'collage.name': "Фотоколаж",
     'collage.layout': "Макет",
     'collage.grid': "Сітка",
