@@ -11,7 +11,7 @@ const handlers = {};
 let target = '',openTarget=null;
 const stub = {
   ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
-  dialog: { showSaveDialog: async () => ({ canceled: false, filePath: target }), showOpenDialog: async () => openTarget?({canceled:false,filePaths:[openTarget]}):({canceled:true}) },
+  dialog: { showSaveDialog: async () => ({ canceled: false, filePath: target }), showOpenDialog: async () => openTarget?({canceled:false,filePaths:Array.isArray(openTarget)?openTarget:[openTarget]}):({canceled:true}) },
   protocol: { handle() {}, registerSchemesAsPrivileged() {} },
   net: {},
   app: { getPath: () => os.tmpdir(), once() {} },
@@ -107,4 +107,28 @@ test('PDF IPC rejects unauthorized, invalid and oversized inputs without a save 
  assert.deepEqual(await pdf(e,{bytes:new Uint8Array([1,2,3,4])}),{ok:false});
  assert.deepEqual(await pdf(e,{bytes:new Uint8Array(8*1024*1024+1)}),{ok:false});
  assert.deepEqual(await pdf(e,{bytes:'file:///etc/passwd'}),{ok:false});
+});
+
+
+test('collage project IPC requires gallery grants, new file and validated project',async()=>{
+ const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-collage-'))),sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const C=require('../renderer/collage'),a=path.join(dir,'a.png'),b=path.join(dir,'b.png'),outside=path.join(dir,'outside.png');
+ const save=handlers['photo:collage-project-save'],open=handlers['photo:collage-project-open'];
+ try{
+  for(const file of [a,b,outside])fs.writeFileSync(file,Buffer.from([1,2,3]));
+  openTarget=[a,b];const picked=await handlers['photo:gallery-pick'](e,'files');assert.equal(picked.rows.length,2);
+  const paths=picked.rows.map(r=>r.path);
+  const project={version:1,config:{ratio:'1:1',layout:'grid',fit:'cover',background:'#ffffff',gap:12,margin:12,radius:0},output:{edge:4096,format:'webp',quality:92},cells:paths.map(C.newCell)};
+  target=path.join(dir,'test.opsis-collage');
+  assert.deepEqual(await save({sender,senderFrame:{}},project),{ok:false});
+  assert.deepEqual(await save(e,{...project,cells:[C.newCell(outside),project.cells[0]]}),{ok:false});assert.equal(fs.existsSync(target),false);
+  assert.equal((await save(e,project)).ok,true);const bytes=fs.readFileSync(target);
+  assert.deepEqual(await save(e,project),{ok:false,code:'exists'});assert.deepEqual(fs.readFileSync(target),bytes);
+  openTarget=target;assert.deepEqual((await open(e)).data,C.validateProject(project,paths));
+  assert.deepEqual(await open({sender,senderFrame:{}}),{ok:false});
+  assert.equal(await handlers['photo:read'](e,outside),null);
+  await handlers['photo:gallery-clear'](e);assert.deepEqual(await open(e),{ok:false});
+  assert.deepEqual(fs.readFileSync(a),Buffer.from([1,2,3]));assert.deepEqual(fs.readFileSync(b),Buffer.from([1,2,3]));
+ }finally{openTarget=null;fs.rmSync(dir,{recursive:true,force:true});}
 });

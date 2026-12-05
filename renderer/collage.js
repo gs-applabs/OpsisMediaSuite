@@ -266,7 +266,7 @@
       await paint(target,history.current(),cfg,out,current);
       const format=out.format==='pdf'?'jpeg':out.format,mime='image/'+format;
       let blob=null;
-      for(const q of out.format==='pdf'?[Math.min(.92,out.quality/100),.8,.65,.5]:[out.quality/100]){
+      for(const q of out.format==='pdf'?[...new Set([.92,.8,.65,.5].map(q=>Math.min(q,out.quality/100)))]:[out.quality/100]){
         if(!current())throw Error('changed');
         blob=await new Promise(resolve=>target.toBlob(resolve,mime,q));
         if(!blob||blob.type!==mime)throw Error('encode');
