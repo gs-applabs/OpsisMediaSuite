@@ -8,7 +8,10 @@
 #endif
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.4.2"
+  #define MyAppVersion "3.0.0"
+#endif
+#ifndef MyBinaryVersion
+  #define MyBinaryVersion "3.0.0.100"
 #endif
 #define MyAppName "Opsis Media Suite"
 #define MyAppExeName "Opsis Media Suite.exe"
@@ -25,12 +28,13 @@ AppPublisher=gs-applabs
 AppCopyright=Copyright (c) 2026 gs-applabs
 VersionInfoCompany=gs-applabs
 VersionInfoDescription={#MyAppName} Setup
-VersionInfoVersion={#MyAppVersion}
+VersionInfoVersion={#MyBinaryVersion}
 VersionInfoCopyright=Copyright (c) 2026 gs-applabs
 VersionInfoProductName={#MyAppName}
-VersionInfoProductVersion={#MyAppVersion}
-AppPublisherURL=https://github.com/gs-applabs/waveframe
-AppSupportURL=https://github.com/gs-applabs/waveframe/issues
+VersionInfoProductVersion={#MyBinaryVersion}
+VersionInfoProductTextVersion={#MyAppVersion}
+AppPublisherURL=https://github.com/gs-applabs/OpsisMediaSuite
+AppSupportURL=https://github.com/gs-applabs/OpsisMediaSuite/issues
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
@@ -39,8 +43,8 @@ SetupIconFile=..\icon.ico
 ; Opsis Media Suite artwork instead of the default Inno disk-and-box (two sizes each for high-DPI)
 WizardImageFile=images\wizard-164x314.bmp,images\wizard-246x471.bmp
 WizardImageFileDynamicDark=images\dark-wizard-164x314.bmp,images\dark-wizard-246x471.bmp
-WizardImageBackColor=#3b2f9e
-WizardImageBackColorDynamicDark=#15123a
+WizardImageBackColor=#14508f
+WizardImageBackColorDynamicDark=#0b1f3f
 WizardSmallImageFile=images\small-55x55.png,images\small-110x110.png
 WizardSmallImageFileDynamicDark=images\small-55x55.png,images\small-110x110.png
 OutputDir=output
@@ -61,6 +65,10 @@ Name: "french"; MessagesFile: "compiler:Languages\French.isl"; LicenseFile: "..\
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"; LicenseFile: "..\build\license_de.txt"
 
 [CustomMessages]
+greek.IntroTask=Αναπαραγωγή της εισαγωγής OPSIS (15 δευτερόλεπτα)
+english.IntroTask=Play the OPSIS introduction (15 seconds)
+french.IntroTask=Lire l'introduction OPSIS (15 secondes)
+german.IntroTask=OPSIS-Einführung abspielen (15 Sekunden)
 greek.AssocTask=Προσθήκη του Opsis Media Suite στο «Άνοιγμα με» για αρχεία ήχου
 english.AssocTask=Add Opsis Media Suite to the "Open with" list for audio files
 french.AssocTask=Ajouter Opsis Media Suite à la liste « Ouvrir avec » des fichiers audio
@@ -113,6 +121,8 @@ Root: HKA; Subkey: "Software\Classes\.opus\OpenWithProgids"; ValueType: string; 
 Root: HKA; Subkey: "Software\Classes\.wma\OpenWithProgids"; ValueType: string; ValueName: "OpsisMediaSuite.Audio"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
 
 [Run]
+; Optional, skippable introduction. Not waited for, never in silent installs.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; Description: "{cm:IntroTask}"; Flags: nowait postinstall skipifsilent runasoriginaluser
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
