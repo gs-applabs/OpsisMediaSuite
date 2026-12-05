@@ -628,3 +628,13 @@ test('TIFF import accepts only bounded single-page classic 8-bit grayscale/RGB',
 });
 
 test('numbered TIFF copies retain their original extension',()=>{assert.equal(P.batchCopyName('album','image.TIFF',0),'album-001.tiff');assert.equal(P.batchCopyName('album','image.tif',1),'album-002.tif');});
+
+
+// Collage session 1: bounded non-overlapping integer geometry and undistorted crop.
+require('node:test')('collage grid and fit',()=>{
+ const a=require('node:assert/strict'), C=require('../renderer/collage');
+ for(let n=2;n<=12;n++){const cells=C.grid(n,1600,1600);a.equal(cells.length,n);for(let i=0;i<n;i++){const r=cells[i];a.ok(r.x>=12&&r.y>=12&&r.x+r.w<=1588&&r.y+r.h<=1588&&r.w>0&&r.h>0);for(const q of cells.slice(0,i))a.ok(r.x>=q.x+q.w||q.x>=r.x+r.w||r.y>=q.y+q.h||q.y>=r.y+r.h);}}
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100}),[100,0,200,200,0,0,100,100]);
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100},'contain'),[0,0,400,200,0,25,100,50]);
+ a.equal(C.grid(13,1600,1600),null);a.equal(C.grid(2,20,20,80,80),null);a.equal(C.fit(0,20,{x:0,y:0,w:100,h:100}),null);
+});
