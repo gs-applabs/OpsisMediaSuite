@@ -796,6 +796,21 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return data?{ok:true,data}:{ok:false};
     }catch{return {ok:false};}finally{if(handle)await handle.close().catch(()=>{});imagePickBusy=false;}
   });
+  // Fixed local OS query, no renderer-controlled command or arguments, no font bytes.
+  let collageFontBusy=false,collageFontCache=null;
+  ipcMain.handle('photo:collage-fonts',async(e)=>{
+    if(!trusted(e)||collageFontBusy)return [];
+    if(collageFontCache)return collageFontCache.slice();
+    if(process.platform!=='win32'&&process.platform!=='linux')return [];
+    collageFontBusy=true;try{
+      const exe=process.platform==='win32'?path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'):'/usr/bin/fc-list';
+      const args=process.platform==='win32'?['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Add-Type -AssemblyName System.Drawing; $f=New-Object System.Drawing.Text.InstalledFontCollection; try { $f.Families | ForEach-Object { $_.Name } } finally { $f.Dispose() }']:['--format','%{family}\\n'];
+      const raw=await new Promise((resolve,reject)=>require('node:child_process').execFile(exe,args,{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:512*1024},(err,stdout)=>err?reject(err):resolve(stdout)));
+      if(!trusted(e))return [];
+      const C=require('./renderer/collage'),names=[...new Set(raw.split(/\\r?\\n/).flatMap(s=>s.split(',')).map(s=>s.trim()).filter(s=>s&&C.typography({font:s})))].sort((a,b)=>a.localeCompare(b)).slice(0,2048);
+      collageFontCache=names;return names.slice();
+    }catch{return [];}finally{collageFontBusy=false;}
+  });
   ipcMain.handle('photo:collage-print',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
     imageSaveBusy=true;try{const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);return await createPhotoPdf(bytes,req.options,true)||{ok:false};}catch{return {ok:false};}finally{imageSaveBusy=false;}
@@ -1763,6 +1778,16 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('advanced collage decorative shape is rendered',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageOrnamentSelect').options.length===1&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(800,450,1,1).data).join(',')==='255,209,102,255'",10000));
       await js("(()=>{const q=document.getElementById('phCollagePaper');q.value='A3';q.dispatchEvent(new Event('change'));document.getElementById('phCollagePrintPreview').click();return 1})()");
       check('advanced collage A3 paper preview uses correct landscape ratio',await js("(()=>{const c=document.getElementById('phCollagePaperPreview');return !c.hidden&&c.width===500&&c.height===354})()"));
+      await js("document.getElementById('phCollageTextAdd').click();1");
+      check('advanced A2 independent extra text layer',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTextSelect').options.length===1",10000));
+      await js("(()=>{const q=document.getElementById('phCollageEffect');q.value='mono';q.dispatchEvent(new Event('change'));return 1})()");
+      check('advanced A2 per-photo filter persists after actual render',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageEffect').value==='mono'",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('advanced A2 global undo restores prior filter',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageEffect').value==='none'",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('advanced A2 global undo removes extra text',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTextSelect').options.length===0",10000));
+      await js("(()=>{document.getElementById('phCollageTemplate').value='travel';document.getElementById('phCollageTemplateApply').click();return 1})()");
+      check('advanced A2 editable travel template applied',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTheme').value==='ocean'&&document.getElementById('phCollageLayout').value==='hero-top'",10000));
       await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
       check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
       await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);
