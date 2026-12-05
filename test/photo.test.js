@@ -653,3 +653,18 @@ test('collage layout matrix preserves integer bounds, gap and zero-gap coverage'
  const opts={ratio:'1:1',layout:'mosaic',fit:'contain',background:'#FF0011',gap:12,margin:12,radius:30};assert.equal(C.options(opts).background,'#ff0011');
  for(const patch of [{radius:81},{gap:-1},{margin:1.5},{background:'url(x)'},{fit:'bad'},{layout:'bad'},{ratio:'bad'}])assert.equal(C.options({...opts,...patch}),null);
 });
+
+
+test('collage cell framing, approved replacement, swap and bounded undo/redo',()=>{
+ const C=require('../renderer/collage'),d={x:10,y:20,w:100,h:100};
+ assert.deepEqual(C.framedFit(400,200,d,'cover',{zoom:2,x:1,y:-1}),[300,0,100,100,10,20,100,100]);
+ assert.deepEqual(C.framedFit(400,200,d,'contain',{zoom:2,x:1,y:0}),[0,0,400,200,-90,20,200,100]);
+ assert.equal(C.framedFit(400,200,d,'cover',{zoom:9,x:0,y:0}),null);
+ const a=[C.newCell('a'),C.newCell('b')],allowed=['a','b','c'],h=C.cellHistory(a);
+ assert.equal(C.editCells(a,{type:'replace',index:0,path:'outside'},allowed),null);
+ const zoom=C.editCells(a,{type:'frame',index:0,frame:{zoom:2,x:.5,y:0}},allowed);assert.equal(a[0].zoom,1);assert.ok(h.push(zoom));
+ assert.ok(h.push(C.editCells(h.current(),{type:'swap',index:0,target:1},allowed)));assert.equal(h.current()[1].zoom,2);
+ assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'c'},allowed)));assert.deepEqual(h.current()[1],C.newCell('c'));
+ assert.equal(h.undo()[1].path,'a');assert.equal(h.redo()[1].path,'c');h.undo();assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'b'},allowed)));assert.equal(h.canRedo(),false);
+ for(let i=0;i<50;i++)h.push([C.newCell(String(i)),C.newCell('b')]);let n=0;while(h.canUndo()){h.undo();n++;}assert.equal(n,32);const copy=h.current();copy[0].path='external';assert.notEqual(h.current()[0].path,'external');
+});

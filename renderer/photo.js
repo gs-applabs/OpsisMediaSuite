@@ -281,7 +281,7 @@
       try{const r=await api.photoGalleryPick(mode);if(r)setGallery(r.rows,r.limited,r.folder);}catch{info(t('ph.cantOpen'));}
       finally{picking=false;syncActions();}
     };
-    collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
+    collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,allRows:()=>gallery,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
     $('phGalleryPick').addEventListener('click',()=>pickGallery('files'));
     $('phGalleryFolder').addEventListener('click',()=>pickGallery('folder'));
     for(const [id,event] of [['phGalleryQuery','input'],['phGallerySort','change']])$(id).addEventListener(event,()=>{galleryIndex=0;renderGallery();});

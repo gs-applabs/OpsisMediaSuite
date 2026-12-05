@@ -548,6 +548,14 @@
                    <label>Φόντο / Background <input id="phCollageBackground" type="color" value="#ffffff"></label>
                  </div>
                  <div class="vp-bar"><button type="button" class="small-btn opsis-ui6-button" id="phCollageBuild" disabled>Δημιουργία / Create</button><button type="button" class="small-btn" id="phCollageSave" disabled>Αποθήκευση PNG / Save PNG</button><button type="button" class="small-btn" id="phCollageClear" disabled>Εκκαθάριση / Clear</button><output id="phCollageCount"></output></div>
+                 <button type="button" class="small-btn" id="phCollageCancel" disabled>Ακύρωση σύνθεσης / Cancel composition</button>
+                 <div id="phCollageCellEditor" hidden>
+                   <p class="hint">Σύρετε τις θέσεις για ανταλλαγή ή επιλέξτε από τη λίστα / Drag to swap or select a cell.</p>
+                   <div class="vp-bar" id="phCollageOrder" role="group" aria-label="Collage order"></div>
+                   <div class="vp-bar"><label>Φωτογραφία / Cell <select id="phCollageCell"></select></label><button type="button" class="small-btn" id="phCollageMovePrev">←</button><button type="button" class="small-btn" id="phCollageMoveNext">→</button><button type="button" class="small-btn" id="phCollageUndo">Αναίρεση / Undo</button><button type="button" class="small-btn" id="phCollageRedo">Επανάληψη / Redo</button></div>
+                   <div class="vp-bar"><label>Zoom (%) <input id="phCollageZoom" type="range" min="100" max="400" step="5" value="100"></label><label>Οριζόντια / Pan X <input id="phCollagePanX" type="range" min="-100" max="100" value="0"></label><label>Κάθετα / Pan Y <input id="phCollagePanY" type="range" min="-100" max="100" value="0"></label><button type="button" class="small-btn" id="phCollageResetFrame">Επαναφορά / Reset crop</button></div>
+                   <div class="vp-bar"><label>Αντικατάσταση από Gallery / Replace from Gallery <select id="phCollageReplace"></select></label><button type="button" class="small-btn" id="phCollageReplaceApply">Αντικατάσταση / Replace</button></div>
+                 </div>
                  <p class="hint" id="phCollageStatus" role="status" aria-live="polite"></p>
                  <canvas id="phCollageCanvas" width="0" height="0" hidden style="max-width:100%;height:auto" role="img" aria-label="Collage preview"></canvas>
                </details>
