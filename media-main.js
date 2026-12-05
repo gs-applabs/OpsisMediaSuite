@@ -662,7 +662,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     let tmp=null;
     try{
       if(!trusted(e)||!stillAllowed()||localDirectory(parent)!==parent||!leaf||/[\\/:*?"<>|\0-\x1f]/.test(leaf))return {ok:false};
-      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):format==='pdf'?'pdf':SAVE_FORMATS[format][0];
+      const output=path.join(parent,leaf),ext=format==='copy'?extOf(leaf):format==='pdf'?'pdf':format==='collage'?'opsis-collage':SAVE_FORMATS[format][0];
       if(format==='copy'&&!imageTypes.has(ext))return {ok:false};
       try{await fs.promises.lstat(output);return {ok:false,code:'exists'};}catch(err){if(err.code!=='ENOENT')throw err;}
       const scratch=path.join(parent,'.opsis-photo-'+randomBytes(16).toString('hex')+'.'+ext);
@@ -764,6 +764,37 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
     }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
   }
+  // Project files are bounded data only; opening never grants their source paths.
+  ipcMain.handle('photo:collage-project-save',async(e,data)=>{
+    if(!trusted(e)||imageSaveBusy)return {ok:false};
+    const C=require('./renderer/collage'),clean=C.validateProject(data,[...galleryGrants]);
+    if(!clean)return {ok:false};
+    const bytes=Buffer.from(JSON.stringify(clean,null,2)+'\n','utf8');
+    if(bytes.length>C.PROJECT_LIMIT)return {ok:false};
+    imageSaveBusy=true;try{
+      const r=await dialog.showSaveDialog(getMainWin(),{defaultPath:path.join(app.getPath('pictures'),'collage.opsis-collage'),filters:[{name:'OPSIS Collage',extensions:['opsis-collage']}]});
+      if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
+      if(extOf(r.filePath)!=='opsis-collage')return {ok:false};
+      const root=localDirectory(path.dirname(r.filePath));if(!root)return {ok:false};
+      return await writePhotoNew(e,root,path.basename(r.filePath),'collage',bytes,()=>clean.cells.every(c=>galleryGrants.has(c.path)));
+    }catch{return {ok:false};}finally{imageSaveBusy=false;}
+  });
+  ipcMain.handle('photo:collage-project-open',async(e)=>{
+    if(!trusted(e)||imagePickBusy)return {ok:false};
+    const C=require('./renderer/collage');imagePickBusy=true;let handle;
+    try{
+      const r=await dialog.showOpenDialog(getMainWin(),{properties:['openFile'],filters:[{name:'OPSIS Collage',extensions:['opsis-collage']}]});
+      if(r.canceled||!trusted(e))return {canceled:true};
+      const file=allowedFile(r.filePaths[0],new Set(['opsis-collage']));if(!file)return {ok:false};
+      handle=await fs.promises.open(file,'r');const st=await handle.stat();
+      if(!st.isFile()||st.size<1||st.size>C.PROJECT_LIMIT)return {ok:false};
+      const buf=Buffer.alloc(C.PROJECT_LIMIT+1);let offset=0;
+      while(offset<buf.length){const n=(await handle.read(buf,offset,buf.length-offset,offset)).bytesRead;if(!n)break;offset+=n;}
+      if(offset>C.PROJECT_LIMIT||!trusted(e))return {ok:false};
+      const data=C.parseProject(buf.subarray(0,offset).toString('utf8'),[...galleryGrants]);
+      return data?{ok:true,data}:{ok:false};
+    }catch{return {ok:false};}finally{if(handle)await handle.close().catch(()=>{});imagePickBusy=false;}
+  });
   ipcMain.handle('photo:pdf',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
     imageSaveBusy=true;
