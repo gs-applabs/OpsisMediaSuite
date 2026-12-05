@@ -808,6 +808,6 @@
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }
 
-  window.WaveframePhotoUi = { processExport, encodeExport, setGallery, runPhotoBatch, show() { build(); }, open: (p) => { build(); return openPath(p); } };
+  window.WaveframePhotoUi = { processExport, encodeExport, setGallery, runPhotoBatch, encodeCollage:(...args)=>collage.encodeCurrent(...args), show() { build(); }, open: (p) => { build(); return openPath(p); } };
   build();
 })();

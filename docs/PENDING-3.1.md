@@ -83,3 +83,6 @@
 
 ### Collage Studio — session 4/5
 - High-resolution original-source export to PNG/JPEG/WebP/PDF, title and cell captions, colored frames, validated project save/load with existing Gallery grants only. P0 reviewed lock integrated, full gates pending. No scope removed.
+
+### Collage Studio — session 5/5
+- CSP inline-style failure fixed, 20 locales, responsive Opsis UI styling, help and feature guide, production encoder actual 4096 PNG/JPEG/WebP/PDF regressions. Final exact-SHA certification pending. 11 moderate npm findings remain documented; P0 high gate passed in previous session. No prior requirements removed.

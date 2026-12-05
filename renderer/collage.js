@@ -162,8 +162,9 @@
   const ids=['Layout','Ratio','Fit','Gap','Margin','Radius','Background','Title','Ink','FrameColor','FrameWidth','TextSize'];
   const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','ResetFrame','MovePrev','MoveNext','Undo','Redo','Caption'];
   let readyKey=null,history=null,sourceKey=null,active=0,controller=null,drag=null,renderedListKey=null,previewCells=[];
-  const greek=()=> (localStorage.getItem('waveframe.lang')||'el')==='el';
-  const say=(el,en,state)=>{status.textContent=greek()?el:en;status.dataset.state=state;};
+  let statusKey='',statusSuffix='';
+  const say=(key,state,suffix='')=>{statusKey=key;statusSuffix=suffix;status.textContent=t(key)+suffix;status.dataset.state=state;};
+  document.addEventListener('waveframe:language-changed',()=>{if(statusKey)status.textContent=t(statusKey)+statusSuffix;});
   function config(){const num=id=>{const el=$('phCollage'+id);return el.value!==''&&el.validity.valid?Number(el.value):NaN;};return styleOptions({layout:$('phCollageLayout').value,ratio:$('phCollageRatio').value,fit:$('phCollageFit').value,gap:num('Gap'),margin:num('Margin'),radius:num('Radius'),background:$('phCollageBackground').value,title:$('phCollageTitle').value,ink:$('phCollageInk').value,frameColor:$('phCollageFrameColor').value,frameWidth:num('FrameWidth'),textSize:num('TextSize')});}
   function output(){return exportSpec(Number($('phCollageOutputEdge').value),$('phCollageFormat').value,Number($('phCollageQuality').value),$('phCollageRatio').value);}
   function selectionKey(){return JSON.stringify([rows().map(r=>r.path),allRows().map(r=>r.path)]);}
@@ -209,10 +210,10 @@
     for(const id of ids)$('phCollage'+id).disabled=busy;
     status.dataset.count=String(count);$('phCollageCount').textContent=count+' / '+MAX_IMAGES;
     renderEditor(modelCurrent()?history.current():[],busy);
-    if(!busy&&readyKey&&!current&&status.dataset.state!=='error')say('Η επιλογή ή οι ρυθμίσεις άλλαξαν. Δημιουργήστε νέο κολάζ.','Selection or settings changed. Rebuild the collage.','stale');
-    if(!busy&&current&&status.dataset.state==='stale')say('Έτοιμο κολάζ','Collage ready','ready');
+    if(!busy&&readyKey&&!current&&status.dataset.state!=='error')say('collage.stale','stale');
+    if(!busy&&current&&status.dataset.state==='stale')say('collage.ready','ready');
   }
-  function clear(){if(locked())return;release();history=null;sourceKey=null;active=0;drag=null;status.textContent='';status.dataset.state='empty';sync();}
+  function clear(){if(locked())return;release();history=null;sourceKey=null;active=0;drag=null;statusKey='';statusSuffix='';status.textContent='';status.dataset.state='empty';sync();}
   function permitted(w,h,bytes,outputPixels=MAX_PIXELS){
     const old=previous();
     return P.batchInputAllowed(w,h,bytes)&&P.replacementBudget(w,h,bytes,old)&&
@@ -247,23 +248,17 @@
     if(!modelCurrent())resetModel();
     const selected=history.current();if(!tiles(selected.length,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin)){sync();return;}
     const snapshot=key(cfg),job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config());
-    release();setBusy(true);syncActions();say('Δημιουργία…','Creating…','building');
+    release();setBusy(true);syncActions();say('ph.processing','building');
     const scratch=document.createElement('canvas');
     try{
       const cells=await paint(scratch,selected,cfg,cfg,current);if(!current())throw Error('changed');
       canvas.width=cfg.w;canvas.height=cfg.h;canvas.getContext('2d').drawImage(scratch,0,0);
-      canvas.hidden=false;previewCells=cells;readyKey=snapshot;say('Έτοιμο κολάζ '+cfg.w+' × '+cfg.h,'Collage ready: '+cfg.w+' × '+cfg.h,'ready');
-    }catch{release();if(job.signal.aborted)say('Η σύνθεση ακυρώθηκε.','Composition cancelled.','cancelled');else say('Αποτυχία σύνθεσης. Ελέγξτε τις φωτογραφίες ή τα όρια μεγέθους.','Composition failed. Check images or size limits.','error');}
+      canvas.hidden=false;previewCells=cells;readyKey=snapshot;say('collage.ready','ready',' · '+cfg.w+' × '+cfg.h);
+    }catch{release();if(job.signal.aborted)say('ph.exportCancelled','cancelled');else say('collage.error','error');}
     finally{scratch.width=0;scratch.height=0;controller=null;setBusy(false);syncActions();}
   }
-  async function save(){
-    const cfg=config(),out=output();
-    if(locked()||!visible()||!out||!readyKey||readyKey!==key(cfg))return;
-    const snapshot=readyKey,job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config())&&JSON.stringify(out)===JSON.stringify(output());
-    setBusy(true);syncActions();say('Εξαγωγή…','Exporting…','exporting');
-    const target=document.createElement('canvas');
-    try{
-      await paint(target,history.current(),cfg,out,current);
+  async function encode(target,selected,cfg,out,current){
+      await paint(target,selected,cfg,out,current);
       const format=out.format==='pdf'?'jpeg':out.format,mime='image/'+format;
       let blob=null;
       for(const q of out.format==='pdf'?[...new Set([.92,.8,.65,.5].map(q=>Math.min(q,out.quality/100)))]:[out.quality/100]){
@@ -273,33 +268,42 @@
         if(out.format!=='pdf'||blob.size<=8*1024*1024)break;
       }
       if(!current()||!blob||(out.format==='pdf'&&blob.size>8*1024*1024))throw Error('encode');
-      const bytes=await blob.arrayBuffer();if(!current())throw Error('changed');
+      const bytes=await blob.arrayBuffer();if(!current())throw Error('changed');return {bytes,format};
+  }
+  async function save(){
+    const cfg=config(),out=output();
+    if(locked()||!visible()||!out||!readyKey||readyKey!==key(cfg))return;
+    const snapshot=readyKey,job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config())&&JSON.stringify(out)===JSON.stringify(output());
+    setBusy(true);syncActions();say('ph.processing','exporting');
+    const target=document.createElement('canvas');
+    try{
+      const {bytes,format}=await encode(target,history.current(),cfg,out,current);
       controller=null;syncActions();
       const result=out.format==='pdf'?await api.photoPdf({name:'collage',bytes,options:{paper:'A4',orientation:'auto',margin:12,fit:'contain'}}):await api.photoSave({format,name:'collage',bytes});
-      if(result?.ok)say('Το κολάζ αποθηκεύτηκε.','Collage saved.','saved');
-      else if(result?.canceled)say('Η αποθήκευση ακυρώθηκε.','Save cancelled.','cancelled');
-      else say('Αποτυχία αποθήκευσης.','Save failed.','error');
-    }catch{if(job.signal.aborted)say('Η εξαγωγή ακυρώθηκε.','Export cancelled.','cancelled');else say('Αποτυχία εξαγωγής ή υπέρβαση ορίων.','Export failed or size limit exceeded.','error');}
+      if(result?.ok)say('ph.batchSaved','saved');
+      else if(result?.canceled)say('ph.exportCancelled','cancelled');
+      else say('ph.saveFailed','error');
+    }catch{if(job.signal.aborted)say('ph.exportCancelled','cancelled');else say('collage.error','error');}
     finally{target.width=0;target.height=0;controller=null;setBusy(false);syncActions();}
   }
   function project(){return modelCurrent()?validateProject({version:1,config:config(),output:output(),cells:history.current()},allRows().map(r=>r.path)):null;}
   async function saveProject(){
     if(locked())return;const data=project();if(!data)return;
-    setBusy(true);syncActions();try{const r=await api.collageProjectSave(data);if(r?.ok)say('Το έργο αποθηκεύτηκε.','Project saved.','saved');else if(!r?.canceled)say('Αποτυχία αποθήκευσης έργου.','Project save failed.','error');}catch{say('Αποτυχία αποθήκευσης έργου.','Project save failed.','error');}finally{setBusy(false);syncActions();}
+    setBusy(true);syncActions();try{const r=await api.collageProjectSave(data);if(r?.ok)say('ph.batchSaved','saved');else if(!r?.canceled)say('ph.saveFailed','error');}catch{say('ph.saveFailed','error');}finally{setBusy(false);syncActions();}
   }
   async function openProject(){
     if(locked()||!visible())return;
-    if(history&&!await showConfirmDialog(greek()?'Άνοιγμα έργου':'Open project',greek()?'Αντικατάσταση τρέχουσας σύνθεσης;':'Replace current collage?'))return;
+    if(history&&!await showConfirmDialog(t('collage.openProject'),t('collage.replaceConfirm')))return;
     if(locked()||!visible())return;
     setBusy(true);syncActions();let loaded=false;
     try{
       const result=await api.collageProjectOpen();if(result?.canceled)return;
       const data=validateProject(result?.data,allRows().map(r=>r.path));
-      if(!data||!visible()){say('Μη έγκυρο έργο ή λείπουν φωτογραφίες από το Gallery.','Invalid project or missing approved Gallery photos.','error');return;}
+      if(!data||!visible()){say('collage.projectHint','error');return;}
       release();history=cellHistory(data.cells);sourceKey=selectionKey();active=0;renderedListKey=null;
       for(const id of ids){const k=id[0].toLowerCase()+id.slice(1);$('phCollage'+id).value=String(data.config[k]);}
       $('phCollageOutputEdge').value=String(data.output.edge);$('phCollageFormat').value=data.output.format;$('phCollageQuality').value=String(data.output.quality);loaded=true;
-    }catch{say('Αποτυχία ανοίγματος έργου.','Project open failed.','error');}
+    }catch{say('ph.cantOpen','error');}
     finally{setBusy(false);syncActions();}
     if(loaded)void build();
   }
@@ -338,7 +342,14 @@
   canvas.addEventListener('click',e=>{if(locked()||!readyKey||readyKey!==key(config()))return;const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;const x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;const i=previewCells.findIndex(c=>x>=c.x&&y>=c.y&&x<c.x+c.w&&y<c.y+c.h);if(i>=0)select(i);});
   const onVisibility=()=>{if(!visible()){controller?.abort();drag=null;}};
   window.addEventListener('waveframe:tab-selected',onVisibility);document.addEventListener('visibilitychange',onVisibility);
-  sync();return {sync};
+  async function encodeCurrent(edge,format,quality){
+    const cfg=config(),out=exportSpec(edge,format,quality,cfg?.ratio);
+    if(locked()||!visible()||!out||!modelCurrent()||!readyKey||readyKey!==key(cfg))throw Error('collage-state');
+    const snapshot=readyKey,job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config());
+    setBusy(true);syncActions();const target=document.createElement('canvas');
+    try{return await encode(target,history.current(),cfg,out,current);}finally{target.width=0;target.height=0;controller=null;setBusy(false);syncActions();}
+  }
+  sync();return {sync,encodeCurrent};
 }
   return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,options,styleOptions,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,drawCell,mount};
 });

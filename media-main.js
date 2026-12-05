@@ -1745,6 +1745,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('collage caption persists after actual rebuild',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
       await js("(()=>{const q=document.getElementById('phCollageOutputEdge');q.value='4096';q.dispatchEvent(new Event('change'));const f=document.getElementById('phCollageFormat');f.value='webp';f.dispatchEvent(new Event('change'));return 1})()");
       check('collage high-resolution selection retains bounded preview and enables export',await js("document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageProjectSave').disabled"));
+      for(const format of ['png','jpeg','webp','pdf']){
+        const actual=await js("(async()=>{const r=await WaveframePhotoUi.encodeCollage(4096,"+JSON.stringify(format)+",92);const bytes=new Uint8Array(r.bytes),d=WaveframePhoto.headerSize(bytes.subarray(0,1048576));const im=await createImageBitmap(new Blob([r.bytes],{type:'image/'+r.format}));try{return {d,format:r.format,w:im.width,h:im.height,pdf:"+JSON.stringify(format)+"==='pdf'?Array.from(bytes):null}}finally{im.close()}})()");
+        check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
+        if(format==='pdf')check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(Buffer.from(actual?.pdf||[])))===1);
+      }
       await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
       check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
       await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);
