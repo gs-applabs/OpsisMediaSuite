@@ -777,7 +777,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       if(r.canceled||!r.filePath||!trusted(e))return {ok:false,canceled:true};
       if(extOf(r.filePath)!=='opsis-collage')return {ok:false};
       const root=localDirectory(path.dirname(r.filePath));if(!root)return {ok:false};
-      return await writePhotoNew(e,root,path.basename(r.filePath),'collage',bytes,()=>clean.cells.every(c=>galleryGrants.has(c.path)));
+      return await writePhotoNew(e,root,path.basename(r.filePath),'collage',bytes,()=>clean.cells.every(c=>galleryGrants.has(c.path))&&(!clean.config.backgroundPath||galleryGrants.has(clean.config.backgroundPath)));
     }catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
   ipcMain.handle('photo:collage-project-open',async(e)=>{
