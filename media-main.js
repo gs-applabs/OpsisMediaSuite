@@ -1689,6 +1689,19 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("(()=>{const q=document.getElementById('phGalleryQuery'),s=document.getElementById('phGallerySort');q.value='';q.dispatchEvent(new Event('input'));s.value='nameDesc';s.dispatchEvent(new Event('change'));return 1})()");
       check('rapid gallery filter and sort retains all current-page thumbnails',await until("Array.from(document.querySelectorAll('#phGalleryItems button')).map(b=>b.title).join('|')==='pic10.png|pic2.png'&&Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete&&i.naturalWidth>0)",6000));
       check('nested image remains outside gallery grants',await js("waveframe.photoThumbnail("+JSON.stringify(path.join(photoFolder,'nested','hidden.png'))+")")===null);
+      // Collage: use two real approved local PNG files, real canvas drawing and controls.
+      const editorBeforeCollage=await js("JSON.stringify([document.getElementById('phCanvas').width,document.getElementById('ph_exposure').value])");
+      await js("(()=>{document.getElementById('phCollage').open=true;document.getElementById('phCollageBuild').click();return 1})()");
+      check('collage builds actual grid without replacing photo editor',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled",10000));
+      await js("(()=>{const q=document.getElementById('phCollageRatio');q.value='16:9';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage ratio automatically rebuilds actual preview',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCanvas').height===900",10000));
+      await js("(()=>{const q=document.getElementById('phCollageBackground');q.value='#ff0000';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage canvas uses configured background and draws real source pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&(()=>{const c=document.getElementById('phCollageCanvas').getContext('2d');return Array.from(c.getImageData(0,0,1,1).data).join(',')==='255,0,0,255'&&Array.from(c.getImageData(100,100,1,1).data).join(',')!=='255,0,0,255'})()",10000));
+      await js("(()=>{const q=document.getElementById('phGalleryQuery');q.value='PIC10';q.dispatchEvent(new Event('input'));return 1})()");
+      check('collage stale selection cannot export old preview',await until("document.getElementById('phCollageSave').disabled&&document.getElementById('phCollageStatus').dataset.state==='stale'",3000));
+      await js("(()=>{document.getElementById('phCollageClear').click();const q=document.getElementById('phGalleryQuery');q.value='';q.dispatchEvent(new Event('input'));return 1})()");
+      check('collage clear releases canvas and preserves current editor and originals',await js("document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageCanvas').hidden&&document.getElementById('phCollageSave').disabled")&&editorBeforeCollage===await js("JSON.stringify([document.getElementById('phCanvas').width,document.getElementById('ph_exposure').value])")&&folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes)));
+      await until("Array.from(document.querySelectorAll('#phGalleryItems img')).every(i=>!i.hidden&&i.complete)",6000);
       const thumbPath=folderRows[0].path;
       const thumbFirst=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+",'')");
       const thumbSame=await js("waveframe.photoThumbnail("+JSON.stringify(thumbPath)+","+JSON.stringify(thumbFirst?.version)+")");

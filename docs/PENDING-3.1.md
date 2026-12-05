@@ -74,3 +74,6 @@
 
 ### Collage Studio — session 1/5 (2026-12-05)
 - See [COLLAGE-STUDIO-5-PASSES.md](COLLAGE-STUDIO-5-PASSES.md) for user-requested scope and independent acceptance. Initial local grid UI implemented; full collage acceptance remains open. Existing roadmap and prior work retained.
+
+### Collage Studio — session 2/5
+- Seven layouts, nine ratios, configurable spacing, background, rounded corners, fit and automatic committed-control preview refresh. Stale gallery selection blocks save. Fixed staggered columns rather than source-adaptive masonry. Real renderer regression added; security audit remains blocking (see collage roadmap). No previous requirements removed.

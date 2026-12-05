@@ -638,3 +638,18 @@ require('node:test')('collage grid and fit',()=>{
  a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100},'contain'),[0,0,400,200,0,25,100,50]);
  a.equal(C.grid(13,1600,1600),null);a.equal(C.grid(2,20,20,80,80),null);a.equal(C.fit(0,20,{x:0,y:0,w:100,h:100}),null);
 });
+
+
+test('collage layout matrix preserves integer bounds, gap and zero-gap coverage',()=>{
+ const C=require('../renderer/collage');
+ for(const ratio of Object.keys(C.RATIOS))for(const layout of C.LAYOUTS)for(let n=2;n<=12;n++)for(const [gap,margin] of [[0,0],[12,12],[80,80]]){
+  const {w,h}=C.dimensions(ratio),cells=C.tiles(n,w,h,layout,gap,margin);
+  if(!cells){assert.equal(gap,80);continue;}
+  assert.equal(cells.length,n);let area=0;
+  for(const [i,r] of cells.entries()){assert.ok(Object.values(r).every(Number.isSafeInteger)&&r.x>=margin&&r.y>=margin&&r.x+r.w<=w-margin&&r.y+r.h<=h-margin&&r.w>0&&r.h>0);area+=r.w*r.h;for(const q of cells.slice(0,i))assert.ok(r.x+r.w+gap<=q.x||q.x+q.w+gap<=r.x||r.y+r.h+gap<=q.y||q.y+q.h+gap<=r.y);}
+  if(!gap&&!margin)assert.equal(area,w*h);
+ }
+ assert.deepEqual(C.dimensions('16:9'),{w:1600,h:900});assert.deepEqual(C.dimensions('9:16'),{w:900,h:1600});assert.equal(C.dimensions('__proto__'),null);
+ const opts={ratio:'1:1',layout:'mosaic',fit:'contain',background:'#FF0011',gap:12,margin:12,radius:30};assert.equal(C.options(opts).background,'#ff0011');
+ for(const patch of [{radius:81},{gap:-1},{margin:1.5},{background:'url(x)'},{fit:'bad'},{layout:'bad'},{ratio:'bad'}])assert.equal(C.options({...opts,...patch}),null);
+});
