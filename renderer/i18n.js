@@ -2,6 +2,7 @@
 
 const I18N = {
   el: {
+    'collage.keyboardHint': "Βέλη: μετακίνηση · Shift: μέγεθος · Alt: περιστροφή · Ctrl+Z: αναίρεση.",
     'collage.opt.rectangle': "Ορθογώνιο",
     'collage.opt.ellipse': "Έλλειψη",
     'collage.opt.circle': "Κύκλος",
@@ -1239,6 +1240,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'collage.keyboardHint': "Arrows: move · Shift: resize · Alt: rotate · Ctrl+Z: undo.",
     'collage.opt.rectangle': "Rectangle",
     'collage.opt.ellipse': "Ellipse",
     'collage.opt.circle': "Circle",
@@ -2475,6 +2477,7 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'collage.keyboardHint': "Flèches : déplacer · Maj : redimensionner · Alt : pivoter · Ctrl+Z : annuler.",
     'collage.opt.rectangle': "Rectangle",
     'collage.opt.ellipse': "Ellipse",
     'collage.opt.circle': "Cercle",
@@ -3633,6 +3636,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'collage.keyboardHint': "Pfeile: verschieben · Umschalt: skalieren · Alt: drehen · Strg+Z: rückgängig.",
     'collage.opt.rectangle': "Rechteck",
     'collage.opt.ellipse': "Ellipse",
     'collage.opt.circle': "Kreis",
@@ -4791,6 +4795,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'collage.keyboardHint': "Flechas: mover · Mayús: tamaño · Alt: girar · Ctrl+Z: deshacer.",
     'collage.opt.rectangle': "Rectángulo",
     'collage.opt.ellipse': "Elipse",
     'collage.opt.circle': "Círculo",
@@ -5949,6 +5954,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'collage.keyboardHint': "Frecce: sposta · Maiusc: ridimensiona · Alt: ruota · Ctrl+Z: annulla.",
     'collage.opt.rectangle': "Rettangolo",
     'collage.opt.ellipse': "Ellisse",
     'collage.opt.circle': "Cerchio",
@@ -7107,6 +7113,7 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'collage.keyboardHint': "Setas: mover · Shift: redimensionar · Alt: rodar · Ctrl+Z: desfazer.",
     'collage.opt.rectangle': "Retângulo",
     'collage.opt.ellipse': "Elipse",
     'collage.opt.circle': "Círculo",
@@ -8265,6 +8272,7 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'collage.keyboardHint': "Стрелки: перемещение · Shift: размер · Alt: поворот · Ctrl+Z: отмена.",
     'collage.opt.rectangle': "Прямоугольник",
     'collage.opt.ellipse': "Эллипс",
     'collage.opt.circle': "Круг",
@@ -9423,6 +9431,7 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'collage.keyboardHint': "Oklar: taşı · Shift: boyutlandır · Alt: döndür · Ctrl+Z: geri al.",
     'collage.opt.rectangle': "Dikdörtgen",
     'collage.opt.ellipse': "Elips",
     'collage.opt.circle': "Daire",
@@ -10581,6 +10590,7 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'collage.keyboardHint': "Strzałki: przesuń · Shift: rozmiar · Alt: obróć · Ctrl+Z: cofnij.",
     'collage.opt.rectangle': "Prostokąt",
     'collage.opt.ellipse': "Elipsa",
     'collage.opt.circle': "Koło",
@@ -11739,6 +11749,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'collage.keyboardHint': "Pijlen: verplaatsen · Shift: formaat · Alt: draaien · Ctrl+Z: ongedaan maken.",
     'collage.opt.rectangle': "Rechthoek",
     'collage.opt.ellipse': "Ellips",
     'collage.opt.circle': "Cirkel",
@@ -12893,6 +12904,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'collage.keyboardHint': "Pilar: flytta · Shift: storlek · Alt: rotera · Ctrl+Z: ångra.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellips",
     'collage.opt.circle': "Cirkel",
@@ -14047,6 +14059,7 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'collage.keyboardHint': "Pile: flyt · Shift: størrelse · Alt: drej · Ctrl+Z: fortryd.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellipse",
     'collage.opt.circle': "Cirkel",
@@ -15201,6 +15214,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'collage.keyboardHint': "Piler: flytt · Shift: størrelse · Alt: roter · Ctrl+Z: angre.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellipse",
     'collage.opt.circle': "Sirkel",
@@ -16355,6 +16369,7 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'collage.keyboardHint': "Nuolet: siirrä · Shift: koko · Alt: kierrä · Ctrl+Z: kumoa.",
     'collage.opt.rectangle': "Suorakulmio",
     'collage.opt.ellipse': "Ellipsi",
     'collage.opt.circle': "Ympyrä",
@@ -17509,6 +17524,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'collage.keyboardHint': "Šipky: přesun · Shift: velikost · Alt: otočení · Ctrl+Z: zpět.",
     'collage.opt.rectangle': "Obdélník",
     'collage.opt.ellipse': "Elipsa",
     'collage.opt.circle': "Kruh",
@@ -18663,6 +18679,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'collage.keyboardHint': "Šípky: posun · Shift: veľkosť · Alt: otočenie · Ctrl+Z: späť.",
     'collage.opt.rectangle': "Obdĺžnik",
     'collage.opt.ellipse': "Elipsa",
     'collage.opt.circle': "Kruh",
@@ -19817,6 +19834,7 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'collage.keyboardHint': "Nyilak: mozgatás · Shift: méret · Alt: forgatás · Ctrl+Z: visszavonás.",
     'collage.opt.rectangle': "Téglalap",
     'collage.opt.ellipse': "Ellipszis",
     'collage.opt.circle': "Kör",
@@ -20971,6 +20989,7 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'collage.keyboardHint': "Săgeți: deplasare · Shift: redimensionare · Alt: rotire · Ctrl+Z: anulare.",
     'collage.opt.rectangle': "Dreptunghi",
     'collage.opt.ellipse': "Elipsă",
     'collage.opt.circle': "Cerc",
@@ -22125,6 +22144,7 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'collage.keyboardHint': "Стрілки: переміщення · Shift: розмір · Alt: поворот · Ctrl+Z: скасування.",
     'collage.opt.rectangle': "Прямокутник",
     'collage.opt.ellipse': "Еліпс",
     'collage.opt.circle': "Коло",

@@ -366,13 +366,13 @@
     const cfg=config();if(!cfg){sync();return;}
     if(!modelCurrent())resetModel();
     const selected=history.current();if(!tiles(selected.length,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin)){sync();return;}
-    recordScene();const snapshot=key(cfg),job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config());
+    recordScene();const restoreFocus=document.activeElement===canvas,snapshot=key(cfg),job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config());
     release();setBusy(true);syncActions();say('ph.processing','building');
     const scratch=document.createElement('canvas');
     try{
       const cells=await paint(scratch,selected,cfg,cfg,current);if(!current())throw Error('changed');
       canvas.width=cfg.w;canvas.height=cfg.h;canvas.getContext('2d').drawImage(scratch,0,0);
-      canvas.hidden=false;previewCells=cells;readyKey=snapshot;say('collage.ready','ready',' · '+cfg.w+' × '+cfg.h);
+      canvas.hidden=false;previewCells=cells;readyKey=snapshot;if(restoreFocus&&(document.activeElement===document.body||document.activeElement===canvas))canvas.focus({preventScroll:true});say('collage.ready','ready',' · '+cfg.w+' × '+cfg.h);
     }catch{release();if(job.signal.aborted)say('ph.exportCancelled','cancelled');else say('collage.error','error');}
     finally{scratch.width=0;scratch.height=0;controller=null;setBusy(false);syncActions();}
   }

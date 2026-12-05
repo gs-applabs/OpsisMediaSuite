@@ -1050,3 +1050,8 @@ body.mini-mode #bgCanvas { display: none; }
 #phCollage select{max-width:min(100%,240px);text-overflow:ellipsis}
 #phCollage .vp-bar>label>span{overflow-wrap:anywhere}
 #phCollageFontsStatus{overflow-wrap:anywhere;color:var(--text)}
+
+#phCollage .ph-collage-top{border:1px solid var(--opsis-border);border-radius:8px;padding:8px;margin:6px 0 12px;background:var(--opsis-surface)}
+#phCollage .ph-collage-commandbar{padding:4px 0;gap:6px}#phCollage .ph-collage-commandbar output{margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#phCollage .ph-collage-workspace{margin:8px auto}#phCollageCanvas{max-height:min(62vh,640px);width:auto;height:auto;object-fit:contain}
+#phCollageKeyboardHelp{margin:4px 0}#phCollageStatus{min-height:1.4em}
