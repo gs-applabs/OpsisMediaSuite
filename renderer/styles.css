@@ -1038,3 +1038,5 @@ body.mini-mode #bgCanvas { display: none; }
 
 #phCollage .ph-collage-section{border:1px solid var(--opsis-accent);border-radius:8px;padding:8px;margin:6px 0}
 #phCollagePaperPreview{margin:8px auto;border:1px solid var(--opsis-accent)}
+
+.ph-collage-workspace{position:relative;width:fit-content;max-width:100%}.ph-collage-workspace #phCollageCanvas{touch-action:none}.ph-collage-workspace #phCollageDragPreview{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ph-collage-workspace #phCollageDragPreview[hidden]{display:none}

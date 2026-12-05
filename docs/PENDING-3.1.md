@@ -89,3 +89,6 @@
 
 ### Collage Advanced A1
 - Shapes, rotation, individual colors, themed backgrounds, two text layers with independent styling, paper preview and native print. New exact-head CI and printer acceptance pending; freeform layers and further advanced features tracked in collage roadmap.
+
+### Collage Advanced A2
+- Templates, Gallery photo background, extra text layers, individual photo effects and shadows, pointer manipulation and global scene history. Exact-head tests pending.
