@@ -1,0 +1,298 @@
+{
+  "count": 48,
+  "png_bytes": 4568095,
+  "webp_bytes": 2392760,
+  "source_commit": "c27c960d8be90f229e90a98987a02e32c070e928",
+  "pixel_comparison": "exact RGBA equality",
+  "legacy_png_retained": true,
+  "files": [
+    {
+      "source": "docs/img/dark-enhancer.png",
+      "webp": "docs/img/dark-enhancer.webp",
+      "png_bytes": 107310,
+      "webp_bytes": 35940
+    },
+    {
+      "source": "docs/img/dark-export-convert.png",
+      "webp": "docs/img/dark-export-convert.webp",
+      "png_bytes": 186889,
+      "webp_bytes": 95590
+    },
+    {
+      "source": "docs/img/dark-player.png",
+      "webp": "docs/img/dark-player.webp",
+      "png_bytes": 50574,
+      "webp_bytes": 30008
+    },
+    {
+      "source": "docs/img/dark-settings.png",
+      "webp": "docs/img/dark-settings.webp",
+      "png_bytes": 82570,
+      "webp_bytes": 52720
+    },
+    {
+      "source": "docs/img/dark-video.png",
+      "webp": "docs/img/dark-video.webp",
+      "png_bytes": 186889,
+      "webp_bytes": 95590
+    },
+    {
+      "source": "docs/img/icon.png",
+      "webp": "docs/img/icon.webp",
+      "png_bytes": 8268,
+      "webp_bytes": 4046
+    },
+    {
+      "source": "docs/img/light-enhancer.png",
+      "webp": "docs/img/light-enhancer.webp",
+      "png_bytes": 105990,
+      "webp_bytes": 35988
+    },
+    {
+      "source": "docs/img/light-export-convert.png",
+      "webp": "docs/img/light-export-convert.webp",
+      "png_bytes": 183459,
+      "webp_bytes": 100284
+    },
+    {
+      "source": "docs/img/light-player.png",
+      "webp": "docs/img/light-player.webp",
+      "png_bytes": 49425,
+      "webp_bytes": 30040
+    },
+    {
+      "source": "docs/img/light-settings.png",
+      "webp": "docs/img/light-settings.webp",
+      "png_bytes": 81586,
+      "webp_bytes": 53942
+    },
+    {
+      "source": "docs/img/light-video.png",
+      "webp": "docs/img/light-video.webp",
+      "png_bytes": 183459,
+      "webp_bytes": 100284
+    },
+    {
+      "source": "docs/img/mini-player.png",
+      "webp": "docs/img/mini-player.webp",
+      "png_bytes": 11000,
+      "webp_bytes": 5188
+    },
+    {
+      "source": "docs/img/opsis-family.png",
+      "webp": "docs/img/opsis-family.webp",
+      "png_bytes": 297272,
+      "webp_bytes": 153368
+    },
+    {
+      "source": "docs/img/social-preview.png",
+      "webp": "docs/img/social-preview.webp",
+      "png_bytes": 192020,
+      "webp_bytes": 99078
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-converter.png",
+      "webp": "docs/product-snapshots/0-midnight-converter.webp",
+      "png_bytes": 175871,
+      "webp_bytes": 97706
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-enhance.png",
+      "webp": "docs/product-snapshots/0-midnight-enhance.webp",
+      "png_bytes": 144311,
+      "webp_bytes": 47962
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-photo.png",
+      "webp": "docs/product-snapshots/0-midnight-photo.webp",
+      "png_bytes": 74184,
+      "webp_bytes": 22300
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-player.png",
+      "webp": "docs/product-snapshots/0-midnight-player.webp",
+      "png_bytes": 51911,
+      "webp_bytes": 27966
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-settings.png",
+      "webp": "docs/product-snapshots/0-midnight-settings.webp",
+      "png_bytes": 128154,
+      "webp_bytes": 80508
+    },
+    {
+      "source": "docs/product-snapshots/0-midnight-video.png",
+      "webp": "docs/product-snapshots/0-midnight-video.webp",
+      "png_bytes": 92783,
+      "webp_bytes": 50372
+    },
+    {
+      "source": "docs/product-snapshots/1-light-converter.png",
+      "webp": "docs/product-snapshots/1-light-converter.webp",
+      "png_bytes": 176775,
+      "webp_bytes": 102034
+    },
+    {
+      "source": "docs/product-snapshots/1-light-enhance.png",
+      "webp": "docs/product-snapshots/1-light-enhance.webp",
+      "png_bytes": 149123,
+      "webp_bytes": 50960
+    },
+    {
+      "source": "docs/product-snapshots/1-light-photo.png",
+      "webp": "docs/product-snapshots/1-light-photo.webp",
+      "png_bytes": 75523,
+      "webp_bytes": 23194
+    },
+    {
+      "source": "docs/product-snapshots/1-light-player.png",
+      "webp": "docs/product-snapshots/1-light-player.webp",
+      "png_bytes": 50851,
+      "webp_bytes": 28136
+    },
+    {
+      "source": "docs/product-snapshots/1-light-settings.png",
+      "webp": "docs/product-snapshots/1-light-settings.webp",
+      "png_bytes": 137308,
+      "webp_bytes": 85444
+    },
+    {
+      "source": "docs/product-snapshots/1-light-video.png",
+      "webp": "docs/product-snapshots/1-light-video.webp",
+      "png_bytes": 98468,
+      "webp_bytes": 55258
+    },
+    {
+      "source": "docs/product-snapshots/demo-audio-enhancement.png",
+      "webp": "docs/product-snapshots/demo-audio-enhancement.webp",
+      "png_bytes": 161410,
+      "webp_bytes": 55318
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-bars.png",
+      "webp": "docs/product-snapshots/demo-visualizer-bars.webp",
+      "png_bytes": 55545,
+      "webp_bytes": 31882
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-battery.png",
+      "webp": "docs/product-snapshots/demo-visualizer-battery.webp",
+      "png_bytes": 55258,
+      "webp_bytes": 32068
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-bubbles.png",
+      "webp": "docs/product-snapshots/demo-visualizer-bubbles.webp",
+      "png_bytes": 56584,
+      "webp_bytes": 33628
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-circular.png",
+      "webp": "docs/product-snapshots/demo-visualizer-circular.webp",
+      "png_bytes": 56117,
+      "webp_bytes": 33584
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-dualWave.png",
+      "webp": "docs/product-snapshots/demo-visualizer-dualWave.webp",
+      "png_bytes": 88819,
+      "webp_bytes": 51368
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-fireworks.png",
+      "webp": "docs/product-snapshots/demo-visualizer-fireworks.webp",
+      "png_bytes": 55015,
+      "webp_bytes": 32128
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-gridWave.png",
+      "webp": "docs/product-snapshots/demo-visualizer-gridWave.webp",
+      "png_bytes": 66999,
+      "webp_bytes": 35116
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-kaleidoscope.png",
+      "webp": "docs/product-snapshots/demo-visualizer-kaleidoscope.webp",
+      "png_bytes": 59924,
+      "webp_bytes": 34300
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-mirrorBars.png",
+      "webp": "docs/product-snapshots/demo-visualizer-mirrorBars.webp",
+      "png_bytes": 57259,
+      "webp_bytes": 34390
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-particles.png",
+      "webp": "docs/product-snapshots/demo-visualizer-particles.webp",
+      "png_bytes": 56004,
+      "webp_bytes": 32760
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-picker.png",
+      "webp": "docs/product-snapshots/demo-visualizer-picker.webp",
+      "png_bytes": 81914,
+      "webp_bytes": 50858
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-plasma.png",
+      "webp": "docs/product-snapshots/demo-visualizer-plasma.webp",
+      "png_bytes": 76262,
+      "webp_bytes": 43576
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-pulseRings.png",
+      "webp": "docs/product-snapshots/demo-visualizer-pulseRings.webp",
+      "png_bytes": 54889,
+      "webp_bytes": 32376
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-rain.png",
+      "webp": "docs/product-snapshots/demo-visualizer-rain.webp",
+      "png_bytes": 55469,
+      "webp_bytes": 32772
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-ribbon.png",
+      "webp": "docs/product-snapshots/demo-visualizer-ribbon.webp",
+      "png_bytes": 62098,
+      "webp_bytes": 36478
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-spiral.png",
+      "webp": "docs/product-snapshots/demo-visualizer-spiral.webp",
+      "png_bytes": 60527,
+      "webp_bytes": 35804
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-starfield.png",
+      "webp": "docs/product-snapshots/demo-visualizer-starfield.webp",
+      "png_bytes": 58363,
+      "webp_bytes": 34250
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-sunburst.png",
+      "webp": "docs/product-snapshots/demo-visualizer-sunburst.webp",
+      "png_bytes": 59909,
+      "webp_bytes": 35642
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-tunnel.png",
+      "webp": "docs/product-snapshots/demo-visualizer-tunnel.webp",
+      "png_bytes": 70952,
+      "webp_bytes": 41288
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-vortex.png",
+      "webp": "docs/product-snapshots/demo-visualizer-vortex.webp",
+      "png_bytes": 58951,
+      "webp_bytes": 34520
+    },
+    {
+      "source": "docs/product-snapshots/demo-visualizer-wave.png",
+      "webp": "docs/product-snapshots/demo-visualizer-wave.webp",
+      "png_bytes": 77854,
+      "webp_bytes": 44748
+    }
+  ]
+}

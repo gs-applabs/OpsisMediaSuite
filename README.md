@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media.svg" width="100%" alt="OPSIS Media Suite — Listen. Watch. Create."/></p>
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/projects/media-light.svg" alt="OPSIS Media Suite — Listen. Watch. Create." width="100%"/></picture></p>
 
 <p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Latest published release" src="https://img.shields.io/github/v/release/gs-applabs/OpsisMediaSuite?label=release"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/releases"><img alt="All release asset downloads, not unique users" src="https://img.shields.io/github/downloads/gs-applabs/OpsisMediaSuite/total?label=asset%20downloads"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml"><img alt="CI workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/ci.yml/badge.svg"/></a> <a href="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml"><img alt="Screenshot workflow status" src="https://github.com/gs-applabs/OpsisMediaSuite/actions/workflows/product-snapshots.yml/badge.svg"/></a></p>
 
@@ -6,16 +6,22 @@
 
 <p align="center"><strong>A media workspace with real-time audio enhancement, playback and conversion.</strong><br/>Ήχος και βίντεο σε ένα ενιαίο περιβάλλον.</p>
 
-<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><img alt="Download latest published release" src="https://img.shields.io/badge/DOWNLOAD-LATEST%20RELEASE-087EA4?style=for-the-badge"/></a> <a href="docs/SHOWCASE.md"><img alt="Explore screenshots" src="https://img.shields.io/badge/EXPLORE-SCREENSHOTS-334155?style=for-the-badge"/></a></p>
+<p align="center"><a href="https://github.com/gs-applabs/OpsisMediaSuite/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/download-light.svg" alt="Download latest published release" width="170"/></picture></a> <a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg"/><img src="https://raw.githubusercontent.com/gs-applabs/gs-applabs/main/assets/buttons/explore-light.svg" alt="Explore screenshots" width="170"/></picture></a></p>
 
 <p align="center"><a href="#at-a-glance--με-μια-ματιά">Overview / Επισκόπηση</a> · <a href="#full-documentation--αναλυτική-τεκμηρίωση">Full documentation / Τεκμηρίωση</a> · <a href="https://github.com/gs-applabs/OpsisMediaSuite/issues">Support / Υποστήριξη</a> · <a href="https://github.com/gs-applabs">GS App Labs</a></p>
 
+<p align="center"><a href="docs/PRODUCT-EL.md">Ελληνικά</a> · <a href="docs/PRODUCT-EN.md">English</a> · <a href="https://github.com/gs-applabs/OpsisMediaSuite/releases">Release history / Ιστορικό εκδόσεων</a></p>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/features-dark.svg"/><source media="(prefers-color-scheme: light)" srcset="docs/features-light.svg"/><img src="docs/features-light.svg" alt="Audio enhancement, Media playback, Conversion &amp; visuals" width="100%"/></picture>
+
 ## Visual showcase / Οπτική παρουσίαση
+
+<sub>Adaptive artwork follows the GitHub theme; real screenshots are preserved. / Τα γραφικά προσαρμόζονται στο θέμα GitHub χωρίς αλλοίωση των στιγμιοτύπων.</sub>
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/demo-audio-enhancement.png" alt="demo audio enhancement" width="100%"/></a><br/><sub>demo audio enhancement</sub></td>
-<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><img src="docs/product-snapshots/1-light-video.png" alt="light · video" width="100%"/></a><br/><sub>light · video</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-enhance.webp"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-enhance.webp"/><img src="docs/product-snapshots/1-light-enhance.webp" alt="Audio enhancement / Ενίσχυση ήχου" width="100%"/></picture></a><br/><sub>Audio enhancement / Ενίσχυση ήχου</sub></td>
+<td width="50%" valign="top"><a href="docs/SHOWCASE.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/product-snapshots/0-midnight-video.webp"/><source media="(prefers-color-scheme: light)" srcset="docs/product-snapshots/1-light-video.webp"/><img src="docs/product-snapshots/1-light-video.webp" alt="Video / Βίντεο" width="100%"/></picture></a><br/><sub>Video / Βίντεο</sub></td>
 </tr>
 </table>
 
@@ -46,22 +52,22 @@ See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releas
 
 ## Full documentation / Αναλυτική τεκμηρίωση
 
-<p align="center"><img src="docs/img/icon.png" alt="Opsis Media Suite" width="96" /></p>
+<p align="center"><img src="docs/img/icon.webp" alt="Opsis Media Suite" width="96" /></p>
 
 # Opsis Media Suite
 
 **v2.4.2** · *πρώην Opsis Media Suite / formerly Opsis Media Suite* · Windows 10/11 · MIT · [Releases](../../releases) · [The Opsis family](#η-οικογένεια-opsis--the-opsis-family)
 
 <p align="center">
-  <img src="docs/img/dark-player.png" alt="Player (dark)" width="48%" />
-  <img src="docs/img/light-enhancer.png" alt="Audio enhancer (light)" width="48%" />
+  <img src="docs/img/dark-player.webp" alt="Player (dark)" width="48%" />
+  <img src="docs/img/light-enhancer.webp" alt="Audio enhancer (light)" width="48%" />
 </p>
 <p align="center">
-  <img src="docs/img/dark-export-convert.png" alt="Export / Convert with the video converter (dark)" width="48%" />
-  <img src="docs/img/light-export-convert.png" alt="Export / Convert with the video converter (light)" width="48%" />
+  <img src="docs/img/dark-export-convert.webp" alt="Export / Convert with the video converter (dark)" width="48%" />
+  <img src="docs/img/light-export-convert.webp" alt="Export / Convert with the video converter (light)" width="48%" />
 </p>
 <p align="center">
-  <img src="docs/img/mini-player.png" alt="Mini player with visualization" width="30%" />
+  <img src="docs/img/mini-player.webp" alt="Mini player with visualization" width="30%" />
 </p>
 
 Ένας δωρεάν, πραγματικός ενισχυτής ήχου και media player για Windows 10/11, χτισμένος από την αρχή με Electron και το native Web Audio API του browser — χωρίς εξωτερικό DSP engine. Φορτώνει τοπικά αρχεία, URLs, ή το μικρόφωνό σου, περνάει τον ήχο μέσα από μια πλήρη αλυσίδα ενίσχυσης σε πραγματικό χρόνο (ισοσταθμιστής, μπάσα, 3D περιβάλλων ήχος, compressor, reverb, exciter, loudness normalization, limiter), και μπορεί να εξάγει το αποτέλεσμα σε 7 μορφές αρχείου μέσω FFmpeg.
@@ -73,8 +79,8 @@ See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releas
 - [Ελληνικά](#ελληνικά)
 - [English](#english)
 - [Άδεια / License](#άδεια--license)
-- [Master Roadmap 3.0 / OPSIS Audio Engine](docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md) · [Handoff](docs/START-HERE-HANDOFF-EL.md)
 
+- [Master Roadmap 3.0 / OPSIS Audio Engine](docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md) · [Handoff](docs/START-HERE-HANDOFF-EL.md)
 ## Ελληνικά
 
 ### Λειτουργίες
