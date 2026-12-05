@@ -762,7 +762,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
-      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),30000);})]);
+      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),print?300000:30000);})]);
     }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
   }
   // Project files are bounded data only; opening never grants their source paths.
@@ -1755,6 +1755,14 @@ function init({ getMainWin, resolveFfmpegPath }) {
         check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
         if(format==='pdf')check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(Buffer.from(actual?.pdf||[])))===1);
       }
+      await js("(()=>{const q=document.getElementById('phCollageShape');q.value='circle';q.dispatchEvent(new Event('change'));return 1})()");
+      check('advanced collage non-rectangular mask removes corner pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageShape').value==='circle'&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(810,15,1,1).data).join(',')==='255,0,0,255'",10000));
+      await js("(()=>{const q=document.getElementById('phCollageAngle');q.value='25';q.dispatchEvent(new Event('change'));return 1})()");
+      check('advanced collage rotation commits into cell history',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageAngle').value==='25'",10000));
+      await js("document.getElementById('phCollageOrnamentAdd').click();1");
+      check('advanced collage decorative shape is rendered',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageOrnamentSelect').options.length===1&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(800,450,1,1).data).join(',')==='255,209,102,255'",10000));
+      await js("(()=>{const q=document.getElementById('phCollagePaper');q.value='A3';q.dispatchEvent(new Event('change'));document.getElementById('phCollagePrintPreview').click();return 1})()");
+      check('advanced collage A3 paper preview uses correct landscape ratio',await js("(()=>{const c=document.getElementById('phCollagePaperPreview');return !c.hidden&&c.width===500&&c.height===354})()"));
       await js("(()=>{document.getElementById('phCollageBuild').click();document.getElementById('phCollageCancel').click();return 1})()");
       check('collage cancellation blocks export and releases temporary surface',await until("document.getElementById('phCollageStatus').dataset.state==='cancelled'&&document.getElementById('phCollageCanvas').width===0&&document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageBuild').disabled",10000));
       await js("document.getElementById('phCollageBuild').click();1");await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000);
