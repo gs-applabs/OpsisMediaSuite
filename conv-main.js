@@ -422,18 +422,21 @@ return out;})()`);out.push(...abChecks);
         win.webContents.setZoomFactor(zoom);
         for (const l of langs) {
           await win.webContents.executeJavaScript(`(async () => { setLanguage(${JSON.stringify(l)}); await loadConverter(); WaveframeConverter.clearFiles(); WaveframeConverter.addPaths(['C:\\\\Music\\\\a-very-long-file-name-for-the-layout-test-number-one.mp3', 'C:\\\\Music\\\\b.flac']); WaveframeVideoUi.clearItems(); WaveframeVideoUi.addPaths(['C:\\\\Videos\\\\an-extremely-long-video-file-name-for-the-layout-test-number-one.mp4', 'C:\\\\Videos\\\\b.mkv']); WaveframeVideoUi.showRunning(${l.charCodeAt(0) % 2 === 0}); WaveframeConverter.showRunning(${l.charCodeAt(0) % 2 === 0}); })()`);
-          await wait(120);
-          const o = await win.webContents.executeJavaScript(AUDIT);
-          if (o.length) bad.push(`${l} x${zoom}: ${o.join(', ')}`);
+          for (const area of ['convStart', 'vidStart']) {
+            await win.webContents.executeJavaScript(`OpsisSections.reveal(document.getElementById('${area}')); 1`);
+            await wait(120);
+            const o = await win.webContents.executeJavaScript(AUDIT);
+            if (o.length) bad.push(`${l} x${zoom} ${area}: ${o.join(', ')}`);
+          }
         }
       }
       win.webContents.setZoomFactor(1);
       await win.webContents.executeJavaScript("setLanguage('el'); WaveframeConverter.clearFiles(); WaveframeConverter.showRunning(false)");
       check('Export / Convert layout: no overlapping controls (20 languages x 100 % / 150 %)', bad.length === 0, bad.slice(0, 3).join(' | '));
       // regression: Cancel buttons must be hidden while nothing runs (CSS specificity once kept #convCancel visible), the file-row button sits on the first line
-      const idle = await win.webContents.executeJavaScript("(async () => { await loadConverter(); WaveframeConverter.clearFiles(); WaveframeVideoUi.clearItems(); WaveframeConverter.showRunning(false); WaveframeVideoUi.showRunning(false); const vis = (id) => !!document.getElementById(id).offsetParent; return { audioCancel: vis('convCancel'), videoCancel: vis('vidCancel'), start: vis('convStart') && vis('vidStart') }; })()");
+      const idle = await win.webContents.executeJavaScript("(async () => { await loadConverter(); WaveframeConverter.clearFiles(); WaveframeVideoUi.clearItems(); WaveframeConverter.showRunning(false); WaveframeVideoUi.showRunning(false); const vis = (id) => { OpsisSections.reveal(document.getElementById(id.startsWith('conv') ? 'convStart' : 'vidStart')); return !!document.getElementById(id).offsetParent; }; return { audioCancel: vis('convCancel'), videoCancel: vis('vidCancel'), start: vis('convStart') && vis('vidStart') }; })()");
       check('Cancel buttons are hidden while idle, Convert buttons visible', !idle.audioCancel && !idle.videoCancel && idle.start, JSON.stringify(idle));
-      const rowOk = await win.webContents.executeJavaScript("(() => { WaveframeConverter.addPaths(['C:\\\\Music\\\\a.mp3']); WaveframeVideoUi.addPaths(['C:\\\\Videos\\\\a.mp4']); const r = (sel) => { const row = document.querySelector(sel); const b = row.querySelector('.small-btn'); const n = row.querySelector('.conv-name'); return b.getBoundingClientRect().top < n.getBoundingClientRect().bottom + 2; }; const ok = r('#convList .conv-row') && r('#vidList .conv-row'); WaveframeConverter.clearFiles(); WaveframeVideoUi.clearItems(); return ok; })()");
+      const rowOk = await win.webContents.executeJavaScript("(() => { WaveframeConverter.addPaths(['C:\\\\Music\\\\a.mp3']); WaveframeVideoUi.addPaths(['C:\\\\Videos\\\\a.mp4']); const r = (sel) => { OpsisSections.reveal(document.querySelector(sel)); const row = document.querySelector(sel); const b = row.querySelector('.small-btn'); const n = row.querySelector('.conv-name'); return b.getBoundingClientRect().top < n.getBoundingClientRect().bottom + 2; }; const ok = r('#convList .conv-row') && r('#vidList .conv-row'); WaveframeConverter.clearFiles(); WaveframeVideoUi.clearItems(); return ok; })()");
       check('file rows: the Remove button is on the same line as the name', rowOk === true);
       // the video card: present, accessible, knows this ffmpeg's encoders, and a real encode through the IPC path works
       const vidUi = await win.webContents.executeJavaScript(`(async () => {

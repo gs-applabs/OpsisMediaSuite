@@ -190,6 +190,8 @@
   function loadSaved() { try { return JSON.parse(localStorage.getItem(OPT_KEY) || '{}'); } catch (_) { return {}; } }
   function save(o) { try { const encoded=JSON.stringify(o);if(localStorage.getItem(OPT_KEY)!==encoded)localStorage.setItem(OPT_KEY,encoded); } catch (_) { /* storage unavailable */ } }
 
+  // One titled frame per kind of setting.
+  const box = (key, kids) => h('div', { class: 'opt-box' }, [h('h4', { class: 'opt-title', 'data-i18n': key, text: t(key) }), ...kids]);
   function select(id, options, value) {
     const s = h('select', { id });
     for (const [v, label] of options) s.append(h('option', { value: String(v), text: label }));
@@ -213,7 +215,7 @@
     const btnAdd = h('button', { class: 'small-btn', id: 'convAdd', 'data-i18n': 'conv.add', text: t('conv.add') });
     const btnPlaylist = h('button', { class: 'small-btn', id: 'convFromPlaylist', 'data-i18n': 'conv.fromPlaylist', text: t('conv.fromPlaylist') });
     const btnClear = h('button', { class: 'small-btn', id: 'convClear', 'data-i18n': 'conv.clear', text: t('conv.clear') });
-    panel.append(drop, list, h('div', { class: 'settings-btn-row' }, [btnAdd, btnPlaylist, btnClear]));
+    panel.append(box('box.files', [drop, list, h('div', { class: 'settings-btn-row' }, [btnAdd, btnPlaylist, btnClear])]));
 
     const formatSel = select('convFormat', FORMAT_KEYS.map((k) => [k, FORMAT_LABEL[k]]), saved.format);
     const depthSel = select('convDepth', [[16, '16-bit'], [24, '24-bit'], [32, t('conv.depthFloat')]], saved.depth);
@@ -238,17 +240,18 @@
     const outPick = h('button', { class: 'small-btn', id: 'convOutPick', 'data-i18n': 'conv.out.choose', text: t('conv.out.choose') });
     const outRow = h('div', { class: 'dest-row', id: 'convOutRow' }, [outPath, outPick]);
     panel.append(
-      presets,
-      h('div', { class: 'conv-grid' }, [
+      box('box.format', [presets, h('div', { class: 'conv-grid' }, [
         field('conv.format', formatSel), field('conv.depth', depthSel, 'convDepthField'), field('conv.bitrate', bitrateSel, 'convBitrateField'),
         field('conv.mp3mode', modeSel, 'convModeField'), field('conv.vbrq', vbrSel, 'convVbrField'),
-        field('conv.rate', rateSel), field('conv.channels', chSel), field('conv.trimStart', tStart), field('conv.trimEnd', tEnd), field('conv.suffix', suffix), field('conv.out', outSel),
-      ]),
-      outRow,
+        field('conv.rate', rateSel), field('conv.channels', chSel),
+      ])]),
+      box('box.trimSave', [h('div', { class: 'conv-grid' }, [field('conv.trimStart', tStart), field('conv.trimEnd', tEnd), field('conv.suffix', suffix), field('conv.out', outSel)]), outRow]),
+      box('box.processing', [
       h('label', { class: 'conv-check' }, [norm, h('span', { 'data-i18n': 'conv.normalize', text: t('conv.normalize') }), h('span', { class: 'conv-inline' }, [h('span', { 'data-i18n': 'conv.target', text: t('conv.target') }), target])]),
       h('label', { class: 'conv-check' }, [fx, h('span', { 'data-i18n': 'conv.effects', text: t('conv.effects') })]),
       nativeRow,
       h('p', { class: 'hint', id: 'convNote', 'data-i18n': 'conv.processedNote', text: t('conv.processedNote') }),
+      ]),
     );
     const bStart = h('button', { class: 'export-btn', id: 'convStart', 'data-i18n': 'conv.start', text: t('conv.start') });
     const bCancel = h('button', { class: 'small-btn dep-hidden', id: 'convCancel', 'data-i18n': 'conv.cancel', text: t('conv.cancel') });

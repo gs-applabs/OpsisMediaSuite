@@ -1139,6 +1139,7 @@ function initFeatureGuide(){
   const target=row.target&&document.getElementById(row.target);
   if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+  OpsisSections.reveal(target);
   const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
   // A disabled photo control needs an open document first. Keep its visual
   // highlight but focus the actual prerequisite, never run it automatically.
@@ -2107,7 +2108,8 @@ function syncCommonTransport(){
   const duration=Number.isFinite(p?.duration)&&p.duration>0?p.duration:0,position=duration&&Number.isFinite(p?.position)?Math.max(0,Math.min(duration,p.position)):0;
   seek.disabled=!duration;if(document.activeElement!==seek)seek.value=String(duration?Math.round(position/duration*1000):0);
   vol.disabled=!p||!Number.isFinite(p.volume);if(document.activeElement!==vol)vol.value=String(Number.isFinite(p?.volume)?Math.round(p.volume):0);
-  const title=m.title||t('player.noTrack'),time=WaveframeVp.displayTime(position,p?.duration,m.owner==='video'&&p?.remaining===true);
+  const videoView=document.querySelector('.tab-btn.active')?.dataset.tab==='video';
+  const title=m.title||t(videoView?'vp.noVideo':'player.noTrack'),time=WaveframeVp.displayTime(position,p?.duration,m.owner==='video'&&p?.remaining===true);
   const name=document.getElementById('mixedNow'),clock=document.getElementById('mixedTime');
   if(name.textContent!==title)name.textContent=title;if(clock.textContent!==time)clock.textContent=time;
   // One "now playing" block, as in other players: cover and artist sit with the title above the full-width bar.
@@ -2115,7 +2117,7 @@ function syncCommonTransport(){
   const subLine=document.getElementById('mixedSub'),art=document.getElementById('mixedArt'),image=document.getElementById('mixedArtImg'),icon=document.getElementById('mixedArtIcon');
   if(subLine.textContent!==sub)subLine.textContent=sub;
   if(picture){if(image.getAttribute('src')!==picture)image.src=picture;}else if(image.hasAttribute('src'))image.removeAttribute('src');
-  art.classList.toggle('has-art',!!picture);const mark=m.owner==='video'?'🎬':'🎵';if(icon.textContent!==mark)icon.textContent=mark;
+  art.classList.toggle('has-art',!!picture);const mark=m.owner==='video'||(!m.title&&videoView)?'🎬':'🎵';if(icon.textContent!==mark)icon.textContent=mark;
   const symbol=m.playing?'⏸':'▶',muted=p?.muted===true||p?.volume===0,volumeIcon=muted?'🔇':'🔊';
   if(play.textContent!==symbol)play.textContent=symbol;if(mute.textContent!==volumeIcon)mute.textContent=volumeIcon;
   play.setAttribute('aria-label',t(m.playing?'vp.pause':'vp.play'));mute.setAttribute('aria-label',t(muted?'vp.unmute':'vp.mute'));mute.setAttribute('aria-pressed',String(muted));
@@ -2135,7 +2137,7 @@ function syncCommonExtras(){
   const sleep=document.getElementById('mixedSleep'),original=document.getElementById('btnSleep');
   sleep.hidden=video;sleep.textContent=original.textContent;sleep.title=original.title;sleep.setAttribute('aria-label',original.title);sleep.classList.toggle('active',original.classList.contains('active'));
   document.getElementById('mixedSettings').setAttribute('aria-expanded',String(video&&document.getElementById('vpSettings').open));
-  if(video){mirrorSelect('vpSubTrack','mixedSubs');mirrorSelect('vpSpeed','mixedSpeed');}
+  if(video){mirrorSelect('vpSubTrack','mixedSubs');mirrorSelect('vpSpeed','mixedSpeed');document.getElementById('mixedSnap').disabled=document.getElementById('vpSnap').disabled;}
 }
 async function playMixedRow(row,explicit=false){
   if(!mixedRowMatches(row))return false;const epoch=++mixedEpoch,prior=mixedAudioState();
@@ -2206,6 +2208,28 @@ for(const [copy,source] of [['mixedSubs','vpSubTrack'],['mixedSpeed','vpSpeed']]
 }
 document.getElementById('mixedSleep').addEventListener('click',()=>{document.getElementById('btnSleep').click();syncCommonExtras();});
 document.getElementById('mixedFull').addEventListener('click',()=>document.getElementById('vpFull').click());
+document.getElementById('mixedSnap').addEventListener('click',()=>document.getElementById('vpSnap').click());
+// Large groups of settings are shown one category at a time.
+{
+  const byId=id=>document.getElementById(id),group=(key,...elements)=>({key,elements});
+  const videoGroup=id=>byId(id).closest('details');
+  OpsisSections.mount('video',[group('vp.groupPlayback',videoGroup('vpGPlay')),group('vp.picture',videoGroup('vpGPic')),group('vp.groupSound',videoGroup('vpGSound')),group('vp.subtitles',videoGroup('vpGSub')),group('vp.groupAdvanced',videoGroup('vpGAdv'))]);
+  const framed=(host,key)=>[...host.children].find(child=>child.querySelector(':scope > .opt-title[data-i18n="'+key+'"]'));
+  const subBody=videoGroup('vpGSub').querySelector('.vp-setting-body');
+  OpsisSections.mount('subtitles',[group('box.subChoose',framed(subBody,'box.subChoose')),group('box.subSync',framed(subBody,'box.subSync')),group('vp.editCue',byId('vpSubEditor')),group('box.subStyle',framed(subBody,'box.subStyle'))]);
+  OpsisSections.mount('subtitle-online',['box.subProvider','box.search','box.otherSources','box.series','box.embedded'].map(key=>group(key,framed(byId('vpSubOnline'),key))));
+  OpsisSections.mount('photo-work',[group('box.modeEdit',document.querySelector('#tab-photo .ph-layout')),group('collage.name',byId('phCollagePanel'))]);
+  OpsisSections.mount('photo-side',[group('ph.adjust',byId('phSideAdjust')),group('box.geometry',byId('phSideCrop')),group('box.local',byId('phSideLocal')),group('box.inspect',byId('phSideInspect')),group('ph.gallery',byId('phSideGallery'))]);
+  const settings=byId('phCollageSettings');
+  OpsisSections.mount('collage',[group('box.layout',framed(settings,'box.layout')),group('box.texts',framed(settings,'box.texts')),group('box.cell',byId('phCollageCellPanel')),group('box.decor',framed(settings,'box.decor')),group('box.export',framed(settings,'box.export')),group('box.print',byId('phCollagePrint').closest('details'))]);
+  const typography=[...framed(settings,'box.texts').querySelectorAll(':scope > details')];
+  OpsisSections.mount('collage-texts',[group('box.general',byId('phCollageTextGeneral')),group('tag.title',typography[0]),group('collage.subtitle',typography[1]),group('collage.extraText',typography[2])]);
+  byId('phGallery').open=true;byId('phCollage').open=true;
+  const panelOf=id=>byId(id).closest('.panel');
+  // the curve is drawn at the size it has on screen, so it is measured again when its category returns
+  OpsisSections.mount('enhance',[{key:'enhance.eq',elements:[panelOf('eqRack')],onShow:resizeEqCurve},group('enhance.presets',panelOf('presetGrid'),panelOf('userPresetList'),panelOf('loudnessInfo')),group('enhance.fxTitle',panelOf('btnResetFx')),group('enhance.advanced',panelOf('fxPresence'))]);
+  OpsisSections.mount('settings',[group('box.general',panelOf('featureGuideTitle'),panelOf('btnInstallDeps'),panelOf('langTrack')),group('box.look',panelOf('skinGrid'),panelOf('bgGrid')),group('settings.systemTitle',panelOf('swAutostart'),panelOf('btnBackupExport')),group('settings.about',panelOf('btnShowTutorial'))]);
+}
 // the video settings remember whether they were left open; on the music tab the gear opens the audio enhancer
 const videoSettings=document.getElementById('vpSettings');
 videoSettings.open=localStorage.getItem('waveframe.video.settingsOpen')==='1';
