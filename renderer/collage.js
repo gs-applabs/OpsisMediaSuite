@@ -128,7 +128,8 @@
   function renderEditor(cells,busy){
     const select=$('phCollageCell'),replace=$('phCollageReplace'),list=$('phCollageOrder'),names=labels(),current=cells[active];
     const lk=JSON.stringify([cells.map(c=>c.path),[...names]]);
-    if(lk!==renderedListKey){
+    const rebuilt=lk!==renderedListKey;
+    if(rebuilt){
       renderedListKey=lk;select.replaceChildren();replace.replaceChildren();list.replaceChildren();
       for(const [i,c] of cells.entries()){
         const o=document.createElement('option');o.value=String(i);o.textContent=(i+1)+'. '+(names.get(c.path)||'');select.append(o);
@@ -142,7 +143,7 @@
     for(const b of list.querySelectorAll('button')){b.disabled=!enabled;b.draggable=enabled;b.setAttribute('aria-pressed',String(Number(b.dataset.cell)===active));}
     if(!current)return;
     select.value=String(active);
-    if(replace.value!==current.path&&!names.has(replace.value))replace.value=current.path;
+    if(rebuilt||!names.has(replace.value))replace.value=current.path;
     $('phCollageZoom').value=String(Math.round(current.zoom*100));
     $('phCollagePanX').value=String(Math.round(current.x*100));$('phCollagePanY').value=String(Math.round(current.y*100));
     $('phCollageMovePrev').disabled=!enabled||active===0;$('phCollageMoveNext').disabled=!enabled||active===cells.length-1;
