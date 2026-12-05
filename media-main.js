@@ -738,7 +738,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Buffer.isBuffer(pdf)||pdf.subarray(0,5).toString()!=='%PDF-')return 0;
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
-  async function createPhotoPdf(bytes,options={}){
+  async function createPhotoPdf(bytes,options={},print=false){
     const P=require('./renderer/photolib');
     if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.length>8*1024*1024||bytes[0]!==255||bytes[1]!==216)return null;
     const d=P.headerSize(bytes.subarray(0,1024*1024));
@@ -758,6 +758,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const source='data:image/jpeg;base64,'+bytes.toString('base64');
         const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
         if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
+        if(print){const printers=await wc.getPrintersAsync();if(!printers.length)return {ok:false,code:'no-printer'};return await new Promise(resolve=>wc.print({silent:false,printBackground:true,pageSize:{width:Math.round(width*1000),height:Math.round(height*1000)},margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));}
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
@@ -794,6 +795,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const data=C.parseProject(buf.subarray(0,offset).toString('utf8'),[...galleryGrants]);
       return data?{ok:true,data}:{ok:false};
     }catch{return {ok:false};}finally{if(handle)await handle.close().catch(()=>{});imagePickBusy=false;}
+  });
+  ipcMain.handle('photo:collage-print',async(e,req)=>{
+    if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
+    imageSaveBusy=true;try{const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);return await createPhotoPdf(bytes,req.options,true)||{ok:false};}catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
   ipcMain.handle('photo:pdf',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};

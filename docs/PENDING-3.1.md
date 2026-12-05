@@ -86,3 +86,6 @@
 
 ### Collage Studio — session 5/5
 - CSP inline-style failure fixed, 20 locales, responsive Opsis UI styling, help and feature guide, production encoder actual 4096 PNG/JPEG/WebP/PDF regressions. Final exact-SHA certification pending. 11 moderate npm findings remain documented; P0 high gate passed in previous session. No prior requirements removed.
+
+### Collage Advanced A1
+- Shapes, rotation, individual colors, themed backgrounds, two text layers with independent styling, paper preview and native print. New exact-head CI and printer acceptance pending; freeform layers and further advanced features tracked in collage roadmap.

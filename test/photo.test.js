@@ -680,3 +680,6 @@ test('collage project schema, captions, resolution and approved path constraints
  assert.equal(C.parseProject(' '.repeat(C.PROJECT_LIMIT+1)),null);assert.equal(C.parseProject('{'),null);
  const next=C.editCells(data.cells,{type:'caption',index:0,caption:'Beach'},['a','b']);assert.equal(next[0].caption,'Beach');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].caption,'Beach');
 });
+
+
+test('advanced collage validates shape, rotation, colors and typography',()=>{const C=require('../renderer/collage');for(const shape of C.SHAPES)assert.ok(C.appearance({shape,angle:45,fill:'#ff0044'}));for(const bad of [{shape:'url(x)'},{angle:181},{fill:'red'},{opacity:0},{flipX:1}])assert.equal(C.appearance(bad),null);assert.ok(C.typography({font:'Segoe UI',size:80,color:'#11aaff',x:10,y:90,bold:true}));for(const bad of [{font:'x";url(x)'},{size:161},{x:-1},{align:'bad'}])assert.equal(C.typography(bad),null);const a=[C.newCell('a'),C.newCell('b')];const next=C.editCells(a,{type:'appearance',index:0,appearance:{shape:'heart',angle:25}},['a','b']);assert.equal(next[0].shape,'heart');assert.equal(a[0].shape,'rectangle');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].angle,25);});

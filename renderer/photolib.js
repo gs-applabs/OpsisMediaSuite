@@ -628,7 +628,7 @@ SOFTWARE.
   function validRecipe(recipe){
     return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
   }
-  const PDF_PAPERS=Object.freeze({A4:Object.freeze([210,297]),A5:Object.freeze([148,210]),Letter:Object.freeze([215.9,279.4]),'4x6':Object.freeze([101.6,152.4])});
+  const PDF_PAPERS=Object.freeze({A4:Object.freeze([210,297]),A5:Object.freeze([148,210]),Letter:Object.freeze([215.9,279.4]),'4x6':Object.freeze([101.6,152.4]),A3:Object.freeze([297,420]),A6:Object.freeze([105,148]),Legal:Object.freeze([215.9,355.6]),Tabloid:Object.freeze([279.4,431.8]),'5x7':Object.freeze([127,177.8]),'8x10':Object.freeze([203.2,254])});
   // Fixed allowlist only: no caller CSS, units or custom HTML.
   function pdfLayout(w,h,options={}){
     if(!validImageSize(w,h)||!options||typeof options!=='object'||Array.isArray(options))return null;
