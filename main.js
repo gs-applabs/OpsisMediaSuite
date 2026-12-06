@@ -321,7 +321,7 @@ function createWindow() {
           results.push(...await suiteApi.selfTest());
           results.push(...await converterApi.selfTest());
           results.push(...await mediaApi.selfTest());
-          const flyoutCheck=(name,ok)=>results.push({name,ok:!!ok});
+          const flyoutCheck=(name,ok,extra)=>results.push({name,ok:!!ok,...(extra?{extra:String(extra).slice(0,300)}:{})});
           flyoutCheck('local flyout is not created at startup',!flyout?.window());
           // Use real generated media and actual flyout DOM controls, not IPC mocks.
           const js=source=>win.webContents.executeJavaScript(source);
@@ -385,10 +385,10 @@ function createWindow() {
 
             // a second program owns Play/Pause: the Suite must skip that key, keep the others and recover when it is released
             taskbar.releaseMediaKeys(globalShortcut);
-            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'test', 'media-key-holder.ps1'), '-Key', '0xB3', '-Seconds', '30'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
-            const holderState = await new Promise((resolve) => { let out = ''; const t = setTimeout(() => resolve('timeout'), 20000); holder.stdout.on('data', (d) => { out += d; if (/READY|FAILED/.test(out)) { clearTimeout(t); resolve(/READY/.test(out) ? 'READY' : 'FAILED'); } }); holder.on('error', () => { clearTimeout(t); resolve('error'); }); });
+            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'test', 'media-key-holder.ps1'), '-Key', '0xB3', '-Seconds', '90'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let holderErr = ''; holder.stderr.on('data', (d) => { holderErr += d; });
+            const holderState = await new Promise((resolve) => { let out = ''; const t = setTimeout(() => resolve('timeout'), 60000); holder.stdout.on('data', (d) => { out += d; if (/READY|FAILED/.test(out)) { clearTimeout(t); resolve(/READY/.test(out) ? 'READY' : 'FAILED'); } }); holder.on('error', () => { clearTimeout(t); resolve('error'); }); });
             const shared = taskbar.registerMediaKeys(globalShortcut, () => {});
-            flyoutCheck('media keys: a key owned by another real program is refused, the other three are taken', holderState === 'READY' && shared.refused.join() === 'MediaPlayPause' && shared.registered.length === 3, holderState + ' ' + JSON.stringify(shared));
+            flyoutCheck('media keys: a key owned by another real program is refused, the other three are taken', holderState === 'READY' && shared.refused.join() === 'MediaPlayPause' && shared.registered.length === 3, holderState + ' ' + JSON.stringify(shared) + ' ' + holderErr.slice(0, 120));
             taskbar.releaseMediaKeys(globalShortcut);
             try { require('child_process').execFileSync('taskkill', ['/pid', String(holder.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already finished */ }
             await sleep(500);
