@@ -1156,3 +1156,8 @@ details.sec-panel > summary { display: none; }
 #tab-enhance .enhance-col > .panel + .panel { margin-top: 16px; }
 /* buttons that sit on the animated background stay readable */
 #btnTogglePlaylist, .mixed-queue-panel .small-btn { background-color: var(--panel-solid); }
+/* free tone curve editor */
+.ph-curve { background: transparent; }
+.ph-curve-canvas { display: block; width: 100%; max-width: 280px; aspect-ratio: 1; margin: 4px auto 6px; border: 1px solid var(--panel-border); border-radius: 8px; background: var(--panel-solid); touch-action: none; cursor: crosshair; }
+.ph-curve-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ph-curve-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
