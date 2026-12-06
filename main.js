@@ -9,6 +9,7 @@ const { localPath } = require('./local-media-policy.js');
 const suite = require('./suite-main.js');
 const suiteLib = require('./suite.js');
 const converter = require('./conv-main.js');
+const taskbar = require('./taskbar-policy.js');
 const media = require('./media-main.js');
 media.registerScheme(); // the read-only wfmedia: protocol of the video player must be declared before the app is ready
 
@@ -194,18 +195,9 @@ function forwardOpenFile(argv) {
   if(safe)mainWin.webContents.send(VP.kindOf(safe)==='audio'?'open-file':'open-video',safe);
 }
 
-function updateJumpList() {
+function updateJumpList(labels) {
   if (process.platform !== 'win32') return;
-  app.setJumpList([
-    {
-      type: 'tasks',
-      items: [
-        { type: 'task', title: 'Play / Pause', program: process.execPath, args: '--jumplist-action=playpause', iconPath: process.execPath, iconIndex: 0 },
-        { type: 'task', title: 'Επόμενο', program: process.execPath, args: '--jumplist-action=next', iconPath: process.execPath, iconIndex: 0 },
-        { type: 'task', title: 'Προηγούμενο', program: process.execPath, args: '--jumplist-action=prev', iconPath: process.execPath, iconIndex: 0 },
-      ],
-    },
-  ]);
+  app.setJumpList([{ type: 'tasks', items: taskbar.jumpListTasks(labels, process.execPath) }]);
 }
 
 let mainWin = null;
@@ -372,6 +364,57 @@ function createWindow() {
             for(let i=0;i<20&&flyout?.window();i++)await new Promise(r=>setTimeout(r,25));
             flyoutCheck('closing flyout destroys its renderer',!flyout?.window());
           }
+          // Taskbar: thumbnail toolbar, shared media keys, mini player placement (real window, real OS key registration).
+          {
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            const original = win.setThumbarButtons.bind(win);
+            let lastButtons = null;
+            win.setThumbarButtons = (buttons) => { lastButtons = buttons; return original(buttons); };
+            const rendererJs = (code) => win.webContents.executeJavaScript(code);
+            await rendererJs("waveframe.setFlyoutSettings({automatic:false,lang:'de',labels:{audio:'Musik',video:'Video',empty:'Kein Titel',prev:'Zurück',next:'Weiter',play:'Wiedergabe',pause:'Pause',stop:'Stopp',close:'Schließen',seek:'Suchen',volume:'Lautstärke',mute:'Stumm',unmute:'Ton an'}});waveframe.updateNowPlaying({playing:true,title:'tb-a',owner:'audio',id:7});1");
+            await sleep(300);
+            flyoutCheck('taskbar thumbnail toolbar: three buttons with German tooltips while playing', lastButtons && lastButtons.length === 3 && lastButtons.map((b) => b.tooltip).join('|') === 'Zurück|Pause|Weiter');
+            await rendererJs("waveframe.updateNowPlaying({playing:false,title:'tb-a',owner:'audio',id:7});1"); await sleep(200);
+            flyoutCheck('taskbar thumbnail toolbar: play/pause button follows the state', lastButtons && lastButtons[1].tooltip === 'Wiedergabe');
+            await rendererJs("window.__tbSeen=[];waveframe.onMediaKey(a=>window.__tbSeen.push(a));1");
+            for (const button of lastButtons) button.click();
+            await sleep(300);
+            flyoutCheck('taskbar thumbnail toolbar: previous, play/pause and next send their media-key actions', (await rendererJs('window.__tbSeen.join()')) === 'prev,playpause,next');
+            win.setThumbarButtons = original;
+            await rendererJs("waveframe.setFlyoutSettings({automatic:false,lang:'el',labels:{audio:'Music',video:'Video',empty:'No track loaded',prev:'Previous',next:'Next',play:'Play',pause:'Pause',stop:'Stop',close:'Close',seek:'Seek',volume:'Volume',mute:'Mute',unmute:'Unmute'}});waveframe.updateNowPlaying({playing:false,title:'',owner:'audio',id:0});1");
+
+            // a second program owns Play/Pause: the Suite must skip that key, keep the others and recover when it is released
+            taskbar.releaseMediaKeys(globalShortcut);
+            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'test', 'media-key-holder.ps1'), '-Key', '0xB3', '-Seconds', '30'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+            const holderState = await new Promise((resolve) => { let out = ''; const t = setTimeout(() => resolve('timeout'), 20000); holder.stdout.on('data', (d) => { out += d; if (/READY|FAILED/.test(out)) { clearTimeout(t); resolve(/READY/.test(out) ? 'READY' : 'FAILED'); } }); holder.on('error', () => { clearTimeout(t); resolve('error'); }); });
+            const shared = taskbar.registerMediaKeys(globalShortcut, () => {});
+            flyoutCheck('media keys: a key owned by another real program is refused, the other three are taken', holderState === 'READY' && shared.refused.join() === 'MediaPlayPause' && shared.registered.length === 3, holderState + ' ' + JSON.stringify(shared));
+            taskbar.releaseMediaKeys(globalShortcut);
+            try { require('child_process').execFileSync('taskkill', ['/pid', String(holder.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already finished */ }
+            await sleep(500);
+            const recovered = taskbar.registerMediaKeys(globalShortcut, () => {});
+            flyoutCheck('media keys: all four are taken again once the other program lets go', recovered.registered.length === 4 && recovered.refused.length === 0, JSON.stringify(recovered));
+            taskbar.releaseMediaKeys(globalShortcut);
+            flyoutCheck('media keys: releasing leaves none registered', taskbar.MEDIA_KEYS.every((k) => !globalShortcut.isRegistered(k.accelerator)));
+            taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
+
+            // mini player: small, on top, inside the work area even when dragged over the taskbar, and the old window comes back
+            const before = win.getBounds();
+            await rendererJs("waveframe.setMiniMode(true);1"); await sleep(400);
+            const mini = win.getBounds(), work = screen.getDisplayMatching(mini).workArea;
+            flyoutCheck('mini player: 340x130, always on top, not resizable, inside the work area', mini.width === 340 && mini.height === 130 && win.isAlwaysOnTop() && !win.isResizable() && taskbar.insideWorkArea(mini, work), JSON.stringify({ mini, work }));
+            const display = screen.getDisplayMatching(mini), strip = display.bounds.y + display.bounds.height;
+            win.setBounds({ x: work.x + work.width - 200, y: strip - 60, width: 340, height: 130 });
+            win.emit('moved'); await sleep(300);
+            const dragged = win.getBounds(), workNow = screen.getDisplayMatching(dragged).workArea;
+            flyoutCheck('mini player: dragged over the taskbar it is brought back above it', taskbar.insideWorkArea(dragged, workNow), JSON.stringify({ dragged, workNow }));
+            const flyoutWork = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+            flyoutCheck('work area excludes the taskbar band (or the taskbar hides itself)', flyoutWork.height <= screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).bounds.height);
+            await rendererJs("waveframe.setMiniMode(false);1"); await sleep(400);
+            const back = win.getBounds();
+            flyoutCheck('mini player: leaving it restores size and normal window behaviour', back.width === before.width && back.height === before.height && !win.isAlwaysOnTop() && win.isResizable(), JSON.stringify({ before, back }));
+            flyoutCheck('exactly one window of the app is visible (one taskbar button) while the flyout is closed', BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible()).length === 1 && !flyout?.window());
+          }
           await js("(()=>{engine.pauseActive();engine.stopAlternateSources();engine.slots.forEach(s=>{s.el.removeAttribute('src');s.el.load();if(s.objectUrl)URL.revokeObjectURL(s.objectUrl);s.objectUrl=null;s.item=null;s.name='';});playlist=[];currentTrackIndex=-1;renderPlaylist();updateTrackNameUi();syncPlayButton();return true;})()");
           await sample('post-selftest');
           if(profile&&process.env.OPSIS_RESOURCE_SOAK==='1'){
@@ -392,7 +435,7 @@ function createWindow() {
     });
   }
   win.on('closed', () => { if (mainWin === win) mainWin = null; });
-  updateJumpList();
+  updateJumpList({});
 
   let isMiniMode = false;
   let saveStateTimeout = null;
@@ -401,34 +444,28 @@ function createWindow() {
     clearTimeout(saveStateTimeout);
     saveStateTimeout = setTimeout(() => saveWindowState(win), 500);
   };
+  // The mini player is always on top: keep it inside the work area so it never covers the taskbar or a strip drawn in it.
+  const keepMiniInWorkArea = () => {
+    if (!isMiniMode || win.isDestroyed()) return;
+    const bounds = win.getBounds(), work = screen.getDisplayMatching(bounds).workArea;
+    if (!taskbar.insideWorkArea(bounds, work)) win.setBounds(taskbar.clampToWorkArea(bounds, work));
+  };
+  win.on('moved', keepMiniInWorkArea);
   win.on('resize', scheduleSaveState);
   win.on('move', scheduleSaveState);
   win.on('close', () => { clearTimeout(saveStateTimeout); if (!isMiniMode) saveWindowState(win); });
 
-  const bindMediaKey = (accelerator, action) => {
-    globalShortcut.register(accelerator, () => {
-      if (!win.isDestroyed()) win.webContents.send('media-key', action);
-    });
-  };
-  bindMediaKey('MediaPlayPause', 'playpause');
-  bindMediaKey('MediaNextTrack', 'next');
-  bindMediaKey('MediaPreviousTrack', 'prev');
-  bindMediaKey('MediaStop', 'stop');
-  win.on('closed', () => globalShortcut.unregisterAll());
+  // Media keys are shared: a key that another program already owns is skipped, never forced.
+  const sendMediaKey = (action) => { if (!win.isDestroyed()) win.webContents.send('media-key', action); };
+  const mediaKeys = taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
+  if (mediaKeys.refused.length) console.log('media keys owned by another program: ' + mediaKeys.refused.join(', '));
+  win.on('closed', () => taskbar.releaseMediaKeys(globalShortcut));
 
   let thumbbarIcons = null;
   let isPlaying = false;
   function updateThumbbar() {
     if (!thumbbarIcons || win.isDestroyed()) return;
-    win.setThumbarButtons([
-      { icon: thumbbarIcons.prev, tooltip: 'Προηγούμενο', click: () => win.webContents.send('media-key', 'prev') },
-      {
-        icon: isPlaying ? thumbbarIcons.pause : thumbbarIcons.play,
-        tooltip: isPlaying ? 'Παύση' : 'Αναπαραγωγή',
-        click: () => win.webContents.send('media-key', 'playpause'),
-      },
-      { icon: thumbbarIcons.next, tooltip: 'Επόμενο', click: () => win.webContents.send('media-key', 'next') },
-    ]);
+    win.setThumbarButtons(taskbar.thumbbarButtons({ playing: isPlaying, labels: flyoutLabels, icons: thumbbarIcons }).map((b) => ({ icon: b.icon, tooltip: b.tooltip, click: () => sendMediaKey(b.action) })));
   }
 
   // IPC hardening: every channel is answered only to the main window (or, for the two read-only constants, the Help window)
@@ -495,6 +532,7 @@ function createWindow() {
     if(!fromMain(event)||!data||typeof data.automatic!=='boolean'||typeof data.lang!=='string'||!/^[a-z]{2}$/.test(data.lang))return;
     if(!data.labels||!Object.keys(flyoutLabels).every(k=>typeof data.labels[k]==='string'&&data.labels[k].length<=120))return;
     flyoutAuto=data.automatic;flyoutLang=data.lang;flyoutLabels=Object.fromEntries(Object.keys(flyoutLabels).map(k=>[k,data.labels[k]]));
+    updateThumbbar();updateJumpList(flyoutLabels);
     if(!flyoutAuto)flyout?.closeAutomatic();
     flyout?.send();
   });
@@ -572,8 +610,9 @@ function createWindow() {
       normalBounds = win.getBounds();
       win.setAlwaysOnTop(true);
       win.setResizable(false);
-      win.setMinimumSize(340, 130); // the normal 1180x760 floor would otherwise keep the window from shrinking
-      win.setSize(340, 130);
+      win.setMinimumSize(taskbar.MINI_SIZE.width, taskbar.MINI_SIZE.height); // the normal 1180x760 floor would otherwise keep the window from shrinking
+      win.setSize(taskbar.MINI_SIZE.width, taskbar.MINI_SIZE.height);
+      keepMiniInWorkArea();
     } else {
       win.setAlwaysOnTop(false);
       win.setResizable(true);
@@ -839,10 +878,8 @@ function createWindow() {
 }
 
 function forwardJumpListAction(argv) {
-  const arg = argv.find((a) => a.startsWith('--jumplist-action='));
-  if (arg && mainWin && !mainWin.isDestroyed()) {
-    mainWin.webContents.send('media-key', arg.split('=')[1]);
-  }
+  const action = taskbar.jumpListAction(argv);
+  if (action && mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('media-key', action);
 }
 
 // Setup may start the exe just to play the introduction: nothing else of the app is initialised then.
@@ -868,7 +905,7 @@ if (introLanguage) {
       onLang: (l) => { helpLang = l; },
       getMainWin: () => mainWin,
       getTheme: () => currentTheme,
-      isMini: () => !!mainWin && !mainWin.isDestroyed() && mainWin.getBounds().width < 700,
+      isMini: () => !!mainWin && !mainWin.isDestroyed() && taskbar.isMiniWidth(mainWin.getBounds().width),
       isTrusted: (wc) => (!!mainWin && !mainWin.isDestroyed() && wc === mainWin.webContents) || (!!helpWindow && !helpWindow.isDestroyed() && wc === helpWindow.webContents),
     });
     converterApi = converter.init({
