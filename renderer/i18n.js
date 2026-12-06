@@ -545,6 +545,8 @@ const I18N = {
     'vpm.scanStatus': "Κατάσταση σάρωσης: {x}",
     'win.theme': "Φωτεινή / Σκοτεινή λειτουργία",
     'win.mini': "Μίνι λειτουργία",
+
+    'win.miniExit': "Πλήρες παράθυρο",
     'win.minimize': "Ελαχιστοποίηση",
     'win.maximize': "Μεγιστοποίηση",
     'win.restore': "Επαναφορά",
@@ -1851,6 +1853,8 @@ const I18N = {
     'vpm.scanStatus': "Scan status: {x}",
     'win.theme': "Light / dark mode",
     'win.mini': "Mini mode",
+
+    'win.miniExit': "Full window",
     'win.minimize': "Minimize",
     'win.maximize': "Maximize",
     'win.restore': "Restore",
@@ -3156,6 +3160,8 @@ const I18N = {
     'vpm.scanStatus': "État de l’analyse : {x}",
     'win.theme': "Mode clair / sombre",
     'win.mini': "Mode mini",
+
+    'win.miniExit': "Fenêtre complète",
     'win.minimize': "Réduire",
     'win.maximize': "Agrandir",
     'win.restore': "Restaurer",
@@ -4383,6 +4389,8 @@ const I18N = {
     'vpm.scanStatus': "Suchstatus: {x}",
     'win.theme': "Heller / dunkler Modus",
     'win.mini': "Mini-Modus",
+
+    'win.miniExit': "Vollständiges Fenster",
     'win.minimize': "Minimieren",
     'win.maximize': "Maximieren",
     'win.restore': "Wiederherstellen",
@@ -5610,6 +5618,8 @@ const I18N = {
     'vpm.scanStatus': "Estado de la exploración: {x}",
     'win.theme': "Modo claro / oscuro",
     'win.mini': "Modo mini",
+
+    'win.miniExit': "Ventana completa",
     'win.minimize': "Minimizar",
     'win.maximize': "Maximizar",
     'win.restore': "Restaurar",
@@ -6837,6 +6847,8 @@ const I18N = {
     'vpm.scanStatus': "Stato della scansione: {x}",
     'win.theme': "Modalità chiara / scura",
     'win.mini': "Modalità mini",
+
+    'win.miniExit': "Finestra intera",
     'win.minimize': "Riduci a icona",
     'win.maximize': "Ingrandisci",
     'win.restore': "Ripristina",
@@ -8064,6 +8076,8 @@ const I18N = {
     'vpm.scanStatus': "Estado da análise: {x}",
     'win.theme': "Modo claro / escuro",
     'win.mini': "Modo mini",
+
+    'win.miniExit': "Janela completa",
     'win.minimize': "Minimizar",
     'win.maximize': "Maximizar",
     'win.restore': "Restaurar",
@@ -9291,6 +9305,8 @@ const I18N = {
     'vpm.scanStatus': "Состояние сканирования: {x}",
     'win.theme': "Светлый / тёмный режим",
     'win.mini': "Мини-режим",
+
+    'win.miniExit': "Полное окно",
     'win.minimize': "Свернуть",
     'win.maximize': "Развернуть",
     'win.restore': "Восстановить",
@@ -10518,6 +10534,8 @@ const I18N = {
     'vpm.scanStatus': "Tarama durumu: {x}",
     'win.theme': "Açık / koyu mod",
     'win.mini': "Mini mod",
+
+    'win.miniExit': "Tam pencere",
     'win.minimize': "Simge durumuna küçült",
     'win.maximize': "Ekranı kapla",
     'win.restore': "Geri yükle",
@@ -11745,6 +11763,8 @@ const I18N = {
     'vpm.scanStatus': "Stan skanowania: {x}",
     'win.theme': "Tryb jasny / ciemny",
     'win.mini': "Tryb mini",
+
+    'win.miniExit': "Pełne okno",
     'win.minimize': "Minimalizuj",
     'win.maximize': "Maksymalizuj",
     'win.restore': "Przywróć",
@@ -12972,6 +12992,8 @@ const I18N = {
     'vpm.scanStatus': "Scanstatus: {x}",
     'win.theme': "Lichte / donkere modus",
     'win.mini': "Minimodus",
+
+    'win.miniExit': "Volledig venster",
     'win.minimize': "Minimaliseren",
     'win.maximize': "Maximaliseren",
     'win.restore': "Herstellen",
@@ -14195,6 +14217,8 @@ const I18N = {
     'vpm.scanStatus': "Sökstatus: {x}",
     'win.theme': "Ljust / mörkt läge",
     'win.mini': "Miniläge",
+
+    'win.miniExit': "Fullt fönster",
     'win.minimize': "Minimera",
     'win.maximize': "Maximera",
     'win.restore': "Återställ",
@@ -15418,6 +15442,8 @@ const I18N = {
     'vpm.scanStatus': "Scanningsstatus: {x}",
     'win.theme': "Lys / mørk tilstand",
     'win.mini': "Minitilstand",
+
+    'win.miniExit': "Fuldt vindue",
     'win.minimize': "Minimer",
     'win.maximize': "Maksimer",
     'win.restore': "Gendan",
@@ -16641,6 +16667,8 @@ const I18N = {
     'vpm.scanStatus': "Skannestatus: {x}",
     'win.theme': "Lys / mørk modus",
     'win.mini': "Minimodus",
+
+    'win.miniExit': "Fullt vindu",
     'win.minimize': "Minimer",
     'win.maximize': "Maksimer",
     'win.restore': "Gjenopprett",
@@ -17864,6 +17892,8 @@ const I18N = {
     'vpm.scanStatus': "Haun tila: {x}",
     'win.theme': "Vaalea / tumma tila",
     'win.mini': "Minitila",
+
+    'win.miniExit': "Koko ikkuna",
     'win.minimize': "Pienennä",
     'win.maximize': "Suurenna",
     'win.restore': "Palauta",
@@ -19087,6 +19117,8 @@ const I18N = {
     'vpm.scanStatus': "Stav prohledávání: {x}",
     'win.theme': "Světlý / tmavý režim",
     'win.mini': "Mini režim",
+
+    'win.miniExit': "Plné okno",
     'win.minimize': "Minimalizovat",
     'win.maximize': "Maximalizovat",
     'win.restore': "Obnovit",
@@ -20310,6 +20342,8 @@ const I18N = {
     'vpm.scanStatus': "Stav prehľadávania: {x}",
     'win.theme': "Svetlý / tmavý režim",
     'win.mini': "Mini režim",
+
+    'win.miniExit': "Plné okno",
     'win.minimize': "Minimalizovať",
     'win.maximize': "Maximalizovať",
     'win.restore': "Obnoviť",
@@ -21533,6 +21567,8 @@ const I18N = {
     'vpm.scanStatus': "Vizsgálat állapota: {x}",
     'win.theme': "Világos / sötét mód",
     'win.mini': "Mini mód",
+
+    'win.miniExit': "Teljes ablak",
     'win.minimize': "Kis méret",
     'win.maximize': "Teljes méret",
     'win.restore': "Visszaállítás",
@@ -22756,6 +22792,8 @@ const I18N = {
     'vpm.scanStatus': "Starea scanării: {x}",
     'win.theme': "Mod luminos / întunecat",
     'win.mini': "Mod mini",
+
+    'win.miniExit': "Fereastră completă",
     'win.minimize': "Minimizează",
     'win.maximize': "Maximizează",
     'win.restore': "Restaurează",
@@ -23979,6 +24017,8 @@ const I18N = {
     'vpm.scanStatus': "Стан сканування: {x}",
     'win.theme': "Світлий / темний режим",
     'win.mini': "Міні-режим",
+
+    'win.miniExit': "Повне вікно",
     'win.minimize': "Згорнути",
     'win.maximize': "Розгорнути",
     'win.restore': "Відновити",
