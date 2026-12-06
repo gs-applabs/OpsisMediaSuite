@@ -2225,6 +2225,8 @@ document.getElementById('mixedSnap').addEventListener('click',()=>document.getEl
   const typography=[...framed(settings,'box.texts').querySelectorAll(':scope > details')];
   OpsisSections.mount('collage-texts',[group('box.general',byId('phCollageTextGeneral')),group('tag.title',typography[0]),group('collage.subtitle',typography[1]),group('collage.extraText',typography[2])]);
   byId('phGallery').open=true;byId('phCollage').open=true;
+  // photo adjustment groups: opening one by hand folds the others, so the side panel never becomes one long column
+  for(const summary of document.querySelectorAll('#phSliders > .ph-group > summary'))summary.addEventListener('click',()=>{const own=summary.parentElement;if(own.open)return;for(const other of document.querySelectorAll('#phSliders > .ph-group[open]'))if(other!==own)other.open=false;});
   const panelOf=id=>byId(id).closest('.panel');
   // the curve is drawn at the size it has on screen, so it is measured again when its category returns
   OpsisSections.mount('enhance',[{key:'enhance.eq',elements:[panelOf('eqRack')],onShow:resizeEqCurve},group('enhance.presets',panelOf('presetGrid'),panelOf('userPresetList'),panelOf('loudnessInfo')),group('enhance.fxTitle',panelOf('btnResetFx')),group('enhance.advanced',panelOf('fxPresence'))]);

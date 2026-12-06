@@ -1154,3 +1154,5 @@ details.sec-panel > summary { display: none; }
 #tab-enhance .enhance-grid { display: block; }
 #tab-enhance .enhance-col { display: block; }
 #tab-enhance .enhance-col > .panel + .panel { margin-top: 16px; }
+/* buttons that sit on the animated background stay readable */
+#btnTogglePlaylist, .mixed-queue-panel .small-btn { background-color: var(--panel-solid); }
