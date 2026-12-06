@@ -385,12 +385,13 @@ function createWindow() {
 
             // a second program owns Play/Pause: the Suite must skip that key, keep the others and recover when it is released
             taskbar.releaseMediaKeys(globalShortcut);
-            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'test', 'media-key-holder.ps1'), '-Key', '0xB3', '-Seconds', '90'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let holderErr = ''; holder.stderr.on('data', (d) => { holderErr += d; });
+            const holderScript = path.join(app.getPath('temp'), 'opsis-media-key-holder-' + process.pid + '.ps1'); fs.writeFileSync(holderScript, fs.readFileSync(path.join(__dirname, 'test', 'media-key-holder.ps1'))); // the packaged copy lives inside app.asar, which PowerShell cannot read
+            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', holderScript, '-Key', '0xB3', '-Seconds', '90'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let holderErr = ''; holder.stderr.on('data', (d) => { holderErr += d; });
             const holderState = await new Promise((resolve) => { let out = ''; const t = setTimeout(() => resolve('timeout'), 60000); holder.stdout.on('data', (d) => { out += d; if (/READY|FAILED/.test(out)) { clearTimeout(t); resolve(/READY/.test(out) ? 'READY' : 'FAILED'); } }); holder.on('error', () => { clearTimeout(t); resolve('error'); }); });
             const shared = taskbar.registerMediaKeys(globalShortcut, () => {});
             flyoutCheck('media keys: a key owned by another real program is refused, the other three are taken', holderState === 'READY' && shared.refused.join() === 'MediaPlayPause' && shared.registered.length === 3, holderState + ' ' + JSON.stringify(shared) + ' ' + holderErr.slice(0, 120));
             taskbar.releaseMediaKeys(globalShortcut);
-            try { require('child_process').execFileSync('taskkill', ['/pid', String(holder.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already finished */ }
+            try { require('child_process').execFileSync('taskkill', ['/pid', String(holder.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already finished */ } try { fs.unlinkSync(holderScript); } catch { /* temp copy */ }
             await sleep(500);
             const recovered = taskbar.registerMediaKeys(globalShortcut, () => {});
             flyoutCheck('media keys: all four are taken again once the other program lets go', recovered.registered.length === 4 && recovered.refused.length === 0, JSON.stringify(recovered));
