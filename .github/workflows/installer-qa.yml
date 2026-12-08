@@ -1,0 +1,87 @@
+name: Media Suite installer Windows QA
+
+on:
+  push:
+    branches: [codex/media-installer-qa]
+  pull_request:
+    paths:
+      - 'installer/**'
+      - '.github/workflows/installer-qa.yml'
+      - 'package*.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Prepare Windows x64 payload
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
+          $env:CSC_IDENTITY_AUTO_DISCOVERY = 'false'
+          npm run dist -- --x64 --dir --publish never
+          if ($LASTEXITCODE -ne 0) { throw 'Electron packaging failed' }
+      - name: Compile the Inno Setup installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $download = Join-Path $env:RUNNER_TEMP 'inno-7.1.1.exe'
+          Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe' -OutFile $download
+          $signature = Get-AuthenticodeSignature -LiteralPath $download
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'Pyrsys B\.V\.') {
+            throw 'Unexpected Inno Setup compiler signature'
+          }
+          $compilerDirectory = Join-Path $env:RUNNER_TEMP 'Inno7'
+          $compilerInstall = Start-Process -FilePath $download -ArgumentList ('/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="' + $compilerDirectory + '"') -Wait -PassThru
+          if ($compilerInstall.ExitCode -ne 0) { throw "Inno Setup install failed: $($compilerInstall.ExitCode)" }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          & (Join-Path $compilerDirectory 'ISCC.exe') "/DMyAppVersion=$version" installer/OpsisMediaSuite.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Media Suite installer compile failed' }
+      - name: Check installer integrity and run a clean install and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = Get-Item -LiteralPath "installer/output/OpsisMediaSuite-Setup-$version.exe"
+          if ((Get-AuthenticodeSignature -LiteralPath $setup.FullName).Status -ne 'NotSigned') {
+            throw 'Expected an unsigned Media Suite installer'
+          }
+          $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $target = Join-Path $env:RUNNER_TEMP 'MediaSuiteInstallerQA'
+          $log = Join-Path $env:RUNNER_TEMP 'media-suite-install.log'
+          $arguments = '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LANG=english /TASKS="" /DIR="' + $target + '" /LOG="' + $log + '"'
+          $install = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed: $($install.ExitCode)" }
+          $application = Join-Path $target 'Opsis Media Suite.exe'
+          if (!(Test-Path -LiteralPath $application -PathType Leaf)) { throw 'Installed application executable is missing' }
+          $uninstaller = @(Get-ChildItem -LiteralPath $target -Filter 'unins*.exe' -File)
+          if ($uninstaller.Count -ne 1) { throw 'Expected exactly one uninstaller' }
+          $uninstall = Start-Process -FilePath $uninstaller[0].FullName -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path -LiteralPath $application)) { throw 'Uninstall failed' }
+          if ((Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash -ne $hash) { throw 'Installer bytes changed during QA' }
+          "$hash  $($setup.Name)" | Set-Content -LiteralPath "$($setup.FullName).sha256" -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-suite-tested-installer
+          path: |
+            installer/output/*.exe
+            installer/output/*.exe.sha256
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: media-suite-install-log
+          path: ${{ runner.temp }}/media-suite-install.log
+          if-no-files-found: ignore
