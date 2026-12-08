@@ -37,8 +37,8 @@ DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\{#MyAppExeName}
 SetupIconFile=..\icon.ico
 ; Opsis Media Suite artwork instead of the default Inno disk-and-box (two sizes each for high-DPI)
-WizardImageFile=images\wizard-164x314.bmp,images\wizard-246x471.bmp
-WizardImageFileDynamicDark=images\dark-wizard-164x314.bmp,images\dark-wizard-246x471.bmp
+WizardImageFile=wizard-product-light.png
+WizardImageFileDynamicDark=wizard-product-dark.png
 WizardImageBackColor=#3b2f9e
 WizardImageBackColorDynamicDark=#15123a
 WizardSmallImageFile=images\small-55x55.png,images\small-110x110.png
