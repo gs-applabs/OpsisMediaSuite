@@ -249,7 +249,8 @@ function trimRelease(r, repo) {
 function pickInstaller(release, app) {
   if (!release || !app.installerAsset) return null;
   const re = new RegExp(app.installerAsset);
-  return release.assets.find((a) => re.test(a.name)) || null;
+  const matches = release.assets.filter((a) => re.test(a.name));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 // Only files of THIS repository's own releases are ever downloaded as an update.
@@ -258,8 +259,15 @@ function isTrustedReleaseDownload(url, repo) {
   const m = /^\/([^/]+)\/([^/]+)\/releases\/download\//.exec(new URL(url).pathname);
   return !!m && isOwner(m[1]) && repoKey(m[2]) === repoKey(repo);
 }
+function isExactReleaseAsset(asset, tag, repo) {
+  if (!asset || !isTrustedReleaseDownload(asset.url, repo) || !/^[A-Za-z0-9._+-]{1,128}$/.test(tag) ||
+      !/^[A-Za-z0-9._+-]{1,200}$/.test(asset.name) || tag === '.' || tag === '..') return false;
+  const u = new URL(asset.url);
+  return !u.search && !u.hash && u.pathname.endsWith('/releases/download/' + encodeURIComponent(tag) + '/' + encodeURIComponent(asset.name));
+}
 function findChecksumAsset(release, installerName) {
-  return (release && release.assets || []).find((a) => a.name === installerName + '.sha256') || null;
+  const matches = (release && release.assets || []).filter((a) => a.name === installerName + '.sha256');
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function digestSha256(asset) {
@@ -390,7 +398,7 @@ module.exports = {
   STATE_DEFAULTS, sanitizeState, createStore, shouldShowWelcome, shouldNotify,
   isAllowedUrl, isRepoPageUrl, validateCatalogue,
   expandInstallPath, parseUninstallOutput, findInstalled,
-  trimRelease, pickInstaller, digestSha256, parseChecksumText, sha256Matches, isTrustedReleaseDownload, findChecksumAsset,
+  trimRelease, pickInstaller, digestSha256, parseChecksumText, sha256Matches, isTrustedReleaseDownload, isExactReleaseAsset, findChecksumAsset,
   isBusyNotificationState, FULLSCREEN_PS, psQuote, buildUpdateScript,
   httpGet, downloadVerified,
 };

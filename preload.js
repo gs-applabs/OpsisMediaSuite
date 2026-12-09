@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('waveframe', {
   openFamily: () => ipcRenderer.send('suite:open', 'family'),
   setSuiteSettings: (s) => ipcRenderer.send('suite:settings', s),
   checkUpdatesNow: () => ipcRenderer.invoke('updates:check-now'),
+  offerUpdate: () => ipcRenderer.invoke('updates:offer'),
+  openUpdateNotes: () => ipcRenderer.invoke('updates:notes'),
   pathForFile: (file) => { try { return webUtils.getPathForFile(file); } catch (_) { return ''; } },
   convDefaultDir: () => ipcRenderer.invoke('conv:default-dir'),
   vidDefaultDir: () => ipcRenderer.invoke('vid:default-dir'),

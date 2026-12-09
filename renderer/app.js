@@ -1721,17 +1721,26 @@ wireSwitch(swNotifyUpdates, (on) => { localStorage.setItem('waveframe.notifyUpda
 swNotifyUpdates.classList.toggle('active', localStorage.getItem('waveframe.notifyUpdates') !== '0');
 pushSuiteSettings();
 document.addEventListener('waveframe:language-changed', pushSuiteSettings);
-document.getElementById('btnCheckUpdates').addEventListener('click', async () => {
+const updateCheckButton = document.getElementById('btnCheckUpdates');
+const updateInstallButton = document.getElementById('btnInstallUpdate');
+const updateNotesButton = document.getElementById('btnUpdateNotes');
+updateInstallButton.addEventListener('click', () => window.waveframe.offerUpdate().catch(() => {}));
+updateNotesButton.addEventListener('click', () => window.waveframe.openUpdateNotes().catch(() => {}));
+updateCheckButton.addEventListener('click', async () => {
   const statusEl = document.getElementById('updateStatus');
+  updateCheckButton.disabled = true;
+  updateInstallButton.style.display = updateNotesButton.style.display = 'none';
   statusEl.textContent = t('settings.checkingUpdates');
   try {
     const res = await window.waveframe.checkUpdatesNow();
-    if (res.status === 'newer') statusEl.textContent = `${t('settings.updateAvailable')} v${res.version}`;
-    else if (res.status === 'current') statusEl.textContent = t('settings.upToDate');
+    if (res.status === 'newer') {
+      statusEl.textContent = `${t('settings.updateAvailable')} v${res.version}`;
+      updateInstallButton.style.display = updateNotesButton.style.display = '';
+    } else if (res.status === 'current') statusEl.textContent = t('settings.upToDate');
     else statusEl.textContent = t('settings.updateCheckFailed');
   } catch {
     statusEl.textContent = t('settings.updateCheckFailed');
-  }
+  } finally { updateCheckButton.disabled = false; }
 });
 
 /* ---- crash overlay wiring ---- */
