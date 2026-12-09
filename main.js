@@ -17,8 +17,14 @@ media.registerScheme(); // the read-only wfmedia: protocol of the video player m
 if (process.env.WAVEFRAME_USER_DATA) app.setPath('userData', process.env.WAVEFRAME_USER_DATA);
 // Run from source (not installed), Windows labels the taskbar button with the generic Electron identity and its
 // atom icon, whatever the window icon says. Give every window of such a run its own identity and our icon.
-if (process.platform === 'win32' && !app.isPackaged) {
-  app.on('browser-window-created', (event, window) => window.setAppDetails({ appId: 'gs-applabs.opsis-media-suite.dev', appIconPath: path.join(__dirname, 'icon.ico'), appIconIndex: 0 }));
+if (process.platform === 'win32') {
+  // Match process identity to the existing window/packaged identity before ready.
+  // This is not a new identity and does not register or alter installed shortcuts.
+  const appId = app.isPackaged ? 'com.example.waveframe' : 'gs-applabs.opsis-media-suite.dev';
+  app.setAppUserModelId(appId);
+  if (!app.isPackaged) {
+    app.on('browser-window-created', (event, window) => window.setAppDetails({ appId, appIconPath: path.join(__dirname, 'icon.ico'), appIconIndex: 0 }));
+  }
 }
 
 const FALLBACK_DIR = () => path.join(app.getPath('userData'), 'bin');
@@ -383,21 +389,17 @@ function createWindow() {
             win.setThumbarButtons = original;
             await rendererJs("waveframe.setFlyoutSettings({automatic:false,lang:'el',labels:{audio:'Music',video:'Video',empty:'No track loaded',prev:'Previous',next:'Next',play:'Play',pause:'Pause',stop:'Stop',close:'Close',seek:'Seek',volume:'Volume',mute:'Mute',unmute:'Unmute'}});waveframe.updateNowPlaying({playing:false,title:'',owner:'audio',id:0});1");
 
-            // a second program owns Play/Pause: the Suite must skip that key, keep the others and recover when it is released
-            taskbar.releaseMediaKeys(globalShortcut);
-            const holderScript = path.join(app.getPath('temp'), 'opsis-media-key-holder-' + process.pid + '.ps1'); fs.writeFileSync(holderScript, "param([int]$Key = 0xB3, [int]$Seconds = 20)\r\nAdd-Type -Namespace Opsis -Name Hot -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\", SetLastError=true)] public static extern bool RegisterHotKey(System.IntPtr hWnd, int id, uint mod, uint vk); [System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern bool UnregisterHotKey(System.IntPtr hWnd, int id);'\r\nif ([Opsis.Hot]::RegisterHotKey([IntPtr]::Zero, 0x4F51, 0x4000, [uint32]$Key)) { Write-Output 'READY' } else { Write-Output 'FAILED' }\r\n[Console]::Out.Flush()\r\nStart-Sleep -Seconds $Seconds\r\n[void][Opsis.Hot]::UnregisterHotKey([IntPtr]::Zero, 0x4F51)"); // embedded here: test/ is not packaged and PowerShell cannot read app.asar
-            const holder = require('child_process').spawn(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', holderScript, '-Key', '0xB3', '-Seconds', '90'], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); let holderErr = ''; holder.stderr.on('data', (d) => { holderErr += d; });
-            const holderState = await new Promise((resolve) => { let out = ''; const t = setTimeout(() => resolve('timeout'), 60000); holder.stdout.on('data', (d) => { out += d; if (/READY|FAILED/.test(out)) { clearTimeout(t); resolve(/READY/.test(out) ? 'READY' : 'FAILED'); } }); holder.on('error', () => { clearTimeout(t); resolve('error'); }); });
-            const shared = taskbar.registerMediaKeys(globalShortcut, () => {});
-            flyoutCheck('media keys: a key owned by another real program is refused, the other three are taken', holderState === 'READY' && shared.refused.join() === 'MediaPlayPause' && shared.registered.length === 3, holderState + ' ' + JSON.stringify(shared) + ' ' + holderErr.slice(0, 120));
-            taskbar.releaseMediaKeys(globalShortcut);
-            try { require('child_process').execFileSync('taskkill', ['/pid', String(holder.pid), '/T', '/F'], { stdio: 'ignore' }); } catch { /* already finished */ } try { fs.unlinkSync(holderScript); } catch { /* temp copy */ }
-            await sleep(500);
-            const recovered = taskbar.registerMediaKeys(globalShortcut, () => {});
-            flyoutCheck('media keys: all four are taken again once the other program lets go', recovered.registered.length === 4 && recovered.refused.length === 0, JSON.stringify(recovered));
-            taskbar.releaseMediaKeys(globalShortcut);
-            flyoutCheck('media keys: releasing leaves none registered', taskbar.MEDIA_KEYS.every((k) => !globalShortcut.isRegistered(k.accelerator)));
-            taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
+            // No global media shortcut on Windows: avoid competing ownership of media commands.
+            // Retain the real toolbar checks above; the separate
+            // four-app SMTC gate must still verify actual OS transport and playback readback.
+            const shared = taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
+            flyoutCheck('Windows media keys: system session owns transport and no shortcuts are registered',
+              shared.owner === 'system-media-session' && shared.registered.length === 0 &&
+              shared.refused.length === 0 && taskbar.MEDIA_KEYS.every(k => !globalShortcut.isRegistered(k.accelerator)));
+            flyoutCheck('Windows media keys: repeat registration cannot claim a second owner',
+              taskbar.registerMediaKeys(globalShortcut, sendMediaKey).registered.length === 0);
+            flyoutCheck('Windows media keys: existing renderer exposes media session',
+              await rendererJs("'mediaSession' in navigator"));
 
             // mini player: small, on top, inside the work area even when dragged over the taskbar, and the old window comes back
             const before = win.getBounds();
@@ -456,9 +458,10 @@ function createWindow() {
   win.on('move', scheduleSaveState);
   win.on('close', () => { clearTimeout(saveStateTimeout); if (!isMiniMode) saveWindowState(win); });
 
-  // Media keys are shared: a key that another program already owns is skipped, never forced.
+  // Windows delegates media keys to the renderer MediaSession, not globalShortcut.
   const sendMediaKey = (action) => { if (!win.isDestroyed()) win.webContents.send('media-key', action); };
   const mediaKeys = taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
+  console.log('media key owner: ' + mediaKeys.owner);
   if (mediaKeys.refused.length) console.log('media keys owned by another program: ' + mediaKeys.refused.join(', '));
   win.on('closed', () => taskbar.releaseMediaKeys(globalShortcut));
 
