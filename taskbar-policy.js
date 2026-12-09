@@ -8,8 +8,8 @@
 //  * its thumbnail toolbar lives inside the preview of that button, outside the taskbar strip;
 //  * its always-on-top windows (mini player, flyout) stay inside the display work area, which excludes the taskbar,
 //    so they never cover the strip;
-//  * media keys are shared politely: a key another program already owns is skipped and reported, never forced,
-//    and every key the Suite did take is released when its window closes.
+//  * on Windows the existing MediaSession owns media keys; no process-global media shortcut steals ownership.
+//    Other platforms keep the old bounded shortcut behavior and release keys at close.
 
 const MEDIA_KEYS = Object.freeze([
   Object.freeze({ accelerator: 'MediaPlayPause', action: 'playpause' }),
@@ -18,15 +18,18 @@ const MEDIA_KEYS = Object.freeze([
   Object.freeze({ accelerator: 'MediaStop', action: 'stop' }),
 ]);
 
-// Takes every media key that is free. `shortcuts` is Electron's globalShortcut; `send(action)` forwards a key press.
-function registerMediaKeys(shortcuts, send) {
+// Windows uses the existing renderer MediaSession as the only media-key owner.
+// Electron 45.5.0 GlobalShortcut::Register disables Chromium internal handling for media keys.
+// On other platforms preserve the previous bounded shortcut behavior.
+function registerMediaKeys(shortcuts, send, platform = process.platform) {
   const registered = [], refused = [];
+  if (platform === 'win32') return { registered, refused, owner: 'system-media-session' };
   for (const { accelerator, action } of MEDIA_KEYS) {
     let ok = false;
     try { ok = shortcuts.register(accelerator, () => send(action)) === true; } catch { ok = false; }
     (ok ? registered : refused).push(accelerator);
   }
-  return { registered, refused };
+  return { registered, refused, owner: 'global-shortcut' };
 }
 
 // Releases only the keys this app holds; a key owned by another program is never touched.

@@ -40,8 +40,16 @@ function fakeShortcuts(taken = [], throwing = []) {
   };
 }
 
+test('Windows media keys never register a global shortcut or disable internal MediaSession handling', () => {
+  let calls = 0;
+  const shortcuts = { register() { calls++; throw Error('Must never register Windows media keys'); } };
+  const report = T.registerMediaKeys(shortcuts, () => { throw Error('Unexpected duplicate command'); }, 'win32');
+  assert.deepEqual(report, { registered: [], refused: [], owner: 'system-media-session' });
+  assert.equal(calls, 0);
+});
+
 test('media keys: all four are taken when free and forward their actions', () => {
-  const sent = [], shortcuts = fakeShortcuts(), report = T.registerMediaKeys(shortcuts, (a) => sent.push(a));
+  const sent = [], shortcuts = fakeShortcuts(), report = T.registerMediaKeys(shortcuts, (a) => sent.push(a), 'linux');
   assert.deepEqual(report.registered, ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack', 'MediaStop']);
   assert.deepEqual(report.refused, []);
   for (const run of shortcuts.mine.values()) run();
@@ -49,20 +57,20 @@ test('media keys: all four are taken when free and forward their actions', () =>
 });
 
 test('media keys: a key owned by another program (for example the Crawler or the Opsis host) is skipped and reported, the rest still work', () => {
-  const sent = [], shortcuts = fakeShortcuts(['MediaPlayPause']), report = T.registerMediaKeys(shortcuts, (a) => sent.push(a));
+  const sent = [], shortcuts = fakeShortcuts(['MediaPlayPause']), report = T.registerMediaKeys(shortcuts, (a) => sent.push(a), 'linux');
   assert.deepEqual(report.refused, ['MediaPlayPause']);
   assert.deepEqual(report.registered, ['MediaNextTrack', 'MediaPreviousTrack', 'MediaStop']);
   shortcuts.mine.get('MediaNextTrack')();
   assert.deepEqual(sent, ['next']);
-  const all = T.registerMediaKeys(fakeShortcuts(T.MEDIA_KEYS.map((k) => k.accelerator)), () => {});
+  const all = T.registerMediaKeys(fakeShortcuts(T.MEDIA_KEYS.map((k) => k.accelerator)), () => {}, 'linux');
   assert.deepEqual(all.registered, []);
   assert.equal(all.refused.length, 4, 'everything refused still leaves the app working without media keys');
-  assert.deepEqual(T.registerMediaKeys(fakeShortcuts([], ['MediaStop']), () => {}).refused, ['MediaStop'], 'a throwing registration counts as refused');
+  assert.deepEqual(T.registerMediaKeys(fakeShortcuts([], ['MediaStop']), () => {}, 'linux').refused, ['MediaStop'], 'a throwing registration counts as refused');
 });
 
 test('media keys: only the keys this app holds are released', () => {
   const shortcuts = fakeShortcuts(['MediaStop']);
-  T.registerMediaKeys(shortcuts, () => {});
+  T.registerMediaKeys(shortcuts, () => {}, 'linux');
   assert.deepEqual(T.releaseMediaKeys(shortcuts), ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack']);
   assert.equal(shortcuts.mine.size, 0);
   assert.deepEqual(T.releaseMediaKeys(shortcuts), [], 'releasing twice does nothing');
