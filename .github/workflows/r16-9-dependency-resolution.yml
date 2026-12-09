@@ -22,7 +22,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item package-lock.json "$env:RUNNER_TEMP/opsis-before-lock.json"
-          node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.overrides={...p.overrides,'cross-spawn':'7.1.0',tar:'8.0.5','app-builder-lib':{...p.overrides?.['app-builder-lib'],minimatch:'11.0.10'},'@electron/universal':{...p.overrides?.['@electron/universal'],minimatch:'11.0.10'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.overrides={...p.overrides,'cross-spawn':'7.1.1',tar:'8.0.5','app-builder-lib':{...p.overrides?.['app-builder-lib'],minimatch:'11.0.10'},'@electron/universal':{...p.overrides?.['@electron/universal'],minimatch:'11.0.10'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
           if ($LASTEXITCODE) { throw 'manifest edit failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --fund=false --registry=https://registry.npmjs.org
           if ($LASTEXITCODE) { throw 'npm lock resolution failed' }
@@ -46,7 +46,7 @@ jobs:
           assert.deepEqual(production(before),production(after),'production tree changed');
           for(const [k,v] of Object.entries(after.packages)){
             if(k.endsWith('/tar'))assert.equal(v.version,'8.0.5');
-            if(k.endsWith('/cross-spawn'))assert.equal(v.version,'7.1.0');
+            if(k.endsWith('/cross-spawn'))assert.equal(v.version,'7.1.1');
             if(k.endsWith('/minimatch')){const major=Number(v.version.split('.')[0]);assert.ok(major<7||major===11&&v.version==='11.0.10',k+' '+v.version);}
           }
           '@
