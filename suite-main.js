@@ -138,7 +138,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       if (ck && S.isExactReleaseAsset(ck, rel.tag, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
     }
     // nothing to verify against, a portable copy, or a foreign URL: never run anything - the release page opens instead
-    if (!asset || !sha || isPortable() || !S.isExactReleaseAsset(asset, rel.tag, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
+    if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !S.isExactReleaseAsset(asset, rel.tag, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
       if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url);
       return { status: 'page', reason: !sha ? 'no-digest' : 'manual' };
     }

@@ -250,6 +250,13 @@ function pickInstaller(release, app) {
   if (!release || !app.installerAsset) return null;
   const re = new RegExp(app.installerAsset);
   const matches = release.assets.filter((a) => re.test(a.name));
+  // Preserve the published rename compatibility contract; prefer the
+  // current product installer over the legacy Waveframe alias.
+  if (app.id === 'waveframe' && matches.length > 1) {
+    const current = matches.filter(a => /^OpsisMediaSuite-Setup-/i.test(a.name));
+    if (current.length === 1) return current[0];
+    if (current.length > 1) return null;
+  }
   return matches.length === 1 ? matches[0] : null;
 }
 

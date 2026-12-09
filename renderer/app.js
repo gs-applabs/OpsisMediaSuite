@@ -1729,13 +1729,13 @@ updateNotesButton.addEventListener('click', () => window.waveframe.openUpdateNot
 updateCheckButton.addEventListener('click', async () => {
   const statusEl = document.getElementById('updateStatus');
   updateCheckButton.disabled = true;
-  updateInstallButton.style.display = updateNotesButton.style.display = 'none';
+  updateInstallButton.classList.add('dep-hidden'); updateNotesButton.classList.add('dep-hidden');
   statusEl.textContent = t('settings.checkingUpdates');
   try {
     const res = await window.waveframe.checkUpdatesNow();
     if (res.status === 'newer') {
       statusEl.textContent = `${t('settings.updateAvailable')} v${res.version}`;
-      updateInstallButton.style.display = updateNotesButton.style.display = '';
+      updateInstallButton.classList.remove('dep-hidden'); updateNotesButton.classList.remove('dep-hidden');
     } else if (res.status === 'current') statusEl.textContent = t('settings.upToDate');
     else statusEl.textContent = t('settings.updateCheckFailed');
   } catch {
