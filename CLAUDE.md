@@ -1,5 +1,24 @@
 # CLAUDE.md — Waveframe Architecture & Development Guidelines
 
+## R13.1 — no forks; upstream behavior first
+Use the R13.1 reference matrix in the master roadmap. Adapt proven behavior or supported library APIs, not entire player codebases. Existing MIT compatibility and notices/SBOM required. Remove redundant owners/handlers as soon as a tested equivalent replacement exists; preserve user settings and data. Compact transport now shares routeMediaCommand with OS/flyout; no music-only copy, no new visualizer.
+
+## R14 — closure before expansion
+R14 P0–P11 at top of master roadmap supersedes priority ordering only. Finish partial core feature and functional acceptance, migration, resource lifecycle and duplicate retirement before new optional scope; record external blockers with exact evidence and continue independent work. Never weaken a physical or same-SHA release gate. No forks.
+
+## R13.3 — photo upstream-first / no forks
+Use the Photo Studio PH0–PH4 reference matrix in the master roadmap. Preserve a single non-destructive photo pipeline (photolib.js / photo.js / lazy export worker); reuse it for preview, batch and export. Do not copy entire applications, proprietary code or incompatible GPL code. Verify file-level licenses and exact versions before adopting reusable code; prefer existing supported APIs. Diagnostic overlays never alter originals, edits or exported pixels. No background photo service; close releases resources. R13.3 adds near-clipping preview only, not RAW/ICC certification.
+
+## CURRENT R13 — unified player (30 November 2026)
+Read R13 at the top of docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md first. One playback destination for music and video, automatic media-appropriate stage using existing visualization, one logical session owner/queue/transport and capability-specific adapters. Five primary tabs. Preserve both legacy view IDs as transitional compatibility until actual parity, migrate safely and remove duplication only after evidence. No autoplay from navigation; no new permanent service; independent jobs continue. U0–U6 supersedes R6 ordering only; all requirements and acceptance gates retained. R13.0 is navigation only, not a fully unified player.
+
+## CURRENT RC1 RULES — supersede obsolete instructions below
+Start at docs/CLAUDE-CODE-RC1-HANDOFF-EL.md, docs/RC1-FUNCTIONAL-ACCEPTANCE.md, docs/RC1-CONTROL-AUDIT.csv, docs/RC1-ACCEPTANCE.md and master roadmap. Product is Opsis Media Suite 3.0.0-rc.1; Inno Setup only (NSIS legacy migration only), plugin 1.0.0.0. Never use global taskkill or blind clicks; target only owned isolated test process. All features must be tested for actual effects, not button existence. Keep all pending groups and evidence on exact SHA. Historical rules below may be obsolete where they conflict.
+
+
+## Permanent upstream-first maintenance rule (R11.3)
+For EVERY playback, codec, audio, video, subtitle, rendering, fullscreen, GPU, transport or performance defect, inspect the existing implementation and comparable upstream VLC/LibVLC, MPC-HC, LAV Filters, MPC Video Renderer or libass behavior before inventing a replacement. Prefer the already pinned library's supported APIs and existing adapters; preserve one owner per function, user-selected feature activation, and existing security boundaries. Record source/version, relevant behavior, local integration, real reproduction and exact-SHA tests. Do not copy GPL source into an incompatibly licensed product, add unreviewed binaries, or claim interoperability from inventory alone. If a mature implementation is incompatible, document why and adapt the architecture, not unlicensed source. Mandatory gates: actual decode, command/readback, rendered pixels and real device/output evidence separately. Missing hardware is BLOCKED, never PASS. This rule applies to all outstanding and future features/bugs, not audio alone.
+
 ## Project Context & Environment
 - **Application Name:** Waveframe (renamed from "SoundForge" — trademark conflict with MAGIX/Boris FX "Sound Forge")
 - **Target Platform:** Windows 10 / 11 (x64) desktop only

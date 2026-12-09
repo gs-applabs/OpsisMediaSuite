@@ -47,9 +47,9 @@ test('no raw keys or stray Greek in the Latin/Cyrillic languages for the new tex
 
 test('every key referenced by the code exists in the Greek reference', () => {
   const used = new Set();
-  for (const f of ['app.js', 'converter.js', 'splash.js', 'video.js', 'index.html']) {
+  for (const f of ['app.js', 'converter.js', 'splash.js', 'video.js', 'photo.js', 'videoplayer.js', 'index.html']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
-    for (const m of s.matchAll(/data-i18n(?:-title)?="([\w.]+)"/g)) used.add(m[1]);
+    for (const m of s.matchAll(/data-i18n(?:-title|-aria)?="([\w.]+)"/g)) used.add(m[1]);
     for (const m of s.matchAll(/\bt\(\s*['"]([\w.]+)['"]/g)) used.add(m[1]);
     for (const m of s.matchAll(/\btr\(\s*['"]([\w.]+)['"]/g)) used.add(m[1]);
   }
@@ -63,3 +63,21 @@ test('every key referenced by the code exists in the Greek reference', () => {
   const missing = [...used].filter((k) => !(k in I18N.el) && !k.includes('$'));
   assert.deepEqual(missing, []);
 });
+
+
+test('new photo and codec controls have translated labels in all 20 languages',()=>{
+ const keys=["ph.hue","ph.grain","ph.grainSize","ph.dehaze","ph.curveShadows","ph.curveMidtones","ph.curveHighlights","ph.look","ph.lookNeutral","ph.lookPortrait","ph.lookLandscape","ph.lookMono","ph.lookVintage","ph.lookDocument","ph.strength","ph.applyLook","ph.undo","ph.redo","ph.histogram","ph.luma","ph.matte","ph.maxEdge","ph.original","ph.nearBlack","ph.nearSaturation","vp.codecManager","vp.gpuDiagnostics","vp.resourceDiagnostics","vp.decoder","vp.decoderAuto","vp.decoderSoftware","vp.closeNative","vp.inventoryUnavailable"];
+ for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ for(const id of ['phUndo','phRedo','phLookApply','vpCodecs','vpGpuDiagnostics','vpResourceDiagnostics','vpNativeStop'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-i18n="'));
+});
+
+
+test('subtitle and live DSP labels are available in all supported languages',()=>{
+ const keys=["vp.onlineSubs","vp.saveSynced","vp.saveSrt","vp.saveVtt","vp.provider","vp.bothApis","vp.downloadDisplay","vp.importDownloaded","vp.checkPlaylist","vp.searchSeason","vp.reviewEpisode","vp.listMkv","vp.extractSrt","vp.suggestSync","vp.editCue","enhance.voicePresence","enhance.dspNative","enhance.dspExternal","enhance.dspAuto","enhance.dspBypass","enhance.audioDevices"];
+ for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
+});
+
+ test('saved music views are localized in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["player.savedViews","player.saveView","player.deleteView","player.viewName","player.viewChoose","player.viewInvalid","player.viewDeleteConfirm","player.viewSaveFailed"])assert.ok(I18N[lang][key],lang+':'+key);});
+
+ test('selective HSL labels exist in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["ph.selectiveHsl","ph.hslColor","ph.yellow","ph.cyan","ph.magenta","ph.hslLightness"])assert.ok(I18N[lang][key],lang+':'+key);});

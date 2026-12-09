@@ -5,14 +5,19 @@
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.WaveframePhoto = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
-  const LIMITS = { maxPixels: 80e6, previewEdge: 1400, maxFileBytes: 200 * 1024 * 1024 };
+  const LIMITS = { maxPixels: 80e6, previewEdge: 1400, maxFileBytes: 200 * 1024 * 1024, exportWorkBytes: 768 * 1024 * 1024, maxExportEdge: 16384 };
+  const HSL_BANDS=Object.freeze(['Red','Yellow','Green','Cyan','Blue','Magenta']);
+  const HSL_AXES=Object.freeze(['Hue','Sat','Light']);
+  const HSL_RANGE=Object.fromEntries(HSL_BANDS.flatMap(b=>HSL_AXES.map(a=>['hsl'+b+a,a==='Hue'?[-180,180]:[-100,100]])));
+  const HSL_ZERO=Object.fromEntries(Object.keys(HSL_RANGE).map(k=>[k,0]));
   const RANGE = {
+    ...HSL_RANGE,
     exposure: [-2, 2], contrast: [-100, 100], saturation: [-100, 100], temperature: [-100, 100], tint: [-100, 100],
     highlights: [-100, 100], shadows: [-100, 100], sharpen: [0, 100], denoise: [0, 100],
-    black: [0, 254], white: [1, 255], gamma: [0.2, 5],
+    black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, rotate: 0, flipH: false, flipV: false, crop: null };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -35,6 +40,11 @@
   // One 256-entry curve for the tonal controls: levels -> gamma -> exposure -> shadows/highlights -> contrast (S-curve around the middle).
   function toneLut(p) {
     const lut = new Uint8ClampedArray(256), gain = Math.pow(2, p.exposure), c = p.contrast / 100;
+    // Three bounded interior curve points. Adjacent knots remain strictly
+    // ordered even at opposite extremes; black/white endpoints are fixed.
+    const delta=n=>Math.max(-100,Math.min(100,Number(n)||0))*.0012;
+    const points=[0,.25+delta(p.curveShadows),.5+delta(p.curveMidtones),.75+delta(p.curveHighlights),1];
+    const shaped=!!(p.curveShadows||p.curveMidtones||p.curveHighlights);
     for (let i = 0; i < 256; i++) {
       let v = Math.min(1, Math.max(0, (i - p.black) / (p.white - p.black)));
       v = Math.pow(v, 1 / p.gamma);
@@ -44,17 +54,65 @@
       v = Math.min(1, Math.max(0, v));
       if (c > 0) v = v < 0.5 ? 0.5 * Math.pow(2 * v, 1 + c * 1.2) : 1 - 0.5 * Math.pow(2 * (1 - v), 1 + c * 1.2);
       else if (c < 0) v = 0.5 + (v - 0.5) * (1 + c * 0.6);
+      if(shaped){
+        const x=Math.min(1,Math.max(0,v))*4,j=Math.min(3,Math.floor(x)),f=x-j;
+        v=points[j]+(points[j+1]-points[j])*f;
+      }
       lut[i] = Math.round(Math.min(1, Math.max(0, v)) * 255);
     }
     return lut;
+  }
+
+  // Rotate hue on the RGB hexcone, keeping the original max/min (and thus
+  // HSL lightness/saturation) unchanged. Grayscale and alpha stay unchanged.
+  function rotateHue(data,degrees){
+    if(!degrees)return data;
+    const shift=degrees/60;
+    for(let i=0;i<data.length;i+=4){
+      const r=data[i],g=data[i+1],b=data[i+2],hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
+      if(!d)continue;
+      let h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+      h=((h+shift)%6+6)%6;
+      const x=d*(1-Math.abs(h%2-1));
+      let rr=0,gg=0,bb=0;
+      if(h<1){rr=d;gg=x;}else if(h<2){rr=x;gg=d;}else if(h<3){gg=d;bb=x;}else if(h<4){gg=x;bb=d;}else if(h<5){rr=x;bb=d;}else{rr=d;bb=x;}
+      data[i]=rr+lo;data[i+1]=gg+lo;data[i+2]=bb+lo;
+    }
+    return data;
+  }
+
+  // Selective HSL: six neighbouring hue centres with smooth interpolation.
+  // Compute weights from the colour entering this stage (after global hue).
+  // Gray pixels stay gray; alpha and the original source are never touched.
+  function selectiveHsl(data,p){
+    const adjustments=HSL_BANDS.map(b=>[p['hsl'+b+'Hue']/60,p['hsl'+b+'Sat']/100,p['hsl'+b+'Light']/100]);
+    if(!adjustments.some(row=>row.some(Boolean)))return data;
+    for(let i=0;i<data.length;i+=4){
+      const r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255,hi=Math.max(r,g,b),lo=Math.min(r,g,b),d=hi-lo;
+      if(!d)continue;
+      let h=hi===r?(g-b)/d:hi===g?(b-r)/d+2:(r-g)/d+4;
+      h=(h+6)%6;
+      const j=Math.floor(h),f=h-j,w=f*f*(3-2*f),a=adjustments[j],z=adjustments[(j+1)%6];
+      const dh=a[0]+(z[0]-a[0])*w,ds=a[1]+(z[1]-a[1])*w,dl=a[2]+(z[2]-a[2])*w;
+      if(!dh&&!ds&&!dl)continue;
+      let l=(hi+lo)/2,s=d/(1-Math.abs(2*l-1));
+      s=Math.max(0,Math.min(1,s+ds*(ds>0?1-s:s)));
+      l=Math.max(0,Math.min(1,l+dl*(dl>0?1-l:l)));
+      h=((h+dh)%6+6)%6;
+      const chroma=(1-Math.abs(2*l-1))*s,x=chroma*(1-Math.abs(h%2-1)),m=l-chroma/2;
+      let rr=0,gg=0,bb=0;
+      if(h<1){rr=chroma;gg=x;}else if(h<2){rr=x;gg=chroma;}else if(h<3){gg=chroma;bb=x;}else if(h<4){gg=x;bb=chroma;}else if(h<5){rr=x;bb=chroma;}else{rr=chroma;bb=x;}
+      data[i]=(rr+m)*255;data[i+1]=(gg+m)*255;data[i+2]=(bb+m)*255;
+    }
+    return data;
   }
 
   // Colour: white balance (warm/cool, green/magenta), then saturation around the pixel's luma.
   function applyColor(data, params) {
     const p = clampParams(params), lut = toneLut(p);
     const t = p.temperature / 100, g = p.tint / 100, sat = 1 + p.saturation / 100;
-    const mr = 1 + 0.25 * t + 0.06 * g, mg = 1 - 0.12 * g, mb = 1 - 0.25 * t + 0.06 * g;
-    const neutral = t === 0 && g === 0 && p.saturation === 0;
+    const mr = (1 + 0.25*t + 0.06*g)*(1+p.red/200), mg=(1-0.12*g)*(1+p.green/200), mb=(1-0.25*t+0.06*g)*(1+p.blue/200);
+    const neutral = t===0&&g===0&&p.saturation===0&&!p.red&&!p.green&&!p.blue;
     for (let i = 0; i < data.length; i += 4) {
       let r = lut[data[i]], gg = lut[data[i + 1]], b = lut[data[i + 2]];
       if (!neutral) {
@@ -64,7 +122,7 @@
       }
       data[i] = r < 0 ? 0 : r > 255 ? 255 : r; data[i + 1] = gg < 0 ? 0 : gg > 255 ? 255 : gg; data[i + 2] = b < 0 ? 0 : b > 255 ? 255 : b; // Uint8ClampedArray rounds
     }
-    return data;
+    return selectiveHsl(rotateHue(data,p.hue),p);
   }
 
   // Edge-preserving 3x3 smoothing: neighbours count less the more their colour differs (so edges and texture survive, flat noise is averaged).
@@ -106,16 +164,49 @@
   }
 
   // Crop (normalised rectangle of the ORIGINAL orientation), then flip, then rotate by multiples of 90 degrees.
+  function cropBounds(w,h,c){
+    if(!c)return {x:0,y:0,width:w,height:h};
+    const x=Math.min(w-1,Math.round(c.x*w)),y=Math.min(h-1,Math.round(c.y*h));
+    return {x,y,width:Math.max(1,Math.min(w-x,Math.round(c.w*w))),height:Math.max(1,Math.min(h-y,Math.round(c.h*h)))};
+  }
+  // Small rotation (positive = clockwise), keeping the largest same-shape rectangle without blank corners.
+  function straightenSize(w, h, degrees) {
+    if (!degrees) return { width: w, height: h };
+    const a = Math.abs(degrees) * Math.PI / 180;
+    const scale = 1 / (Math.cos(a) + Math.sin(a) * Math.max(w / h, h / w));
+    return { width: Math.max(1, Math.floor(w * scale)), height: Math.max(1, Math.floor(h * scale)) };
+  }
+  function straighten(img, degrees) {
+    if (!degrees) return img;
+    const { data, width: w, height: h } = img;
+    const a = degrees * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const { width: nw, height: nh } = straightenSize(w, h, degrees);
+    const out = new Uint8ClampedArray(nw * nh * 4);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+      const dx = x + 0.5 - nw / 2, dy = y + 0.5 - nh / 2;
+      const sx = Math.min(w - 1, Math.max(0, cos * dx + sin * dy + w / 2 - 0.5)), sy = Math.min(h - 1, Math.max(0, -sin * dx + cos * dy + h / 2 - 0.5));
+      const x0 = Math.floor(sx), y0 = Math.floor(sy), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), fx = sx - x0, fy = sy - y0;
+      const d = (y * nw + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        const top = data[(y0 * w + x0) * 4 + c] * (1 - fx) + data[(y0 * w + x1) * 4 + c] * fx;
+        const bottom = data[(y1 * w + x0) * 4 + c] * (1 - fx) + data[(y1 * w + x1) * 4 + c] * fx;
+        out[d + c] = top * (1 - fy) + bottom * fy;
+      }
+    }
+    return { data: out, width: nw, height: nh };
+  }
   function geometry(img, params) {
     const p = clampParams(params);
-    if (!p.crop && !p.flipH && !p.flipV && !p.rotate) return img;
+    if (!p.crop && !p.flipH && !p.flipV && !p.rotate && !p.straighten) return img;
     let { data, width: w, height: h } = img;
     if (p.crop) {
-      const cx = Math.round(p.crop.x * w), cy = Math.round(p.crop.y * h), cw = Math.max(1, Math.min(w - cx, Math.round(p.crop.w * w))), ch = Math.max(1, Math.min(h - cy, Math.round(p.crop.h * h)));
+      const {x:cx,y:cy,width:cw,height:ch}=cropBounds(w,h,p.crop);
       const o = new Uint8ClampedArray(cw * ch * 4);
       for (let y = 0; y < ch; y++) o.set(data.subarray(((cy + y) * w + cx) * 4, ((cy + y) * w + cx + cw) * 4), y * cw * 4);
       data = o; w = cw; h = ch;
     }
+    if (p.straighten) ({ data, width: w, height: h } = straighten({ data, width: w, height: h }, p.straighten));
+    if(!p.rotate&&!p.flipH&&!p.flipV)return {data,width:w,height:h};
     const nw = p.rotate === 90 || p.rotate === 270 ? h : w, nh = p.rotate === 90 || p.rotate === 270 ? w : h;
     const out = new Uint8ClampedArray(nw * nh * 4);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -128,14 +219,120 @@
     return { data: out, width: nw, height: nh };
   }
 
+  // Global neutral atmospheric veil approximation, not a depth map.
+  // Estimate the low percentile of the minimum channel over a bounded
+  // regular sample. Ignore transparent pixels. Positive values remove
+  // estimated veil; negative values add a controlled white veil.
+  // A fixed 256-entry LUT avoids image-sized temporary buffers.
+  function hazeLut(data,amount){
+    if(!amount)return null;
+    let veil=0;
+    if(amount>0){
+      const hist=new Uint32Array(256),pixels=data.length/4,stride=Math.max(1,Math.ceil(pixels/8192));
+      let total=0;
+      for(let p=0;p<pixels;p+=stride){
+        const i=p*4;if(data[i+3]<128)continue;
+        hist[Math.min(data[i],data[i+1],data[i+2])]++;total++;
+      }
+      if(!total)return null;
+      const target=Math.max(1,Math.ceil(total*.1));let sum=0,low=0;
+      for(;low<255;low++){sum+=hist[low];if(sum>=target)break;}
+      veil=Math.min(.35,low/255)*amount/100*.85;
+      if(veil<1/255)return null;
+    }else veil=-amount/100*.35;
+    const lut=new Uint8ClampedArray(256);
+    for(let i=0;i<256;i++)lut[i]=amount>0?(i-255*veil)/(1-veil):i*(1-veil)+255*veil;
+    return lut;
+  }
+  // Creative controls: adaptive saturation, sepia blend and radial vignette. Alpha is never changed.
+  function creative(img, p) {
+    if (!p.vibrance && !p.sepia && !p.vignette && !p.dehaze) return img;
+    const { data, width: w, height: h } = img;
+    const haze=hazeLut(data,p.dehaze);
+    if(!haze&&!p.vibrance&&!p.sepia&&!p.vignette)return img;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let r = data[i], g = data[i+1], b = data[i+2];
+      if(haze&&data[i+3]>0){r=haze[r];g=haze[g];b=haze[b];}
+      if (p.vibrance) {
+        const l = 0.2126*r + 0.7152*g + 0.0722*b;
+        const max = Math.max(r,g,b), min = Math.min(r,g,b);
+        const s = max ? (max-min)/max : 0;
+        const k = 1 + p.vibrance/100 * (p.vibrance > 0 ? 1-s : 1);
+        r = l+(r-l)*k; g = l+(g-l)*k; b = l+(b-l)*k;
+      }
+      if (p.sepia) {
+        const k = p.sepia/100, sr = Math.min(255, .393*r+.769*g+.189*b);
+        const sg = Math.min(255, .349*r+.686*g+.168*b), sb = Math.min(255, .272*r+.534*g+.131*b);
+        r += (sr-r)*k; g += (sg-g)*k; b += (sb-b)*k;
+      }
+      if (p.vignette) {
+        const nx = (2*(x+.5)/w-1), ny = (2*(y+.5)/h-1);
+        const k = 1-.85*p.vignette/100*smooth(.25,1,Math.hypot(nx,ny)/Math.SQRT2);
+        r*=k; g*=k; b*=k;
+      }
+      data[i]=r; data[i+1]=g; data[i+2]=b;
+    }
+    return img;
+  }
+
+  // Local luma contrast, scaled to the current image size; preserve alpha.
+  // A cross-shaped neighbourhood avoids expensive full-image convolutions.
+  function clarity(img,amount){
+    if(!amount)return img;
+    const {data,width:w,height:h}=img,out=new Uint8ClampedArray(data.length);
+    const radius=Math.max(1,Math.min(32,Math.round(Math.min(w,h)/140)));
+    const k=amount/100*.65;
+    const lum=i=>.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=(y*w+x)*4,l=lum(i);
+      const n=(lum((y*w+Math.max(0,x-radius))*4)+lum((y*w+Math.min(w-1,x+radius))*4)+lum((Math.max(0,y-radius)*w+x)*4)+lum((Math.min(h-1,y+radius)*w+x)*4))/4;
+      const weight=1-Math.abs(l-127.5)/127.5,delta=(l-n)*k*weight;
+      out[i]=data[i]+delta;out[i+1]=data[i+1]+delta;out[i+2]=data[i+2]+delta;out[i+3]=data[i+3];
+    }
+    return {data:out,width:w,height:h};
+  }
+  // Deterministic monochromatic film grain, after all sharpening and noise
+  // reduction. Smooth spatial noise has no extra image allocation or RNG
+  // state; relative grain size scales with the shortest image dimension.
+  function grain(img,amount,size){
+    if(!amount)return img;
+    const {data,width:w,height:h}=img,step=Math.max(1,Math.min(w,h)/720)*size;
+    const noise=(x,y)=>{
+      let n=(Math.imul(x+1,0x9e3779b1)^Math.imul(y+1,0x85ebca77))|0;
+      n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);
+      return ((n^(n>>>16))>>>0)/4294967295*2-1;
+    };
+    for(let y=0;y<h;y++){
+      const gy=y/step,iy=Math.floor(gy),fy=gy-iy;
+      // Reuse the two adjacent lattice columns within a row. A high
+      // resolution image typically spans many pixels per grain cell.
+      let last=-2,a0=0,a1=0,b0=0,b1=0;
+      for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;if(data[i+3]===0)continue;
+        const gx=x/step,ix=Math.floor(gx),fx=gx-ix;
+        if(ix!==last){
+          if(ix===last+1){a0=a1;b0=b1;}else{a0=noise(ix,iy);b0=noise(ix,iy+1);}
+          a1=noise(ix+1,iy);b1=noise(ix+1,iy+1);last=ix;
+        }
+        const a=a0*(1-fx)+a1*fx;
+        const b=b0*(1-fx)+b1*fx;
+        const l=(.2126*data[i]+.7152*data[i+1]+.0722*data[i+2])/255;
+        const delta=(a*(1-fy)+b*fy)*amount*.42*(.2+.8*4*l*(1-l));
+        data[i]+=delta;data[i+1]+=delta;data[i+2]+=delta;
+      }
+    }
+    return img;
+  }
   // Whole pipeline. The source is never modified (a copy is made).
   function process(img, params) {
     const p = clampParams(params);
-    let cur = geometry({ data: new Uint8ClampedArray(img.data), width: img.width, height: img.height }, p);
+    let cur = geometry(img, p);
     if (cur.data === img.data) cur = { data: new Uint8ClampedArray(img.data), width: img.width, height: img.height };
     cur = denoise(cur, p.denoise);
-    applyColor(cur.data, p);
-    return sharpen(cur, p.sharpen);
+    const base=defaults();
+    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
+    return grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize);
   }
 
   function histogram(data) {
@@ -144,9 +341,48 @@
     return bins;
   }
 
+  // Use one definition of near-clipping for both numeric statistics and the preview overlay.
+  const clippingKind=(r,g,b)=>{const max=Math.max(r,g,b);return max<=5?-1:max>=250?1:0;};
+  // Preview-only in-place overlay, applied exclusively to an owned rendered buffer.
+  // Never run this in the export pipeline or on original image data.
+  function markClipping(data){
+    for(let i=0;i+3<data.length;i+=4){
+      if(!data[i+3])continue;
+      const kind=clippingKind(data[i],data[i+1],data[i+2]);
+      if(kind){data[i]=kind>0?255:0;data[i+1]=kind>0?48:96;data[i+2]=kind>0?48:255;}
+    }
+    return data;
+  }
+  // Channel histograms and clipping counts ignore fully transparent pixels.
+  function colorHistogram(data){
+    const red=new Uint32Array(256),green=new Uint32Array(256),blue=new Uint32Array(256),luma=new Uint32Array(256);
+    let total=0,shadow=0,highlight=0;
+    for(let i=0;i+3<data.length;i+=4){
+      if(!data[i+3])continue;
+      const r=data[i],g=data[i+1],b=data[i+2];red[r]++;green[g]++;blue[b]++;
+      luma[Math.round(.2126*r+.7152*g+.0722*b)]++;
+      total++;const kind=clippingKind(r,g,b);if(kind<0)shadow++;else if(kind>0)highlight++;
+    }
+    return {red,green,blue,luma,total,shadow,highlight};
+  }
+  // Width/height are percentages of the oriented source before edit rotation.
+  // Anchors position the selected rectangle within the remaining margins.
+  function freeCrop(width=100,height=100,anchorX=50,anchorY=50){
+    const percent=(v,fallback,min)=>Math.max(min,Math.min(100,Number.isFinite(Number(v))?Number(v):fallback))/100;
+    const w=percent(width,100,1),h=percent(height,100,1);
+    if(w===1&&h===1)return null;
+    return {x:(1-w)*percent(anchorX,50,0),y:(1-h)*percent(anchorY,50,0),w,h};
+  }
+  function aspectCrop(w,h,ratio,rotate=0,anchorX=50,anchorY=50){
+    if(![w,h,ratio].every(Number.isFinite)||w<=0||h<=0||ratio<=0)return null;
+    const target=rotate===90||rotate===270?1/ratio:ratio,ar=w/h;
+    const x=Math.max(0,Math.min(100,Number(anchorX)||0))/100,y=Math.max(0,Math.min(100,Number(anchorY)||0))/100;
+    if(Math.abs(ar-target)<.001)return null;
+    return ar>target?{x:(1-target/ar)*x,y:0,w:target/ar,h:1}:{x:0,y:(1-ar/target)*y,w:1,h:ar/target};
+  }
   // "Auto": stretch the levels to the 0.5 % / 99.5 % percentiles and move the mean towards the middle with gamma.
   function autoParams(img) {
-    const bins = histogram(img.data), total = img.width * img.height, lo = total * 0.005, hi = total * 0.995;
+    const stats=colorHistogram(img.data),bins=stats.luma,total=stats.total;if(!total)return defaults();const lo=total*.005,hi=total*.995;
     let acc = 0, black = 0, white = 255;
     for (let i = 0; i < 256; i++) { acc += bins[i]; if (acc >= lo) { black = i; break; } }
     acc = 0; for (let i = 0; i < 256; i++) { acc += bins[i]; if (acc >= hi) { white = i; break; } }
@@ -157,17 +393,111 @@
     return clampParams({ ...defaults(), black: Math.min(black, 120), white: Math.max(white, 135), gamma: Math.round(gamma * 100) / 100, saturation: 8 });
   }
 
+  // Store parameter snapshots only, never full-resolution image copies.
+  function editSignature(params,cropKey){return JSON.stringify({params:clampParams(params),cropKey:typeof cropKey==='string'?cropKey:'none',anchorX:Number(params?.anchorX??50),anchorY:Number(params?.anchorY??50),freeW:Number(params?.freeW??100),freeH:Number(params?.freeH??100)});}
+  function createHistory(initial,limit=60) {
+    limit=Number.isInteger(limit)?Math.max(1,Math.min(60,limit)):60;
+    const clone=v=>JSON.parse(JSON.stringify(v));
+    let items=[clone(initial)],index=0;
+    return {
+      current:()=>clone(items[index]),
+      canUndo:()=>index>0,canRedo:()=>index<items.length-1,
+      push(v){const next=clone(v);if(JSON.stringify(next)===JSON.stringify(items[index]))return false;items=items.slice(0,index+1);items.push(next);if(items.length>limit)items.shift();index=items.length-1;return true;},
+      undo(){if(index>0)index--;return clone(items[index]);},
+      redo(){if(index<items.length-1)index++;return clone(items[index]);}
+    };
+  }
+  function applyAuto(img,params) {
+    const a=autoParams(img);
+    return {...params,black:a.black,white:a.white,gamma:a.gamma,saturation:a.saturation};
+  }
   function previewSize(w, h, maxEdge) {
     const m = maxEdge || LIMITS.previewEdge, s = Math.min(1, m / Math.max(w, h));
     return { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)), scale: s };
   }
   function outputSize(w, h, params) {
     const p = clampParams(params);
-    const cw = p.crop ? Math.max(1, Math.min(w, Math.round(p.crop.w * w))) : w, ch = p.crop ? Math.max(1, Math.min(h, Math.round(p.crop.h * h))) : h;
+    const bounds=cropBounds(w,h,p.crop),{width:cw,height:ch}=straightenSize(bounds.width,bounds.height,p.straighten);
     return p.rotate === 90 || p.rotate === 270 ? { width: ch, height: cw } : { width: cw, height: ch };
   }
+  function resizeOutput(w,h,maxEdge=0) {
+    if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1)throw Error('invalid-size');
+    const edge=Number(maxEdge)||0;
+    const limit=edge>0?Math.min(LIMITS.maxExportEdge,Math.max(1,Math.floor(edge))):Math.max(w,h);
+    const scale=Math.min(1,limit/Math.max(w,h));
+    return {width:Math.max(1,Math.round(w*scale)),height:Math.max(1,Math.round(h*scale))};
+  }
+  // Conservative estimate includes decoded bitmap, readback, processing and
+  // output surfaces. Not an OS memory guarantee; reject oversized jobs early.
+  // Geometry crops first, before every filter. Read back that exact region
+  // rather than a full-resolution canvas. No resize before effects.
+  function exportReadPlan(w,h,params){
+    if(!validImageSize(w,h))throw Error('invalid-size');
+    const p=clampParams(params),bounds=cropBounds(w,h,p.crop);
+    return {...bounds,params:{...p,crop:null}};
+  }
+  function exportBudget(w,h,params,maxEdge=0) {
+    if(!validImageSize(w,h))return false;
+    const size=outputSize(w,h,params),out=resizeOutput(size.width,size.height,maxEdge);
+    const read=exportReadPlan(w,h,params);
+    // Source bitmap stays resident; cropped readback/processing and output are bounded separately.
+    return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
+  }
+  const LOOKS=Object.freeze({
+    neutral:{}, portrait:{contrast:5,highlights:-15,shadows:12,vibrance:10,clarity:-8,temperature:5},
+    landscape:{contrast:12,vibrance:24,clarity:18,highlights:-12,shadows:10},
+    monochrome:{saturation:-100,contrast:15,clarity:10},
+    vintage:{sepia:32,contrast:-12,vignette:20,saturation:-20,temperature:12},
+    document:{contrast:25,sharpen:25,saturation:-100,white:235}
+  });
+  function applyLook(params,name,strength=100){
+    if(!Object.hasOwn(LOOKS,name))return clampParams(params);
+    const old=clampParams(params),base=defaults(),weight=Math.max(0,Math.min(100,Number(strength)||0))/100;
+    for(const k of Object.keys(RANGE))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
+    return clampParams(old);
+  }
+  // Read bounded image headers before invoking the browser decoder.
+  // AVIF and unusual JPEG headers may require decoder fallback.
+  function headerSize(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.length<10)return null;
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=bytes.length;
+    const ascii=(o,s)=>o+s.length<=n&&[...s].every((c,i)=>bytes[o+i]===c.charCodeAt(0));
+    const size=(width,height)=>({width,height});
+    if(n>=24&&bytes[0]===137&&ascii(1,'PNG\r\n\x1a\n')&&ascii(12,'IHDR'))return size(v.getUint32(16),v.getUint32(20));
+    if(ascii(0,'GIF87a')||ascii(0,'GIF89a'))return size(v.getUint16(6,true),v.getUint16(8,true));
+    if(n>=26&&ascii(0,'BM')){
+      const dib=v.getUint32(14,true);
+      if(dib===12)return size(v.getUint16(18,true),v.getUint16(20,true));
+      if(dib>=40)return size(v.getInt32(18,true),Math.abs(v.getInt32(22,true)));
+    }
+    if(n>=30&&ascii(0,'RIFF')&&ascii(8,'WEBP')){
+      if(ascii(12,'VP8X'))return size(1+bytes[24]+bytes[25]*256+bytes[26]*65536,1+bytes[27]+bytes[28]*256+bytes[29]*65536);
+      if(ascii(12,'VP8L')&&bytes[20]===47){const b=v.getUint32(21,true);return size((b&16383)+1,((b>>>14)&16383)+1);}
+      if(ascii(12,'VP8 ')&&bytes[23]===157&&bytes[24]===1&&bytes[25]===42)return size(v.getUint16(26,true)&16383,v.getUint16(28,true)&16383);
+    }
+    if(bytes[0]===255&&bytes[1]===216){
+      let i=2;
+      while(i+4<=n){
+        if(bytes[i++]!==255)break;
+        while(i<n&&bytes[i]===255)i++;
+        const marker=bytes[i++];if(marker===217||marker===218||i+2>n)break;
+        if(marker===1||marker>=208&&marker<=215)continue;
+        const len=v.getUint16(i);if(len<2||i+len>n)break;
+        if([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)&&len>=7)return size(v.getUint16(i+5),v.getUint16(i+3));
+        i+=len;
+      }
+    }
+    return null;
+  }
+  function validImageSize(w,h){return Number.isSafeInteger(w)&&Number.isSafeInteger(h)&&w>0&&h>0&&w*h<=LIMITS.maxPixels&&Math.max(w,h)<=32768;}
   const EXTS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif', 'avif'];
   const OUT_FORMATS = { jpeg: { mime: 'image/jpeg', ext: 'jpg' }, png: { mime: 'image/png', ext: 'png' }, webp: { mime: 'image/webp', ext: 'webp' } };
 
-  return { LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  function previewViewport(scale,x,y,width,height,boxWidth,boxHeight){
+    const finite=v=>Number.isFinite(v)?v:0;
+    scale=Math.max(1,Math.min(3,finite(scale)||1));
+    const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
+    return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
+  }
+  return { HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,validImageSize,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

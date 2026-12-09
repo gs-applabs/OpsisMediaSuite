@@ -72,6 +72,10 @@
       const p = document.createElement('p'); p.className = 'intro'; p.textContent = tr(`splash.p${i}.intro`);
       const ul = document.createElement('ul');
       for (const line of tr(`splash.p${i}.l`).split('\n')) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
+      // Keep eight pages and existing first-run behavior. Add concise pointers to the shared guide.
+      const extra={2:lang==='el'?'Λίστα → metadata MP3/FLAC, MusicBrainz και προαιρετικό AcoustID.':'Playlist → MP3/FLAC tags, MusicBrainz and optional AcoustID.',3:lang==='el'?'Δρομολόγηση DSP / FxSound: όταν είναι διαθέσιμη.':'DSP / FxSound routing: when available.',6:OpsisFeatureGuide.ui(lang).welcome,7:lang==='el'?'Υπότιτλοι: online αναζήτηση, μαζικός έλεγχος, συγχρονισμός και διαγνωστικά codecs.':'Subtitles: online search, batch audit, sync and codec diagnostics.'};
+      if(i===5){p.textContent=lang==='el'?'Οι εξαγωγές κρατούν τα πρωτότυπα· η εγγραφή metadata χρειάζεται επιβεβαίωση.':'Exports preserve originals; writing tags needs confirmation.';if(ul.lastElementChild)ul.lastElementChild.textContent=lang==='el'?'Οι online υπηρεσίες χρησιμοποιούνται κατόπιν επιλογής και συγκατάθεσης όπου απαιτείται.':'Online services are used on request and with consent where required.';}
+      if(extra[i]){const li=document.createElement('li');li.textContent=extra[i];ul.append(li);}
       el.append(h, p, ul);
       pages.appendChild(el);
       const d = document.createElement('div'); d.className = 'dot'; dots.appendChild(d);
@@ -92,16 +96,6 @@
   }
 
   /* ---------- family showcase ---------- */
-  const svgNs = 'http://www.w3.org/2000/svg';
-  function barsIcon() {
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#fff');
-    svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round');
-    ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'].forEach((d, i) => {
-      const p = document.createElementNS(svgNs, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'bar'); p.style.animationDelay = `${i * 0.08}s`; svg.appendChild(p);
-    });
-    return svg;
-  }
   function hueOf(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
   const cards = new Map();
 
@@ -153,7 +147,7 @@
       const el = document.createElement('article'); el.className = 'app-card' + (a.self ? ' self' : '');
       const top = document.createElement('div'); top.className = 'app-top';
       const icon = document.createElement('div'); icon.className = 'app-icon';
-      if (a.self) { icon.style.background = 'linear-gradient(135deg, var(--accent-2), var(--accent-3))'; icon.appendChild(barsIcon()); }
+      if (a.self) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = 'app-icon.svg'; im.draggable = false; icon.appendChild(im); }
       else if (a.hasIcon) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = `appicons/${a.id}.png`; icon.appendChild(im); }
       else { const h = hueOf(a.name); icon.style.background = `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 40%))`; icon.textContent = a.name.replace(/^Opsis\s+/, '').charAt(0).toUpperCase(); }
       const names = document.createElement('div');

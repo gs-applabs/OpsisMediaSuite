@@ -27,8 +27,14 @@ function runHelper(tamper) {
     const dummy = spawn('cmd.exe', ['/c', 'ping -n 2 127.0.0.1 > nul'], { windowsHide: true });
     const script = S.buildUpdateScript({ pid: dummy.pid, setupPath: setup, sha256: tamper ? 'f'.repeat(64) : sha, exePaths: [newApp, oldApp] });
     const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], { windowsHide: true, timeout: 60000, env: S.powershellEnv(process.env) });
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); // the restarted app runs detached
+    // The restarted app runs detached. On a busy Windows runner the
+    // process may start after the previous fixed 1.5-second observation.
+    // Wait for either actual marker, not an assumed successful launch.
     const has = (f) => fs.existsSync(path.join(dir, f));
+    const signal = new Int32Array(new SharedArrayBuffer(4));
+    const deadline = Date.now() + (tamper ? 1500 : 10000);
+    while (!has('new.ran') && !has('old.ran') && Date.now() < deadline)
+      Atomics.wait(signal, 0, 0, Math.min(50, Math.max(0, deadline - Date.now())));
     return { stderr: String(r.stderr || ''), exit: r.status, setupRan: has('setup.args'), args: has('setup.args') ? fs.readFileSync(path.join(dir, 'setup.args'), 'utf8').trim() : '', newApp: has('new.ran'), oldApp: has('old.ran') };
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }

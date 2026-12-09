@@ -9,7 +9,7 @@ const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('every BrowserWindow keeps contextIsolation on, nodeIntegration off and the sandbox on', () => {
-  for (const f of ['main.js', 'suite-main.js']) {
+  for (const f of ['main.js', 'suite-main.js', 'flyout-main.js']) {
     const src = read(f);
     const wins = [...src.matchAll(/new BrowserWindow\(\{[\s\S]*?\n\s*\}\);/g)].map((m) => m[0]);
     assert.ok(wins.length >= 1, `${f}: no BrowserWindow found`);
@@ -22,7 +22,7 @@ test('every BrowserWindow keeps contextIsolation on, nodeIntegration off and the
 });
 
 test('every page has a strict CSP (no inline script/style, no eval, no plugins, no base/form hijack) and no inline style attributes', () => {
-  for (const f of ['index.html', 'help.html', 'splash.html']) {
+  for (const f of ['index.html', 'help.html', 'splash.html', 'flyout.html']) {
     const html = read(path.join('renderer', f));
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html);
     assert.ok(csp, `${f}: no CSP`);
@@ -56,8 +56,9 @@ test('IPC arguments are validated in main.js (types, sizes, patterns)', () => {
   const m = read('main.js');
   assert.match(m, /typeof enabled === 'boolean'/);
   assert.match(m, /PNG_DATA_URL/);
-  assert.match(m, /slice\(0, 4000\)/, 'crash log entries are bounded');
-  assert.match(m, /512 \* 1024/, 'crash log is rotated');
+  assert.match(m, /slice\(0,\s*4000\)/, 'crash log entries are bounded');
+  assert.match(m, /appendBoundedLog\(logPath,/, 'crash log uses bounded writer');
+  assert.match(read('resource-diagnostics.js'), /max=512\*1024/, 'crash log is rotated');
   assert.match(m, /path\.isAbsolute\(filePath\)/);
   assert.match(m, /AUDIO_FILE_EXTENSIONS\.includes/);
   assert.match(m, /\^\[a-z0-9-\]\{1,30\}\$/, 'theme names are a strict pattern');
@@ -80,4 +81,213 @@ test('the update never runs a download that was not verified: hash is required a
   assert.match(sm, /expectedSha256: sha/);
   assert.match(sm, /buildUpdateScript/);
   assert.ok(!/execFile\([^)]*setupPath|spawn\([^)]*asset\.url/.test(sm));
+});
+
+test('media ticket and converter read are bounded and main-frame checked', () => {
+  const media=read('media-main.js'), conv=read('conv-main.js');
+  assert.match(media,/randomBytes\(32\)/);
+  assert.match(media,/tickets\.get\(key\)/);
+  assert.match(media,/senderFrame === w\.webContents\.mainFrame/);
+  assert.match(conv,/senderFrame === w\.webContents\.mainFrame/);
+  assert.match(conv,/!inputFile\(p\)/);
+  assert.match(conv,/req\.wav\.byteLength > MAX_READ/);
+});
+
+test('explicit executable paths and media ticket revocation', () => {
+  const main=read('main.js'), video=read('renderer/videoplayer.js'), media=read('media-main.js');
+  assert.match(main,/localPath\(path\.join\(dir,name\)\)/);
+  assert.doesNotMatch(main,/execFile\('ffmpeg'/);
+  assert.match(media,/tickets\.delete\(m\[1\]\)/);
+  assert.match(video,/vpReleaseSource/);
+});
+
+
+test('experimental WASM page and artifact are excluded from release and require explicit developer opt-in',()=>{
+ const m=read('main.js'),p=JSON.parse(read('package.json')),html=read('renderer/index.html');
+ assert.match(m,/!app\.isPackaged&&process\.env\.OPSIS_EXPERIMENTAL_DSP==='1'/);
+ assert.ok(p.build.files.includes('!renderer/index-dsp-dev.html'));
+ assert.ok(p.build.files.includes('!renderer/dsp-dev/**/*'));
+ assert.ok(!html.includes('wasm-unsafe-eval'));
+});
+
+test('local media policy rejects control characters and network paths before filesystem access',()=>{
+ const {localPath,localDirectory}=require('../local-media-policy');
+ const os=require('node:os'),dir=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-local-'));
+ try{
+  const file=path.join(dir,'sample.mp3');fs.writeFileSync(file,'fixture');assert.equal(localPath(file),fs.realpathSync.native(file));
+  for(const bad of [file+'\t',file+'\x01',file+'\x7f','//server/share/file','\\\\server\\share\\file']){assert.equal(localPath(bad),null);assert.equal(localDirectory(bad),null);}
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('settings backup uses one allowlist, validates before restore, and rolls back on quota failure',()=>{
+ const B=require('../renderer/backup');
+ const initial=new Map([['waveframe.lang','el'],['waveframe.skin','midnight'],['waveframe.unrecognized','do not export']]);
+ let failed=false;
+ const storage={getItem:k=>initial.has(k)?initial.get(k):null,setItem:(k,v)=>{if(k==='waveframe.skin'&&v==='light'&&!failed){failed=true;throw Error('quota');}initial.set(k,v);},removeItem:k=>initial.delete(k)};
+ assert.deepEqual(B.collect(storage),{'waveframe.lang':'el','waveframe.skin':'midnight'});
+ assert.equal(B.restore(storage,{'waveframe.lang':'en','waveframe.playlist':'{"bad":1}'}),false);assert.equal(initial.get('waveframe.lang'),'el');
+ assert.equal(B.restore(storage,{'waveframe.lang':'en','waveframe.skin':'light'}),false);assert.equal(initial.get('waveframe.lang'),'el');assert.equal(initial.get('waveframe.skin'),'midnight');
+ assert.equal(B.restore(storage,{'waveframe.lang':'en','waveframe.metadata.inferDisplay':'true','waveframe.video.remainingTime':'true','waveframe.unrecognized':'new'}),true);
+ assert.equal(initial.get('waveframe.unrecognized'),'do not export');assert.equal(initial.get('waveframe.lang'),'en');
+ assert.equal(B.sanitize({'waveframe.destFolder':'\\\\server\\share'}),null);
+ assert.equal(B.sanitize({'waveframe.video.resume':'{"a":"bad"}'}),null);
+});
+
+test('all guide renderers load shared path identity before feature-guide',()=>{
+ for(const page of ['renderer/index.html','renderer/help.html','renderer/splash.html']){
+  const html=read(page);assert.ok(html.indexOf('src="path-identity.js"')>=0,page);
+  assert.ok(html.indexOf('src="path-identity.js"')<html.indexOf('src="feature-guide.js"'),page);
+ }
+});
+
+test('backup covers all persisted current video and converter keys and validates their actual encodings',()=>{
+ const B=require('../renderer/backup');
+ const current=['renderer/videoplayer.js','renderer/video.js','renderer/converter.js'];
+ for(const file of current){
+  const code=read(file);
+  const keys=new Set(code.match(/waveframe\.(?:video\.[\w]+|vid\.opts|vidDestFolder|vidDestMode|conv\.opts|destFolder|destMode)\b/g)||[]);
+  for(const key of keys)assert.ok(B.keys.includes(key),key);
+ }
+ const valid={'waveframe.video.nativeDecoder':'"d3d11va"','waveframe.video.nativeAudioOutput':'"mmdevice"','waveframe.video.repeat':'"shuffle"','waveframe.video.remainingTime':'true','waveframe.video.subSaveBeside':'false','waveframe.fxSoundMode':'external','waveframe.vidDestMode':'custom'};
+ assert.deepEqual(B.sanitize(valid),valid);
+ for(const [key,value] of [['waveframe.video.nativeDecoder','"arbitrary"'],['waveframe.video.nativeAudioOutput','"dummy"'],['waveframe.video.repeat','"unknown"'],['waveframe.video.remainingTime','"false"'],['waveframe.video.subSaveBeside','null'],['waveframe.fxSoundMode','invalid'],['waveframe.vidDestMode','invalid']])assert.equal(B.sanitize({[key]:value}),null,key);
+});
+
+
+test('backup preserves normal Windows output folders without treating them as filesystem grants',()=>{
+ const B=require('../renderer/backup');
+ const valid={'waveframe.destFolder':'C:\\Users\\User\\Music','waveframe.vidDestFolder':'D:/Video output'};
+ assert.deepEqual(B.sanitize(valid),valid);
+ const m=new Map(Object.entries(valid));
+ assert.deepEqual(B.collect({getItem:k=>m.get(k)??null}),valid);
+ for(const value of ['C:relative','\\\\server\\share','\\\\?\\C:\\Music','C:\\Music:stream','C:\\Music\x7f','C:\\Music\n','C:\\'+'a'.repeat(32765)]) {
+  for(const key of ['waveframe.destFolder','waveframe.vidDestFolder']) assert.equal(B.sanitize({[key]:value}),null,value.slice(0,40));
+ }
+});
+
+
+test('backup restore avoids unchanged writes and rolls back only changed keys',()=>{
+ const B=require('../renderer/backup'),m=new Map([['waveframe.lang','el'],['waveframe.skin','midnight']]),writes=[];
+ const storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>{writes.push([k,v]);if(k==='waveframe.skin'&&v==='light')throw Error('quota');m.set(k,v);},removeItem:k=>m.delete(k)};
+ assert.equal(B.restore(storage,{'waveframe.lang':'el','waveframe.skin':'midnight'}),true);
+ assert.deepEqual(writes,[]);
+ assert.equal(B.restore(storage,{'waveframe.lang':'en','waveframe.skin':'light'}),false);
+ assert.deepEqual(writes,[['waveframe.lang','en'],['waveframe.skin','light'],['waveframe.lang','el']]);assert.equal(m.get('waveframe.lang'),'el');
+});
+
+
+test('backup import locks only restored keys against stale renderer saves until reload',()=>{
+ const B=require('../renderer/backup'),m=new Map([['waveframe.lang','el']]);
+ const storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ assert.equal(B.restoreForReload(storage,{'waveframe.video.speed':'"bad"'}),false);
+ assert.equal(B.canPersist('waveframe.video.speed'),true);
+ assert.equal(B.restoreForReload(storage,{'waveframe.playlist':'[]','waveframe.video.resume':'{}','waveframe.lang':'en'}),true);
+ for(const key of ['waveframe.playlist','waveframe.video.resume','waveframe.lang'])assert.equal(B.canPersist(key),false);
+ assert.equal(B.canPersist('waveframe.accentColor'),true);
+ assert.equal(m.get('waveframe.lang'),'en');
+});
+
+
+test('music import cancellation stays within the current on-demand folder job and preflights artwork',()=>{
+ const m=read('main.js'),preload=read('preload.js'),html=read('renderer/index.html');
+ assert.match(m,/ipcMain\.handle\('music:cancel-folder'/);assert.match(m,/musicFolderJob\.cancelled=true/);
+ assert.match(m,/scanFolder\(picked\.filePaths\[0\],\{cancelled\}\)/);
+ assert.match(preload,/cancelMusicFolder: \(\) => ipcRenderer\.invoke\('music:cancel-folder'\)/);
+ assert.match(html,/id="playlistFolderCancel" hidden/);
+ assert.match(m,/const img=safe\?nativeImage\.createFromBuffer\(bytes\):null/);
+});
+
+test('local flyout has scoped sender, finite auto-dismiss and no polling or media engine',()=>{
+ const f=read('flyout-main.js'),p=read('flyout-preload.js'),html=read('renderer/flyout.html');
+ assert.match(f,/e.sender!==win.webContents/);assert.match(f,/e.senderFrame!==win.webContents.mainFrame/);
+ assert.match(f,/ipcMain.removeListener\('flyout:command',command\)/);
+ assert.match(f,/setTimeout\(close,6500\)/);assert.doesNotMatch(f,/setInterval|spawn\(/);
+ assert.doesNotMatch(html,/<audio|<video/);assert.doesNotMatch(p,/ipcRenderer.invoke|webUtils/);
+});
+
+
+test('flyout progress and variable commands are bounded and tied to current playback target',()=>{
+ const P=require('../flyout-policy'),state={owner:'audio',title:'Track',id:1};
+ const good={...state,duration:100,position:25,volume:60,muted:false};
+ assert.deepEqual(P.progress(good,state),{duration:100,position:25,volume:60,muted:false});
+ for(const bad of [{...good,owner:'video'},{...good,title:'Other'},{...good,position:101},{...good,volume:Infinity},{...good,duration:604801},{...good,muted:'false'}])assert.equal(P.progress(bad,state),null);
+ assert.deepEqual(P.command({...state,action:'seek',value:400},state),{...state,action:'seek',value:400});
+ for(const bad of [{...state,action:'seek',value:1001},{...state,action:'volume',value:-1},{...state,action:'exec',value:0},{...state,title:'Stale',action:'mute'}])assert.equal(P.command(bad,state),null);
+});
+
+
+test('preset startup and backup reject invalid shape before renderer applies EQ',()=>{
+ const B=require('../renderer/backup'),p={name:'Test',bands:Array(10).fill(0)};
+ assert.equal(B.validPreset(p),true);
+ for(const bad of [{...p,bands:[0]},{...p,bands:Array(10).fill(1000)},{...p,presence:'bad'},{...p,compressor:'yes'},null])assert.equal(B.validPreset(bad),false);
+ assert.equal(B.sanitize({'waveframe.userPresets':JSON.stringify([{...p,bands:[1]}])}),null);
+});
+test('all flyout transport commands require the displayed target except dismiss',()=>{
+ const P=require('../flyout-policy'),state={owner:'audio',title:'A',id:1};
+ for(const action of ['prev','next','playpause','stop','mute']){
+  assert.equal(P.command(action,state),null);
+  assert.equal(P.command({...state,action},state).action,action);
+  assert.equal(P.command({...state,action,title:'B'},state),null);
+ }
+ assert.deepEqual(P.command('dismiss',state),{action:'dismiss'});
+});
+test('a command or progress for an earlier item with the same title never reaches the current item',()=>{
+ const P=require('../flyout-policy'),G=require('../renderer/feature-guide'),identity=G.createMediaIdentity();
+ const first={name:'01 Intro'},second={name:'01 Intro'};
+ const a={owner:'audio',title:first.name,id:identity(first)},b={owner:'audio',title:second.name,id:identity(second)};
+ assert.notEqual(a.id,b.id);assert.equal(identity(first),a.id);
+ assert.notEqual(identity('C:/one/clip.mp4'),identity('C:/two/clip.mp4'));assert.equal(identity(undefined),0);
+ for(const action of ['prev','next','playpause','stop','mute'])assert.equal(P.command({...a,action},b),null);
+ for(const action of ['seek','volume'])assert.equal(P.command({...a,action,value:50},b),null);
+ assert.equal(P.progress({...a,duration:10,position:1,volume:50,muted:false},b),null);
+ for(const id of [undefined,'2',-1,1.5])assert.equal(P.command({...b,id,action:'mute'},{...b,id}),null);
+ // every hop of the route carries the identity
+ const app=read('renderer/app.js');
+ assert.match(app,/updateNowPlaying\?\.\(\{title,playing,owner,id\}\)/);assert.match(app,/target\.id!==media\.id/);
+ assert.match(read('flyout-main.js'),/title:cmd\.title,id:cmd\.id/);assert.match(read('renderer/flyout.js'),/owner:state\.owner,id:state\.id/);
+ assert.match(read('main.js'),/flyoutState\.id===id/);assert.match(read('renderer/videoplayer.js'),/source:current\(\)/);
+});
+
+
+test('official blue icon stays exact; in-app mark uses identical geometry with legacy purple palette',()=>{
+ const crypto=require('node:crypto');
+ const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'..',p))).digest('hex');
+ assert.equal(digest('icon.svg'),'74ec593360d1dc1ad82303481bf80d887605ce1ccc4f6face4d953ca50ff1dbb');
+ assert.equal(digest('icon.png'),'f0942ca652ffb135f793fca6f0eb476427ff61c1f5f76ceb49319c0406bc407a');
+ assert.equal(digest('icon.ico'),'1d7e0639bc33b8c5cc45fc62825571fb694c115fc20cd62c0747c03a3ca7ada7');
+ assert.equal(digest('docs/img/icon.png'),digest('icon.png'));
+ assert.ok(JSON.parse(read('package.json')).build.files.includes('icon.svg'));
+ for(const f of ['renderer/index.html','renderer/splash.html','renderer/splash.js']){assert.ok(read(f).includes('app-icon.svg'));assert.ok(!read(f).includes('M2 10v3'));}
+ assert.equal(read('renderer/app-icon.svg'),read('icon.svg').replace('#12b5d8','#6366f1').replace('#12377f','#7c3aed'));
+ assert.ok(JSON.parse(read('package.json')).build.files.includes('renderer/**/*'));
+ assert.ok(read('installer/make-wizard-art.js').includes('#12b5d8'));
+ assert.ok(read('installer/OpsisMediaSuite.iss').includes('SetupIconFile=..\\icon.ico'));
+});
+
+test('flyout late range events cannot seek or change volume of a different playback item',()=>{
+ const vm=require('node:vm'),controls=new Map(),commands=[];
+ class Control{
+  constructor(){this.handlers={};this.value='0';this.disabled=false;}
+  addEventListener(event,fn){(this.handlers[event]??=[]).push(fn);}
+  setAttribute(){}
+  dispatch(event,extra={}){for(const fn of this.handlers[event]||[])fn(extra);}
+ }
+ const get=id=>{if(!controls.has(id))controls.set(id,new Control());return controls.get(id);};
+ let receive;
+ const document={getElementById:get,documentElement:{dataset:{}},addEventListener(){}};
+ vm.runInNewContext(read('renderer/flyout.js'),{document,window:{mediaFlyout:{onState:fn=>{receive=fn;},command:cmd=>commands.push(cmd)}}});
+ const labels=Object.fromEntries(['audio','video','empty','seek','volume','mute','unmute','prev','next','pause','play','stop','close'].map(k=>[k,k]));
+ const state=id=>({id,owner:'audio',title:'Same title',lang:'en',theme:'dark',labels,playing:true,progress:{position:2,duration:20,volume:50,muted:false}});
+ receive(state(1));get('seek').dispatch('pointerdown');receive(state(2));get('seek').value='800';get('seek').dispatch('pointerup');get('seek').dispatch('change');
+ assert.equal(commands.length,0);
+ get('volume').dispatch('keydown',{key:'ArrowRight'});receive(state(3));get('volume').value='72';get('volume').dispatch('change');assert.equal(commands.length,0);
+ get('volume').dispatch('pointerdown');get('volume').value='33';get('volume').dispatch('change');assert.equal(commands.length,1);assert.equal(commands[0].id,3);assert.equal(commands[0].value,33);
+ get('seek').dispatch('pointerdown');get('seek').dispatch('pointercancel');get('seek').dispatch('change');assert.equal(commands.length,1);
+});
+
+
+test('global finder scope is included in backup with strict category validation',()=>{
+ const B=require('../renderer/backup');const key='waveframe.featureGuideGroup';assert.ok(B.keys.includes(key));
+ for(const scope of ['','player','enhance','converter','video','photo','settings'])assert.deepEqual(B.sanitize({[key]:scope}),{[key]:scope});
+ assert.equal(B.sanitize({[key]:'invalid-tab'}),null);
 });
