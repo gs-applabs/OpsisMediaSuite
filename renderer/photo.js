@@ -239,7 +239,7 @@
     const empty=!bmp;
     for(const id of ['phAuto','phLook','phLookStrength','phLookApply','phReset','phCompare','phCompareSide','phRotL','phRotR','phFlipH','phFlipV','phCrop','phHistMode','phClipOverlay','phHslBand',...P.HSL_AXES.map(a=>'phHsl'+a),...SLIDERS.map(([key])=>'ph_'+key)])$(id).disabled=empty;
     $('phCanvas').tabIndex=empty?-1:0;
-    syncCrop();updateHistory();syncActions();
+    syncCrop();updateHistory();syncActions();syncCurve();
   }
   function checkpoint(){if(!orig)return;history.push({params,cropKey});updateHistory();syncActions();}
   function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();syncActions();schedule();}
@@ -250,12 +250,85 @@
     const neutral = P.defaults();
     for (const [group, keys] of Object.entries(GROUPS)) {
       const all = group === 'color' ? [...keys, ...Object.keys(params).filter(k => k.startsWith('hsl'))] : keys;
-      $(`phGroup_${group}`).classList.toggle('ph-changed', all.some(k => params[k] !== neutral[k]));
+      $(`phGroup_${group}`).classList.toggle('ph-changed', all.some(k => params[k] !== neutral[k]) || (group === 'curve' && !!params.curve));
     }
+  }
+
+  // The free tone curve editor is attached once the controls exist; syncSliders redraws it after undo, reset and looks.
+  let syncCurve = () => {};
+  function initCurveEditor() {
+    const canvas = $('phCurveCanvas'), ctx = canvas.getContext('2d'), SIZE = canvas.width, PAD = 8, SPAN = SIZE - 2 * PAD;
+    let selected = 0, drag = null, dirty = false, working = null;
+    // A point placed on the diagonal is neutral and is stored as no curve, so the editor keeps its own list while it is being edited.
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const points = () => { if (working && same(P.normalizeCurve(working), params.curve)) return P.curvePoints(working); working = null; return P.curvePoints(params.curve); };
+    const toX = (v) => PAD + v / 255 * SPAN, toY = (v) => SIZE - PAD - v / 255 * SPAN;
+    const fromEvent = (e) => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * SIZE, (e.clientY - r.top) / r.height * SIZE].map((v) => Math.min(255, Math.max(0, Math.round((v - PAD) / SPAN * 255)))); };
+    const levelY = (y) => 255 - y;
+    function draw() {
+      const css = getComputedStyle(canvas), accent = css.getPropertyValue('--accent').trim() || '#7c6cf0', line = css.getPropertyValue('--panel-border').trim() || '#555', text = css.getPropertyValue('--text').trim() || '#ddd';
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      ctx.lineWidth = 1; ctx.strokeStyle = line;
+      for (let i = 0; i <= 4; i++) { const p = PAD + SPAN * i / 4; ctx.beginPath(); ctx.moveTo(p, PAD); ctx.lineTo(p, SIZE - PAD); ctx.moveTo(PAD, p); ctx.lineTo(SIZE - PAD, p); ctx.stroke(); }
+      ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(255), toY(255)); ctx.stroke(); ctx.setLineDash([]);
+      const pts = points(), table = P.curveTable(pts);
+      ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.beginPath();
+      for (let x = 0; x < 256; x++) { if (x) ctx.lineTo(toX(x), toY(table[x])); else ctx.moveTo(toX(0), toY(table[0])); }
+      ctx.stroke();
+      pts.forEach(([x, y], i) => { ctx.beginPath(); ctx.arc(toX(x), toY(y), i === selected ? 6 : 4, 0, Math.PI * 2); ctx.fillStyle = i === selected ? text : accent; ctx.fill(); if (i === selected) { ctx.lineWidth = 2; ctx.strokeStyle = accent; ctx.stroke(); } });
+    }
+    function sync() {
+      const pts = points(); selected = Math.min(selected, pts.length - 1);
+      const empty = !bmp;
+      $('phCurveIn').value = String(pts[selected][0]); $('phCurveOut').value = String(pts[selected][1]);
+      $('phCurveIn').disabled = empty || selected === 0 || selected === pts.length - 1; $('phCurveOut').disabled = empty;
+      $('phCurveAdd').disabled = empty || pts.length >= P.MAX_CURVE_POINTS;
+      $('phCurveRemove').disabled = empty || selected === 0 || selected === pts.length - 1;
+      $('phCurveReset').disabled = empty || !params.curve;
+      if (!params.curve && working && working.length === 2) working = null;
+      $('phCurveStatus').textContent = fmt(t('ph.curvePoint'), { n: selected + 1, total: pts.length });
+      draw();
+    }
+    syncCurve = () => { working = null; sync(); };
+    const apply = (next, commit) => { working = next; params = { ...params, curve: P.normalizeCurve(next) }; dirty = true; if (commit) { dirty = false; checkpoint(); } markGroups(); sync(); schedule(); };
+    const finish = () => { if (dirty) { dirty = false; checkpoint(); } };
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!bmp) return;
+      const pts = points(), [x, y] = fromEvent(e), r = canvas.getBoundingClientRect(), reach = 10 / r.width * 255;
+      let hit = -1, best = reach;
+      pts.forEach(([px, py], i) => { const d = Math.hypot(px - x, py - levelY(y)); if (d <= best) { best = d; hit = i; } });
+      if (hit < 0) { const added = P.addCurvePoint(points(), x, levelY(y)); if (!added) return; selected = added.index; apply(added.points, false); } else selected = hit;
+      drag = { id: e.pointerId }; canvas.setPointerCapture(e.pointerId); canvas.focus(); sync(); e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return;
+      const [x, y] = fromEvent(e), next = P.moveCurvePoint(points(), selected, x, levelY(y));
+      if (next) apply(next, false);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(type, () => { drag = null; finish(); });
+    canvas.addEventListener('keydown', (e) => {
+      if (!bmp) return;
+      const pts = points(), step = e.shiftKey ? 10 : 1, [x, y] = pts[selected];
+      const move = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+      if (move) { const next = P.moveCurvePoint(points(), selected, x + move[0], y + move[1]); if (next) apply(next, true); e.preventDefault(); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { const next = P.removeCurvePoint(points(), selected); if (next) { selected = Math.max(1, selected - 1); apply(next, true); } e.preventDefault(); return; }
+      if (e.key === 'PageUp' || e.key === 'PageDown') { selected = (selected + (e.key === 'PageUp' ? 1 : -1) + pts.length) % pts.length; sync(); e.preventDefault(); }
+    });
+    $('phCurveIn').addEventListener('change', () => { const pts = points(); const next = P.moveCurvePoint(points(), selected, Number($('phCurveIn').value), pts[selected][1]); if (next) apply(next, true); else sync(); });
+    $('phCurveOut').addEventListener('change', () => { const pts = points(); const next = P.moveCurvePoint(points(), selected, pts[selected][0], Number($('phCurveOut').value)); if (next) apply(next, true); else sync(); });
+    $('phCurveAdd').addEventListener('click', () => {
+      const pts = points(); let gap = 0; for (let i = 1; i < pts.length; i++) if (pts[i][0] - pts[i - 1][0] > pts[gap + 1][0] - pts[gap][0]) gap = i - 1;
+      const x = Math.round((pts[gap][0] + pts[gap + 1][0]) / 2), table = P.curveTable(pts), added = P.addCurvePoint(points(), x, Math.round(table[x]));
+      if (added) { selected = added.index; apply(added.points, true); canvas.focus(); }
+    });
+    $('phCurveRemove').addEventListener('click', () => { const next = P.removeCurvePoint(points(), selected); if (next) { selected = Math.max(1, selected - 1); apply(next, true); } });
+    $('phCurveReset').addEventListener('click', () => { selected = 0; apply(null, true); });
+    sync();
   }
 
   function build() {
     if (built) return; built = true;
+    initCurveEditor();
     for (const [group, keys] of Object.entries(GROUPS)) for (const [key, min, max, step] of keys.map(k => SLIDERS.find(s => s[0] === k))) {
       const row = document.createElement('div'); row.className = 'ph-slider';
       const label = document.createElement('label'); label.htmlFor = `ph_${key}`; label.setAttribute('data-i18n', `ph.${key}`); label.textContent = t(`ph.${key}`);
@@ -521,6 +594,7 @@
     $('phWatermarkOpacity').value=String(w?.opacity??70);
     $('phWatermarkColor').value=w?.color||'#ffffff';
     syncHsl();
+    syncCurve();
     for (const [key] of SLIDERS) {
       const i = $(`ph_${key}`); i.value = String(params[key]);
       const o = i.nextElementSibling; o.textContent = key === 'exposure' || key === 'gamma' ? Number(params[key]).toFixed(2) : String(params[key]);

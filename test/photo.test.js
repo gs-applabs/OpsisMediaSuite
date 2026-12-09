@@ -698,3 +698,55 @@ test('advanced A2 decorative masks include six extra vector stickers',()=>{const
 
 
 test('advanced A3 inverse transform matches rotated cell geometry',()=>{const C=require('../renderer/collage'),d={x:10,y:20,w:200,h:100};for(const angle of [-180,-90,-45,0,25,90,180]){const s=C.rotationScale(d,angle),a=angle*Math.PI/180,cx=110,cy=70,x=30,y=-10;const q=C.inversePoint(d,angle,{x:cx+s*(x*Math.cos(a)-y*Math.sin(a)),y:cy+s*(x*Math.sin(a)+y*Math.cos(a))});assert.ok(Math.abs(q.x-(cx+x))<1e-8);assert.ok(Math.abs(q.y-(cy+y))<1e-8);}});
+
+test('free tone curve: validation, neutral storage, bounded editing and monotone interpolation', () => {
+  assert.equal(P.normalizeCurve([[0, 0], [255, 255]]), null, 'the diagonal is stored as no curve');
+  assert.equal(P.normalizeCurve([[0, 0], [100, 100], [255, 255]]), null);
+  assert.deepEqual(P.normalizeCurve([[0, 0], [128, 160], [255, 255]]), [[0, 0], [128, 160], [255, 255]]);
+  for (const bad of [[[0, 0]], [[0, 0], [255]], [[1, 0], [255, 255]], [[0, 0], [254, 255]], [[0, 0], [100, 5], [100, 6], [255, 255]], [[0, 0], [300, 5], [255, 255]], [[0, 0], [10.5, 5], [255, 255]], 'x', null, Array.from({ length: 17 }, (_, i) => [i === 16 ? 255 : i * 10, i])]) assert.equal(P.normalizeCurve(bad), null);
+  let c = null;
+  for (let x = 10; c === null || c.length < P.MAX_CURVE_POINTS; x += 10) { const added = P.addCurvePoint(c, x, x + 5); assert.ok(added); c = added.points; }
+  assert.equal(c.length, 16);
+  assert.equal(P.addCurvePoint(c, 7, 7), null, 'no more than 16 points');
+  assert.equal(P.addCurvePoint(null, 0, 9), null, 'a point cannot share an input level');
+  assert.equal(P.removeCurvePoint(c, 0), null);
+  assert.equal(P.removeCurvePoint(c, c.length - 1), null);
+  assert.equal(P.removeCurvePoint(c, 3).length, 15);
+  const pts = [[0, 0], [100, 100], [255, 255]];
+  assert.deepEqual(P.moveCurvePoint(pts, 1, 300, 300)[1], [254, 255], 'interior points stay between their neighbours');
+  assert.deepEqual(P.moveCurvePoint(pts, 0, 50, 20)[0], [0, 20], 'the end points move only vertically');
+  assert.equal(P.moveCurvePoint(pts, 9, 1, 1), null);
+  assert.deepEqual(pts, [[0, 0], [100, 100], [255, 255]], 'editing never mutates its input');
+  const steep = [[0, 0], [10, 250], [20, 5], [255, 255]], table = P.curveTable(steep);
+  for (let x = 0; x < 256; x++) assert.ok(table[x] >= 0 && table[x] <= 255);
+  for (const [x, y] of steep) assert.ok(Math.abs(table[x] - y) < 1e-9, 'passes through every point');
+  const rising = P.curveTable([[0, 0], [60, 40], [200, 230], [255, 255]]);
+  for (let x = 1; x < 256; x++) assert.ok(rising[x] >= rising[x - 1] - 1e-9, 'rising control points give a rising curve');
+});
+
+test('free tone curve changes real pixels, survives clamping, recipes and looks', () => {
+  const lift = [[0, 0], [128, 200], [255, 255]];
+  const base = P.toneLut(P.defaults()), shaped = P.toneLut({ ...P.defaults(), curve: lift });
+  assert.equal(base[128], 128);
+  assert.ok(shaped[128] >= 198 && shaped[128] <= 202);
+  assert.equal(shaped[0], 0); assert.equal(shaped[255], 255);
+  const invert = P.toneLut({ ...P.defaults(), curve: [[0, 255], [255, 0]] });
+  assert.equal(invert[0], 255); assert.equal(invert[255], 0);
+  const img = { width: 2, height: 1, data: new Uint8ClampedArray([128, 128, 128, 255, 40, 40, 40, 255]) };
+  const out = P.process(img, { ...P.defaults(), curve: lift });
+  assert.ok(out.data[0] >= 198 && out.data[0] <= 202);
+  assert.deepEqual([...P.process(img, P.defaults()).data], [...img.data], 'no curve leaves pixels alone');
+  assert.equal(P.isNeutral({ ...P.defaults(), curve: [[0, 0], [255, 255]] }), true);
+  assert.equal(P.isNeutral({ ...P.defaults(), curve: lift }), false);
+  assert.deepEqual(P.clampParams({ curve: lift }).curve, lift);
+  assert.equal(P.clampParams({ curve: [[5, 5]] }).curve, null);
+  assert.notEqual(P.editSignature({ ...P.defaults(), curve: lift }, 'none'), P.editSignature(P.defaults(), 'none'));
+  const recipe = P.captureRecipe({ ...P.defaults(), curve: lift });
+  assert.deepEqual(recipe.curve, lift);
+  assert.equal(Object.hasOwn(P.captureRecipe(P.defaults()), 'curve'), false, 'recipes without a curve keep their old shape');
+  const applied = P.applyRecipe({ ...P.defaults() }, recipe, ['tone']);
+  assert.deepEqual(applied.curve, lift);
+  assert.equal(P.applyRecipe({ ...P.defaults(), curve: lift }, P.captureRecipe(P.defaults()), ['tone']).curve, null, 'a recipe without a curve clears it');
+  assert.deepEqual(P.applyLook({ ...P.defaults(), curve: lift }, 'no-such-look', 100).curve, lift, 'an unknown look changes nothing');
+  assert.equal(P.applyLook({ ...P.defaults(), curve: lift }, 'monochrome', 100).curve, null, 'a look replaces the whole tone setting, curve included');
+});

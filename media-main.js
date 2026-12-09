@@ -1470,6 +1470,23 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await new Promise((r) => setTimeout(r, 300));
       const after = await js("(() => { const c = document.getElementById('phCanvas'); const d = c.getContext('2d').getImageData(10, 10, 1, 1).data; return [d[0], d[1], d[2]].join(','); })()");
       check('photo editor opens a PNG and the exposure slider changes the preview', loaded && before !== after && Number(after.split(',')[1]) > Number(before.split(',')[1]), before + ' -> ' + after);
+      // free tone curve: real pixels, keyboard editing, undo and reset
+      await js("(()=>{OpsisSections.reveal(document.getElementById('phCurveCanvas'));document.getElementById('phGroup_curve').open=true;return 1})()");
+      await new Promise((r) => setTimeout(r, 300));
+      const curveBefore = await js("(()=>{const d=document.getElementById('phCanvas').getContext('2d').getImageData(10,10,1,1).data;return d[1]})()");
+      await js("document.getElementById('phCurveAdd').click();1");
+      const curveAdded = await js("document.getElementById('phCurveStatus').textContent");
+      await js("(()=>{const c=document.getElementById('phCurveCanvas');for(let i=0;i<4;i++)c.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowUp',shiftKey:true,bubbles:true,cancelable:true}));return 1})()");
+      await new Promise((r) => setTimeout(r, 300));
+      const curveAfter = await js("(()=>{const d=document.getElementById('phCanvas').getContext('2d').getImageData(10,10,1,1).data;return d[1]})()");
+      check('free tone curve: adding a point and raising it with the keyboard brightens the actual preview pixel', /2.*3/.test(curveAdded) && curveAfter > curveBefore, curveAdded + ' ' + curveBefore + ' -> ' + curveAfter);
+      check('free tone curve marks its section, enables reset and shows the point values', await js("document.getElementById('phGroup_curve').classList.contains('ph-changed')&&!document.getElementById('phCurveReset').disabled&&document.getElementById('phCurveOut').value!==document.getElementById('phCurveIn').value"));
+      await js("for(let i=0;i<4;i++)document.getElementById('phUndo').click();1");
+      await new Promise((r) => setTimeout(r, 300));
+      check('free tone curve undo walks back to the untouched pixel and redo returns the curve', await (async () => { const back = await js("(()=>{const d=document.getElementById('phCanvas').getContext('2d').getImageData(10,10,1,1).data;return d[1]})()"); await js("for(let i=0;i<4;i++)document.getElementById('phRedo').click();1"); await new Promise((r) => setTimeout(r, 300)); return back === curveBefore && await js("(()=>{const d=document.getElementById('phCanvas').getContext('2d').getImageData(10,10,1,1).data;return d[1]})()") === curveAfter; })());
+      await js("document.getElementById('phCurveReset').click();1");
+      await new Promise((r) => setTimeout(r, 300));
+      check('free tone curve reset restores the neutral pixel and disables itself', await js("(()=>{const d=document.getElementById('phCanvas').getContext('2d').getImageData(10,10,1,1).data;return d[1]})()") === curveBefore && await js("document.getElementById('phCurveReset').disabled&&!document.getElementById('phGroup_curve').classList.contains('ph-changed')"));
       await js("(() => { document.getElementById('phRotR').click(); return 1; })()");
       await new Promise((r) => setTimeout(r, 200));
       check('photo editor rotates 90 degrees (64x48 -> 48x64)', await js("document.getElementById('phCanvas').width === 48 && document.getElementById('phCanvas').height === 64"));

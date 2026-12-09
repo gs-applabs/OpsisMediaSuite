@@ -541,6 +541,20 @@
               </div></details>
               <details class="ph-group" id="phGroup_curve"><summary><h3 data-i18n="ph.groupCurve">Καμπύλη τόνων</h3></summary><div class="ph-group-body">
                 <div class="ph-slider-list" id="phList_curve"></div>
+                <div class="opt-box ph-curve" role="group" aria-labelledby="phCurveTitle">
+                  <h4 class="opt-title" id="phCurveTitle" data-i18n="ph.curveEditor">Ελεύθερη καμπύλη</h4>
+                  <canvas id="phCurveCanvas" class="ph-curve-canvas" width="256" height="256" tabindex="0" role="application" data-i18n-aria="ph.curveAria" aria-label="Επεξεργαστής καμπύλης τόνων· βέλη για μετακίνηση, Διαγραφή για αφαίρεση" aria-describedby="phCurveStatus"></canvas>
+                  <p class="hint" id="phCurveStatus" role="status" aria-live="polite"></p>
+                  <div class="vp-bar ph-curve-fields">
+                    <label><span data-i18n="ph.curveIn">Είσοδος</span> <input id="phCurveIn" type="number" min="0" max="255" step="1" value="0" disabled></label>
+                    <label><span data-i18n="ph.curveOut">Έξοδος</span> <input id="phCurveOut" type="number" min="0" max="255" step="1" value="0" disabled></label>
+                  </div>
+                  <div class="vp-bar">
+                    <button type="button" class="small-btn" id="phCurveAdd" disabled data-i18n="ph.curveAdd">Προσθήκη σημείου</button>
+                    <button type="button" class="small-btn" id="phCurveRemove" disabled data-i18n="ph.curveRemove">Αφαίρεση σημείου</button>
+                    <button type="button" class="small-btn" id="phCurveReset" disabled data-i18n="ph.curveReset">Επαναφορά καμπύλης</button>
+                  </div>
+                </div>
               </div></details>
               <details class="ph-group" id="phGroup_color"><summary><h3 data-i18n="ph.groupColor">Χρώμα</h3></summary><div class="ph-group-body">
                 <div class="ph-slider-list" id="phList_color"></div>

@@ -17,7 +17,7 @@
     black: [0, 254], white: [1, 255], gamma: [0.2, 5], vibrance: [-100, 100], sepia: [0, 100], vignette: [0, 100], red: [-100,100], green: [-100,100], blue: [-100,100], clarity: [-100,100], straighten: [-15,15], perspectiveX: [-100,100], perspectiveY: [-100,100], hue: [-180,180], curveShadows: [-100,100], curveMidtones: [-100,100], curveHighlights: [-100,100], grain: [0,100], grainSize: [1,5], dehaze: [-100,100],
   };
   function defaults() {
-    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null, retouch: [], masks: [] };
+    return { ...HSL_ZERO, exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, sharpen: 0, denoise: 0, black: 0, white: 255, gamma: 1, vibrance: 0, sepia: 0, vignette: 0, red:0, green:0, blue:0, clarity:0, straighten:0, perspectiveX:0, perspectiveY:0, hue:0, curveShadows:0, curveMidtones:0, curveHighlights:0, grain:0, grainSize:1, dehaze:0, rotate: 0, flipH: false, flipV: false, crop: null, redEyes: [], watermark: null, retouch: [], masks: [], curve: null };
   }
   const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
   function clampParams(p) {
@@ -30,6 +30,7 @@
     o.watermark=normalizeWatermark(p?.watermark);
     o.retouch=validRetouch(p?.retouch)?p.retouch.map(({sx,sy,x,y,radius,mode})=>({sx,sy,x,y,radius,mode})):[];
     o.masks=validMasks(p?.masks)?p.masks.map(({x,y,radius,feather,exposure,saturation})=>({x,y,radius,feather,exposure,saturation})):[];
+    o.curve=normalizeCurve(p?.curve);
     const c = p && p.crop;
     if (c && [c.x, c.y, c.w, c.h].every(Number.isFinite)) {
       const x = Math.min(0.99, Math.max(0, c.x)), y = Math.min(0.99, Math.max(0, c.y));
@@ -67,6 +68,60 @@
 
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
+  // Free-form tone curve: integer control points on the 0..255 square. Both
+  // input ends stay pinned; output values are free (lifted black, inversion).
+  const MAX_CURVE_POINTS=16;
+  const level=v=>Number.isInteger(v)&&v>=0&&v<=255;
+  function validCurve(c){
+    return Array.isArray(c)&&c.length>=2&&c.length<=MAX_CURVE_POINTS&&c.every((q,i)=>Array.isArray(q)&&q.length===2&&level(q[0])&&level(q[1])&&(!i||q[0]>c[i-1][0]))&&c[0][0]===0&&c[c.length-1][0]===255;
+  }
+  // The straight diagonal is the neutral curve and is stored as "no curve".
+  function normalizeCurve(c){return validCurve(c)&&c.some(([x,y])=>x!==y)?c.map(([x,y])=>[x,y]):null;}
+  // Monotone cubic interpolation (Fritsch-Carlson): passes through every point
+  // and never overshoots the two points that bound a segment.
+  function curveTable(c){
+    const pts=validCurve(c)?c:[[0,0],[255,255]],n=pts.length,d=[],m=new Array(n);
+    for(let i=0;i<n-1;i++)d.push((pts[i+1][1]-pts[i][1])/(pts[i+1][0]-pts[i][0]));
+    m[0]=d[0];m[n-1]=d[n-2];
+    for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:(d[i-1]+d[i])/2;
+    for(let i=0;i<n-1;i++){
+      if(!d[i]){m[i]=m[i+1]=0;continue;}
+      const a=m[i]/d[i],b=m[i+1]/d[i],h=Math.hypot(a,b);
+      if(h>3){m[i]=3*a/h*d[i];m[i+1]=3*b/h*d[i];}
+    }
+    const out=new Float64Array(256);
+    for(let x=0,i=0;x<256;x++){
+      while(i<n-2&&x>pts[i+1][0])i++;
+      const [x0,y0]=pts[i],[x1,y1]=pts[i+1],w=x1-x0,t=(x-x0)/w,t2=t*t,t3=t2*t;
+      const y=(2*t3-3*t2+1)*y0+(t3-2*t2+t)*w*m[i]+(-2*t3+3*t2)*y1+(t3-t2)*w*m[i+1];
+      out[x]=Math.min(Math.max(y0,y1),Math.max(Math.min(y0,y1),y));
+    }
+    return out;
+  }
+  // Editing rules shared by the pointer and keyboard controls. Each returns a
+  // new list (or null when the change is not allowed) and never mutates input.
+  const curvePoints=c=>validCurve(c)?c.map(([x,y])=>[x,y]):[[0,0],[255,255]];
+  const toLevel=v=>Math.min(255,Math.max(0,Math.round(Number(v)||0)));
+  function addCurvePoint(c,x,y){
+    const pts=curvePoints(c),px=toLevel(x);
+    if(pts.length>=MAX_CURVE_POINTS||pts.some(q=>q[0]===px))return null;
+    const index=pts.findIndex(q=>q[0]>px);
+    pts.splice(index,0,[px,toLevel(y)]);
+    return {points:pts,index};
+  }
+  function moveCurvePoint(c,index,x,y){
+    const pts=curvePoints(c);
+    if(!Number.isInteger(index)||index<0||index>=pts.length)return null;
+    const end=index===0||index===pts.length-1;
+    pts[index]=[end?pts[index][0]:Math.min(pts[index+1][0]-1,Math.max(pts[index-1][0]+1,toLevel(x))),toLevel(y)];
+    return pts;
+  }
+  function removeCurvePoint(c,index){
+    const pts=curvePoints(c);
+    if(!Number.isInteger(index)||index<1||index>pts.length-2)return null;
+    pts.splice(index,1);
+    return pts;
+  }
   // One 256-entry curve for the tonal controls: levels -> gamma -> exposure -> shadows/highlights -> contrast (S-curve around the middle).
   function toneLut(p) {
     const lut = new Uint8ClampedArray(256), gain = Math.pow(2, p.exposure), c = p.contrast / 100;
@@ -75,6 +130,7 @@
     const delta=n=>Math.max(-100,Math.min(100,Number(n)||0))*.0012;
     const points=[0,.25+delta(p.curveShadows),.5+delta(p.curveMidtones),.75+delta(p.curveHighlights),1];
     const shaped=!!(p.curveShadows||p.curveMidtones||p.curveHighlights);
+    const free=normalizeCurve(p.curve),table=free&&curveTable(free);
     for (let i = 0; i < 256; i++) {
       let v = Math.min(1, Math.max(0, (i - p.black) / (p.white - p.black)));
       v = Math.pow(v, 1 / p.gamma);
@@ -87,6 +143,10 @@
       if(shaped){
         const x=Math.min(1,Math.max(0,v))*4,j=Math.min(3,Math.floor(x)),f=x-j;
         v=points[j]+(points[j+1]-points[j])*f;
+      }
+      if(table){
+        const x=Math.min(1,Math.max(0,v))*255,j=Math.min(254,Math.floor(x)),f=x-j;
+        v=(table[j]+(table[j+1]-table[j])*f)/255;
       }
       lut[i] = Math.round(Math.min(1, Math.max(0, v)) * 255);
     }
@@ -554,7 +614,7 @@ SOFTWARE.
     cur=correctRedEyes(cur,p.redEyes);
     cur = denoise(cur, p.denoise);
     const base=defaults();
-    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
+    if(['exposure','contrast','saturation','temperature','tint','highlights','shadows','black','white','gamma','red','green','blue','hue','curveShadows','curveMidtones','curveHighlights','curve',...Object.keys(HSL_RANGE)].some(k=>p[k]!==base[k]))applyColor(cur.data,p);
     return applyMasks(grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize),p.masks);
   }
 
@@ -623,10 +683,13 @@ SOFTWARE.
   const RECIPE_KEYS=Object.freeze(Object.keys(RANGE).filter(k=>!['straighten','perspectiveX','perspectiveY'].includes(k)));
   function captureRecipe(params){
     const p=clampParams(params);
-    return Object.fromEntries(RECIPE_KEYS.map(k=>[k,p[k]]));
+    const recipe=Object.fromEntries(RECIPE_KEYS.map(k=>[k,p[k]]));
+    // Written only when used, so recipes without a free curve keep their old shape.
+    if(p.curve)recipe.curve=p.curve;
+    return recipe;
   }
   function validRecipe(recipe){
-    return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
+    return !!recipe&&typeof recipe==='object'&&!Array.isArray(recipe)&&Object.keys(recipe).length===RECIPE_KEYS.length+(Object.hasOwn(recipe,'curve')?1:0)&&(!Object.hasOwn(recipe,'curve')||validCurve(recipe.curve))&&RECIPE_KEYS.every(k=>Object.hasOwn(recipe,k)&&typeof recipe[k]==='number'&&Number.isFinite(recipe[k])&&recipe[k]>=RANGE[k][0]&&recipe[k]<=RANGE[k][1])&&recipe.white>recipe.black;
   }
   const PDF_PAPERS=Object.freeze({A4:Object.freeze([210,297]),A5:Object.freeze([148,210]),Letter:Object.freeze([215.9,279.4]),'4x6':Object.freeze([101.6,152.4]),A3:Object.freeze([297,420]),A6:Object.freeze([105,148]),Legal:Object.freeze([215.9,355.6]),Tabloid:Object.freeze([279.4,431.8]),'5x7':Object.freeze([127,177.8]),'8x10':Object.freeze([203.2,254])});
   // Fixed allowlist only: no caller CSS, units or custom HTML.
@@ -763,6 +826,8 @@ SOFTWARE.
     if(!validRecipe(recipe)||!Array.isArray(groups)||!groups.length||groups.length>ALL_RECIPE_GROUPS.length||new Set(groups).size!==groups.length||!groups.every(g=>typeof g==='string'&&Object.hasOwn(RECIPE_GROUPS,g)))return null;
     const next={...params};
     for(const group of groups)for(const k of RECIPE_GROUPS[group])next[k]=recipe[k];
+    // The free curve belongs to the tone group; a recipe without one clears it.
+    if(groups.includes('tone'))next.curve=normalizeCurve(recipe.curve);
     return next;
   }
   function createHistory(initial,limit=60) {
@@ -824,6 +889,7 @@ SOFTWARE.
     if(!Object.hasOwn(LOOKS,name))return clampParams(params);
     const old=clampParams(params),base=defaults(),weight=Math.max(0,Math.min(100,Number(strength)||0))/100;
     for(const k of Object.keys(RANGE))if(!['perspectiveX','perspectiveY'].includes(k))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
+    old.curve=null;
     return clampParams(old);
   }
   // Deliberately narrow classic TIFF import preflight: one IFD within the
@@ -994,5 +1060,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { tiffImportSize,pdfLayout,batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });
