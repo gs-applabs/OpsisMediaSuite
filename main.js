@@ -17,8 +17,14 @@ media.registerScheme(); // the read-only wfmedia: protocol of the video player m
 if (process.env.WAVEFRAME_USER_DATA) app.setPath('userData', process.env.WAVEFRAME_USER_DATA);
 // Run from source (not installed), Windows labels the taskbar button with the generic Electron identity and its
 // atom icon, whatever the window icon says. Give every window of such a run its own identity and our icon.
-if (process.platform === 'win32' && !app.isPackaged) {
-  app.on('browser-window-created', (event, window) => window.setAppDetails({ appId: 'gs-applabs.opsis-media-suite.dev', appIconPath: path.join(__dirname, 'icon.ico'), appIconIndex: 0 }));
+if (process.platform === 'win32') {
+  // Match process identity to the existing window/packaged identity before ready.
+  // This is not a new identity and does not register or alter installed shortcuts.
+  const appId = app.isPackaged ? 'com.example.waveframe' : 'gs-applabs.opsis-media-suite.dev';
+  app.setAppUserModelId(appId);
+  if (!app.isPackaged) {
+    app.on('browser-window-created', (event, window) => window.setAppDetails({ appId, appIconPath: path.join(__dirname, 'icon.ico'), appIconIndex: 0 }));
+  }
 }
 
 const FALLBACK_DIR = () => path.join(app.getPath('userData'), 'bin');
@@ -383,8 +389,8 @@ function createWindow() {
             win.setThumbarButtons = original;
             await rendererJs("waveframe.setFlyoutSettings({automatic:false,lang:'el',labels:{audio:'Music',video:'Video',empty:'No track loaded',prev:'Previous',next:'Next',play:'Play',pause:'Pause',stop:'Stop',close:'Close',seek:'Seek',volume:'Volume',mute:'Mute',unmute:'Unmute'}});waveframe.updateNowPlaying({playing:false,title:'',owner:'audio',id:0});1");
 
-            // No global media shortcut on Windows: registering even one can disable Chromium's
-            // internal media handling. Retain the real toolbar checks above; the separate
+            // No global media shortcut on Windows: avoid competing ownership of media commands.
+            // Retain the real toolbar checks above; the separate
             // four-app SMTC gate must still verify actual OS transport and playback readback.
             const shared = taskbar.registerMediaKeys(globalShortcut, sendMediaKey);
             flyoutCheck('Windows media keys: system session owns transport and no shortcuts are registered',

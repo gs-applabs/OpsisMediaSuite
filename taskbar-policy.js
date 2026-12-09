@@ -19,7 +19,8 @@ const MEDIA_KEYS = Object.freeze([
 ]);
 
 // Windows uses the existing renderer MediaSession as the only media-key owner.
-// Electron 45.5.0 GlobalShortcut::Register disables Chromium internal handling for media keys.
+// Electron's explicit internal-handling switch in GlobalShortcut::Register is macOS-only;
+// on Windows this policy avoids competing global shortcut ownership, not a proven SMTC cure.
 // On other platforms preserve the previous bounded shortcut behavior.
 function registerMediaKeys(shortcuts, send, platform = process.platform) {
   const registered = [], refused = [];

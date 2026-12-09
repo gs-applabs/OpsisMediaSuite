@@ -40,7 +40,7 @@ function fakeShortcuts(taken = [], throwing = []) {
   };
 }
 
-test('Windows media keys never register a global shortcut or disable internal MediaSession handling', () => {
+test('Windows media keys never register a competing global shortcut', () => {
   let calls = 0;
   const shortcuts = { register() { calls++; throw Error('Must never register Windows media keys'); } };
   const report = T.registerMediaKeys(shortcuts, () => { throw Error('Unexpected duplicate command'); }, 'win32');
@@ -147,4 +147,12 @@ test('one instance, shared media keys, localized taskbar texts and a bounded min
   assert.match(main, /win\.on\('moved', keepMiniInWorkArea\)/);
   assert.match(main, /taskbar\.jumpListAction\(argv\)/);
   assert.ok(JSON.parse(read('package.json')).build.files.includes('taskbar-policy.js'), 'the module is packaged');
+});
+
+test('Windows process and window identity match the existing Media Suite contract', () => {
+  const main = read('main.js'), manifest = JSON.parse(read('package.json'));
+  assert.equal(manifest.build.appId, 'com.example.waveframe');
+  assert.match(main, /const appId = app\.isPackaged \? 'com\.example\.waveframe' : 'gs-applabs\.opsis-media-suite\.dev'/);
+  assert.match(main, /app\.setAppUserModelId\(appId\)/);
+  assert.match(main, /window\.setAppDetails\(\{ appId,/);
 });
