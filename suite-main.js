@@ -99,14 +99,15 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     if (isMini() || !(await openSplash('update'))) { if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url); }
   }
 
-  async function checkForUpdate({ manual }) {
+  async function checkForUpdate({ manual, reveal = true }) {
     const rel = await getRelease(S.SELF_REPO);
     store.set({ lastCheck: Date.now() });
     if (!rel) return { status: 'error' };
-    if (!S.isNewer(rel.tag, app.getVersion())) return { status: 'current', version: rel.version };
+    if (!S.isNewer(rel.tag, app.getVersion())) { if (manual) pendingRelease = null; return { status: 'current', version: rel.version }; }
     if (manual) {
-      store.set({ skippedVersion: '' }); // asking explicitly always shows the update
-      openUpdateWindow(rel);
+      store.set({ skippedVersion: '' });
+      pendingRelease = rel;
+      if (reveal) await openUpdateWindow(rel);
     } else if (S.shouldNotify(store.get(), rel.tag, app.getVersion())) {
       if (await isFullscreenBusy()) { // a game / presentation is in front: ask again in 15 minutes
         clearTimeout(retryTimer);
@@ -127,15 +128,18 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   async function installUpdate() {
     const rel = pendingRelease;
     if (!rel || installing) return { status: 'busy' };
+    installing = true;
+    let staging = null, handedOff = false;
+    try {
     const selfApp = embeddedCatalogue().apps.find((a) => a.id === 'waveframe');
     const asset = S.pickInstaller(rel, selfApp);
     let sha = asset && S.digestSha256(asset);
     if (asset && !sha) {
       const ck = S.findChecksumAsset(rel, asset.name);
-      if (ck && S.isTrustedReleaseDownload(ck.url, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
+      if (ck && S.isExactReleaseAsset(ck, rel.tag, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
     }
     // nothing to verify against, a portable copy, or a foreign URL: never run anything - the release page opens instead
-    if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
+    if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !S.isExactReleaseAsset(asset, rel.tag, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
       if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url);
       return { status: 'page', reason: !sha ? 'no-digest' : 'manual' };
     }
@@ -143,11 +147,9 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       type: 'question', title: tx('upd.confirmTitle'), message: tx('upd.confirm', { v: rel.version }), buttons: [tx('dl.go'), tx('dl.cancel')], defaultId: 0, cancelId: 1, noLink: true,
     });
     if (choice.response !== 0) return { status: 'cancelled' };
-    installing = true;
-    try {
-      const dir = path.join(app.getPath('userData'), 'update');
-      fs.mkdirSync(dir, { recursive: true });
-      for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { /* in use */ } }
+      const root = path.join(app.getPath('userData'), 'update');
+      fs.mkdirSync(root, { recursive: true });
+      const dir = staging = fs.mkdtempSync(path.join(root, 'release-'));
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
@@ -156,13 +158,21 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       });
       const script = S.buildUpdateScript({ pid: process.pid, setupPath: file, sha256: sha, exePaths: [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Opsis Media Suite', 'Opsis Media Suite.exe'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Waveframe', 'Waveframe.exe'), process.execPath] });
       const helper = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true, env: S.powershellEnv(process.env) });
+      // A failed helper spawn must never close the running application.
+      await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
       helper.unref();
+      handedOff = true;
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };
     } catch (err) {
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
       return { status: 'failed', message: bad ? tx('upd.verifyFailed') : tx('upd.failed', { why: String(err && err.message || err).slice(0, 120) }) };
-    } finally { installing = false; }
+    } finally {
+      if (!handedOff) {
+        if (staging) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (_) {} }
+        installing = false;
+      }
+    }
   }
 
   /* ---------- splash windows ---------- */
@@ -360,7 +370,18 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   });
   ipcMain.handle('updates:check-now', async (e) => {
     if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender))) return { status: 'error' };
-    return checkForUpdate({ manual: true });
+    pendingRelease = null;
+    return checkForUpdate({ manual: true, reveal: false });
+  });
+  ipcMain.handle('updates:offer', async (e) => {
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || installing || !pendingRelease || !S.isNewer(pendingRelease.tag, app.getVersion())) return false;
+    await openUpdateWindow(pendingRelease);
+    return true;
+  });
+  ipcMain.handle('updates:notes', async (e) => {
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
+    await shell.openExternal(pendingRelease.url);
+    return true;
   });
   ipcMain.on('suite:get-notify-sync', (e) => { e.returnValue = (e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) ? store.get().notifyEnabled : true; });
 

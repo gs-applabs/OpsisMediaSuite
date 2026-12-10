@@ -345,3 +345,17 @@ test('shared state writer preserves previous bytes and cleans only owned scratch
   assert.equal(fs.readFileSync(link,'utf8'),'new');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('exact self-update asset and checksum identity rejects duplicate or mismatched release', () => {
+  const tag = 'v9.1.2';
+  const asset = {name: 'OpsisMediaSuite-Setup-9.1.2.exe', url: 'https://github.com/'+S.OWNER+'/OpsisMediaSuite/releases/download/'+tag+'/OpsisMediaSuite-Setup-9.1.2.exe'};
+  assert.equal(S.isExactReleaseAsset(asset, tag, 'OpsisMediaSuite'), true);
+  assert.equal(S.isExactReleaseAsset({...asset,url:asset.url+'?x=1'},tag,'OpsisMediaSuite'),false);
+  assert.equal(S.isExactReleaseAsset(asset,'v9.1.3','OpsisMediaSuite'),false);
+  assert.equal(S.isExactReleaseAsset({...asset,name:'other.exe'},tag,'OpsisMediaSuite'),false);
+  const app = {id:'waveframe',installerAsset:'^OpsisMediaSuite-Setup-.*[.]exe$'};
+  assert.equal(S.pickInstaller({assets:[asset,asset]},app),null);
+  const ck = {name:asset.name+'.sha256'};
+  assert.equal(S.findChecksumAsset({assets:[ck,ck]},asset.name),null);
+});
