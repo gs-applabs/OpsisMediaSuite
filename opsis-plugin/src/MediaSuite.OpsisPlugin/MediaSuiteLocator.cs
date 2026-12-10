@@ -12,12 +12,17 @@ public static class MediaSuiteLocator
         @"%LocalAppData%\Programs\Opsis Media Suite\Opsis Media Suite.exe",
     };
 
-    /// <summary>Same decision as Opsis' own MediaSuiteDetector (which turns on the native "Audio management" tab by itself): a usual folder with an .exe, or an uninstall entry named "Opsis Media Suite"/"Waveframe". The plugin only mirrors it to decide whether to show its page.</summary>
+    /// <summary>Show the launcher only when its supported executable exists.
+    /// Registry names and unrelated EXEs alone are not evidence of an installed player.
+    /// The optional folder list supports isolated tests; production uses the same
+    /// trusted path resolver as LaunchInstalled.</summary>
     public static bool IsInstalled(IEnumerable<string>? existingFolders = null, IEnumerable<string>? uninstallNames = null)
     {
-        existingFolders ??= CandidateFolders();
-        return existingFolders.Any(f => { try { return Directory.Exists(f) && Directory.EnumerateFiles(f, "*.exe", SearchOption.TopDirectoryOnly).Any(); } catch { return false; } })
-            || (uninstallNames ?? UninstallNames()).Any(n => n != null && new[] { "Opsis Media Suite", "Waveframe" }.Any(d => n.StartsWith(d, StringComparison.OrdinalIgnoreCase)));
+        if (existingFolders == null) return Find() != null;
+        return existingFolders.Any(f => {
+            try { return File.Exists(Path.Combine(f, "Opsis Media Suite.exe")); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        });
     }
 
     public static IEnumerable<string> CandidateFolders()

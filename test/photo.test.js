@@ -105,3 +105,648 @@ test('preview size keeps the aspect ratio and never upscales; histogram counts e
   assert.equal(P.previewSize(800, 600, 1500).scale, 1);
   const h = P.histogram(flat(10, 5, 5).data); assert.equal(h[10], 25); assert.equal(h.reduce((a, b) => a + b, 0), 25);
 });
+
+test('creative photo controls preserve alpha, source and neutral output', () => {
+  const P = require('../renderer/photolib.js');
+  const img = {data: new Uint8ClampedArray([80,100,120,99, 120,80,40,255]), width:2,height:1};
+  const source = Array.from(img.data);
+  assert.deepEqual(Array.from(P.process(img,P.defaults()).data),source);
+  const out=P.process(img,{vibrance:75,sepia:50});
+  assert.notDeepEqual(Array.from(out.data),source);
+  assert.equal(out.data[3],99); assert.equal(out.data[7],255);
+  assert.deepEqual(Array.from(img.data),source);
+  const uniform={data:new Uint8ClampedArray(5*5*4).fill(200),width:5,height:5};
+  const v=P.process(uniform,{vignette:100});
+  assert.ok(v.data[0]<v.data[(2*5+2)*4]); assert.equal(v.data[3],200);
+});
+
+test('parameter history is bounded, independent and clears redo after new edits',()=>{
+ const h=P.createHistory({x:0},3);h.push({x:1});h.push({x:2});h.push({x:3});
+ assert.equal(h.undo().x,2);assert.equal(h.undo().x,1);assert.equal(h.canUndo(),false);
+ const v=h.current();v.x=99;assert.equal(h.current().x,1);h.push({x:4});assert.equal(h.canRedo(),false);
+});
+test('auto enhance preserves geometry and creative adjustments',()=>{
+ const p=P.applyAuto(flat(8,8,90),{...P.defaults(),rotate:90,flipH:true,vignette:70});
+ assert.equal(p.rotate,90);assert.equal(p.flipH,true);assert.equal(p.vignette,70);
+});
+
+test('resize output preserves aspect ratio, never upscales and validates budget',()=>{
+ assert.deepEqual(P.resizeOutput(4000,3000,2048),{width:2048,height:1536});
+ assert.deepEqual(P.resizeOutput(100,50,2048),{width:100,height:50});
+ assert.equal(P.exportBudget(8000,10000,{},0),false);
+ assert.equal(P.exportBudget(4000,3000,{},2048),true);
+ assert.equal(P.exportBudget(0,10,{},0),false);
+});
+
+test('RGB channels and clarity preserve alpha and source data',()=>{
+ const img={width:3,height:1,data:new Uint8ClampedArray([80,80,80,90,120,120,120,100,80,80,80,110])};
+ const c=P.process(img,{...P.defaults(),red:100,blue:-100});
+ assert.equal(c.data[0],120);assert.equal(c.data[2],40);assert.equal(c.data[3],90);assert.equal(img.data[0],80);
+ const crisp=P.process(img,{...P.defaults(),clarity:100});
+ assert.ok(crisp.data[4]>120);assert.equal(crisp.data[7],100);
+ assert.deepEqual(P.process(img,P.defaults()).data,img.data);
+});
+
+test('photo looks retain geometry and blend from neutral',()=>{const p={...P.defaults(),rotate:90,flipH:true,crop:{x:.1,y:.1,w:.5,h:.5}};const q=P.applyLook(p,'monochrome',50);assert.equal(q.saturation,-50);assert.equal(q.rotate,90);assert.equal(q.flipH,true);assert.deepEqual(q.crop,p.crop);assert.equal(p.saturation,0);assert.equal(P.applyLook(q,'portrait',0).contrast,0);});
+
+test('RGB histogram ignores transparent pixels and crop anchors stay inside original',()=>{const r=P.colorHistogram(new Uint8ClampedArray([0,0,0,255,255,0,0,255,0,0,255,0]));assert.equal(r.total,2);assert.equal(r.shadow,1);assert.equal(r.highlight,1);assert.equal(r.blue[255],0);const c=P.aspectCrop(400,200,1,0,100,50);assert.deepEqual(c,{x:.5,y:0,w:.5,h:1});assert.equal(P.aspectCrop(400,200,1,0,0,50).x,0);});
+
+test('crop output size always agrees with actual pixels on odd dimensions and near edges',()=>{for(const width of [3,5,9,13])for(const height of [3,7,11])for(const rotate of [0,90,180,270]){const data=new Uint8ClampedArray(width*height*4),params={...P.defaults(),rotate,crop:{x:.5,y:.5,w:.5,h:.5}};const out=P.geometry({width,height,data},params),size=P.outputSize(width,height,params);assert.equal(out.width,size.width);assert.equal(out.height,size.height);assert.equal(out.data.length,size.width*size.height*4);}});
+
+test('image header preflight catches oversized PNG and reads GIF/JPEG dimensions',()=>{const png=Buffer.alloc(24);Buffer.from([137,80,78,71,13,10,26,10]).copy(png);png.write('IHDR',12);png.writeUInt32BE(20000,16);png.writeUInt32BE(20000,20);assert.deepEqual(P.headerSize(png),{width:20000,height:20000});assert.equal(P.validImageSize(20000,20000),false);const gif=Buffer.from('47494638396140003000','hex');assert.deepEqual(P.headerSize(gif),{width:64,height:48});const jpg=Buffer.from('ffd8ffc0000b080030004001011100','hex');assert.deepEqual(P.headerSize(jpg),{width:64,height:48});assert.equal(P.headerSize(Buffer.alloc(4)),null);});
+
+
+test('history limits are clamped and export rejects extreme single-axis images',()=>{
+ const h=P.createHistory({x:0},0);h.push({x:1});assert.equal(h.canUndo(),false);assert.deepEqual(h.current(),{x:1});
+ assert.equal(P.exportBudget(40000,10,P.defaults(),1024),false);
+});
+
+
+test('export readback crop preserves exact full-resolution pixels and geometry',()=>{
+ const width=13,height=9,data=Uint8ClampedArray.from({length:width*height*4},(_,i)=>i%256);
+ for(const rotate of [0,90,180,270]){
+  const params={...P.defaults(),crop:{x:.37,y:.21,w:.5,h:.6},rotate,flipH:true,exposure:.3,denoise:20,sharpen:30,clarity:10};
+  const plan=P.exportReadPlan(width,height,params),cropped=new Uint8ClampedArray(plan.width*plan.height*4);
+  for(let y=0;y<plan.height;y++)cropped.set(data.subarray(((plan.y+y)*width+plan.x)*4,((plan.y+y)*width+plan.x+plan.width)*4),y*plan.width*4);
+  assert.deepEqual(P.process({width:plan.width,height:plan.height,data:cropped},plan.params),P.process({width,height,data},params));
+ }
+ assert.equal(P.exportBudget(8000,10000,{...P.defaults(),crop:{x:0,y:0,w:.2,h:.2}},2048),true);
+ assert.equal(P.exportBudget(8000,10000,P.defaults(),0),false);
+});
+
+test('recovered capture date helper writes a single minimal EXIF date in JPEG and PNG',()=>{
+ const assert=require('node:assert/strict'),M=require('../photo-metadata');
+ const date='2024:07:18 09:14:30',jpeg=Buffer.from([0xff,0xd8,0xff,0xd9]);
+ const png=Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000049454e44ae426082','hex');
+ for(const [format,bytes] of [['jpeg',jpeg],['png',png]]){
+  assert.equal(M.captureDate(bytes),null);
+  const out=M.attachCaptureDate(bytes,format,date);
+  assert.notEqual(out,bytes);assert.equal(M.captureDate(out),date);
+  assert.equal(M.attachCaptureDate(out,format,date),out);
+  assert.equal(M.attachCaptureDate(bytes,format,'bad'),bytes);
+ }
+ assert.equal(M.captureDate(Buffer.alloc(2)),null);
+ assert.equal(M.captureDate(null),null);
+});
+
+test('preview-only zoom clamps pan and never changes image dimensions',()=>{
+ assert.deepEqual(P.previewViewport(2,500,-500,300,200,400,300),{scale:2,x:100,y:-50});
+ assert.deepEqual(P.previewViewport(1,500,-500,300,200,400,300),{scale:1,x:0,y:0});
+ assert.deepEqual(P.previewViewport(99,0,0,300,200,400,300),{scale:3,x:0,y:0});
+});
+
+test('free crop uses bounded source-relative dimensions and the existing export path',()=>{
+ assert.deepEqual(P.freeCrop(50,25,100,0),{x:.5,y:0,w:.5,h:.25});
+ assert.equal(P.freeCrop(100,100),null);
+ assert.deepEqual(P.freeCrop(0,200,100,50),{x:.99,y:0,w:.01,h:1});
+ const crop=P.freeCrop(50,50,100,100),plan=P.exportReadPlan(800,600,{crop,rotate:90});
+ assert.equal(plan.x,400);assert.equal(plan.y,300);assert.equal(plan.width,400);assert.equal(plan.height,300);
+ assert.deepEqual(P.outputSize(800,600,{crop,rotate:90}),{width:300,height:400});
+});
+
+
+test('photo capture date reads bounded WebP EXIF and copies only date to JPEG/PNG',()=>{
+ const M=require('../photo-metadata'),date='2024:07:18 09:14:30',jpeg=Buffer.from([0xff,0xd8,0xff,0xd9]);
+ const tagged=M.attachCaptureDate(jpeg,'jpeg',date),tiff=tagged.subarray(12,tagged.length-2);
+ function webp(payload){
+  const riff=Buffer.alloc(12),chunk=Buffer.alloc(8+payload.length+(payload.length&1));
+  riff.write('RIFF');riff.writeUInt32LE(4+chunk.length,4);riff.write('WEBP',8);
+  chunk.write('EXIF');chunk.writeUInt32LE(payload.length,4);payload.copy(chunk,8);
+  return Buffer.concat([riff,chunk]);
+ }
+ for(const payload of [tiff,Buffer.concat([Buffer.from('Exif\0\0'),tiff])]){
+  const source=webp(payload);
+  assert.equal(M.captureDate(source),date);
+  assert.equal(M.captureDate(source.subarray(0,source.length-2)),null);
+  const target=M.attachCaptureDate(jpeg,'jpeg',M.captureDate(source));
+  assert.equal(M.captureDate(target),date);
+  assert.equal(M.attachCaptureDate(source,'webp',date),source);
+  const invalid=Buffer.from(source);invalid.writeUInt32LE(0xffffffff,16);
+  assert.equal(M.captureDate(invalid),null);
+ }
+});
+
+
+test('picked WebP date after large pixel payload is located by bounded chunk jumps',()=>{
+ const M=require('../photo-metadata'),date='2024:07:18 09:14:30',jpeg=Buffer.from([0xff,0xd8,0xff,0xd9]);
+ const tiff=M.attachCaptureDate(jpeg,'jpeg',date).subarray(12,-2);
+ const image=Buffer.alloc(8+2*1024*1024);image.write('VP8 ');image.writeUInt32LE(image.length-8,4);
+ const ex=Buffer.alloc(8+tiff.length);ex.write('EXIF');ex.writeUInt32LE(tiff.length,4);tiff.copy(ex,8);
+ const riff=Buffer.alloc(12);riff.write('RIFF');riff.writeUInt32LE(4+image.length+ex.length,4);riff.write('WEBP',8);
+ const source=Buffer.concat([riff,image,ex]);
+ assert.equal(M.captureDate(source),date);
+ assert.equal(M.captureDate(source.subarray(0,1024*1024)),null);
+ const corrupt=Buffer.from(source);corrupt.writeUInt32LE(0xffffffff,16);assert.equal(M.captureDate(corrupt),null);
+});
+
+
+test('static WebP date export preserves compressed pixels and validates RIFF layout',()=>{
+ const M=require('../photo-metadata'),date='2024:07:18 09:14:30';
+ function chunk(name,data){const b=Buffer.alloc(8+data.length+(data.length&1));b.write(name);b.writeUInt32LE(data.length,4);data.copy(b,8);return b;}
+ function riff(...chunks){const h=Buffer.alloc(12);h.write('RIFF');h.writeUInt32LE(4+chunks.reduce((n,x)=>n+x.length,0),4);h.write('WEBP',8);return Buffer.concat([h,...chunks]);}
+ const lossy=Buffer.from([0,0,0,0x9d,1,0x2a,32,0,24,0]),lossless=Buffer.alloc(5);lossless[0]=0x2f;lossless.writeUInt32LE(31|(23<<14)|0x10000000,1);
+ for(const [type,payload,alpha] of [['VP8 ',lossy,false],['VP8L',lossless,true]]){
+  const pixels=chunk(type,payload),source=riff(pixels),out=M.attachCaptureDate(source,'webp',date);
+  assert.notEqual(out,source);assert.equal(M.captureDate(out),date);assert.equal(out.readUInt32LE(4),out.length-8);
+  assert.equal(out[20],alpha?0x18:8);assert.equal(out.readUIntLE(24,3),31);assert.equal(out.readUIntLE(27,3),23);
+  assert.deepEqual(out.subarray(30,30+pixels.length),pixels);assert.equal(M.attachCaptureDate(out,'webp',date),out);
+  const broken=Buffer.from(source);broken.writeUInt32LE(999,16);assert.equal(M.attachCaptureDate(broken,'webp',date),broken);
+  const foreign=riff(pixels,chunk('XMP ',Buffer.from('private')));assert.equal(M.attachCaptureDate(foreign,'webp',date),foreign);
+ }
+ const ext=Buffer.alloc(10);ext[0]=0x10;ext.writeUIntLE(31,4,3);ext.writeUIntLE(23,7,3);
+ const alpha=chunk('ALPH',Buffer.from([0,1])),pixels=chunk('VP8 ',lossy),source=riff(chunk('VP8X',ext),alpha,pixels);
+ const out=M.attachCaptureDate(source,'webp',date);assert.equal(M.captureDate(out),date);assert.equal(out[20],0x18);assert.deepEqual(out.subarray(30,30+alpha.length+pixels.length),Buffer.concat([alpha,pixels]));
+});
+
+
+test('static WebP date export retains the bounded encoder ICC profile and its feature flag',()=>{
+ const M=require('../photo-metadata'),date='2024:07:18 09:14:30';
+ function chunk(name,data){const b=Buffer.alloc(8+data.length+(data.length&1));b.write(name);b.writeUInt32LE(data.length,4);data.copy(b,8);return b;}
+ function riff(...chunks){const h=Buffer.alloc(12);h.write('RIFF');h.writeUInt32LE(4+chunks.reduce((n,x)=>n+x.length,0),4);h.write('WEBP',8);return Buffer.concat([h,...chunks]);}
+ const ext=Buffer.alloc(10);ext[0]=0x30;ext.writeUIntLE(3,4,3);ext.writeUIntLE(2,7,3);
+ const icc=Buffer.alloc(128);icc.writeUInt32BE(128);icc.write('acsp',36);
+ const pixels=chunk('VP8 ',Buffer.from([0,0,0,0x9d,1,0x2a,4,0,3,0])),alpha=chunk('ALPH',Buffer.from([0,1]));
+ const source=riff(chunk('VP8X',ext),chunk('ICCP',icc),alpha,pixels),out=M.attachCaptureDate(source,'webp',date);
+ assert.notEqual(out,source);assert.equal(out[20],0x38);assert.equal(M.captureDate(out),date);
+ assert.deepEqual(out.subarray(30,source.length),source.subarray(30));
+ const bad=Buffer.from(source);bad.write('oops',30+8+36);assert.equal(M.attachCaptureDate(bad,'webp',date),bad);
+ const mismatch=Buffer.from(source);mismatch[20]=0x10;assert.equal(M.attachCaptureDate(mismatch,'webp',date),mismatch);
+});
+
+test('hue rotation preserves HSL saturation, lightness, alpha and original pixels',()=>{
+ const source={width:3,height:1,data:new Uint8ClampedArray([255,0,0,111,40,120,40,255,90,90,90,0])};
+ const before=source.data.slice();
+ const out=P.process(source,{hue:120});
+ assert.deepEqual([...out.data],[0,255,0,111,40,40,120,255,90,90,90,0]);
+ assert.deepEqual(source.data,before);
+ assert.equal(P.clampParams({hue:999}).hue,180);
+ assert.equal(P.clampParams({hue:NaN}).hue,0);
+ const inverse=P.process(out,{hue:-120});assert.deepEqual(inverse.data,before);
+});
+test('three interior curve points preserve endpoints and monotonicity at extremes',()=>{
+ const neutral=P.toneLut(P.defaults());
+ assert.equal(neutral[64],64);assert.equal(neutral[128],128);assert.equal(neutral[192],192);
+ const curve=P.toneLut({...P.defaults(),curveShadows:100,curveMidtones:-100,curveHighlights:100});
+ assert.equal(curve[0],0);assert.equal(curve[255],255);
+ assert.ok(curve[64]>neutral[64]);assert.ok(curve[128]<neutral[128]);assert.ok(curve[192]>neutral[192]);
+ for(let i=1;i<curve.length;i++)assert.ok(curve[i]>=curve[i-1]);
+ const out=P.process(flat(128),{curveMidtones:50});assert.ok(mean(out)>128);
+ assert.equal(P.applyLook({...P.defaults(),hue:40,curveMidtones:10},'neutral').hue,0);
+});
+
+test('selective HSL edits only the chosen colour range and retains alpha and source',()=>{
+ const source={width:4,height:1,data:new Uint8ClampedArray([255,0,0,111,0,255,0,255,0,0,255,70,100,100,100,255])};
+ const before=source.data.slice(),out=P.process(source,{hslRedHue:120,hslBlueSat:-100});
+ assert.deepEqual([...out.data],[0,255,0,111,0,255,0,255,128,128,128,70,100,100,100,255]);
+ assert.deepEqual(source.data,before);
+ assert.deepEqual(P.process(source,{hslRedLight:100}).data.subarray(0,4),Uint8ClampedArray.of(255,255,255,111));
+ assert.deepEqual(P.process(source,{hslRedLight:-100}).data.subarray(0,4),Uint8ClampedArray.of(0,0,0,111));
+ assert.equal(P.clampParams({hslBlueHue:999}).hslBlueHue,180);
+ assert.equal(P.applyLook({...P.defaults(),hslRedHue:120},'neutral').hslRedHue,0);
+});
+test('selective HSL interpolates smoothly across the red-yellow boundary',()=>{
+ const source={width:3,height:1,data:new Uint8ClampedArray([255,126,0,255,255,127,0,255,255,128,0,255])};
+ const out=P.process(source,{hslRedHue:60});
+ for(let i=4;i<out.data.length;i+=4)for(let k=0;k<3;k++)assert.ok(Math.abs(out.data[i+k]-out.data[i-4+k])<5);
+});
+
+
+test('film grain is deterministic, bounded, non-destructive and preserves alpha',()=>{
+ const src=flat(128,64,48);src.data[3]=0;src.data[7]=111;const before=new Uint8ClampedArray(src.data);
+ const neutral=P.process(src,{grain:0,grainSize:5});assert.deepEqual(neutral.data,before);
+ const a=P.process(src,{grain:100,grainSize:1}),b=P.process(src,{grain:100,grainSize:1});
+ assert.deepEqual(a.data,b.data);assert.deepEqual(src.data,before);assert.notDeepEqual(a.data,before);assert.deepEqual(a.data.slice(0,4),before.slice(0,4));
+ let lo=255,hi=0;for(let i=4;i<a.data.length;i+=4){assert.equal(a.data[i+3],before[i+3]);assert.equal(a.data[i],a.data[i+1]);assert.equal(a.data[i],a.data[i+2]);lo=Math.min(lo,a.data[i]);hi=Math.max(hi,a.data[i]);}
+ assert.ok(hi-lo>45);assert.ok(Math.abs(mean(a)-128)<3);assert.notDeepEqual(P.process(src,{grain:100,grainSize:5}).data,a.data);
+ assert.equal(P.clampParams({grain:200,grainSize:0}).grain,100);assert.equal(P.clampParams({grainSize:100}).grainSize,5);
+ assert.equal(P.applyLook({grain:100,grainSize:5},'neutral').grain,0);
+});
+
+
+test('film grain lattice reuse is byte identical to direct evaluation including transparent gaps',()=>{
+ const src=img(37,23,(x,y)=>[(x*17+y*3)%256,(x*5+y*11)%256,(x*13+y*7)%256]);
+ for(let i=3;i<src.data.length;i+=4)src.data[i]=i%17===0?0:i%256;
+ const noise=(x,y)=>{let n=(Math.imul(x+1,0x9e3779b1)^Math.imul(y+1,0x85ebca77))|0;n=Math.imul(n^(n>>>16),0x7feb352d);n=Math.imul(n^(n>>>15),0x846ca68b);return ((n^(n>>>16))>>>0)/4294967295*2-1;};
+ for(const size of [1,1.5,2,5]){
+  const expected=new Uint8ClampedArray(src.data),amount=73;
+  for(let y=0;y<src.height;y++)for(let x=0;x<src.width;x++){
+   const i=(y*src.width+x)*4;if(expected[i+3]===0)continue;
+   const gx=x/size,gy=y/size,ix=Math.floor(gx),iy=Math.floor(gy),fx=gx-ix,fy=gy-iy;
+   const a=noise(ix,iy)*(1-fx)+noise(ix+1,iy)*fx,b=noise(ix,iy+1)*(1-fx)+noise(ix+1,iy+1)*fx;
+   const l=(.2126*expected[i]+.7152*expected[i+1]+.0722*expected[i+2])/255;
+   const delta=(a*(1-fy)+b*fy)*amount*.42*(.2+.8*4*l*(1-l));
+   expected[i]+=delta;expected[i+1]+=delta;expected[i+2]+=delta;
+  }
+  assert.deepEqual(P.process(src,{grain:amount,grainSize:size}).data,expected);
+ }
+});
+
+
+test('dehaze approximates a neutral veil, preserves alpha and leaves zero strength exact',()=>{
+ const clean=img(64,48,(x,y)=>x<32?[30,40,50]:[150,160,170]);
+ const fog=img(64,48,(x,y)=>x<32?[98,105,112]:[182,189,196]);
+ fog.data[3]=0;fog.data[7]=111;const before=new Uint8ClampedArray(fog.data);
+ const restored=P.process(fog,{dehaze:100}),added=P.process(clean,{dehaze:-100});
+ assert.deepEqual(P.process(fog,{dehaze:0}).data,before);assert.deepEqual(fog.data,before);
+ assert.deepEqual(restored.data.slice(0,4),before.slice(0,4));
+ assert.ok(restored.data[4]<fog.data[4]);assert.ok(added.data[0]>clean.data[0]);
+ const contrast=d=>d[32*4]-d[4];assert.ok(contrast(restored.data)>contrast(fog.data));assert.ok(contrast(added.data)<contrast(clean.data));
+ for(let i=3;i<before.length;i+=4)assert.equal(restored.data[i],before[i]);
+ assert.deepEqual(P.process(flat(0),{dehaze:100}).data,flat(0).data);
+ assert.equal(P.clampParams({dehaze:999}).dehaze,100);assert.equal(P.clampParams({dehaze:-999}).dehaze,-100);
+ assert.equal(P.applyLook({dehaze:50},'neutral').dehaze,0);
+});
+
+
+test('near-clipping overlay shares histogram thresholds, preserves alpha, and is not an edit',()=>{
+ const src={width:6,height:1,data:new Uint8ClampedArray([5,4,0,255,6,0,0,255,249,80,40,255,250,10,40,128,255,255,255,0,0,0,0,255])};
+ const original=Array.from(src.data),out=P.process(src,{}),stats=P.colorHistogram(out.data);
+ assert.equal(stats.total,5);assert.equal(stats.shadow,2);assert.equal(stats.highlight,1);
+ assert.equal(P.markClipping(out.data),out.data);
+ assert.deepEqual(Array.from(out.data),[0,96,255,255,6,0,0,255,249,80,40,255,255,48,48,128,255,255,255,0,0,96,255,255]);
+ assert.deepEqual(Array.from(src.data),original);assert.deepEqual(Array.from(P.process(src,{}).data),original);
+});
+
+
+test('photo edit signature tracks effective edits, crop placement and undo to saved state',()=>{
+ const p=P.defaults(),base=P.editSignature(p,'none');
+ assert.equal(base,P.editSignature({...p,anchorX:50,freeW:100},'none'));
+ assert.notEqual(base,P.editSignature({...p,exposure:1},'none'));
+ assert.notEqual(base,P.editSignature(p,'free'));
+ assert.notEqual(P.editSignature({...p,freeW:80,anchorX:20},'free'),P.editSignature({...p,freeW:80,anchorX:80},'free'));
+ const h=P.createHistory({params:p,cropKey:'none'});h.push({params:{...p,exposure:1},cropKey:'none'});const old=h.undo();assert.equal(P.editSignature(old.params,old.cropKey),base);
+});
+
+
+test('transactional image replacement budgets both decoded bitmaps and compressed copies',()=>{
+ const huge={width:8000,height:10000},small={width:64,height:48};
+ assert.equal(P.replacementBudget(64,48,1000),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,huge),false);
+ assert.equal(P.replacementBudget(64,48,1000,huge),true);
+ assert.equal(P.replacementBudget(8000,10000,150*1024*1024,small),true);
+ assert.equal(P.replacementBudget(100000,100000,1000),false);
+ assert.equal(P.replacementBudget(64,48,-1),false);
+ assert.equal(P.replacementBudget(64,48,P.LIMITS.maxFileBytes+1),false);
+});
+
+test('photo session recipe snapshots appearance only and preserves destination geometry',()=>{
+ const source={...P.defaults(),exposure:1,contrast:24,hslBlueSat:-30,grain:12,rotate:90,flipH:true,straighten:4,crop:{x:.1,y:.1,w:.8,h:.8},anchorX:20,path:'private.png'};
+ const recipe=P.captureRecipe(source);source.exposure=-1;
+ assert.equal(recipe.exposure,1);assert.equal(recipe.hslBlueSat,-30);assert.equal(recipe.grain,12);
+ for(const k of ['rotate','flipH','flipV','straighten','crop','anchorX','path'])assert.equal(Object.hasOwn(recipe,k),false);
+ const dest={...P.defaults(),rotate:270,flipV:true,straighten:-2,anchorX:80,freeW:60,crop:{x:0,y:0,w:.5,h:.5}};
+ const applied=P.applyRecipe(dest,recipe);assert.equal(applied.exposure,1);assert.equal(applied.hslBlueSat,-30);assert.equal(applied.rotate,270);assert.equal(applied.flipV,true);assert.equal(applied.straighten,-2);assert.equal(applied.anchorX,80);assert.equal(applied.freeW,60);assert.deepEqual(applied.crop,dest.crop);assert.equal(dest.exposure,0);
+ const h=P.createHistory({params:dest,cropKey:'free'});h.push({params:applied,cropKey:'free'});assert.deepEqual(h.undo().params,dest);assert.deepEqual(h.redo().params,applied);
+ assert.equal(P.applyRecipe(dest,{...recipe,exposure:99}),null);assert.equal(P.applyRecipe(dest,{...recipe,path:'x'}),null);assert.equal(P.applyRecipe(dest,{...recipe,white:1,black:2}),null);assert.equal(P.applyRecipe(dest,{...recipe,exposure:'1'}),null);assert.equal(P.applyRecipe(dest,null),null);
+});
+
+test('named photo recipe library validates strict bounded local and backup data',()=>{
+ const recipe=P.captureRecipe({...P.defaults(),exposure:1});const row={name:'Ηλιοβασίλεμα',recipe},rows=[row];
+ assert.ok(P.validRecipeLibrary(rows));assert.deepEqual(P.parseRecipeLibrary(JSON.stringify(rows)),rows);assert.deepEqual(P.parseRecipeLibrary(null),[]);assert.equal(P.parseRecipeLibrary('{'),null);assert.equal(P.parseRecipeLibrary(' '.repeat(129*1024)),null);
+ for(const invalid of [[{...row,name:' '}],[{...row,name:'x'.repeat(81)}],[{...row,name:'a\nb'}],[{...row,source:'private.png'}],[row,{...row,name:'ΗΛΙΟΒΑΣΊΛΕΜΑ'}],Array.from({length:25},(_,i)=>({...row,name:String(i)})),[{...row,recipe:{...recipe,rotate:90}}]])assert.equal(P.validRecipeLibrary(invalid),false);
+ const B=require('../renderer/backup');assert.deepEqual(B.sanitize({'waveframe.photo.recipes':JSON.stringify(rows)}),{'waveframe.photo.recipes':JSON.stringify(rows)});assert.equal(B.sanitize({'waveframe.photo.recipes':JSON.stringify([{...row,source:'private.png'}])}),null);
+});
+
+test('recipe groups partition all appearance keys, apply only chosen groups and reject invalid masks',()=>{
+ const source={...P.defaults(),exposure:1,black:20,white:200,saturation:40,hslBlueSat:12,grain:60,grainSize:3},recipe=P.captureRecipe(source);
+ const groups=Object.values(P.RECIPE_GROUPS).flat();assert.equal(groups.length,44);assert.equal(new Set(groups).size,44);assert.deepEqual([...groups].sort(),Object.keys(recipe).sort());
+ const dest={...P.defaults(),exposure:-.5,saturation:-20,grain:10,rotate:90,crop:{x:.1,y:.1,w:.8,h:.8}};
+ const tone=P.applyRecipe(dest,recipe,['tone']);assert.equal(tone.exposure,1);assert.equal(tone.black,20);assert.equal(tone.white,200);assert.equal(tone.saturation,-20);assert.equal(tone.grain,10);assert.equal(tone.rotate,90);assert.deepEqual(tone.crop,dest.crop);
+ const color=P.applyRecipe(dest,recipe,['color','detail']);assert.equal(color.exposure,-.5);assert.equal(color.saturation,40);assert.equal(color.hslBlueSat,12);assert.equal(color.grain,60);assert.equal(color.grainSize,3);assert.equal(dest.saturation,-20);
+ for(const mask of [[],['tone','tone'],['rotate'],['__proto__'],null,'tone'])assert.equal(P.applyRecipe(dest,recipe,mask),null);
+ assert.deepEqual(P.applyRecipe(dest,recipe),P.applyRecipe(dest,recipe,Object.keys(P.RECIPE_GROUPS)));
+});
+
+test('photo gallery validates bounded rows, deduplicates paths and pages without mutation',()=>{
+ const rows=Array.from({length:P.GALLERY_LIMIT},(_,i)=>({path:'C:/photos/'+i+'.png',name:i+'.png'}));
+ assert.equal(P.galleryRows(rows).length,P.GALLERY_LIMIT);assert.equal(P.galleryRows([...rows,rows[0]]),null);assert.equal(P.galleryRows([rows[0],{...rows[0],path:rows[0].path.toUpperCase()}]).length,1);assert.equal(P.galleryRows([{path:'x',name:''}]),null);
+ assert.equal(P.galleryPage(rows,999).index,11);assert.equal(P.galleryPage(rows,11).rows.length,8);assert.equal(P.galleryPage(rows,-1).index,0);assert.equal(P.galleryPage([],0).count,1);assert.equal(rows.length,P.GALLERY_LIMIT);
+});
+
+test('gallery filtering is accent-insensitive and natural sorting does not mutate selection order',()=>{
+ const rows=[{path:'C:/a10.png',name:'Άλφα10.png'},{path:'C:/a2.png',name:'Αλφα2.png'},{path:'C:/b.png',name:'Beta.png'}];
+ assert.deepEqual(P.galleryView(rows,'αλφα','nameAsc').map(r=>r.path),['C:/a2.png','C:/a10.png']);
+ assert.deepEqual(P.galleryView(rows,'αλφα','nameDesc').map(r=>r.path),['C:/a10.png','C:/a2.png']);
+ assert.deepEqual(P.galleryView(rows,'missing'),[]);assert.deepEqual(P.galleryView(rows,'','selection'),rows);assert.equal(rows[0].name,'Άλφα10.png');
+});
+
+
+test('gallery keyboard focus navigates filtered rows across pages without wrap',()=>{
+ assert.equal(P.galleryFocusIndex(9,7,'ArrowRight'),8);
+ assert.equal(P.galleryFocusIndex(9,8,'ArrowDown'),8);
+ assert.equal(P.galleryFocusIndex(9,8,'ArrowLeft'),7);
+ assert.equal(P.galleryFocusIndex(48,0,'End'),47);
+ assert.equal(P.galleryFocusIndex(48,47,'Home'),0);
+ assert.equal(P.galleryFocusIndex(9,0,'ArrowUp'),0);
+ for(const args of [[0,0,'End'],[P.GALLERY_LIMIT+1,0,'End'],[9,9,'Home'],[9,0,'Enter'],[9,0,' '],[9,0,'Tab']])assert.equal(P.galleryFocusIndex(...args),null);
+});
+
+
+test('serial photo batch input budget rejects oversized or unknown dimensions',()=>{
+ assert.equal(P.batchInputAllowed(4000,4000,64*1024*1024),true);
+ for(const a of [[4001,4000,100],[8193,1,100],[0,10,100],[10,10,0],[10,10,64*1024*1024+1],[NaN,10,100]])assert.equal(P.batchInputAllowed(...a),false);
+});
+
+test('thumbnail header matches extension, rejects animated WebP and invalid dimensions',()=>{
+ const w=new Uint8Array(30);w.set(Buffer.from('RIFF'),0);w.set(Buffer.from('WEBPVP8X'),8);w[24]=63;w[27]=31;
+ assert.deepEqual(P.thumbnailHeader(w,'webp'),{width:64,height:32,kind:'webp'});
+ assert.equal(P.thumbnailHeader(w,'png'),null);w[20]=2;assert.equal(P.thumbnailHeader(w,'webp'),null);w[20]=0;w[25]=64;assert.equal(P.thumbnailHeader(w,'webp'),null);
+ const b=new Uint8Array(26);b.set(Buffer.from('BM'));const v=new DataView(b.buffer);v.setUint32(14,40,true);v.setInt32(18,32,true);v.setInt32(22,-24,true);
+ assert.deepEqual(P.thumbnailHeader(b,'bmp'),{width:32,height:24,kind:'bmp'});v.setInt32(18,0,true);assert.equal(P.thumbnailHeader(b,'bmp'),null);
+});
+
+ test('expanded gallery supports 96 rows and last-page keyboard focus',()=>{
+ const rows=Array.from({length:96},(_,i)=>({path:'C:/p'+i+'.png',name:'p'+i+'.png'}));
+ assert.equal(P.galleryRows(rows).length,96);assert.equal(P.galleryPage(rows,99).index,11);assert.equal(P.galleryFocusIndex(96,0,'End'),95);assert.equal(P.galleryRows([...rows,rows[0]]),null);
+ });
+
+test('combined batch budget includes encoded bytes and resident editor',()=>{
+ assert.equal(P.batchExportBudget(4000,4000,64*1024*1024,P.defaults(),0),true);
+ assert.equal(P.batchExportBudget(4000,4000,64*1024*1024,P.defaults(),0,{width:8000,height:8000}),false);
+ assert.equal(P.batchExportBudget(4001,4000,100,P.defaults()),false);
+});
+test('bounded static GIF and simple AVIF thumbnail payloads',()=>{
+ const gif=Buffer.from('R0lGODdhIAAYAIEAAFBQUAAAAAAAAAAAACwAAAAAIAAYAEAILwABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgzatzIsaPHjyBDihxJsqTJjQEBADs=','base64'),avif=Buffer.from('AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUIAAADrbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAETAAAAIwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAABqaXBycAAAAEtpcGNvAAAAFGlzcGUAAAAAAAAAIAAAABgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBAAwAAAAAE2NvbHJuY2x4AAEADQAGgAAAABdpcG1hAAAAAAAAAAEAAQQBAoMEAAAAK21kYXQSAAoJGBE/dogIaDQgMhQUx4eGZQIIIJ5QAAAARdWbC67woA==','base64');
+ assert.deepEqual(P.thumbnailHeader(gif,'gif'),{width:32,height:24,kind:'gif'});
+ assert.deepEqual(P.thumbnailHeader(avif,'avif'),{width:32,height:24,kind:'avif'});
+ assert.equal(P.thumbnailPayloadAllowed(gif,'gif'),true);assert.equal(P.thumbnailPayloadAllowed(avif,'avif'),true);
+ assert.equal(P.thumbnailPayloadAllowed(gif.subarray(0,gif.length-1),'gif'),false);
+ assert.equal(P.thumbnailPayloadAllowed(avif.subarray(0,avif.length-1),'avif'),false);
+ const huge=Buffer.from(avif);huge.writeUInt32BE(100000,189);assert.equal(P.thumbnailHeader(huge,'avif'),null);
+});
+
+test('gallery neighbor follows filtered order without wrapping',()=>{
+ const rows=[{path:'a'},{path:'b'},{path:'c'}];
+ assert.equal(P.galleryNeighbor(rows,null,1),rows[0]);assert.equal(P.galleryNeighbor(rows,null,-1),null);
+ assert.equal(P.galleryNeighbor(rows,'b',1),rows[2]);assert.equal(P.galleryNeighbor(rows,'a',-1),null);
+ assert.equal(P.galleryNeighbor(rows,'c',1),null);assert.equal(P.galleryNeighbor(rows,'a',0),null);
+});
+test('thumbnail cache is bounded LRU and accepts only tiny PNG data URLs',()=>{
+ const cache=P.createThumbnailCache(2),src='data:image/png;base64,AAAA';
+ assert.equal(cache.put('a','1',src),true);cache.put('b','2',src);cache.get('a');cache.put('c','3',src);
+ assert.equal(cache.get('b'),null);assert.equal(cache.get('a').version,'1');assert.equal(cache.size(),2);
+ assert.equal(cache.put('d','4','data:image/jpeg;base64,AAAA'),false);cache.clear();assert.equal(cache.size(),0);
+});
+
+test('gallery session ratings combine with filename filter and sort; reject unauthorized values',()=>{
+ const rows=[{path:'a',name:'Alpha10.png'},{path:'b',name:'Alpha2.png'},{path:'c',name:'Beta.png'}],ratings=new Map();
+ assert.equal(P.setGalleryRating(ratings,rows,'a',5),true);assert.equal(P.setGalleryRating(ratings,rows,'b',3),true);
+ assert.equal(P.setGalleryRating(ratings,rows,'outside',5),false);assert.equal(P.setGalleryRating(ratings,rows,'a',6),false);
+ assert.deepEqual(P.galleryView(rows,'alpha','nameAsc',ratings,3).map(r=>r.path),['b','a']);
+ assert.deepEqual(P.galleryView(rows,'alpha','nameAsc',ratings,4).map(r=>r.path),['a']);
+ assert.equal(P.setGalleryRating(ratings,rows,'a',0),true);assert.equal(ratings.has('a'),false);
+ assert.equal(P.galleryView(rows,'','selection',ratings,0).length,3);
+});
+
+test('persistent rating library validates digests, limits and deletion',()=>{
+ const key='a'.repeat(64),other='b'.repeat(64);
+ assert.equal(P.parseRatingLibrary(null).size,0);
+ const raw=P.updateRatingLibrary(new Map(),key,5);
+ assert.equal(P.parseRatingLibrary(raw).get(key),5);
+ assert.equal(P.updateRatingLibrary(P.parseRatingLibrary(raw),key,0),'[]');
+ for(const bad of ['{','[["C:/photo.jpg",5]]',JSON.stringify([[key,6]]),JSON.stringify([[key,4],[key,3]])])assert.equal(P.parseRatingLibrary(bad),null);
+ const full=new Map(Array.from({length:P.RATING_LIMIT},(_,i)=>[i.toString(16).padStart(64,'0'),1]));
+ assert.equal(P.updateRatingLibrary(full,other,5),null);
+ assert.equal(P.parseRatingLibrary(P.updateRatingLibrary(full,'0'.repeat(64),3)).size,P.RATING_LIMIT);
+ assert.equal(P.galleryRows([{path:'x',name:'x',ratingKey:key}])[0].ratingKey,key);
+});
+
+test('bounded two-axis perspective preserves dimensions, alpha and geometry-free recipes',()=>{
+ const w=12,h=10,data=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)data.set([x*20,y*20,30,255],(y*w+x)*4);
+ const img={width:w,height:h,data},original=Array.from(data);
+ assert.equal(P.geometry(img,P.defaults()),img);
+ const edited=P.process(img,{perspectiveX:100,perspectiveY:-100});
+ assert.equal(edited.width,w);assert.equal(edited.height,h);assert.notDeepEqual(Array.from(edited.data),original);assert.deepEqual(Array.from(data),original);
+ assert.ok(edited.data.every((v,i)=>i%4!==3||v===255));
+ assert.equal(Object.hasOwn(P.captureRecipe({perspectiveX:100}),'perspectiveX'),false);
+ assert.equal(P.applyRecipe({perspectiveX:40},P.captureRecipe({exposure:1})).perspectiveX,40);
+ assert.equal(P.applyLook({perspectiveY:-40},'portrait').perspectiveY,-40);
+ assert.equal(P.exportBudget(5000,5000,{perspectiveX:100}),true);
+ assert.equal(P.exportBudget(5300,5000,{perspectiveX:100}),false);
+});
+
+test('local red-eye correction is spatially bounded, non-destructive and excluded from recipes',()=>{
+ const w=20,h=20,data=new Uint8ClampedArray(w*h*4);
+ for(let i=0;i<data.length;i+=4)data.set([220,20,40,255],i);
+ const img={width:w,height:h,data},spot={x:.525,y:.525,radius:.1},p={redEyes:[spot]};
+ const out=P.process(img,p),i=(10*w+10)*4;
+ assert.deepEqual(Array.from(out.data.slice(i,i+4)),[30,30,30,255]);
+ assert.deepEqual(Array.from(out.data.slice(0,4)),[220,20,40,255]);
+ assert.deepEqual(Array.from(data.slice(i,i+4)),[220,20,40,255]);
+ assert.equal(P.validRedEyes(Array.from({length:17},()=>spot)),false);
+ assert.equal(P.validRedEyes([{...spot,radius:1}]),false);
+ assert.equal(P.clampParams({redEyes:[{...spot,x:NaN}]}).redEyes.length,0);
+ assert.equal(Object.hasOwn(P.captureRecipe(p),'redEyes'),false);
+ assert.deepEqual(P.applyRecipe(p,P.captureRecipe({exposure:1})).redEyes,[spot]);
+});
+
+test('watermark validates bounded text and stays document-local',()=>{
+  const w={text:'  Δοκιμή  ',position:'br',size:8,opacity:70,color:'#ABCDEF'};
+  const n=P.normalizeWatermark(w);assert.deepEqual(n,{...w,text:'Δοκιμή',color:'#abcdef'});
+  for(const bad of [{...w,text:'a'.repeat(121)},{...w,text:'a\nb'},{...w,position:'other'},{...w,size:Infinity},{...w,color:'url(x)'},{...w,opacity:0}])assert.equal(P.normalizeWatermark(bad),null);
+  assert.deepEqual(P.clampParams({watermark:w}).watermark,n);
+  assert.deepEqual(P.exportReadPlan(100,100,{watermark:w}).params.watermark,n);
+  assert.notEqual(P.editSignature({watermark:w},'none'),P.editSignature({},'none'));
+  assert.equal(Object.hasOwn(P.captureRecipe({watermark:w}),'watermark'),false);
+  assert.deepEqual(P.applyLook({watermark:w},'portrait').watermark,n);
+});
+test('watermark uses bounded existing canvas context and restores state',()=>{
+  const calls=[],ctx={save(){calls.push('save')},restore(){calls.push('restore')},fillText(...args){calls.push(args)}};
+  assert.equal(P.drawWatermark(ctx,200,100,{text:'X',position:'br',size:10,opacity:50,color:'#ffffff'}),true);
+  assert.deepEqual(calls,['save',['X',196.5,96.5,193],'restore']);
+  assert.equal(ctx.globalAlpha,.5);assert.equal(ctx.textAlign,'right');assert.equal(ctx.textBaseline,'bottom');
+  assert.equal(P.drawWatermark(ctx,200,100,null),false);
+});
+
+test('spot clone samples immutable source, preserves alpha and bounds',()=>{
+  const s=img(40,40,(x,y)=>x<20?[180,90,30]:[30,60,90]),copy=s.data.slice();
+  const r={sx:.25,sy:.5,x:.75,y:.5,radius:.1,mode:'clone'};
+  const out=P.process(s,{retouch:[r]});const at=(x,y)=>(y*40+x)*4;
+  assert.deepEqual(Array.from(out.data.slice(at(30,20),at(30,20)+4)),[180,90,30,255]);
+  assert.deepEqual(Array.from(out.data.slice(at(0,0),at(0,0)+4)),[180,90,30,255]);
+  assert.deepEqual(s.data,copy);
+  assert.deepEqual(P.process(s,{retouch:[{...r,mode:'heal'}]}).data,s.data);
+  assert.equal(P.validRetouch([{...r,sx:NaN}]),false);
+  assert.equal(P.validRetouch(Array(17).fill(r)),false);
+  assert.equal(Object.hasOwn(P.captureRecipe({retouch:[r]}),'retouch'),false);
+  assert.deepEqual(P.exportReadPlan(40,40,{retouch:[r]}).params.retouch,[r]);
+  assert.notEqual(P.editSignature({retouch:[r]},'none'),P.editSignature({},'none'));
+});
+test('retouch skips transparent samples and never changes destination alpha',()=>{
+  const s=img(40,40,(x,y)=>x<20?[200,0,0]:[0,50,100]);
+  const r={sx:.25,sy:.5,x:.75,y:.5,radius:.1,mode:'clone'};
+  const si=(20*40+10)*4,di=(20*40+30)*4;s.data[si+3]=0;s.data[di+3]=127;
+  assert.deepEqual(Array.from(P.process(s,{retouch:[r]}).data.slice(di,di+4)),[0,50,100,127]);
+});
+
+test('radial masks affect only selected pixels, preserve alpha and source',()=>{
+  const s=img(40,40,()=>[100,100,100]),copy=s.data.slice();
+  const r={x:.5,y:.5,radius:.25,feather:.5,exposure:1,saturation:0},at=(x,y)=>(y*40+x)*4;
+  s.data[at(20,20)+3]=127;copy[at(20,20)+3]=127;
+  const out=P.process(s,{masks:[r]});
+  assert.deepEqual(Array.from(out.data.slice(at(20,20),at(20,20)+4)),[200,200,200,127]);
+  assert.equal(out.data[at(29,20)]>100&&out.data[at(29,20)]<200,true);
+  assert.equal(out.data[at(30,20)],100);assert.equal(out.data[at(0,0)],100);
+  assert.deepEqual(s.data,copy);
+  const c=img(40,40,()=>[200,100,0]),v=P.process(c,{masks:[{...r,exposure:0,saturation:-100}]});
+  assert.deepEqual(Array.from(v.data.slice(at(20,20),at(20,20)+4)),[114,114,114,255]);
+  assert.equal(P.validMasks([{...r,feather:0}]),false);assert.equal(P.validMasks(Array(9).fill(r)),false);
+  assert.equal(Object.hasOwn(P.captureRecipe({masks:[r]}),'masks'),false);
+  assert.deepEqual(P.exportReadPlan(40,40,{masks:[r]}).params.masks,[r]);
+  assert.notEqual(P.editSignature({masks:[r]},'none'),P.editSignature({},'none'));
+});
+
+test('numbered copy names are bounded, deterministic and path-safe',()=>{
+  assert.equal(P.batchCopyName('Ταξίδι','A.JPG',0),'Ταξίδι-001.jpg');
+  assert.equal(P.batchCopyName('album','image.webp',95),'album-096.webp');
+  for(const x of ['../x','x/y','x\\y','x:','.', 'a'.repeat(41),''])assert.equal(P.batchCopyName(x,'a.png',0),null);
+  assert.equal(P.batchCopyName('ok','a.exe',0),null);assert.equal(P.batchCopyName('ok','a.png',96),null);
+});
+
+test('PDF layout uses fixed paper presets, margins and orientation',()=>{
+  assert.deepEqual(P.pdfLayout(120,80),{paper:'A4',landscape:true,width:297,height:210,margin:12,fit:'contain',contentWidth:272,contentHeight:185});
+  assert.deepEqual(P.pdfLayout(120,80,{paper:'4x6',orientation:'portrait',margin:5,fit:'cover'}),{paper:'4x6',landscape:false,width:101.6,height:152.4,margin:5,fit:'cover',contentWidth:90.6,contentHeight:141.4});
+  for(const options of [null,[],{paper:'A4; color:red'},{margin:0},{margin:Infinity},{fit:'url(x)'},{orientation:'bad'}])assert.equal(P.pdfLayout(120,80,options),null);
+  assert.equal(P.pdfLayout(0,80),null);
+});
+
+test('TIFF import accepts only bounded single-page classic 8-bit grayscale/RGB',()=>{
+  function fixture(little=true){
+    const b=Buffer.alloc(86),u16=(i,v)=>little?b.writeUInt16LE(v,i):b.writeUInt16BE(v,i),u32=(i,v)=>little?b.writeUInt32LE(v,i):b.writeUInt32BE(v,i);
+    b.write(little?'II':'MM');u16(2,42);u32(4,8);u16(8,6);
+    [[256,4,64],[257,4,48],[258,3,8],[262,3,1],[274,3,1],[277,3,1]].forEach(([tag,type,value],j)=>{const i=10+j*12;u16(i,tag);u16(i+2,type);u32(i+4,1);if(type===3)u16(i+8,value);else u32(i+8,value);});
+    return b;
+  }
+  const b=fixture();assert.deepEqual(P.tiffImportSize(b),{width:64,height:48});assert.deepEqual(P.tiffImportSize(fixture(false)),{width:64,height:48});
+  let bad=Buffer.from(b);bad.writeUInt32LE(42,82);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt16LE(16,42);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt32LE(1000000,18);assert.equal(P.tiffImportSize(bad),null);
+  bad=Buffer.from(b);bad.writeUInt16LE(6,66);assert.equal(P.tiffImportSize(bad),null);
+  assert.equal(P.tiffImportSize(b.subarray(0,30)),null);
+});
+
+test('numbered TIFF copies retain their original extension',()=>{assert.equal(P.batchCopyName('album','image.TIFF',0),'album-001.tiff');assert.equal(P.batchCopyName('album','image.tif',1),'album-002.tif');});
+
+
+// Collage session 1: bounded non-overlapping integer geometry and undistorted crop.
+require('node:test')('collage grid and fit',()=>{
+ const a=require('node:assert/strict'), C=require('../renderer/collage');
+ for(let n=2;n<=12;n++){const cells=C.grid(n,1600,1600);a.equal(cells.length,n);for(let i=0;i<n;i++){const r=cells[i];a.ok(r.x>=12&&r.y>=12&&r.x+r.w<=1588&&r.y+r.h<=1588&&r.w>0&&r.h>0);for(const q of cells.slice(0,i))a.ok(r.x>=q.x+q.w||q.x>=r.x+r.w||r.y>=q.y+q.h||q.y>=r.y+r.h);}}
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100}),[100,0,200,200,0,0,100,100]);
+ a.deepEqual(C.fit(400,200,{x:0,y:0,w:100,h:100},'contain'),[0,0,400,200,0,25,100,50]);
+ a.equal(C.grid(13,1600,1600),null);a.equal(C.grid(2,20,20,80,80),null);a.equal(C.fit(0,20,{x:0,y:0,w:100,h:100}),null);
+});
+
+
+test('collage layout matrix preserves integer bounds, gap and zero-gap coverage',()=>{
+ const C=require('../renderer/collage');
+ for(const ratio of Object.keys(C.RATIOS))for(const layout of C.LAYOUTS)for(let n=2;n<=12;n++)for(const [gap,margin] of [[0,0],[12,12],[80,80]]){
+  const {w,h}=C.dimensions(ratio),cells=C.tiles(n,w,h,layout,gap,margin);
+  if(!cells){assert.equal(gap,80);continue;}
+  assert.equal(cells.length,n);let area=0;
+  for(const [i,r] of cells.entries()){assert.ok(Object.values(r).every(Number.isSafeInteger)&&r.x>=margin&&r.y>=margin&&r.x+r.w<=w-margin&&r.y+r.h<=h-margin&&r.w>0&&r.h>0);area+=r.w*r.h;for(const q of cells.slice(0,i))assert.ok(r.x+r.w+gap<=q.x||q.x+q.w+gap<=r.x||r.y+r.h+gap<=q.y||q.y+q.h+gap<=r.y);}
+  if(!gap&&!margin)assert.equal(area,w*h);
+ }
+ assert.deepEqual(C.dimensions('16:9'),{w:1600,h:900});assert.deepEqual(C.dimensions('9:16'),{w:900,h:1600});assert.equal(C.dimensions('__proto__'),null);
+ const opts={ratio:'1:1',layout:'mosaic',fit:'contain',background:'#FF0011',gap:12,margin:12,radius:30};assert.equal(C.options(opts).background,'#ff0011');
+ for(const patch of [{radius:81},{gap:-1},{margin:1.5},{background:'url(x)'},{fit:'bad'},{layout:'bad'},{ratio:'bad'}])assert.equal(C.options({...opts,...patch}),null);
+});
+
+
+test('collage cell framing, approved replacement, swap and bounded undo/redo',()=>{
+ const C=require('../renderer/collage'),d={x:10,y:20,w:100,h:100};
+ assert.deepEqual(C.framedFit(400,200,d,'cover',{zoom:2,x:1,y:-1}),[300,0,100,100,10,20,100,100]);
+ assert.deepEqual(C.framedFit(400,200,d,'contain',{zoom:2,x:1,y:0}),[0,0,400,200,-90,20,200,100]);
+ assert.equal(C.framedFit(400,200,d,'cover',{zoom:9,x:0,y:0}),null);
+ const a=[C.newCell('a'),C.newCell('b')],allowed=['a','b','c'],h=C.cellHistory(a);
+ assert.equal(C.editCells(a,{type:'replace',index:0,path:'outside'},allowed),null);
+ const zoom=C.editCells(a,{type:'frame',index:0,frame:{zoom:2,x:.5,y:0}},allowed);assert.equal(a[0].zoom,1);assert.ok(h.push(zoom));
+ assert.ok(h.push(C.editCells(h.current(),{type:'swap',index:0,target:1},allowed)));assert.equal(h.current()[1].zoom,2);
+ assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'c'},allowed)));assert.deepEqual(h.current()[1],C.newCell('c'));
+ assert.equal(h.undo()[1].path,'a');assert.equal(h.redo()[1].path,'c');h.undo();assert.ok(h.push(C.editCells(h.current(),{type:'replace',index:1,path:'b'},allowed)));assert.equal(h.canRedo(),false);
+ for(let i=0;i<50;i++)h.push([C.newCell(String(i)),C.newCell('b')]);let n=0;while(h.canUndo()){h.undo();n++;}assert.equal(n,32);const copy=h.current();copy[0].path='external';assert.notEqual(h.current()[0].path,'external');
+});
+
+
+test('collage project schema, captions, resolution and approved path constraints',()=>{
+ const C=require('../renderer/collage');const config={ratio:'16:9',layout:'grid',fit:'cover',background:'#ffffff',gap:12,margin:12,radius:5,title:'Holiday',ink:'#ffffff',frameColor:'#000000',frameWidth:4,textSize:36};
+ const value={version:1,config,output:{edge:4096,format:'pdf',quality:92},cells:[C.newCell('a'),{...C.newCell('b'),caption:'Sea'}]};
+ const data=C.validateProject(value,['a','b']);assert.ok(data);assert.deepEqual(data.output,{w:4096,h:2304,edge:4096,format:'pdf',quality:92});
+ assert.deepEqual(C.parseProject(JSON.stringify(data),['a','b']),data);assert.equal(C.parseProject(JSON.stringify(data),['a']),null);
+ assert.equal(C.validateProject({...value,version:2}),null);assert.equal(C.validateProject({...value,output:{edge:8192,format:'png',quality:90}}),null);
+ assert.equal(C.validateProject({...value,config:{...config,title:'x'.repeat(121)}}),null);assert.equal(C.validateProject({...value,cells:[C.newCell('a'),{...C.newCell('b'),caption:'x'.repeat(101)}]}),null);
+ assert.equal(C.parseProject(' '.repeat(C.PROJECT_LIMIT+1)),null);assert.equal(C.parseProject('{'),null);
+ const next=C.editCells(data.cells,{type:'caption',index:0,caption:'Beach'},['a','b']);assert.equal(next[0].caption,'Beach');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].caption,'Beach');
+});
+
+
+test('advanced collage validates shape, rotation, colors and typography',()=>{const C=require('../renderer/collage');for(const shape of C.SHAPES)assert.ok(C.appearance({shape,angle:45,fill:'#ff0044'}));for(const bad of [{shape:'url(x)'},{angle:181},{fill:'red'},{opacity:0},{flipX:1}])assert.equal(C.appearance(bad),null);assert.ok(C.typography({font:'Segoe UI',size:80,color:'#11aaff',x:10,y:90,bold:true}));for(const bad of [{font:'x";url(x)'},{size:161},{x:-1},{align:'bad'}])assert.equal(C.typography(bad),null);const a=[C.newCell('a'),C.newCell('b')];const next=C.editCells(a,{type:'appearance',index:0,appearance:{shape:'heart',angle:25}},['a','b']);assert.equal(next[0].shape,'heart');assert.equal(a[0].shape,'rectangle');assert.equal(C.editCells(next,{type:'frame',index:0,frame:{zoom:2,x:0,y:0}},['a','b'])[0].angle,25);});
+
+
+test('advanced collage paper formats, decorative layers and free cell geometry',()=>{const C=require('../renderer/collage'),p=require('../renderer/photolib');for(const paper of ['A3','A4','A5','A6','Letter','Legal','Tabloid','4x6','5x7','8x10'])assert.ok(p.pdfLayout(400,200,{paper}));const v={shape:'star',fill:'#ff0000',x:50,y:50,size:15,angle:20,opacity:90};assert.deepEqual(C.ornaments([v]),[v]);assert.equal(C.ornaments(Array(9).fill(v)),null);assert.equal(C.ornaments([{...v,size:101}]),null);assert.equal(C.typography(null),null);assert.equal(C.appearance(null),null);assert.equal(C.appearance({scale:201}),null);assert.deepEqual(C.positionCell({x:0,y:0,w:100,h:100},{scale:200,offsetX:10,offsetY:0},{w:1000,h:1000}),{x:50,y:-50,w:200,h:200});});
+
+
+test('advanced typography weight, tracking, effects and paper settings are bounded',()=>{const C=require('../renderer/collage');assert.ok(C.typography({weight:800,letterSpacing:4,strike:true,backdropColor:'#ccaa55',outlineColor:'#334455',shadowColor:'#112233'}));for(const bad of [{weight:750},{letterSpacing:31},{shadowColor:'red'},{strike:1}])assert.equal(C.typography(bad),null);assert.deepEqual(C.printSettings({paper:'A3',orientation:'landscape',margin:5,fit:'cover'}),{paper:'A3',orientation:'landscape',margin:5,fit:'cover'});assert.equal(C.printSettings({paper:'custom'}),null);assert.equal(C.printSettings({margin:0}),null);});
+
+
+test('advanced A2 validates text layers, filters, background grants and scene history',()=>{const C=require('../renderer/collage');assert.equal(Object.keys(C.TEMPLATES).length,6);assert.ok(C.appearance({effect:'sepia',brightness:140,shadow:12}));assert.equal(C.appearance({effect:'url(x)'}),null);assert.equal(C.appearance({contrast:201}),null);assert.match(C.photoFilter(C.appearance({effect:'mono'})),/grayscale/);assert.ok(C.textItems([{text:'Hello',style:{font:'Arial'}}]));assert.equal(C.textItems(Array(9).fill({text:'x',style:{}})),null);const h=C.sceneHistory({cells:[{x:1}],config:{theme:'solid'}});h.push({cells:[{x:2}],config:{theme:'ocean'}});assert.equal(h.undo().config.theme,'solid');assert.equal(h.redo().cells[0].x,2);const p={version:1,config:{ratio:'1:1',layout:'grid',fit:'cover',background:'#ffffff',gap:12,margin:12,radius:0,backgroundPath:'bg'},output:{edge:1600,format:'png',quality:90},cells:[C.newCell('a'),C.newCell('b')]};assert.equal(C.validateProject(p,['a','b']),null);assert.ok(C.validateProject(p,['a','b','bg']));});
+
+
+test('advanced A2 decorative masks include six extra vector stickers',()=>{const C=require('../renderer/collage');assert.equal(C.SHAPES.length,15);for(const shape of ['sparkle','flower','arrow','cloud','speech','cross'])assert.ok(C.appearance({shape}));});
+
+
+test('advanced A3 inverse transform matches rotated cell geometry',()=>{const C=require('../renderer/collage'),d={x:10,y:20,w:200,h:100};for(const angle of [-180,-90,-45,0,25,90,180]){const s=C.rotationScale(d,angle),a=angle*Math.PI/180,cx=110,cy=70,x=30,y=-10;const q=C.inversePoint(d,angle,{x:cx+s*(x*Math.cos(a)-y*Math.sin(a)),y:cy+s*(x*Math.sin(a)+y*Math.cos(a))});assert.ok(Math.abs(q.x-(cx+x))<1e-8);assert.ok(Math.abs(q.y-(cy+y))<1e-8);}});
+
+test('free tone curve: validation, neutral storage, bounded editing and monotone interpolation', () => {
+  assert.equal(P.normalizeCurve([[0, 0], [255, 255]]), null, 'the diagonal is stored as no curve');
+  assert.equal(P.normalizeCurve([[0, 0], [100, 100], [255, 255]]), null);
+  assert.deepEqual(P.normalizeCurve([[0, 0], [128, 160], [255, 255]]), [[0, 0], [128, 160], [255, 255]]);
+  for (const bad of [[[0, 0]], [[0, 0], [255]], [[1, 0], [255, 255]], [[0, 0], [254, 255]], [[0, 0], [100, 5], [100, 6], [255, 255]], [[0, 0], [300, 5], [255, 255]], [[0, 0], [10.5, 5], [255, 255]], 'x', null, Array.from({ length: 17 }, (_, i) => [i === 16 ? 255 : i * 10, i])]) assert.equal(P.normalizeCurve(bad), null);
+  let c = null;
+  for (let x = 10; c === null || c.length < P.MAX_CURVE_POINTS; x += 10) { const added = P.addCurvePoint(c, x, x + 5); assert.ok(added); c = added.points; }
+  assert.equal(c.length, 16);
+  assert.equal(P.addCurvePoint(c, 7, 7), null, 'no more than 16 points');
+  assert.equal(P.addCurvePoint(null, 0, 9), null, 'a point cannot share an input level');
+  assert.equal(P.removeCurvePoint(c, 0), null);
+  assert.equal(P.removeCurvePoint(c, c.length - 1), null);
+  assert.equal(P.removeCurvePoint(c, 3).length, 15);
+  const pts = [[0, 0], [100, 100], [255, 255]];
+  assert.deepEqual(P.moveCurvePoint(pts, 1, 300, 300)[1], [254, 255], 'interior points stay between their neighbours');
+  assert.deepEqual(P.moveCurvePoint(pts, 0, 50, 20)[0], [0, 20], 'the end points move only vertically');
+  assert.equal(P.moveCurvePoint(pts, 9, 1, 1), null);
+  assert.deepEqual(pts, [[0, 0], [100, 100], [255, 255]], 'editing never mutates its input');
+  const steep = [[0, 0], [10, 250], [20, 5], [255, 255]], table = P.curveTable(steep);
+  for (let x = 0; x < 256; x++) assert.ok(table[x] >= 0 && table[x] <= 255);
+  for (const [x, y] of steep) assert.ok(Math.abs(table[x] - y) < 1e-9, 'passes through every point');
+  const rising = P.curveTable([[0, 0], [60, 40], [200, 230], [255, 255]]);
+  for (let x = 1; x < 256; x++) assert.ok(rising[x] >= rising[x - 1] - 1e-9, 'rising control points give a rising curve');
+});
+
+test('free tone curve changes real pixels, survives clamping, recipes and looks', () => {
+  const lift = [[0, 0], [128, 200], [255, 255]];
+  const base = P.toneLut(P.defaults()), shaped = P.toneLut({ ...P.defaults(), curve: lift });
+  assert.equal(base[128], 128);
+  assert.ok(shaped[128] >= 198 && shaped[128] <= 202);
+  assert.equal(shaped[0], 0); assert.equal(shaped[255], 255);
+  const invert = P.toneLut({ ...P.defaults(), curve: [[0, 255], [255, 0]] });
+  assert.equal(invert[0], 255); assert.equal(invert[255], 0);
+  const img = { width: 2, height: 1, data: new Uint8ClampedArray([128, 128, 128, 255, 40, 40, 40, 255]) };
+  const out = P.process(img, { ...P.defaults(), curve: lift });
+  assert.ok(out.data[0] >= 198 && out.data[0] <= 202);
+  assert.deepEqual([...P.process(img, P.defaults()).data], [...img.data], 'no curve leaves pixels alone');
+  assert.equal(P.isNeutral({ ...P.defaults(), curve: [[0, 0], [255, 255]] }), true);
+  assert.equal(P.isNeutral({ ...P.defaults(), curve: lift }), false);
+  assert.deepEqual(P.clampParams({ curve: lift }).curve, lift);
+  assert.equal(P.clampParams({ curve: [[5, 5]] }).curve, null);
+  assert.notEqual(P.editSignature({ ...P.defaults(), curve: lift }, 'none'), P.editSignature(P.defaults(), 'none'));
+  const recipe = P.captureRecipe({ ...P.defaults(), curve: lift });
+  assert.deepEqual(recipe.curve, lift);
+  assert.equal(Object.hasOwn(P.captureRecipe(P.defaults()), 'curve'), false, 'recipes without a curve keep their old shape');
+  const applied = P.applyRecipe({ ...P.defaults() }, recipe, ['tone']);
+  assert.deepEqual(applied.curve, lift);
+  assert.equal(P.applyRecipe({ ...P.defaults(), curve: lift }, P.captureRecipe(P.defaults()), ['tone']).curve, null, 'a recipe without a curve clears it');
+  assert.deepEqual(P.applyLook({ ...P.defaults(), curve: lift }, 'no-such-look', 100).curve, lift, 'an unknown look changes nothing');
+  assert.equal(P.applyLook({ ...P.defaults(), curve: lift }, 'monochrome', 100).curve, null, 'a look replaces the whole tone setting, curve included');
+});

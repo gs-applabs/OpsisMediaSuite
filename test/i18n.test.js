@@ -47,9 +47,9 @@ test('no raw keys or stray Greek in the Latin/Cyrillic languages for the new tex
 
 test('every key referenced by the code exists in the Greek reference', () => {
   const used = new Set();
-  for (const f of ['app.js', 'converter.js', 'splash.js', 'video.js', 'index.html']) {
+  for (const f of ['app.js', 'converter.js', 'splash.js', 'video.js', 'photo.js', 'collage.js', 'videoplayer.js', 'index.html']) {
     const s = fs.readFileSync(path.join(root, f), 'utf8');
-    for (const m of s.matchAll(/data-i18n(?:-title)?="([\w.]+)"/g)) used.add(m[1]);
+    for (const m of s.matchAll(/data-i18n(?:-title|-aria)?="([\w.]+)"/g)) used.add(m[1]);
     for (const m of s.matchAll(/\bt\(\s*['"]([\w.]+)['"]/g)) used.add(m[1]);
     for (const m of s.matchAll(/\btr\(\s*['"]([\w.]+)['"]/g)) used.add(m[1]);
   }
@@ -62,4 +62,48 @@ test('every key referenced by the code exists in the Greek reference', () => {
   for (const s of ['copy', 'aac', 'opus', 'mp3', 'flac']) used.add(`vid.audio.${s}`);
   const missing = [...used].filter((k) => !(k in I18N.el) && !k.includes('$'));
   assert.deepEqual(missing, []);
+});
+
+
+test('new photo and codec controls have translated labels in all 20 languages',()=>{
+ const keys=["ph.hue","ph.grain","ph.grainSize","ph.dehaze","ph.curveShadows","ph.curveMidtones","ph.curveHighlights","ph.look","ph.lookNeutral","ph.lookPortrait","ph.lookLandscape","ph.lookMono","ph.lookVintage","ph.lookDocument","ph.strength","ph.applyLook","ph.undo","ph.redo","ph.histogram","ph.luma","ph.matte","ph.maxEdge","ph.original","ph.nearBlack","ph.nearSaturation","vp.codecManager","vp.gpuDiagnostics","vp.resourceDiagnostics","vp.decoder","vp.decoderAuto","vp.decoderSoftware","vp.closeNative","vp.inventoryUnavailable"];
+ for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ for(const id of ['phUndo','phRedo','phLookApply','vpCodecs','vpGpuDiagnostics','vpResourceDiagnostics','vpNativeStop'])assert.match(html,new RegExp('id="'+id+'"[^>]*data-i18n="'));
+});
+
+
+test('subtitle and live DSP labels are available in all supported languages',()=>{
+ const keys=["vp.onlineSubs","vp.saveSynced","vp.saveSrt","vp.saveVtt","vp.provider","vp.bothApis","vp.downloadDisplay","vp.importDownloaded","vp.checkPlaylist","vp.searchSeason","vp.reviewEpisode","vp.listMkv","vp.extractSrt","vp.suggestSync","vp.editCue","enhance.voicePresence","enhance.dspNative","enhance.dspExternal","enhance.dspAuto","enhance.dspBypass","enhance.audioDevices"];
+ for(const lang of LANGS)for(const key of keys){assert.ok(I18N[lang][key],lang+':'+key);if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(I18N[lang][key]),lang+':'+key);}
+});
+
+ test('saved music views are localized in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["player.savedViews","player.saveView","player.deleteView","player.viewName","player.viewChoose","player.viewInvalid","player.viewDeleteConfirm","player.viewSaveFailed"])assert.ok(I18N[lang][key],lang+':'+key);});
+
+ test('selective HSL labels exist in all 20 languages',()=>{for(const lang of LANGS)for(const key of ["ph.selectiveHsl","ph.hslColor","ph.yellow","ph.cyan","ph.magenta","ph.hslLightness"])assert.ok(I18N[lang][key],lang+':'+key);});
+
+test('video player status messages come from the dictionary in all 20 languages', () => {
+  const keys = Object.keys(I18N.el).filter((k) => k.startsWith('vpm.'));
+  assert.ok(keys.length > 150);
+  for (const l of LANGS.filter((x) => x !== 'el')) {
+    assert.deepEqual(keys.filter((k) => /[Ͱ-Ͽ]/.test(I18N[l][k])), [], `${l}: Greek text`);
+    if (l !== 'en') assert.deepEqual(keys.filter((k) => I18N.en[k].length >= 30 && I18N[l][k] === I18N.en[k]), [], `${l}: English leftovers`);
+  }
+  const code = fs.readFileSync(path.join(root, 'videoplayer.js'), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\*)/.test(line));
+  assert.deepEqual(code.filter((line) => /[Ͱ-Ͽ]/.test(line)).map((line) => line.trim().slice(0, 80)), []);
+});
+
+
+test('collage has 103 localized keys, no inline styling and guide entry in every language',()=>{
+ const guide=require('../renderer/feature-guide'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),section=html.slice(html.indexOf('<details id="phCollage">'),html.indexOf('</details>',html.indexOf('<details id="phCollage">')));
+ assert.equal(/\sstyle=/.test(section),false);
+ const keys=Object.keys(I18N.el).filter(k=>k.startsWith('collage.'));assert.equal(keys.length,103);
+ for(const lang of LANGS){for(const k of keys)assert.ok(I18N[lang][k],lang+':'+k);const match=guide.list(lang,I18N[lang]['collage.name'],I18N[lang]).find(x=>x.target==='phCollageHeading');assert.equal(match?.title,I18N[lang]['collage.name']);assert.equal(match?.descriptionLang,lang);}
+});
+
+test('visual audit regressions: readable preset titles, named controls, no English-only subtitle and crop labels',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),css=fs.readFileSync(path.join(root,'styles.css'),'utf8');
+ assert.match(css,/\.preset-card \{[^}]*color: var\(--text\)/);
+ for(const id of ['crossfade','swMasterEnable','bassBoost','surround','volBoost','swCompressor','swReverb','swExciter','swNormalize','tempo','accentColorPicker','swTrackNotif','swAutostart','swNotifyUpdates'])assert.match(html,new RegExp('id="'+id+'" data-i18n-aria="[a-zA-Z0-9_.]+" aria-label="[^"]+"'),id);
+ for(const text of ['>Delay (s) <','>Align selected cue to video time<','>Mark A<','>Reset markers<','>Audio stream # <','>Apply suggestion<','>Apply cue edit<','>Undo last edit<','>Start (s) <','>Crop X <','>Header / Auto<'])assert.ok(!html.includes(text),text);
 });

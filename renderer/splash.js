@@ -10,7 +10,7 @@
   if (!init) return;
 
   const lang = I18N[init.lang] ? init.lang : 'en';
-  // New splash strings exist in Greek and English; other languages fall back to English (not Greek) here.
+  // A string missing from the chosen language falls back to English, not Greek.
   const tr = (k, vars) => {
     let s = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k] || k;
     if (vars) for (const [n, v] of Object.entries(vars)) s = s.split(`{${n}}`).join(String(v));
@@ -72,6 +72,10 @@
       const p = document.createElement('p'); p.className = 'intro'; p.textContent = tr(`splash.p${i}.intro`);
       const ul = document.createElement('ul');
       for (const line of tr(`splash.p${i}.l`).split('\n')) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
+      // Keep eight pages and existing first-run behavior. Add concise pointers to the shared guide.
+      const extra={2:tr('splash.x2'),3:tr('splash.x3'),6:OpsisFeatureGuide.ui(lang).welcome,7:tr('splash.x7')};
+      if(i===5){p.textContent=tr('splash.x5p');if(ul.lastElementChild)ul.lastElementChild.textContent=tr('splash.x5l');}
+      if(extra[i]){const li=document.createElement('li');li.textContent=extra[i];ul.append(li);}
       el.append(h, p, ul);
       pages.appendChild(el);
       const d = document.createElement('div'); d.className = 'dot'; dots.appendChild(d);
@@ -92,16 +96,6 @@
   }
 
   /* ---------- family showcase ---------- */
-  const svgNs = 'http://www.w3.org/2000/svg';
-  function barsIcon() {
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#fff');
-    svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round');
-    ['M2 10v3', 'M6 6v11', 'M10 3v18', 'M14 8v7', 'M18 5v13', 'M22 10v3'].forEach((d, i) => {
-      const p = document.createElementNS(svgNs, 'path'); p.setAttribute('d', d); p.setAttribute('class', 'bar'); p.style.animationDelay = `${i * 0.08}s`; svg.appendChild(p);
-    });
-    return svg;
-  }
   function hueOf(name) { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
   const cards = new Map();
 
@@ -153,7 +147,7 @@
       const el = document.createElement('article'); el.className = 'app-card' + (a.self ? ' self' : '');
       const top = document.createElement('div'); top.className = 'app-top';
       const icon = document.createElement('div'); icon.className = 'app-icon';
-      if (a.self) { icon.style.background = 'linear-gradient(135deg, var(--accent-2), var(--accent-3))'; icon.appendChild(barsIcon()); }
+      if (a.self) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = 'app-icon.svg'; im.draggable = false; icon.appendChild(im); }
       else if (a.hasIcon) { icon.classList.add('has-img'); const im = document.createElement('img'); im.alt = ''; im.src = `appicons/${a.id}.png`; icon.appendChild(im); }
       else { const h = hueOf(a.name); icon.style.background = `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 40%))`; icon.textContent = a.name.replace(/^Opsis\s+/, '').charAt(0).toUpperCase(); }
       const names = document.createElement('div');

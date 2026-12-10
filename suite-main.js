@@ -129,6 +129,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     const rel = pendingRelease;
     if (!rel || installing) return { status: 'busy' };
     installing = true;
+    let staging = null, handedOff = false;
     try {
     const selfApp = embeddedCatalogue().apps.find((a) => a.id === 'waveframe');
     const asset = S.pickInstaller(rel, selfApp);
@@ -148,7 +149,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     if (choice.response !== 0) return { status: 'cancelled' };
       const root = path.join(app.getPath('userData'), 'update');
       fs.mkdirSync(root, { recursive: true });
-      const dir = fs.mkdtempSync(path.join(root, 'release-'));
+      const dir = staging = fs.mkdtempSync(path.join(root, 'release-'));
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
@@ -160,12 +161,18 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       // A failed helper spawn must never close the running application.
       await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
       helper.unref();
+      handedOff = true;
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };
     } catch (err) {
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
       return { status: 'failed', message: bad ? tx('upd.verifyFailed') : tx('upd.failed', { why: String(err && err.message || err).slice(0, 120) }) };
-    } finally { installing = false; }
+    } finally {
+      if (!handedOff) {
+        if (staging) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (_) {} }
+        installing = false;
+      }
+    }
   }
 
   /* ---------- splash windows ---------- */
@@ -209,7 +216,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     return true;
   }
 
-  const fromSplash = (e) => !!splash && !splash.isDestroyed() && e.sender === splash.webContents;
+  const fromSplash = (e) => !!splash && !splash.isDestroyed() && e.sender === splash.webContents && e.senderFrame === splash.webContents.mainFrame;
 
   ipcMain.handle('splash:init', async (e) => {
     if (!fromSplash(e)) return null;
@@ -353,30 +360,30 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
 
   /* ---------- main window / help window entry points ---------- */
   ipcMain.on('suite:open', (e, kind) => {
-    if (!isTrusted(e.sender)) return;
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender))) return;
     if (kind === 'welcome' || kind === 'family') openSplash(kind);
   });
   ipcMain.on('suite:settings', (e, s) => {
-    if (!isTrusted(e.sender) || !s || typeof s !== 'object') return;
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || !s || typeof s !== 'object') return;
     if (typeof s.lang === 'string' && /^[a-z]{2}$/.test(s.lang)) { lang = s.lang; if (onLang) onLang(lang); }
     if (typeof s.notify === 'boolean') store.set({ notifyEnabled: s.notify });
   });
   ipcMain.handle('updates:check-now', async (e) => {
-    if (!isTrusted(e.sender)) return { status: 'error' };
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender))) return { status: 'error' };
     pendingRelease = null;
     return checkForUpdate({ manual: true, reveal: false });
   });
   ipcMain.handle('updates:offer', async (e) => {
-    if (!isTrusted(e.sender) || installing || !pendingRelease || !S.isNewer(pendingRelease.tag, app.getVersion())) return false;
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || installing || !pendingRelease || !S.isNewer(pendingRelease.tag, app.getVersion())) return false;
     await openUpdateWindow(pendingRelease);
     return true;
   });
   ipcMain.handle('updates:notes', async (e) => {
-    if (!isTrusted(e.sender) || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
     await shell.openExternal(pendingRelease.url);
     return true;
   });
-  ipcMain.on('suite:get-notify-sync', (e) => { e.returnValue = isTrusted(e.sender) ? store.get().notifyEnabled : true; });
+  ipcMain.on('suite:get-notify-sync', (e) => { e.returnValue = (e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) ? store.get().notifyEnabled : true; });
 
   /* ---------- startup hooks ---------- */
   function onMainLoaded() {

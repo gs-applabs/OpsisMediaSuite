@@ -29,6 +29,10 @@
 
 <sub>Actual UI previews from development commit `65170072f69e`; may differ from the latest published installer. / Πραγματικές εικόνες συγκεκριμένου build ανάπτυξης, ενδέχεται να διαφέρουν από τη δημοσιευμένη έκδοση.</sub>
 
+## Development candidate / Έκδοση υπό ανάπτυξη
+
+Collage Studio Advanced is included in the unified development candidate, not the published 2.4.2 release: free canvas, 15 masks, 6 editable templates, typography, image effects, editable projects, 4096 px image/PDF export and native printer dialog. / Το Collage Studio Advanced περιλαμβάνεται στον ενιαίο υποψήφιο κώδικα ανάπτυξης, όχι στη δημοσιευμένη έκδοση 2.4.2. [Development and acceptance roadmap / Πρόγραμμα ανάπτυξης και πιστοποίησης](docs/COLLAGE-STUDIO-5-PASSES.md).
+
 ## At a glance / Με μια ματιά
 
 | | What you can do / Τι μπορείς να κάνεις |
@@ -80,6 +84,7 @@ See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releas
 - [English](#english)
 - [Άδεια / License](#άδεια--license)
 
+- [Master Roadmap 3.0 / OPSIS Audio Engine](docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md) · [Handoff](docs/START-HERE-HANDOFF-EL.md)
 ## Ελληνικά
 
 ### Λειτουργίες
