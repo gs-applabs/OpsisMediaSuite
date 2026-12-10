@@ -147,6 +147,13 @@
   "overrides": {
     "tar": "8.0.5",
     "minimatch": "11.0.10",
-    "glob": "15.0.0"
+    "glob": "15.0.0",
+    "cross-spawn": "7.1.1",
+    "app-builder-lib": {
+      "minimatch": "11.0.10"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.10"
+    }
   }
 }
