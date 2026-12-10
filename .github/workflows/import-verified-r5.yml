@@ -1,0 +1,93 @@
+name: Import verified installer R5 logo update
+on:
+  push:
+    branches: [fix/r5-installer-current-logo]
+    paths: ['.github/workflows/import-verified-r5.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: Confirm exact application icon and previous intro
+        run: |
+          set -euo pipefail
+          test "$(git hash-object 'icon.ico')" = 'fc93d91e2a35d9290019461106875e1c95c50215'
+          test "$(git hash-object 'renderer/intro/intro.webm')" = '8baea9aed9167ace5dff5dc426f101d7ed186948'
+      - name: Retrieve reviewed R5 artifact without modifying OPSIS
+        id: artifact
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          repository: gs-applabs/Opsis
+          run-id: 48466676639
+          name: R5-changed-app-logos-review
+          github-token: ${{ github.token }}
+          path: /tmp/reviewed-r5
+      - name: Verify downloaded bytes
+        if: steps.artifact.outcome == 'success'
+        run: |
+          set -euo pipefail
+          cd /tmp/reviewed-r5/OpsisMediaSuite
+          printf '%s  intro.webm\n%s  poster.png\n' '05d4cb20ae6b62531de5541b86d1bf2b3a626d52f14ebdd6d638bdab65422dea' '918248c0e39a8aac21c8e53bbec2f0ab5d72e633eb455df40c2c3f0401938264' | sha256sum -c -
+      - uses: actions/checkout@v4
+        if: steps.artifact.outcome != 'success'
+        with:
+          repository: gs-applabs/Opsis
+          ref: 3ce5eca1161926f49f3433e7ee7375b2b0d5af3f
+          path: _authoring
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.artifact.outcome != 'success'
+        with:
+          repository: gs-applabs/GearWin
+          ref: fc443017c79f1c38b182b328491dfd990555a908
+          path: _authoring/_review/GearWin
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.artifact.outcome != 'success'
+        with:
+          repository: gs-applabs/OpsisMediaSuite
+          ref: dbfbe9103eb898405f7c31a20d685edd6b1ae22d
+          path: _authoring/_review/OpsisMediaSuite
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: steps.artifact.outcome != 'success'
+        with:
+          python-version: '3.12'
+      - name: Reproduce reviewed frames if cross-repo artifact is unavailable
+        if: steps.artifact.outcome != 'success'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-lato
+          python -m pip install numpy==2.2.6 Pillow==11.3.0 opencv-python-headless==4.12.0.88
+          python _authoring/tools/intro/refresh-r5-app-logos.py
+          mkdir -p /tmp/reviewed-r5
+          cp -a _authoring/r5-app-logo-review/OpsisMediaSuite /tmp/reviewed-r5/
+      - name: Verify decoded video, original audio and final poster
+        run: |
+          set -euo pipefail
+          d=/tmp/reviewed-r5/OpsisMediaSuite
+          test "$(ffmpeg -v error -i "$d/intro.webm" -map 0:v:0 -pix_fmt yuv420p -f hash -hash sha256 -)" = 'SHA256=89059ba4fc32f9402aac543540ea88378e5657fc3a7651b11138826db85f6e55'
+          test "$(ffmpeg -v error -i "$d/intro.webm" -map 0:a:0 -c:a copy -f hash -hash sha256 -)" = 'SHA256=dfba5efaed264143e0251e88777bd2bfcd04b5c48274d21945fa9e267b367d5a'
+          test "$(sha256sum "$d/poster.png" | cut -d' ' -f1)" = '918248c0e39a8aac21c8e53bbec2f0ab5d72e633eb455df40c2c3f0401938264'
+          cp "$d/intro.webm" 'renderer/intro/intro.webm'
+          cp "$d/poster.png" 'renderer/intro/poster.png'
+          sha256sum 'renderer/intro/intro.webm' 'renderer/intro/poster.png'
+          git add -- 'renderer/intro/intro.webm' 'renderer/intro/poster.png'
+          git diff --cached --name-only
+      - name: Commit only the verified installer media on this review branch
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/fix/r5-installer-current-logo'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update R5 installer closing logo and poster (verified original audio and frames)'
+          git push origin "HEAD:$GITHUB_REF"
