@@ -392,13 +392,14 @@
   async function save(){
     const cfg=config(),out=output();
     if(locked()||!visible()||!out||!readyKey||readyKey!==key(cfg))return;
-    const snapshot=readyKey,job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config())&&JSON.stringify(out)===JSON.stringify(output());
+    const snapshot=readyKey,print=printOptions(),job=controller=new AbortController(),current=()=>!job.signal.aborted&&visible()&&snapshot===key(config())&&JSON.stringify(out)===JSON.stringify(output())&&(out.format!=='pdf'||JSON.stringify(print)===JSON.stringify(printOptions()));
     setBusy(true);syncActions();say('ph.processing','exporting');
     const target=document.createElement('canvas');
     try{
       const {bytes,format}=await encode(target,history.current(),cfg,out,current);
+      if(!current())throw Error('changed');
       controller=null;syncActions();
-      const result=out.format==='pdf'?await api.photoPdf({name:'collage',bytes,options:printOptions()}):await api.photoSave({format,name:'collage',bytes});
+      const result=out.format==='pdf'?await api.photoPdf({name:'collage',bytes,options:print}):await api.photoSave({format,name:'collage',bytes});
       if(result?.ok)say('ph.batchSaved','saved');
       else if(result?.canceled)say('ph.exportCancelled','cancelled');
       else say('ph.saveFailed','error');
@@ -528,7 +529,7 @@
   $('phCollagePrintPreview').addEventListener('click',printPreview);
   $('phCollagePrint').addEventListener('click',async()=>{
     if(locked()||!readyKey||readyKey!==key(config()))return;
-    let owns=false;try{const o=printOptions(),r=await encodeCurrent(Number($('phCollageOutputEdge').value),'pdf',92);if(!visible()||locked()||!readyKey||readyKey!==key(config()))return;setBusy(true);owns=true;syncActions();const result=await api.collagePrint({bytes:r.bytes,options:o});say(result?.ok?'ph.batchSaved':result?.canceled?'ph.exportCancelled':'ph.saveFailed',result?.ok?'saved':result?.canceled?'cancelled':'error');}
+    let owns=false;try{const o=printOptions(),snapshot=readyKey,edge=Number($('phCollageOutputEdge').value),r=await encodeCurrent(edge,'pdf',92);if(!visible()||locked()||!readyKey||readyKey!==snapshot||readyKey!==key(config())||edge!==Number($('phCollageOutputEdge').value)||JSON.stringify(o)!==JSON.stringify(printOptions()))return;setBusy(true);owns=true;syncActions();const result=await api.collagePrint({bytes:r.bytes,options:o});say(result?.ok?'ph.batchSaved':result?.canceled?'ph.exportCancelled':'ph.saveFailed',result?.ok?'saved':result?.canceled?'cancelled':'error');}
     catch{say('collage.error','error');}finally{if(owns)setBusy(false);syncActions();}
   });
   function invalidateSources(){controller?.abort();release();history=null;scene=null;sourceKey=null;renderedListKey=null;active=0;drag=null;statusKey='';statusSuffix='';status.textContent='';status.dataset.state='empty';}
