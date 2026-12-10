@@ -8,7 +8,7 @@ const path = require('path');
 const M3U = require('./m3u.js');
 const { localPath, localDirectory, allowedFile } = require('./local-media-policy.js');
 const { randomBytes,createHash } = require('node:crypto');
-const { serveFile } = require('./media-stream.js');
+const { serveFile,mediaIdentity } = require('./media-stream.js');
 const inventory=(...args)=>require('./codec-inventory.js').inventory(...args);
 const { createNativeHost } = require('./native-host.js');
 const {gpuSummary}=require('./gpu-diagnostics.js');
@@ -186,18 +186,20 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const ticket = u.hostname === 'f' && /^[a-f0-9]{64}$/.test(key) ? tickets.get(key) : null;
       const origin = req.headers.get('origin');
       if (!ticket || (origin && origin !== 'null') || !['GET','HEAD'].includes(req.method)) return new Response('not found', { status: 404 });
-      const p = allowedFile(ticket, PLAY_EXTS);
+      const p = allowedFile(ticket.path, PLAY_EXTS);
       if (!p) return new Response('not found', { status: 404 });
-      return await serveFile(p,extOf(p),req);
+      return await serveFile(p,extOf(p),req,ticket.identity);
     } catch (_) { return new Response('bad request', { status: 400 }); }
   });
   ipcMain.handle('vp:open-source', async (e, value) => {
     if (!trusted(e)) return null;
     const p = allowedFile(value, PLAY_EXTS); if (!p) return null;
     if(!await authorize(p)||!trusted(e))return null;
+    const identity=await mediaIdentity(p);
+    if(!identity||!trusted(e)||allowedFile(p,PLAY_EXTS)!==p)return null;
     const key = randomBytes(32).toString('hex');
     if (tickets.size >= 64) tickets.delete(tickets.keys().next().value);
-    tickets.set(key,p);
+    tickets.set(key,{path:p,identity});
     return 'wfmedia://f/' + key;
   });
 

@@ -13,23 +13,28 @@ function parseRange(value,size) {
   if(first>=size || (last!==null&&last<first))return null;
   return {start:first,end:last===null?size-1:Math.min(last,size-1),partial:true};
 }
-async function serveFile(p,ext,req) {
+// Bind the capability to the selected file identity, not merely its pathname.
+const identityOf=st=>st.isFile()? [st.dev,st.ino,st.size,st.mtimeNs,st.ctimeNs].map(String).join(':'):null;
+async function mediaIdentity(p){try{return identityOf(await fs.promises.stat(p,{bigint:true}));}catch{return null;}}
+async function serveFile(p,ext,req,identity=null) {
+  if(!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
   const h=await fs.promises.open(p,'r');
   let stream;
   try {
-    const st=await h.stat(); if(!st.isFile())return new Response(null,{status:404});
-    const range=parseRange(req.headers.get('range'),st.size);
+    const st=await h.stat({bigint:true}); if(!st.isFile()||(identity!==null&&identityOf(st)!==identity))return new Response(null,{status:404});
+    const size=Number(st.size); if(!Number.isSafeInteger(size))return new Response(null,{status:413});
+    const range=parseRange(req.headers.get('range'),size);
     const headers=new Headers({'Content-Type':MIME[ext]||'application/octet-stream','Accept-Ranges':'bytes','Access-Control-Allow-Origin':'null','Access-Control-Expose-Headers':'Content-Range, Accept-Ranges, Content-Length','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
-    if(!range){headers.set('Content-Range','bytes */'+st.size);return new Response(null,{status:416,headers});}
+    if(!range){headers.set('Content-Range','bytes */'+size);return new Response(null,{status:416,headers});}
     const len=Math.max(0,range.end-range.start+1);headers.set('Content-Length',String(len));
-    if(range.partial)headers.set('Content-Range',`bytes ${range.start}-${range.end}/${st.size}`);
+    if(range.partial)headers.set('Content-Range',`bytes ${range.start}-${range.end}/${size}`);
     const status=range.partial?206:200;
     if(req.method==='HEAD'||len===0)return new Response(null,{status,headers});
     stream=h.createReadStream({start:range.start,end:range.end,autoClose:true});
     const abort=()=>stream.destroy(); req.signal?.addEventListener('abort',abort,{once:true});
     stream.once('close',()=>req.signal?.removeEventListener('abort',abort));
     if(req.signal?.aborted)stream.destroy();
-    return new Response(Readable.toWeb(stream),{status,headers});
+    try{return new Response(Readable.toWeb(stream),{status,headers});}catch(error){stream.destroy();throw error;}
   } finally { if(!stream)await h.close(); }
 }
-module.exports={parseRange,serveFile,MIME};
+module.exports={parseRange,serveFile,mediaIdentity,MIME};
