@@ -16,6 +16,24 @@ function parseRange(value,size) {
 // Bind the capability to the selected file identity, not merely its pathname.
 const identityOf=st=>st.isFile()? [st.dev,st.ino,st.size,st.mtimeNs,st.ctimeNs].map(String).join(':'):null;
 async function mediaIdentity(p){try{return identityOf(await fs.promises.stat(p,{bigint:true}));}catch{return null;}}
+function mediaIdentitySync(p){try{return identityOf(fs.statSync(p,{bigint:true}));}catch{return null;}}
+function createMediaGrants(limit=4096){
+  const entries=new Map();
+  return {
+    remember(p,expected=mediaIdentitySync(p)){
+      if(!p||!expected||mediaIdentitySync(p)!==expected)return false;
+      if(entries.size>=limit&&!entries.has(p))entries.delete(entries.keys().next().value);
+      entries.set(p,expected);return true;
+    },
+    has(p){
+      if(!p)return false;
+      const identity=entries.get(p);
+      if(!identity)return false;
+      if(mediaIdentitySync(p)!==identity){entries.delete(p);return false;}
+      return true;
+    }
+  };
+}
 async function serveFile(p,ext,req,identity=null) {
   if(!['GET','HEAD'].includes(req.method))return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
   const h=await fs.promises.open(p,'r');
@@ -37,4 +55,4 @@ async function serveFile(p,ext,req,identity=null) {
     try{return new Response(Readable.toWeb(stream),{status,headers});}catch(error){stream.destroy();throw error;}
   } finally { if(!stream)await h.close(); }
 }
-module.exports={parseRange,serveFile,mediaIdentity,MIME};
+module.exports={parseRange,serveFile,mediaIdentity,mediaIdentitySync,createMediaGrants,MIME};

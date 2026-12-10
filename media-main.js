@@ -8,7 +8,7 @@ const path = require('path');
 const M3U = require('./m3u.js');
 const { localPath, localDirectory, allowedFile } = require('./local-media-policy.js');
 const { randomBytes,createHash } = require('node:crypto');
-const { serveFile,mediaIdentity } = require('./media-stream.js');
+const { serveFile,mediaIdentity,createMediaGrants } = require('./media-stream.js');
 const inventory=(...args)=>require('./codec-inventory.js').inventory(...args);
 const { createNativeHost } = require('./native-host.js');
 const {gpuSummary}=require('./gpu-diagnostics.js');
@@ -85,17 +85,19 @@ function init({ getMainWin, resolveFfmpegPath }) {
   app.once('before-quit',()=>{closing=true;});
   const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && e.senderFrame === w.webContents.mainFrame; };
   ipcMain.handle('vp:codec-inventory', (e,refresh) => trusted(e) ? inventory(refresh===true) : null);
-  const approved = new Set(), tickets = new Map();
-  const remember = p => { if (!p) return; if (approved.size >= 4096) approved.delete(approved.values().next().value); approved.add(p); };
+  const approved = createMediaGrants(), tickets = new Map();
+  const remember = p => approved.remember(p);
   let mediaConsentBusy=false;
   async function authorize(p) {
     if(approved.has(p))return true;
     if(mediaConsentBusy)return false;
+    const selectedIdentity=await mediaIdentity(p);
+    if(!selectedIdentity||mediaConsentBusy||closing)return false;
     mediaConsentBusy=true;
     try{
       const r=await dialog.showMessageBox(getMainWin(),{type:'question',buttons:['Cancel / Ακύρωση','Open / Άνοιγμα'],defaultId:0,cancelId:0,message:'Allow this local media file? / Να επιτραπεί η πρόσβαση στο αρχείο;',detail:p});
       if(closing||r.response!==1||allowedFile(p,PLAY_EXTS)!==p)return false;
-      remember(p);return true;
+      return approved.remember(p,selectedIdentity);
     }finally{mediaConsentBusy=false;}
   }
   // Player grants and converter grants are intentionally separate. Probing a
@@ -196,7 +198,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     const p = allowedFile(value, PLAY_EXTS); if (!p) return null;
     if(!await authorize(p)||!trusted(e))return null;
     const identity=await mediaIdentity(p);
-    if(!identity||!trusted(e)||allowedFile(p,PLAY_EXTS)!==p)return null;
+    if(!identity||!trusted(e)||!approved.has(p)||allowedFile(p,PLAY_EXTS)!==p)return null;
     const key = randomBytes(32).toString('hex');
     if (tickets.size >= 64) tickets.delete(tickets.keys().next().value);
     tickets.set(key,{path:p,identity});
