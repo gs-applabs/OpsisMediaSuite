@@ -33,6 +33,8 @@ function createIntroWindow({BrowserWindow,screen},language){
  contents.session.webRequest.onBeforeRequest((details,done)=>done({cancel:!details.url.startsWith(allowed)}));
  contents.setWindowOpenHandler(()=>({action:'deny'}));
  contents.on('will-navigate',event=>event.preventDefault());
+ contents.on('will-redirect', e => e.preventDefault());
+ contents.on('will-attach-webview', e => e.preventDefault());
  const close=()=>{if(!win.isDestroyed())win.destroy();};
  const watchdog=setTimeout(close,WATCHDOG_MS);
  win.once('closed',()=>clearTimeout(watchdog));

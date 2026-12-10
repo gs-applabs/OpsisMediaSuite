@@ -38,6 +38,8 @@ function attachFlyout(owner,getState,onClose=()=>{}){
   win=local;ipcMain.on('flyout:command',command);
   local.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   local.webContents.on('will-navigate',e=>e.preventDefault());
+  local.webContents.on('will-redirect', e => e.preventDefault());
+  local.webContents.on('will-attach-webview', e => e.preventDefault());
   local.webContents.on('render-process-gone',()=>{if(win===local)close();});
   local.on('closed',()=>{
    ipcMain.removeListener('flyout:command',command);

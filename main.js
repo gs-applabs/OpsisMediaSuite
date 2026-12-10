@@ -163,6 +163,8 @@ function createHelpWindow(parent) {
   helpWindow.setMenuBarVisibility(false);
   helpWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   helpWindow.webContents.on('will-navigate', e => e.preventDefault());
+  helpWindow.webContents.on('will-redirect', e => e.preventDefault());
+  helpWindow.webContents.on('will-attach-webview', e => e.preventDefault());
   helpWindow.loadFile(path.join(__dirname, 'renderer', 'help.html'), { search: `theme=${encodeURIComponent(currentTheme)}&lang=${encodeURIComponent(helpLang)}` });
   helpWindow.on('closed', () => { helpWindow = null; });
 }
@@ -239,6 +241,8 @@ function createWindow() {
   // Hardening + stability: the app only ever shows its own local pages.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
+  win.webContents.on('will-redirect', e => e.preventDefault());
+  win.webContents.on('will-attach-webview', e => e.preventDefault());
   // Only the trusted main renderer may request fullscreen or microphone input.
   // Never grant remote subframes, other windows, cameras or other permissions.
   win.webContents.session.setPermissionRequestHandler((wc, permission, cb, details) => {

@@ -21,6 +21,15 @@ test('every BrowserWindow keeps contextIsolation on, nodeIntegration off and the
   }
 });
 
+test('all local windows deny renderer navigation, redirects, popups and embedded webviews', () => {
+  for (const [file,count] of [['main.js',2],['suite-main.js',1],['flyout-main.js',1],['intro-main.js',1]]) {
+    const src=read(file);
+    for(const event of ['will-navigate','will-redirect','will-attach-webview'])
+      assert.equal(src.split(".on('"+event+"'").length-1,count,file+': '+event);
+    assert.equal(src.split('.setWindowOpenHandler(').length-1,count,file+': popup policy');
+  }
+});
+
 test('every page has a strict CSP (no inline script/style, no eval, no plugins, no base/form hijack) and no inline style attributes', () => {
   for (const f of ['index.html', 'help.html', 'splash.html', 'flyout.html']) {
     const html = read(path.join('renderer', f));

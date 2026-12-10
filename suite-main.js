@@ -204,6 +204,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     win.removeMenu();
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (e) => e.preventDefault());
+    win.webContents.on('will-redirect', e => e.preventDefault());
+    win.webContents.on('will-attach-webview', e => e.preventDefault());
     const follow = () => { if (!win.isDestroyed() && !main.isDestroyed()) win.setBounds(main.getContentBounds()); };
     for (const ev of ['move', 'resize', 'maximize', 'unmaximize', 'restore']) main.on(ev, follow);
     win.on('closed', () => {
