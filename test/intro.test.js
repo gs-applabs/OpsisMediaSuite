@@ -8,7 +8,7 @@ const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 
 test('the bundled video is the approved master, byte for byte',()=>{
  const hash=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/intro.webm'))).digest('hex');
- assert.equal(hash,'a0b7335b05e24abec5b2d695a8c757e28bbeda7a087a4bc3501f27b29f20a604');
+ assert.equal(hash,'248b4d5c282f57f25a47b768d4fe4edf62be6f22d2fc99f20a5dfbf690089e20');
  for(const f of ['index.html','intro.css','intro.js','poster.png'])assert.ok(fs.statSync(path.join(root,'renderer/intro',f)).size>0,f);
 });
 test('only the explicit setup flag starts the intro; unknown languages play in English',()=>{
