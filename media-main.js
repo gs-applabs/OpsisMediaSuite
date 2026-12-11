@@ -1784,6 +1784,18 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('collage draws a real colored inside frame',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&(()=>{const g=document.getElementById('phCollageCanvas').getContext('2d');return Array.from(g.getImageData(15,100,1,1).data).join(',')==='255,255,255,255'})()",10000));
       await js("(()=>{const q=document.getElementById('phCollageCaption');q.value='Test caption';q.dispatchEvent(new Event('change'));return 1})()");
       check('collage caption persists after actual rebuild',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
+      await js("document.getElementById('phCollageDuplicateCell').click();1");
+      check('collage duplicates selected photo and caption in actual renderer',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===3&&document.getElementById('phCollageCell').value==='2'&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
+      await js("document.getElementById('phCollageRemoveCell').click();1");
+      check('collage removes only selected composition cell and clamps selection',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===2&&document.getElementById('phCollageCell').value==='1'&&document.getElementById('phCollageRemoveCell').disabled&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
+      await js("document.getElementById('phCollageInsertCell').click();1");
+      check('collage inserts approved photo with fresh framing',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===3&&document.getElementById('phCollageCaption').value===''&&document.getElementById('phCollageZoom').value==='100'",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('collage global undo restores original count and caption',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===2&&document.getElementById('phCollageCaption').value==='Test caption'",10000));
+      await js("document.getElementById('phCollageRedo').click();1");
+      check('collage global redo restores inserted cell',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===3",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('collage restores two-cell fixture for remaining export tests',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===2&&document.getElementById('phCollageCell').value==='1'",10000));
       await js("(()=>{const q=document.getElementById('phCollageOutputEdge');q.value='4096';q.dispatchEvent(new Event('change'));const f=document.getElementById('phCollageFormat');f.value='webp';f.dispatchEvent(new Event('change'));return 1})()");
       check('collage high-resolution selection retains bounded preview and enables export',await js("document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageProjectSave').disabled"));
       for(const format of ['png','jpeg','webp','pdf']){
