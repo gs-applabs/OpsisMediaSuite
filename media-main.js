@@ -756,6 +756,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const wc=win.webContents;
       wc.setWindowOpenHandler(()=>({action:'deny'}));
       wc.on('will-navigate',e=>e.preventDefault());
+      wc.on('will-redirect',e=>e.preventDefault());
+      wc.on('will-attach-webview',e=>e.preventDefault());
+      wc.session.setPermissionRequestHandler((_contents,_permission,done)=>done(false));
+      wc.session.setPermissionCheckHandler(()=>false);
       const html='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'"><style>@page{size:'+width+'mm '+height+'mm;margin:'+margin+'mm}html,body{margin:0;padding:0}body{width:'+wide+'mm;height:'+high+'mm;display:flex;align-items:center;justify-content:center}img{display:block;width:100%;height:100%;object-fit:'+fit+'}</style><img id="photo" alt="">';
       const work=async()=>{
         await win.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));

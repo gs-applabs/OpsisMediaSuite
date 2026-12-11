@@ -28,6 +28,7 @@ function createIntroWindow({BrowserWindow,screen},language){
  win.setMenu(null);
  const contents=win.webContents,allowed=pathToFileURL(folder).href+'/';
  contents.session.setPermissionRequestHandler((_c,_p,done)=>done(false));
+ contents.session.setPermissionCheckHandler(()=>false);
  contents.session.on('will-download',event=>event.preventDefault());
  // only the bundled intro files may load
  contents.session.webRequest.onBeforeRequest((details,done)=>done({cancel:!details.url.startsWith(allowed)}));

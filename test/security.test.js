@@ -328,3 +328,16 @@ test('backup accepts mixed and legacy named playlists but rejects malformed sour
  assert.ok(B.sanitize({[key]:JSON.stringify({legacy:['C:/old.mp4'],mixed})}));
  assert.equal(B.sanitize({[key]:JSON.stringify({mixed:{...mixed,rows:[{kind:'video',source:'C:/evil.exe'}]}})}),null);
 });
+
+test('isolated print and intro surfaces deny navigation, redirects, webviews, popups and permissions',()=>{
+ const media=read('media-main.js'),intro=read('intro-main.js');
+ const start=media.indexOf("partition:'opsis-photo-print'"),end=media.indexOf('const html=',start);
+ assert.ok(start>=0&&end>start);const print=media.slice(start,end);
+ for(const source of [print,intro]){
+  for(const name of ['will-navigate','will-redirect','will-attach-webview'])assert.ok(source.includes("'"+name+"'"),name);
+  assert.match(source,/setWindowOpenHandler\(\(\)\s*=>\s*\(\{\s*action:\s*'deny'/);
+  assert.match(source,/setPermissionRequestHandler\([^\n]+done\(false\)/);
+  assert.match(source,/setPermissionCheckHandler\(\(\)=>false\)/);
+ }
+ assert.match(media,/sandbox:true,webSecurity:true,partition:'opsis-photo-print'/);
+});

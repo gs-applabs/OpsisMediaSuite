@@ -1246,3 +1246,18 @@ test('music place: last track returns, a skipped short song starts over, long re
   assert.deepEqual(musicResumeSave(playing, 'C:/b.mp3', 1000, 200000), { last: 'C:/b.mp3', positions: { 'C:/a.mp3': 60000 } });
   assert.equal(musicResumeSave({ last: 'C:/b.mp3', positions: {} }, 'C:/b.mp3', 1000, 200000), null);
 });
+
+test('playback serializes transport commands and recovers after a rejected command',async()=>{
+ const {PlaybackSession}=require('../playback-core');let release,started;const order=[];
+ const entered=new Promise(r=>{started=r;});
+ const s=new PlaybackSession({chromium:()=>({open:async()=>({ok:true}),play:()=>{order.push('play');started();return new Promise(r=>{release=r;});},pause:async()=>{order.push('pause');},seek:async n=>{order.push('seek:'+n);if(n===1)throw Error('rejected');},stop:async()=>{},dispose:async()=>{}})});
+ await s.open('clip');const play=s.play(),pause=s.pause();await entered;assert.deepEqual(order,['play']);release();assert.equal(await play,true);assert.equal(await pause,true);assert.equal(s.state,'paused');
+ await assert.rejects(s.seek(1),/rejected/);assert.equal(await s.seek(2),true);assert.deepEqual(order,['play','pause','seek:1','seek:2']);await s.stop();
+});
+test('new playback opening waits for previous stop and disposal, stale queued commands do not execute',async()=>{
+ const {PlaybackSession}=require('../playback-core');let releaseStop,enteredStop,releasePlay,enteredPlay,calls=0;const order=[];
+ const stopped=new Promise(r=>{enteredStop=r;}),playing=new Promise(r=>{enteredPlay=r;});
+ const s=new PlaybackSession({chromium:()=>{const id=++calls;return {open:async()=>{order.push('open'+id);return {ok:true};},play:()=>{enteredPlay();return new Promise(r=>{releasePlay=r;});},pause:async()=>{order.push('pause'+id);},seek:async()=>{},stop:()=>{order.push('stop'+id);if(id===1){enteredStop();return new Promise(r=>{releaseStop=r;});}},dispose:async()=>{order.push('dispose'+id);}};}});
+ await s.open('first');const play=s.play();await playing;const pause=s.pause();const stopping=s.stop();await stopped;const next=s.open('second');await new Promise(r=>setImmediate(r));assert.equal(calls,1);
+ releasePlay();assert.equal(await play,false);assert.equal(await pause,false);releaseStop();await stopping;assert.equal((await next).ok,true);assert.deepEqual(order,['open1','stop1','dispose1','open2']);assert.equal(s.state,'ready');await s.stop();
+});

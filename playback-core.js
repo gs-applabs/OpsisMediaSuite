@@ -10,11 +10,13 @@ function candidates({available=[],preferred='auto',local=true}={}) {
   return [...new Set([...(ENGINES.includes(preferred)?[preferred]:[]),...order])].filter(x=>ids.has(x) && (local||x!=='directshow'));
 }
 class PlaybackSession {
-  constructor(adapters={}) { this.adapters=adapters;this.generation=0;this.active=null;this.opening=null;this.state='idle';this.attempts=[]; }
+  constructor(adapters={}) { this.adapters=adapters;this.generation=0;this.active=null;this.opening=null;this.state='idle';this.attempts=[];this.disposed=new WeakMap();this.cleanup=new Set();this.commandTail=Promise.resolve(); }
   async open(source,options={}) {
     const g=++this.generation,old=this.active,pending=this.opening;this.active=null;this.opening=null;this.state='opening';this.attempts=[];
-    if(old)await this._dispose(old);
-    if(pending&&pending!==old)await this._dispose(pending);
+    this.commandTail=Promise.resolve();
+    if(old)this._dispose(old);
+    if(pending&&pending!==old)this._dispose(pending);
+    await Promise.all([...this.cleanup]);
     if(g!==this.generation)return {ok:false,code:'superseded'};
     for(const id of candidates({...options,available:Object.keys(this.adapters)})) {
       let adapter;
@@ -39,11 +41,28 @@ class PlaybackSession {
     if(g!==this.generation)return {ok:false,code:'superseded'};
     this.state='error';return {ok:false,code:'no-engine',attempts:[...this.attempts]};
   }
-  async _dispose(adapter){if(!this.disposed)this.disposed=new WeakSet();if(this.disposed.has(adapter))return;this.disposed.add(adapter);try{await adapter.dispose();}catch(_){}}
-  async play(){if(!this.active)return false;const a=this.active;await a.play();if(a!==this.active)return false;this.state='playing';return true;}
-  async pause(){if(!this.active)return false;const a=this.active;await a.pause();if(a!==this.active)return false;this.state='paused';return true;}
-  async seek(seconds){if(!this.active||!Number.isFinite(seconds)||seconds<0)return false;const a=this.active;await a.seek(seconds);return a===this.active;}
-  async stop(){++this.generation;const a=this.active,p=this.opening;this.active=null;this.opening=null;this.state='idle';if(p&&p!==a)await this._dispose(p);if(a){try{await a.stop();}finally{await this._dispose(a);}}}
+  _track(task){this.cleanup.add(task);task.then(()=>this.cleanup.delete(task),()=>this.cleanup.delete(task));return task;}
+  _dispose(adapter){
+    if((typeof adapter!=='object'&&typeof adapter!=='function')||adapter===null)return Promise.resolve();
+    if(this.disposed.has(adapter))return this.disposed.get(adapter);
+    const task=Promise.resolve().then(()=>adapter.dispose()).catch(()=>{});
+    this.disposed.set(adapter,task);return this._track(task);
+  }
+  _command(method,args=[],state){
+    const a=this.active,g=this.generation;if(!a)return Promise.resolve(false);
+    const current=()=>g===this.generation&&a===this.active;
+    const run=async()=>{if(!current())return false;await a[method](...args);if(!current())return false;if(state)this.state=state;return true;};
+    const task=this.commandTail.then(run);this.commandTail=task.catch(()=>{});return task;
+  }
+  play(){return this._command('play',[],'playing');}
+  pause(){return this._command('pause',[],'paused');}
+  seek(seconds){return Number.isFinite(seconds)&&seconds>=0?this._command('seek',[seconds]):Promise.resolve(false);}
+  async stop(){
+    ++this.generation;const a=this.active,p=this.opening;this.active=null;this.opening=null;this.state='idle';this.commandTail=Promise.resolve();
+    if(p&&p!==a)this._dispose(p);
+    if(a){const task=Promise.resolve().then(()=>a.stop()).finally(()=>this._dispose(a));this._track(task);await task;}
+    await Promise.all([...this.cleanup]);
+  }
 }
 return {ENGINES,candidates,PlaybackSession};
 });
