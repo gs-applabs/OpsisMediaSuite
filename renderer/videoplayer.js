@@ -486,8 +486,10 @@
   /* ---------------- bookmarks ---------------- */
   function renderBookmarks() {
     const ul = $('vpBookmarks'); ul.textContent = '';
-    const it = current(); if (!it) return;
-    for (const b of VP.sortedBookmarks(get(K.bookmarks, []), it)) {
+    const it = current(),rows=it?VP.sortedBookmarks(get(K.bookmarks,[]),it):[];
+    for(const id of ['vpBookmarkPrev','vpBookmarkNext','vpBookmarkClear'])$(id).disabled=!rows.length;
+    if(!it)return;
+    for (const b of rows) {
       const li = document.createElement('li');
       const go = document.createElement('button'); go.className = 'vp-name'; go.textContent = VP.clock(b.ms); go.addEventListener('click', () => { if(current()===it)seekTo(b.ms / 1000); });
       const x = document.createElement('button'); x.className = 'vp-x'; x.textContent = '✕'; x.setAttribute('aria-label', t('vp.remove'));
@@ -1383,6 +1385,22 @@
     $('vpSubSize').addEventListener('input', applySubStyle);
     $('vpSubColor').addEventListener('input', applySubStyle);
     $('vpBookmark').addEventListener('click', addBookmark);
+    for(const [id,direction] of [['vpBookmarkPrev',-1],['vpBookmarkNext',1]])$(id).addEventListener('click',()=>{
+      if(parked||!current())return;
+      const pos=handoff?handoff.status?.positionMs:video.currentTime*1000;
+      const duration=handoff?handoff.status?.durationMs:video.duration*1000;
+      const b=VP.bookmarkNeighbor(get(K.bookmarks,[]),current(),pos,duration,direction);
+      if(b)seekTo(b.ms/1000);
+    });
+    $('vpBookmarkClear').addEventListener('click',async()=>{
+      const file=current(),epoch=generation;if(!file)return;
+      const before=get(K.bookmarks,[]),rows=VP.sortedBookmarks(before,file);
+      if(!rows.length||!await showConfirmDialog(t('vp.clear'),t('vp.bookmarks')+' · '+VP.titleOf(file)+' · '+rows.length))return;
+      if(epoch!==generation||file!==current())return;
+      const latest=get(K.bookmarks,[]);
+      if(JSON.stringify(VP.sortedBookmarks(latest,file))!==JSON.stringify(rows))return;
+      put(K.bookmarks,VP.clearFileBookmarks(latest,file));renderBookmarks();
+    });
     $('vpClear').addEventListener('click', clearQueue);
     function reorder(mode,to){++mixedEpoch;applyQueuePermutation(VP.playlistPermutation(list,mode,idx,to));}
     $('vpSort').addEventListener('click',()=>reorder('title'));

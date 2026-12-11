@@ -306,7 +306,15 @@
     if (!l.some((b) => b.path === p && Math.abs(b.ms - t) < 1000)) l.push({ path: p, ms: t });
     return l.slice(-LIMITS.bookmarks);
   }
-  function sortedBookmarks(list, p) { return (Array.isArray(list) ? list : []).filter((b) => b.path === p).sort((a, b) => a.ms - b.ms); }
+  function sortedBookmarks(list, p) { return (Array.isArray(list) ? list : []).filter(b=>b&&b.path===p&&Number.isFinite(b.ms)&&b.ms>=0&&b.ms<=360000000).sort((a,b)=>a.ms-b.ms); }
+  function bookmarkNeighbor(list,p,position,duration,direction){
+    if(![-1,1].includes(direction)||playbackPositionMs(position,duration)===null)return null;
+    const rows=sortedBookmarks(list,p).filter(b=>b.ms<=duration);
+    return (direction===1?rows.find(b=>b.ms>position+500):rows.reverse().find(b=>b.ms<position-500))||null;
+  }
+  function clearFileBookmarks(list,p){
+    return Array.isArray(list)&&typeof p==='string'&&p?list.filter(b=>!b||b.path!==p):list;
+  }
   function limitResume(map) {
     const e = Object.entries(map || {});
     return Object.fromEntries(e.slice(Math.max(0, e.length - LIMITS.resume)));
@@ -674,5 +682,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { bookmarkNeighbor,clearFileBookmarks,nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });

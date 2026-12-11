@@ -1825,9 +1825,10 @@ els.volume.addEventListener('input', () => {engine.setVolume(parseInt(els.volume
 
 /* ---- sleep timer: Off -> 15 -> 30 -> 45 -> 60 -> 90 min -> end of track -> Off. Fades the volume out over the last 10 s ---- */
 const SLEEP_STEPS = [0, 15, 30, 45, 60, 90, 'end'];
-let sleepStep = 0, sleepEndAt = 0, sleepTick = null;
+let sleepStep = 0, sleepEndAt = 0, sleepTick = null, customSleepMinutes = null;
+const sleepChoice = () => customSleepMinutes ?? SLEEP_STEPS[sleepStep];
 function sleepLabel() {
-  const s = SLEEP_STEPS[sleepStep];
+  const s = sleepChoice();
   if (s === 0) return t('player.sleepOff');
   if (s === 'end') return t('player.sleepEnd');
   return t('player.sleepOn').replace('{n}', String(s));
@@ -1835,7 +1836,7 @@ function sleepLabel() {
 function refreshSleepButton() {
   const btn = document.getElementById('btnSleep');
   if (!btn) return;
-  const s = SLEEP_STEPS[sleepStep];
+  const s = sleepChoice();
   btn.classList.toggle('active', s !== 0);
   btn.title = btn.ariaLabel = sleepLabel();
   if (s === 0) btn.textContent = '⏾';
@@ -1844,14 +1845,14 @@ function refreshSleepButton() {
 }
 function stopSleepTick() { if (sleepTick) { clearInterval(sleepTick); sleepTick = null; } engine.setSleepFactor(1); }
 function fireSleep() {
-  stopSleepTick(); sleepStep = 0;
+  stopSleepTick(); sleepStep = 0; customSleepMinutes = null;
   engine.pauseActive();engine.stopAlternateSources();
   engine.setSleepFactor(1);            // restore the user's volume for the next time they press play
   refreshSleepButton(); syncPlayButton();
 }
-function setSleepStep(step) {
-  sleepStep = step; stopSleepTick();
-  const s = SLEEP_STEPS[sleepStep];
+function setSleepStep(step, custom = null) {
+  sleepStep = step; customSleepMinutes = custom; stopSleepTick();
+  const s = sleepChoice();
   if(s==='end'&&engine.pendingTransition?.automatic){
     engine.cancelCrossfade(true);
     if(engine.activeEl.ended){fireSleep();return;}
@@ -1866,7 +1867,15 @@ function setSleepStep(step) {
   }
   refreshSleepButton();
 }
-document.getElementById('btnSleep').addEventListener('click', () => setSleepStep((sleepStep + 1) % SLEEP_STEPS.length));
+document.getElementById('btnSleep').addEventListener('click', () => setSleepStep(customSleepMinutes!==null?0:(sleepStep + 1) % SLEEP_STEPS.length));
+document.getElementById('btnSleepCustom').addEventListener('click', async()=>{
+  const prior=sleepChoice(),end=sleepEndAt;
+  const value=await showInputDialog(t('vpm.sleepPrompt'),typeof prior==='number'?String(prior):'0');
+  if(value==null||sleepChoice()!==prior||sleepEndAt!==end)return;
+  const minutes=WaveframeVp.videoSleepMinutes(value);
+  if(minutes===null){await showAlertDialog(t('player.sleep'),t('vpm.invalidMinutes'));return;}
+  setSleepStep(0,minutes||null);
+});
 document.addEventListener('waveframe:language-changed', refreshSleepButton);
 // "end of track": the existing ended handler asks us whether to stop instead of advancing
 function sleepWantsStopAtEnd() { if (SLEEP_STEPS[sleepStep] === 'end') { fireSleep(); return true; } return false; }
@@ -4251,6 +4260,9 @@ window.__selfTest = async function () {
     // sleep timer cycle
     setSleepStep(1); check('sleep timer arms (15 min)', SLEEP_STEPS[sleepStep] === 15 && !!sleepTick && document.getElementById('btnSleep').classList.contains('active'));
     setSleepStep(0); check('sleep timer disarms and restores volume', !sleepTick && engine.sleepFactor === 1);
+    document.getElementById('btnSleepCustom').click();inputModalField.value='23';inputModalOk.click();await Promise.resolve();await Promise.resolve();
+    check('custom audio sleep uses existing timer',sleepChoice()===23&&!!sleepTick&&document.getElementById('btnSleep').classList.contains('active'));
+    setSleepStep(0);check('custom audio sleep cleared by off',sleepChoice()===0&&!sleepTick);
     setSleepStep(6); check('sleep "end of track" mode', SLEEP_STEPS[sleepStep] === 'end' && sleepWantsStopAtEnd() === true);
     // EQ export of the live engine state
     engine.applyEqBands([6, 5, 3, 1, 0, 0, 1, 2, 3, 4]);

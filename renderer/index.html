@@ -179,6 +179,7 @@
           <button id="btnShuffle" class="toggle-icon" data-i18n-title="player.shuffleAll" title="Τυχαία αναπαραγωγή" data-i18n-aria="player.shuffleAll" aria-label="Τυχαία αναπαραγωγή">🔀</button>
           <button id="btnRepeat" class="toggle-icon" data-i18n-title="ph.redo" title="Επανάληψη" data-i18n-aria="ph.redo" aria-label="Επανάληψη">🔁</button>
           <button id="btnSleep" class="toggle-icon" title="Χρονοδιακόπτης ύπνου" data-i18n-aria="player.sleep" aria-label="Χρονοδιακόπτης ύπνου" data-i18n-title="player.sleep">⏾</button>
+          <button id="btnSleepCustom" class="toggle-icon" data-i18n-title="vpm.sleepPrompt" title="Custom sleep timer" data-i18n-aria="vpm.sleepPrompt" aria-label="Custom sleep timer">⏾…</button>
           <button id="btnMute" class="toggle-icon" data-i18n-title="vp.mute" title="Σίγαση" data-i18n-aria="vp.mute" aria-label="Σίγαση">🔊</button>
           <input type="range" id="volume" min="0" max="100" value="80" />
         </div>
@@ -491,6 +492,11 @@
             </div>
             <h3 data-i18n="vp.bookmarks">Σελιδοδείκτες</h3>
             <button class="small-btn" id="vpBookmark" data-i18n="vp.addBookmark">Προσθήκη σελιδοδείκτη εδώ</button>
+            <div class="vp-bar">
+              <button type="button" class="small-btn" id="vpBookmarkPrev" disabled data-i18n="vp.prev">Προηγούμενο</button>
+              <button type="button" class="small-btn" id="vpBookmarkNext" disabled data-i18n="vp.next">Επόμενο</button>
+              <button type="button" class="small-btn" id="vpBookmarkClear" disabled data-i18n="vp.clear">Εκκαθάριση</button>
+            </div>
             <ul class="vp-list" id="vpBookmarks"></ul>
           </div>
         </div>

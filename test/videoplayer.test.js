@@ -1261,3 +1261,13 @@ test('new playback opening waits for previous stop and disposal, stale queued co
  await s.open('first');const play=s.play();await playing;const pause=s.pause();const stopping=s.stop();await stopped;const next=s.open('second');await new Promise(r=>setImmediate(r));assert.equal(calls,1);
  releasePlay();assert.equal(await play,false);assert.equal(await pause,false);releaseStop();await stopping;assert.equal((await next).ok,true);assert.deepEqual(order,['open1','stop1','dispose1','open2']);assert.equal(s.state,'ready');await s.stop();
 });
+
+test('bookmark navigation is bounded to current media, avoids current marker and clears only this file',()=>{
+ const rows=[{path:'a',ms:1000},{path:'b',ms:1500},{path:'a',ms:5000},{path:'a',ms:12000},null,{path:'a',ms:-3}];
+ assert.equal(V.bookmarkNeighbor(rows,'a',1000,10000,1).ms,5000);
+ assert.equal(V.bookmarkNeighbor(rows,'a',5000,10000,-1).ms,1000);
+ assert.equal(V.bookmarkNeighbor(rows,'a',5000,10000,1),null);
+ assert.equal(V.bookmarkNeighbor(rows,'a',NaN,10000,1),null);
+ assert.deepEqual(V.clearFileBookmarks(rows,'a'),[{path:'b',ms:1500},null]);
+ assert.equal(rows.length,6);
+});
