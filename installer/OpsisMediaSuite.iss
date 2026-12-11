@@ -191,3 +191,56 @@ begin
   RemoveOldInstalls;
   Result := '';
 end;
+
+// Inno does not restore overwritten payload bytes on every aborted upgrade.
+// Keep the exact existing ASAR in the setup-owned temporary directory until commit.
+// This is deliberately scoped to same-product ASAR recovery; legacy migration,
+// other overwritten files, registry rollback and process termination are not certified.
+var
+  PreviousAsar, PreviousAsarHash: String;
+  AsarRecoveryArmed, InstallCommitted: Boolean;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  InstalledAsar: String;
+begin
+  if CurStep = ssInstall then
+  begin
+    InstalledAsar := ExpandConstant('{app}\resources\app.asar');
+    if FileExists(InstalledAsar) then
+    begin
+      PreviousAsar := ExpandConstant('{tmp}\opsis-previous-app.asar');
+      PreviousAsarHash := GetSHA256OfFile(InstalledAsar);
+      if not FileCopy(InstalledAsar, PreviousAsar, True) then
+        RaiseException('Cannot preserve previous media payload; upgrade stopped.');
+      if GetSHA256OfFile(PreviousAsar) <> PreviousAsarHash then
+        RaiseException('Previous media payload backup verification failed.');
+      AsarRecoveryArmed := True;
+      Log('Verified previous media ASAR backup.');
+    end;
+  end;
+  if CurStep = ssDone then
+    InstallCommitted := True;
+end;
+
+procedure DeinitializeSetup;
+var
+  InstalledAsar: String;
+begin
+  if AsarRecoveryArmed and not InstallCommitted then
+  begin
+    InstalledAsar := ExpandConstant('{app}\resources\app.asar');
+    try
+      if not ForceDirectories(ExtractFileDir(InstalledAsar)) then
+        RaiseException('Cannot recreate media resource directory.');
+      if not FileCopy(PreviousAsar, InstalledAsar, False) then
+        RaiseException('Cannot restore previous media ASAR.');
+      if GetSHA256OfFile(InstalledAsar) <> PreviousAsarHash then
+        RaiseException('Restored media ASAR hash mismatch.');
+      Log('Verified restoration of previous media ASAR after aborted setup.');
+    except
+      Log('ERROR: Media ASAR recovery failed: ' + GetExceptionMessage);
+      MsgBox('Media Suite upgrade recovery failed. Reinstall the previous version before launching.', mbError, MB_OK);
+    end;
+  end;
+end;
