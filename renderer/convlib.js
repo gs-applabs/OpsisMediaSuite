@@ -206,6 +206,10 @@
   /* ---------- batch queue: sequential, overall progress, cancel ---------- */
 
   // run(item, { report(pct 0..1), cancelled() }) -> Promise<any>. Resolves to [{ item, status: done|error|cancelled, result?, error? }].
+  // Resume never rewrites completed outputs; retry uses the current validated options.
+  function queueSelection(items, unfinishedOnly=false) {
+    return Array.isArray(items)?items.filter(item=>item&&(!unfinishedOnly||['wait','failed','cancelled'].includes(item.state))):[];
+  }
   function createQueue(items, run, onProgress) {
     items=Array.from(items);
     let cancelled=false,started=false,highest=0;
@@ -237,5 +241,5 @@
     };
   }
 
-  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, createQueue };
+  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, createQueue };
 });

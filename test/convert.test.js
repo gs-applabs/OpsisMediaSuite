@@ -229,3 +229,9 @@ test('converter ignores late progress and non-finite updates from completed and 
  q.cancel();second.report(.5);assert.equal(seen.length,before);release();await done;
  assert.equal(seen.at(-1)[1],1);assert.equal(second.cancelled(),true);
 });
+
+
+test('resume selects only waiting, failed and cancelled jobs without mutating completed output',()=>{
+ const rows=[{state:'done',out:'keep.wav'},{state:'failed'},{state:'cancelled'},{state:'wait'},{state:'work'}];
+ assert.deepEqual(C.queueSelection(rows,true),rows.slice(1,4));assert.deepEqual(C.queueSelection(rows),rows);assert.equal(rows[0].out,'keep.wav');assert.deepEqual(C.queueSelection(null,true),[]);
+});

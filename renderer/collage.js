@@ -243,8 +243,8 @@
     next[i]={...next[i],zoom:op.frame.zoom,x:op.frame.x,y:op.frame.y};
   }else if(op.type==='appearance'){
     const a=appearance(op.appearance);if(!a)return null;next[i]={...next[i],...a};
-  }else if(op.type==='lookAll'){
-    const a=appearance(next[i]);if(!a||!next.every(c=>allowed.includes(c.path)))return null;
+  }else if(op.type==='lookAll'||op.type==='resetLookAll'){
+    const a=appearance(op.type==='resetLookAll'?{}:next[i]);if(!a||!next.every(c=>allowed.includes(c.path)))return null;
     const look={effect:a.effect,brightness:a.brightness,contrast:a.contrast,saturation:a.saturation};
     for(let n=0;n<next.length;n++)next[n]={...next[n],...look};
   }else if(op.type==='caption'){
@@ -281,7 +281,7 @@
   const ornamentFields=['Shape','Fill','X','Y','Size','Angle','Opacity'];let decorations=[],ornamentIndex=0,texts=[],textIndex=0,scene=null,gesture=null,fontLoading=false;
   const textControls=['TextSelect','TextAdd','TextRemove','TextUp','TextDown','TextValue',...styleFields.map(x=>'ExtraStyle'+x)];
   const printIds=['Paper','Orientation','PrintMargin','PrintFit'];
-  const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','InsertCell','DuplicateCell','RemoveCell','ResetFrame','LookAll','MovePrev','MoveNext','Undo','Redo','Caption',...appearanceIds];
+  const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','InsertCell','DuplicateCell','RemoveCell','ResetFrame','LookAll','ResetLookAll','MovePrev','MoveNext','Undo','Redo','Caption',...appearanceIds];
   let readyKey=null,history=null,sourceKey=null,active=0,controller=null,drag=null,renderedListKey=null,previewCells=[];
   let statusKey='',statusSuffix='';
   const say=(key,state,suffix='')=>{statusKey=key;statusSuffix=suffix;status.textContent=t(key)+suffix;status.dataset.state=state;};
@@ -328,6 +328,7 @@
     $('phCollageDuplicateCell').disabled=!canGrow||!names.has(current.path);
     $('phCollageRemoveCell').disabled=!enabled||cells.length<=2||!fits(cells.length-1);
     $('phCollageLookAll').disabled=!enabled||!editCells(cells,{type:'lookAll',index:active},[...names.keys()]);
+    $('phCollageResetLookAll').disabled=!enabled||!editCells(cells,{type:'resetLookAll',index:active},[...names.keys()]);
   }
   function syncOrnaments(busy){const select=$('phCollageOrnamentSelect');if(select.options.length!==decorations.length){select.replaceChildren();decorations.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=String(i+1);select.append(o);});}ornamentIndex=Math.max(0,Math.min(ornamentIndex,decorations.length-1));select.value=String(ornamentIndex);const v=decorations[ornamentIndex];for(const id of ornamentIds)$('phCollage'+id).disabled=busy||!v;$('phCollageOrnamentAdd').disabled=busy||decorations.length>=8;$('phCollageOrnamentUp').disabled=busy||!v||ornamentIndex===0;$('phCollageOrnamentDown').disabled=busy||!v||ornamentIndex===decorations.length-1;if(v)for(const field of ornamentFields)$('phCollageOrnament'+field).value=String(v[field[0].toLowerCase()+field.slice(1)]);}
   function syncTexts(busy){const select=$('phCollageTextSelect');if(select.options.length!==texts.length){select.replaceChildren();texts.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=String(i+1);select.append(o);});}textIndex=Math.max(0,Math.min(textIndex,texts.length-1));select.value=String(textIndex);const v=texts[textIndex];for(const id of textControls)$('phCollage'+id).disabled=busy||!v;$('phCollageTextAdd').disabled=busy||texts.length>=8;$('phCollageTextUp').disabled=busy||!v||textIndex===0;$('phCollageTextDown').disabled=busy||!v||textIndex===texts.length-1;if(v){$('phCollageTextValue').value=v.text;writeTypography('Extra',v.style);}}
@@ -487,6 +488,7 @@
   for(const id of ['Zoom','PanX','PanY'])$('phCollage'+id).addEventListener('change',()=>change({type:'frame',index:active,frame:{zoom:Number($('phCollageZoom').value)/100,x:Number($('phCollagePanX').value)/100,y:Number($('phCollagePanY').value)/100}}));
   $('phCollageResetFrame').addEventListener('click',()=>change({type:'frame',index:active,frame:{zoom:1,x:0,y:0}}));
   $('phCollageLookAll').addEventListener('click',()=>change({type:'lookAll',index:active}));
+  $('phCollageResetLookAll').addEventListener('click',()=>change({type:'resetLookAll',index:active}));
   function swap(from,to){change({type:'swap',index:from,target:to},to);}
   $('phCollageMovePrev').addEventListener('click',()=>swap(active,active-1));$('phCollageMoveNext').addEventListener('click',()=>swap(active,active+1));
   for(const [id,method] of [['Undo','undo'],['Redo','redo']])$('phCollage'+id).addEventListener('click',()=>{if(locked()||!modelCurrent())return;const v=scene?.[method]();if(!v)return;restoreScene(v);$('phCollageReplace').value=history.current()[active].path;void build();});

@@ -2,6 +2,9 @@
 
 const I18N = {
   el: {
+    'ph.batchSession': "Εξαγωγή με αντιγραμμένες ρυθμίσεις",
+    'collage.resetLookAll': "Επαναφορά χρωμάτων όλων",
+    'conv.resume': "Συνέχιση εκκρεμών",
     'collage.keyboardHint': "Βέλη: μετακίνηση · Shift: μέγεθος · Alt: περιστροφή · Ctrl+Z: αναίρεση.",
     'collage.opt.rectangle': "Ορθογώνιο",
     'collage.opt.ellipse': "Έλλειψη",
@@ -1321,6 +1324,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'ph.batchSession': "Export with copied adjustments",
+    'collage.resetLookAll': "Reset all cell colors",
+    'conv.resume': "Resume unfinished",
     'collage.keyboardHint': "Arrows: move · Shift: resize · Alt: rotate · Ctrl+Z: undo.",
     'collage.opt.rectangle': "Rectangle",
     'collage.opt.ellipse': "Ellipse",
@@ -2639,6 +2645,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'ph.batchSession': "Exporter avec les réglages copiés",
+    'collage.resetLookAll': "Réinitialiser toutes les couleurs",
+    'conv.resume': "Reprendre les tâches restantes",
     'collage.keyboardHint': "Flèches : déplacer · Maj : redimensionner · Alt : pivoter · Ctrl+Z : annuler.",
     'collage.opt.rectangle': "Rectangle",
     'collage.opt.ellipse': "Ellipse",
@@ -3879,6 +3888,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'ph.batchSession': "Mit kopierten Einstellungen exportieren",
+    'collage.resetLookAll': "Alle Zellfarben zurücksetzen",
+    'conv.resume': "Offene Aufgaben fortsetzen",
     'collage.keyboardHint': "Pfeile: verschieben · Umschalt: skalieren · Alt: drehen · Strg+Z: rückgängig.",
     'collage.opt.rectangle': "Rechteck",
     'collage.opt.ellipse': "Ellipse",
@@ -5119,6 +5131,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'ph.batchSession': "Exportar con ajustes copiados",
+    'collage.resetLookAll': "Restablecer todos los colores",
+    'conv.resume': "Reanudar pendientes",
     'collage.keyboardHint': "Flechas: mover · Mayús: tamaño · Alt: girar · Ctrl+Z: deshacer.",
     'collage.opt.rectangle': "Rectángulo",
     'collage.opt.ellipse': "Elipse",
@@ -6359,6 +6374,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'ph.batchSession': "Esporta con regolazioni copiate",
+    'collage.resetLookAll': "Ripristina tutti i colori",
+    'conv.resume': "Riprendi attività incomplete",
     'collage.keyboardHint': "Frecce: sposta · Maiusc: ridimensiona · Alt: ruota · Ctrl+Z: annulla.",
     'collage.opt.rectangle': "Rettangolo",
     'collage.opt.ellipse': "Ellisse",
@@ -7599,6 +7617,9 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'ph.batchSession': "Exportar com ajustes copiados",
+    'collage.resetLookAll': "Repor todas as cores",
+    'conv.resume': "Retomar pendentes",
     'collage.keyboardHint': "Setas: mover · Shift: redimensionar · Alt: rodar · Ctrl+Z: desfazer.",
     'collage.opt.rectangle': "Retângulo",
     'collage.opt.ellipse': "Elipse",
@@ -8839,6 +8860,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'ph.batchSession': "Экспорт с копированными настройками",
+    'collage.resetLookAll': "Сбросить цвета всех ячеек",
+    'conv.resume': "Продолжить незавершённые",
     'collage.keyboardHint': "Стрелки: перемещение · Shift: размер · Alt: поворот · Ctrl+Z: отмена.",
     'collage.opt.rectangle': "Прямоугольник",
     'collage.opt.ellipse': "Эллипс",
@@ -10079,6 +10103,9 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'ph.batchSession': "Kopyalanan ayarlarla dışa aktar",
+    'collage.resetLookAll': "Tüm hücre renklerini sıfırla",
+    'conv.resume': "Kalanları sürdür",
     'collage.keyboardHint': "Oklar: taşı · Shift: boyutlandır · Alt: döndür · Ctrl+Z: geri al.",
     'collage.opt.rectangle': "Dikdörtgen",
     'collage.opt.ellipse': "Elips",
@@ -11319,6 +11346,9 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'ph.batchSession': "Eksportuj ze skopiowanymi ustawieniami",
+    'collage.resetLookAll': "Resetuj kolory wszystkich pól",
+    'conv.resume': "Wznów pozostałe",
     'collage.keyboardHint': "Strzałki: przesuń · Shift: rozmiar · Alt: obróć · Ctrl+Z: cofnij.",
     'collage.opt.rectangle': "Prostokąt",
     'collage.opt.ellipse': "Elipsa",
@@ -12559,6 +12589,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'ph.batchSession': "Exporteren met gekopieerde instellingen",
+    'collage.resetLookAll': "Alle celkleuren herstellen",
+    'conv.resume': "Resterende taken hervatten",
     'collage.keyboardHint': "Pijlen: verplaatsen · Shift: formaat · Alt: draaien · Ctrl+Z: ongedaan maken.",
     'collage.opt.rectangle': "Rechthoek",
     'collage.opt.ellipse': "Ellips",
@@ -13795,6 +13828,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'ph.batchSession': "Exportera med kopierade inställningar",
+    'collage.resetLookAll': "Återställ alla cellfärger",
+    'conv.resume': "Återuppta oavslutade",
     'collage.keyboardHint': "Pilar: flytta · Shift: storlek · Alt: rotera · Ctrl+Z: ångra.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellips",
@@ -15031,6 +15067,9 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'ph.batchSession': "Eksportér med kopierede indstillinger",
+    'collage.resetLookAll': "Nulstil alle cellefarver",
+    'conv.resume': "Genoptag uafsluttede",
     'collage.keyboardHint': "Pile: flyt · Shift: størrelse · Alt: drej · Ctrl+Z: fortryd.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellipse",
@@ -16267,6 +16306,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'ph.batchSession': "Eksporter med kopierte innstillinger",
+    'collage.resetLookAll': "Tilbakestill alle cellefarger",
+    'conv.resume': "Fortsett ufullførte",
     'collage.keyboardHint': "Piler: flytt · Shift: størrelse · Alt: roter · Ctrl+Z: angre.",
     'collage.opt.rectangle': "Rektangel",
     'collage.opt.ellipse': "Ellipse",
@@ -17503,6 +17545,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'ph.batchSession': "Vie kopioiduilla säädöillä",
+    'collage.resetLookAll': "Palauta kaikkien solujen värit",
+    'conv.resume': "Jatka keskeneräisiä",
     'collage.keyboardHint': "Nuolet: siirrä · Shift: koko · Alt: kierrä · Ctrl+Z: kumoa.",
     'collage.opt.rectangle': "Suorakulmio",
     'collage.opt.ellipse': "Ellipsi",
@@ -18739,6 +18784,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'ph.batchSession': "Exportovat s kopírovanými úpravami",
+    'collage.resetLookAll': "Obnovit barvy všech buněk",
+    'conv.resume': "Pokračovat v nedokončených",
     'collage.keyboardHint': "Šipky: přesun · Shift: velikost · Alt: otočení · Ctrl+Z: zpět.",
     'collage.opt.rectangle': "Obdélník",
     'collage.opt.ellipse': "Elipsa",
@@ -19975,6 +20023,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'ph.batchSession': "Exportovať s kopírovanými úpravami",
+    'collage.resetLookAll': "Obnoviť farby všetkých buniek",
+    'conv.resume': "Pokračovať v nedokončených",
     'collage.keyboardHint': "Šípky: posun · Shift: veľkosť · Alt: otočenie · Ctrl+Z: späť.",
     'collage.opt.rectangle': "Obdĺžnik",
     'collage.opt.ellipse': "Elipsa",
@@ -21211,6 +21262,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'ph.batchSession': "Exportálás másolt beállításokkal",
+    'collage.resetLookAll': "Minden cellaszín visszaállítása",
+    'conv.resume': "Befejezetlenek folytatása",
     'collage.keyboardHint': "Nyilak: mozgatás · Shift: méret · Alt: forgatás · Ctrl+Z: visszavonás.",
     'collage.opt.rectangle': "Téglalap",
     'collage.opt.ellipse': "Ellipszis",
@@ -22447,6 +22501,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'ph.batchSession': "Exportă cu ajustările copiate",
+    'collage.resetLookAll': "Resetează toate culorile celulelor",
+    'conv.resume': "Reia sarcinile neterminate",
     'collage.keyboardHint': "Săgeți: deplasare · Shift: redimensionare · Alt: rotire · Ctrl+Z: anulare.",
     'collage.opt.rectangle': "Dreptunghi",
     'collage.opt.ellipse': "Elipsă",
@@ -23683,6 +23740,9 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'ph.batchSession': "Експорт зі скопійованими налаштуваннями",
+    'collage.resetLookAll': "Скинути кольори всіх комірок",
+    'conv.resume': "Продовжити незавершені",
     'collage.keyboardHint': "Стрілки: переміщення · Shift: розмір · Alt: поворот · Ctrl+Z: скасування.",
     'collage.opt.rectangle': "Прямокутник",
     'collage.opt.ellipse': "Еліпс",

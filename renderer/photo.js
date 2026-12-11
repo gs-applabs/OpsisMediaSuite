@@ -132,6 +132,7 @@
     $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
+    $('phBatchSession').disabled=locked||!visible.length||!sessionRecipe||!recipeGroups().length;
     const prefix=$('phCopyPrefix').value;
     $('phCopyPrefix').disabled=locked||!visible.length;
     $('phCopyStart').disabled=locked||!visible.length||!P.batchCopyName(prefix,visible[0]?.name,0);
@@ -393,6 +394,7 @@
       },true);
     }
     $('phBatchStart').addEventListener('click',()=>{if(!$('phBatchStart').disabled)void batchExport();});
+    $('phBatchSession').addEventListener('click',()=>{if(!$('phBatchSession').disabled)void batchExport(true);});
     $('phCopyPrefix').addEventListener('input',syncGalleryActions);
     $('phCopyStart').addEventListener('click',()=>{if(!$('phCopyStart').disabled)void batchCopy();});
     $('phBatchCancel').addEventListener('click',()=>{batchController?.abort();if(activeBatchToken)void api.photoBatchEnd(activeBatchToken).catch(()=>{});syncGalleryActions();});
@@ -781,9 +783,12 @@
     check();const {blob,size}=await encodeExport(out,f,q,maxEdge,matte,snapshot.watermark);
     check();const bytes=await blob.arrayBuffer();check();return {bytes,size};
   }
-  async function batchExport(){
-    if(busy||opening||picking||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY)||!selectedRecipe())return;
-    const rows=visibleGallery(),groups=recipeGroups(),snapshot=P.applyRecipe(P.defaults(),selectedRecipe().recipe,groups);
+  async function batchExport(useSession=false){
+    if(busy||opening||picking)return;
+    if(!useSession&&(recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY)))return;
+    const recipe=useSession?sessionRecipe:selectedRecipe()?.recipe;
+    if(!recipe)return;
+    const rows=visibleGallery(),groups=recipeGroups(),snapshot=P.applyRecipe(P.defaults(),recipe,groups);
     if(!rows.length||!groups.length||!snapshot)return;
     const f=$('phFormat').value,q=Number($('phQuality').value)/100,maxEdge=Number($('phResize').value),matte=$('phMatte').value;
     if(!Object.hasOwn(P.OUT_FORMATS,f))return;

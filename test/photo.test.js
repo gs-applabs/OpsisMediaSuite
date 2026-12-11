@@ -789,3 +789,12 @@ test('collage applies only color adjustments across granted cells as one undoabl
  assert.equal(C.editCells(cells,{type:'lookAll',index:0},['a']),null);
  const hist=C.cellHistory(cells);assert.ok(hist.push(next));assert.deepEqual(hist.undo(),cells);assert.deepEqual(hist.redo(),next);
 });
+
+
+test('reset all collage color adjustments is undoable and preserves geometry, captions and permissions',()=>{
+ const C=require('../renderer/collage'),base=[{...C.newCell('a'),brightness:140,angle:20,caption:'A'}, {...C.newCell('b'),effect:'mono',zoom:2,contrast:130}];
+ const op={type:'resetLookAll',index:0},out=C.editCells(base,op,['a','b']);
+ assert.deepEqual(out,[{...base[0],brightness:100},{...base[1],effect:'none',contrast:100}]);
+ assert.equal(C.editCells(out,op,['a','b']),null);assert.equal(C.editCells(base,op,['a']),null);
+ const hist=C.sceneHistory({cells:base});hist.push({cells:out});assert.deepEqual(hist.undo().cells,base);assert.deepEqual(hist.redo().cells,out);
+});

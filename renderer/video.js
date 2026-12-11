@@ -166,6 +166,7 @@
       h('div', { class: 'dest-row', id: 'vidOutRow' }, [h('span', { class: 'dest-path', id: 'vidOutPath', text: customDir }), h('button', { class: 'small-btn', id: 'vidOutPick', text: t('conv.out.choose') })]),
       h('p', { class: 'hint vid-estimate', id: 'vidEstimate', role: 'status' }),
       h('button', { class: 'export-btn', id: 'vidStart', text: t('vid.start') }),
+      h('button', { class: 'small-btn', id: 'vidResume', text: t('conv.resume'), disabled:true }),
       h('button', { class: 'small-btn dep-hidden', id: 'vidCancel', text: t('conv.cancel') }),
       h('div', { class: 'progress-track dep-hidden', id: 'vidTrack', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0', 'aria-label': t('vid.title') }, [h('div', { class: 'progress-fill', id: 'vidFill' })]),
       h('p', { class: 'export-status', id: 'vidStatus', role: 'status' }),
@@ -365,6 +366,7 @@
     const list = $('vidList');
     if (!list) return;
     list.textContent = '';
+    $('vidResume').disabled=!!(running||starting||coverPickBusy)||!items.some(f=>f.state==='done')||!C.queueSelection(items,true).length;
     $('vidDrop').classList.toggle('dep-hidden', items.length > 0);
     for (const f of items) {
       const status = f.state === 'failed' ? fmt(t('conv.st.failed'), { why: f.err || '' }) : t(`conv.st.${f.state}`);
@@ -394,10 +396,11 @@
     if (bar) bar.style.width = `${Math.round(current.pct * 100)}%`;
   }
 
-  async function start() {
+  async function start(unfinishedOnly=false) {
     if(running||starting||coverPickBusy)return;
     starting=true;preflightCancelled=false;$('vidCancel').disabled=false;$('vidCancel').classList.remove('dep-hidden');$('vidStart').disabled=true;
-    try{await startQueue();}
+    $('vidResume').disabled=true;
+    try{await startQueue(unfinishedOnly);}
     catch(error){$('vidStatus').textContent=String(error?.message||error).slice(0,200);}
     finally{
       starting=false;preflightCancelled=false;running=null;current=null;$('vidCancel').disabled=false;
@@ -405,9 +408,9 @@
       renderList();document.dispatchEvent(new Event('waveframe:converter-idle'));
     }
   }
-  async function startQueue(){
-    const status = $('vidStatus');
-    if (!items.length) { status.textContent = t('conv.needFiles'); return; }
+  async function startQueue(unfinishedOnly=false){
+    const status = $('vidStatus'),selected=C.queueSelection(items,unfinishedOnly);
+    if (!selected.length) { status.textContent = t('conv.needFiles'); return; }
     const v = V.validateOptions(collect());
     if (!v.ok) { status.textContent = fmt(t('conv.invalid'), { what: v.errors.join(', ') }); return; }
     if ($('vidOut').value === 'custom' && !localStorage.getItem('waveframe.vidDestFolder')) { status.textContent = t('conv.out.needFolder'); return; }
@@ -425,10 +428,10 @@
     if(preflightCancelled)return;
     const needsEncoder = V.needsVideoEncoder(v.options);
     if (needsEncoder && encInfo && !V.encoderOrder(v.options.codec,new Set(encInfo.encoders||[]),{policy:v.options.encoderPolicy,passes:v.options.passes}).length) { status.textContent = fmt(t('vid.err.noEncoder'), { codec: V.CODECS[v.options.codec].label }); return; }
-    for (const f of items) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
+    for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
     $('vidStart').classList.add('dep-hidden'); $('vidCancel').classList.remove('dep-hidden'); $('vidTrack').classList.remove('dep-hidden');
     status.textContent = '';
-    const queue = C.createQueue(items, async (item) => {
+    const queue = C.createQueue(selected, async (item) => {
       current = item; item.state = 'work'; renderList();
       try {
         const r = await api.vidEncode({ id: item.id, path: item.path, options: v.options, outMode, outDir, outputTags:applyOnlineTags?item.onlineTags:undefined,outputCover:coverEnabled?V.coverForItem(item,coverForBatch):undefined });
@@ -560,7 +563,8 @@
     });
     $('vidCoverPick').addEventListener('click',()=>pickOutputCover());
     $('vidCoverClear').addEventListener('click',()=>{if(running||starting||coverPickBusy)return;outputCover='';$('vidCoverName').textContent=t('vid.coverNone');renderList();});
-    $('vidStart').addEventListener('click', start);
+    $('vidStart').addEventListener('click', ()=>start());
+    $('vidResume').addEventListener('click', ()=>start(true));
     $('vidCancel').addEventListener('click', cancel);
     if (!listening) { listening = true; api.onConvProgress(onProgress); }
   }

@@ -256,7 +256,9 @@
     const bStart = h('button', { class: 'export-btn', id: 'convStart', 'data-i18n': 'conv.start', text: t('conv.start') });
     const bCancel = h('button', { class: 'small-btn dep-hidden', id: 'convCancel', 'data-i18n': 'conv.cancel', text: t('conv.cancel') });
     const track = h('div', { class: 'progress-track dep-hidden', id: 'convTrack' }, [h('div', { class: 'progress-fill', id: 'convFill' })]);
-    panel.append(bStart, bCancel, track, h('p', { class: 'export-status', id: 'convStatus', role: 'status' }));
+    const bResume=h('button',{class:'small-btn',id:'convResume',text:t('conv.resume'),disabled:true});
+    bResume.addEventListener('click',()=>start(true));
+    panel.append(bStart, bResume, bCancel, track, h('p', { class: 'export-status', id: 'convStatus', role: 'status' }));
     // the audio card and the video card (video.js) sit side by side when there is room, stacked otherwise
     root.append(h('div', { class: 'conv-cols', id: 'convCols' }, [panel]));
     document.dispatchEvent(new Event('waveframe:converter-built'));
@@ -299,7 +301,7 @@
       e.preventDefault(); drop.classList.remove('over');
       addPaths(await api.convApproveDrop([...e.dataTransfer.files].map(f=>api.pathForFile(f)).filter(Boolean)).catch(()=>[]));
     });
-    bStart.addEventListener('click', start);
+    bStart.addEventListener('click', ()=>start());
     bCancel.addEventListener('click', cancel);
     renderList();
   }
@@ -327,6 +329,7 @@
     const list = $('convList');
     if (!list) return;
     list.textContent = '';
+    $('convResume').disabled=!!(running||starting)||!files.some(f=>f.state==='done')||!C.queueSelection(files,true).length;
     $('convDrop').classList.toggle('dep-hidden', files.length > 0);
     for (const f of files) {
       const status = f.state === 'failed' ? fmt(t('conv.st.failed'), { why: f.err || '' }) : t(`conv.st.${f.state === 'work' ? 'work' : f.state}`);
@@ -363,11 +366,12 @@
     return raw;
   }
 
-  async function start() {
+  async function start(unfinishedOnly=false) {
     if(running||starting)return;
     starting=true;preflightCancelled=false;$('convCancel').disabled=false;$('convCancel').classList.remove('dep-hidden');
     const startButton=$('convStart');startButton.disabled=true;
-    try{await startQueue();}
+    $('convResume').disabled=true;
+    try{await startQueue(unfinishedOnly);}
     catch(e){$('convStatus').textContent=String(e?.message||e).slice(0,200);}
     finally{
       starting=false;preflightCancelled=false;running=null;current=null;$('convCancel').disabled=false;
@@ -376,9 +380,9 @@
       refreshLanguageWhenIdle();
     }
   }
-  async function startQueue() {
-    const status = $('convStatus');
-    if (!files.length) { status.textContent = t('conv.needFiles'); return; }
+  async function startQueue(unfinishedOnly=false) {
+    const status = $('convStatus'),selected=C.queueSelection(files,unfinishedOnly);
+    if (!selected.length) { status.textContent = t('conv.needFiles'); return; }
     const v = C.validateOptions(collect());
     if (!v.ok) { status.textContent = fmt(t('conv.invalid'), { what: v.errors.join(', ') }); return; }
     const o = {...v.options};
@@ -399,10 +403,10 @@
       if(preflightCancelled)return;
     }
     if (outMode === 'custom' && !outDir) { status.textContent = t('conv.out.needFolder'); return; }
-    for (const f of files) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
+    for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
     $('convStart').classList.add('dep-hidden'); $('convCancel').classList.remove('dep-hidden'); $('convTrack').classList.remove('dep-hidden');
     status.textContent = warn;
-    const queue = C.createQueue(files, async (item, qctx) => {
+    const queue = C.createQueue(selected, async (item, qctx) => {
       current = item; base = 0; item.state = 'work'; renderList();
       const ctx = { outMode, outDir, ffmpeg: st.ffmpeg, cancelled: qctx.cancelled, report: (p) => { item.pct = p; qctx.report(p); const b = $(`bar-${item.id}`); if (b) b.style.width = `${Math.round(p * 100)}%`; }, setBase: (b) => { base = b; } };
       try {
