@@ -18,7 +18,7 @@ function translate(lang, key, vars) {
   return t;
 }
 
-function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
+function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false, onLang }) {
   const userData = () => app.getPath('userData');
   const store = S.createStore(path.join(userData(), 'suite-state.json'), S.STATE_DEFAULTS, S.sanitizeState);
   let lang = 'el';
@@ -362,7 +362,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
 
   /* ---------- main window / help window entry points ---------- */
   ipcMain.on('suite:open', (e, kind) => {
-    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender))) return;
+    if (!(e.senderFrame === e.sender.mainFrame && (isTrusted(e.sender)||isHelpTrusted(e.sender)))) return;
     if (kind === 'welcome' || kind === 'family') openSplash(kind);
   });
   ipcMain.on('suite:settings', (e, s) => {

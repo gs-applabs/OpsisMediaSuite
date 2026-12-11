@@ -2041,7 +2041,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     return r.filePaths.slice(0,20).map(p=>allowedFile(p,new Set(['m3u','m3u8']))).filter(Boolean).map(M3U.readM3uFile).filter(Boolean);
   });
 
-  return { selfTest,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||playerProbeBusy||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||playlistExportBusy||!!batchState?.running };
+  return { selfTest,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||playerProbeBusy||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||imagePickBusy||thumbnailBusy||audioInventoryBusy||mediaConsentBusy||playlistExportBusy||!!batchState?.running };
 }
 
 module.exports = { init, registerScheme, decodeText, siblingSubtitles, VIDEO_EXTS, AUDIO_EXTS, SUB_EXTS, IMG_EXTS };

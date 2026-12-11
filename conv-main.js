@@ -21,7 +21,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
   const jobs = new Map(); // id -> { cancel }
   const cancelledEarly = new Set();
   const pending = new Set(); // cancel requests that arrived while the job was still being prepared
-  let closing=false,quitAllowed=false;
+  let closing=false,quitAllowed=false,shutdownReport=null;
   const progressGate=require('./resource-diagnostics').createProgressGate();
   let probeBusy=false,thumbBusy=false,onlineDownload=null,providerPreview=null;
   const busy=()=>!!onlineDownload||!!providerPreview||pending.size>0||E.activeRunCount()>0||EV.activeAuxCount()>0||probeBusy||thumbBusy||readBusy||decodeBusy||otherBusy();
@@ -35,7 +35,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
     E.beginShutdown();EV.beginShutdown();
     // Bound the wait; normal cancellation must finish its cleanup before exit.
     const deadline=Date.now()+4000;
-    const finish=()=>{if(busy()&&Date.now()<deadline){setTimeout(finish,50);return;}quitAllowed=true;app.quit();};
+    const finish=()=>{const active=busy();if(active&&Date.now()<deadline){setTimeout(finish,50);return;}shutdownReport={drained:!active,pending:pending.size,ffmpeg:E.activeRunCount(),aux:EV.activeAuxCount(),mediaBusy:otherBusy()};quitAllowed=true;app.quit();};
     setTimeout(finish,0);
   });
   const sendProgress = (payload) => { if(closing)return;if(payload.id&&(!pending.has(payload.id)||!progressGate.allow(payload.id,payload.pct)))return;const w = getMainWin(); if (w && !w.isDestroyed()) w.webContents.send('conv:progress', payload); };
@@ -485,7 +485,7 @@ return out;})()`);out.push(...abChecks);
     return out;
   }
 
-  return { selfTest };
+  return { selfTest,shutdownReport:()=>shutdownReport };
 }
 
 module.exports = { init };

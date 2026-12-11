@@ -341,3 +341,18 @@ test('isolated print and intro surfaces deny navigation, redirects, webviews, po
  }
  assert.match(media,/sandbox:true,webSecurity:true,partition:'opsis-photo-print'/);
 });
+
+test('Help preload exposes only the four necessary capabilities and suite mutations require main owner',()=>{
+ const main=read('main.js'),preload=read('help-preload.js'),suite=read('suite-main.js'),pkg=JSON.parse(read('package.json'));
+ assert.match(main,/preload: path.join\(__dirname, 'help-preload.js'\)/);
+ assert.ok(pkg.build.files.includes('help-preload.js'));
+ assert.deepEqual([...preload.matchAll(/ipcRenderer\.(?:sendSync|send|on)\('([^']+)'/g)].map(x=>x[1]).sort(),['app:version-sync','suite:open','suite:open','theme:sync']);
+ assert.doesNotMatch(preload,/ipcRenderer.invoke|webUtils|paths:music-sync/);
+ assert.equal((suite.match(/isHelpTrusted\(e.sender\)/g)||[]).length,1);
+});
+test('successful Electron selftest must use the normal coordinated quit and verify drain',()=>{
+ const main=read('main.js'),conv=read('conv-main.js'),runner=read('selftest.js');
+ assert.match(main,/app.once\('will-quit',[\s\S]*?converterApi.shutdownReport\(\)[\s\S]*?app.quit\(\)/);
+ assert.match(conv,/shutdownReport=\{drained:!active,pending:pending.size/);
+ assert.match(runner,/missing normal shutdown acceptance/);
+});

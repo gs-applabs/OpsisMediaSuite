@@ -37,8 +37,8 @@ if(process.platform==='win32'&&process.env.OPSIS_RESOURCE_PROFILE==='1'&&child.p
   profileTimer=setInterval(sample,Number(process.env.OPSIS_SOAK_CYCLES)>120?15000:4000);sample();
 }
 function stopProfile(){profileStopped=true;clearInterval(profileTimer);if(sampler)try{sampler.kill();}catch{}}
-let tail='',sawFailure=false;
-child.stdout.on('data',d=>{const s=d.toString();const lines=(tail+s).split(/\r?\n/);tail=lines.pop().slice(-8192);if(lines.some(l=>/^FAIL/.test(l)))sawFailure=true;process.stdout.write(s);});
+let tail='',sawFailure=false,sawShutdown=false;
+child.stdout.on('data',d=>{const s=d.toString();const lines=(tail+s).split(/\r?\n/);tail=lines.pop().slice(-8192);if(lines.some(l=>/^FAIL/.test(l)))sawFailure=true;if(lines.some(l=>/^PASS normal app\.quit coordinated shutdown /.test(l)))sawShutdown=true;process.stdout.write(s);});
 child.stderr.on('data', () => { /* Chromium noise */ });
 
 const cycles=Math.max(20,Math.min(1200,Number.parseInt(process.env.OPSIS_SOAK_CYCLES,10)||20));
@@ -53,7 +53,8 @@ const timeout = setTimeout(() => {
 child.on('close', (code) => {
   stopProfile();clearTimeout(timeout);
   try { fs.rmSync(USER_DATA, { recursive: true, force: true }); } catch (_) { /* still locked */ }
-  const failed = sawFailure || /^FAIL/.test(tail) || code !== 0;
+  const failed = sawFailure || /^FAIL/.test(tail) || code !== 0 || !(sawShutdown||/^PASS normal app\.quit coordinated shutdown /.test(tail));
+  if(!sawShutdown&&!/^PASS normal app\.quit coordinated shutdown /.test(tail))console.error('FAIL: missing normal shutdown acceptance');
   console.log(failed ? 'SELF-TEST FAILED' : 'SELF-TEST PASSED');
   process.exit(failed ? 1 : 0);
 });

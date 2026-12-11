@@ -35,6 +35,7 @@
       "taskbar-policy.js",
       "flyout-preload.js",
       "preload.js",
+      "help-preload.js",
       "splash-preload.js",
       "suite.js",
       "atomic-write.js",

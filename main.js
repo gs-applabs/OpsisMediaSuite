@@ -157,7 +157,7 @@ function createHelpWindow(parent) {
     backgroundColor: '#0b0b14',
     webPreferences: {
       contextIsolation: true, nodeIntegration: false, sandbox: true,
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(__dirname, 'help-preload.js'),
     },
   });
   helpWindow.setMenuBarVisibility(false);
@@ -423,6 +423,12 @@ function createWindow() {
             flyoutCheck('exactly one window of the app is visible (one taskbar button) while the flyout is closed', BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.isVisible()).length === 1 && !flyout?.window());
           }
           await js("(()=>{engine.pauseActive();engine.stopAlternateSources();engine.slots.forEach(s=>{s.el.removeAttribute('src');s.el.load();if(s.objectUrl)URL.revokeObjectURL(s.objectUrl);s.objectUrl=null;s.item=null;s.name='';});playlist=[];currentTrackIndex=-1;renderPlaylist();updateTrackNameUi();syncPlayButton();return true;})()");
+          createHelpWindow(win);
+          const help=helpWindow;
+          if(help.webContents.isLoading())await new Promise((resolve,reject)=>{help.webContents.once('did-finish-load',resolve);help.webContents.once('did-fail-load',()=>reject(Error('help load failed')));});
+          flyoutCheck('Help has only its four required bridge capabilities',await help.webContents.executeJavaScript("Object.keys(window.waveframe).sort().join(',')==='onThemeSync,openFamily,openWelcome,version'"));
+          flyoutCheck('Help version is visible and privileged APIs are absent',await help.webContents.executeJavaScript("document.getElementById('helpVersion').textContent.startsWith('v')&&!waveframe.convPick&&!waveframe.setSuiteSettings&&!waveframe.offerUpdate&&!waveframe.musicPath"));
+          help.close();
           await sample('post-selftest');
           if(profile&&process.env.OPSIS_RESOURCE_SOAK==='1'){
             const cycles=Math.max(20,Math.min(1200,Number.parseInt(process.env.OPSIS_SOAK_CYCLES,10)||20));
@@ -437,7 +443,12 @@ function createWindow() {
           for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}${r.extra ? ' — ' + r.extra : ''}`);
           code = results.every((r) => r.ok) ? 0 : 1;
         } catch (e) { console.log('FAIL self-test could not run: ' + e); }
-        app.exit(code);
+        if(code!==0){app.exit(code);return;}
+        app.once('will-quit',()=>{
+          const report=converterApi.shutdownReport();
+          console.log((report?.drained===true?'PASS':'FAIL')+' normal app.quit coordinated shutdown '+JSON.stringify(report));
+        });
+        app.quit();
       }, 1500);
     });
   }
@@ -634,7 +645,7 @@ function createWindow() {
   win.on('unmaximize', () => win.webContents.send('window:maximized-state', false));
   ipcMain.on('window:close', (e) => { if (fromMain(e)) win.close(); });
   ipcMain.on('app:version-sync', (event) => { event.returnValue = fromApp(event) ? app.getVersion() : ''; });
-  ipcMain.on('paths:music-sync', (event) => { event.returnValue = fromApp(event) ? app.getPath('music') : ''; });
+  ipcMain.on('paths:music-sync', (event) => { event.returnValue = fromMain(event) ? app.getPath('music') : ''; });
   ipcMain.on('help:open', (e) => { if (fromMain(e)) createHelpWindow(win); });
 
   ipcMain.handle('deps:check', async (e) => {
@@ -914,7 +925,8 @@ if (introLanguage) {
       getMainWin: () => mainWin,
       getTheme: () => currentTheme,
       isMini: () => !!mainWin && !mainWin.isDestroyed() && taskbar.isMiniWidth(mainWin.getBounds().width),
-      isTrusted: (wc) => (!!mainWin && !mainWin.isDestroyed() && wc === mainWin.webContents) || (!!helpWindow && !helpWindow.isDestroyed() && wc === helpWindow.webContents),
+      isTrusted: (wc) => !!mainWin && !mainWin.isDestroyed() && wc === mainWin.webContents,
+      isHelpTrusted: (wc) => !!helpWindow && !helpWindow.isDestroyed() && wc === helpWindow.webContents,
     });
     converterApi = converter.init({
       getMainWin: () => mainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownload,
