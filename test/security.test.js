@@ -356,3 +356,15 @@ test('successful Electron selftest must use the normal coordinated quit and veri
  assert.match(conv,/shutdownReport=\{drained:!active,pending:pending.size/);
  assert.match(runner,/missing normal shutdown acceptance/);
 });
+
+
+test('splash privileges are scoped by screen and download reservation precedes asynchronous preflight',()=>{
+ const s=read('suite-main.js');
+ for(const c of ['update:install','update:skip','update:whatsnew'])assert.match(s.slice(s.indexOf(`ipcMain.handle('${c}'`),s.indexOf(`ipcMain.handle('${c}'`)+300),/fromSplash\(e, 'update'\)/);
+ for(const c of ['suite:catalogue','suite:releases','suite:action'])assert.match(s.slice(s.indexOf(`ipcMain.handle('${c}'`),s.indexOf(`ipcMain.handle('${c}'`)+300),/fromSplash\(e, 'family'\)/);
+ assert.match(s,/if \(downloading\) return \{ status: 'busy' \};\s*downloading = true;\s*try \{\s*const rel = await/);
+ assert.match(s,/finally \{ downloading = false; \}/);
+ assert.match(s,/if \(closing \|\| updateInterval\) return;/);
+ assert.match(s,/clearInterval\(updateInterval\)/);
+ assert.match(s,/\.\.\.store.get\(\).releases, \[repo\]/);
+});

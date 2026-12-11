@@ -21,6 +21,7 @@ function Run-Setup([string]$version){
 }
 try{
   Run-Setup '2.4.2'
+  $baseAsarHash=(Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash
   $env:OPSIS_PACKAGED_SELFTEST_EXE=$exe
   npm run selftest 2>&1 | Tee-Object installer-first.log
   if($LASTEXITCODE){throw 'initial installation selftest failed'}
@@ -44,6 +45,14 @@ try{
   for($i=0;$i -lt 30 -and (Test-Path $exe);$i++){Start-Sleep -Seconds 1}
   if((Test-Path $exe) -or (Test-Path (Join-Path $root 'resources/app.asar'))){throw 'uninstall left application executable/resources'}
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'uninstall removed profile marker'}
+  # Explicit recovery rollback: remove the candidate and reinstall the pinned base fixture.
+  # This is not a simulation of an interrupted Inno transaction.
+  Run-Setup '2.4.2'
+  if((Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'rollback base payload mismatch'}
+  if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'rollback removed profile marker'}
+  npm run selftest 2>&1 | Tee-Object installer-rollback.log
+  if($LASTEXITCODE){throw 'rollback base selftest failed'}
+  Write-Host 'PASS explicit recovery rollback to exact synthetic base payload and profile preservation'
   Run-Setup $candidate
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'reinstall removed profile marker'}
   Run-Setup $candidate

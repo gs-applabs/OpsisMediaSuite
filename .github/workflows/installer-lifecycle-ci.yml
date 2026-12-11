@@ -107,7 +107,7 @@ jobs:
           @(
             "Opsis Media Suite $v - unsigned Windows x64 test candidate"
             "Source commit: $source"
-            "Install / upgrade / repair / uninstall lifecycle checks passed."
+            "Install / upgrade / recovery rollback / repair / uninstall lifecycle checks passed."
             "The separate rc-security job and other release gates must also be checked."
             "Physical audio remains unverified until real endpoint/readback and listening checks pass; see PHYSICAL-AUDIO-ACCEPTANCE-EL.md."
             "This is not a signed production release."
@@ -125,6 +125,7 @@ jobs:
           path: |
             installer-first.log
             installer-upgrade.log
+            installer-rollback.log
           retention-days: 7
 
 
