@@ -759,3 +759,23 @@ test('free tone curve changes real pixels, survives clamping, recipes and looks'
   assert.deepEqual(P.applyLook({ ...P.defaults(), curve: lift }, 'no-such-look', 100).curve, lift, 'an unknown look changes nothing');
   assert.equal(P.applyLook({ ...P.defaults(), curve: lift }, 'monochrome', 100).curve, null, 'a look replaces the whole tone setting, curve included');
 });
+
+
+test('collage inserts, duplicates and removes cells without changing original files or other edits',()=>{
+ const C=require('../renderer/collage'),allowed=['a','b','c'];
+ const initial=[{...C.newCell('a'),caption:'Keep',zoom:2,x:.4,angle:25},C.newCell('b')];
+ const inserted=C.editCells(initial,{type:'insert',index:0,path:'c'},allowed);
+ assert.deepEqual(inserted,[initial[0],C.newCell('c'),initial[1]]);
+ const duplicate=C.editCells(inserted,{type:'duplicate',index:0},allowed);
+ assert.deepEqual(duplicate[1],initial[0]);assert.notEqual(duplicate[0],duplicate[1]);
+ const removed=C.editCells(duplicate,{type:'remove',index:0},allowed);
+ assert.deepEqual(removed,inserted);assert.equal(initial.length,2);
+ assert.equal(C.editCells(initial,{type:'remove',index:0},allowed),null);
+ assert.equal(C.editCells(initial,{type:'insert',index:0,path:'outside'},allowed),null);
+ assert.equal(C.editCells(initial,{type:'duplicate',index:0},['b']),null);
+ const full=Array.from({length:12},()=>C.newCell('a'));
+ assert.equal(C.editCells(full,{type:'insert',index:0,path:'c'},allowed),null);
+ assert.equal(C.editCells(full,{type:'duplicate',index:0},allowed),null);
+ const history=C.sceneHistory({cells:initial});history.push({cells:inserted});history.push({cells:duplicate});history.push({cells:removed});
+ assert.deepEqual(history.undo().cells,duplicate);assert.deepEqual(history.undo().cells,inserted);assert.deepEqual(history.redo().cells,duplicate);
+});

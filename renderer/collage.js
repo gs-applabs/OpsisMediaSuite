@@ -229,6 +229,15 @@
   }else if(op.type==='replace'){
     if(typeof op.path!=='string'||!allowed.includes(op.path)||op.path===next[i].path)return null;
     next[i]=newCell(op.path);
+  }else if(op.type==='insert'){
+    if(next.length>=MAX_IMAGES||typeof op.path!=='string'||!allowed.includes(op.path))return null;
+    next.splice(i+1,0,newCell(op.path));
+  }else if(op.type==='duplicate'){
+    if(next.length>=MAX_IMAGES||!allowed.includes(next[i].path))return null;
+    next.splice(i+1,0,{...next[i]});
+  }else if(op.type==='remove'){
+    if(next.length<=2)return null;
+    next.splice(i,1);
   }else if(op.type==='frame'){
     if(!validFrame(op.frame))return null;
     next[i]={...next[i],zoom:op.frame.zoom,x:op.frame.x,y:op.frame.y};
@@ -268,7 +277,7 @@
   const ornamentFields=['Shape','Fill','X','Y','Size','Angle','Opacity'];let decorations=[],ornamentIndex=0,texts=[],textIndex=0,scene=null,gesture=null,fontLoading=false;
   const textControls=['TextSelect','TextAdd','TextRemove','TextUp','TextDown','TextValue',...styleFields.map(x=>'ExtraStyle'+x)];
   const printIds=['Paper','Orientation','PrintMargin','PrintFit'];
-  const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','ResetFrame','MovePrev','MoveNext','Undo','Redo','Caption',...appearanceIds];
+  const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','InsertCell','DuplicateCell','RemoveCell','ResetFrame','MovePrev','MoveNext','Undo','Redo','Caption',...appearanceIds];
   let readyKey=null,history=null,sourceKey=null,active=0,controller=null,drag=null,renderedListKey=null,previewCells=[];
   let statusKey='',statusSuffix='';
   const say=(key,state,suffix='')=>{statusKey=key;statusSuffix=suffix;status.textContent=t(key)+suffix;status.dataset.state=state;};
@@ -309,6 +318,11 @@
     $('phCollageMovePrev').disabled=!enabled||active===0;$('phCollageMoveNext').disabled=!enabled||active===cells.length-1;
     $('phCollageUndo').disabled=!enabled||!scene?.canUndo();$('phCollageRedo').disabled=!enabled||!scene?.canRedo();
     $('phCollageReplaceApply').disabled=!enabled||replace.value===current.path||!names.has(replace.value);
+    const cfg=config(),fits=n=>!!cfg&&!!tiles(n,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin);
+    const canGrow=enabled&&cells.length<MAX_IMAGES&&fits(cells.length+1);
+    $('phCollageInsertCell').disabled=!canGrow||!names.has(replace.value);
+    $('phCollageDuplicateCell').disabled=!canGrow||!names.has(current.path);
+    $('phCollageRemoveCell').disabled=!enabled||cells.length<=2||!fits(cells.length-1);
   }
   function syncOrnaments(busy){const select=$('phCollageOrnamentSelect');if(select.options.length!==decorations.length){select.replaceChildren();decorations.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=String(i+1);select.append(o);});}ornamentIndex=Math.max(0,Math.min(ornamentIndex,decorations.length-1));select.value=String(ornamentIndex);const v=decorations[ornamentIndex];for(const id of ornamentIds)$('phCollage'+id).disabled=busy||!v;$('phCollageOrnamentAdd').disabled=busy||decorations.length>=8;$('phCollageOrnamentUp').disabled=busy||!v||ornamentIndex===0;$('phCollageOrnamentDown').disabled=busy||!v||ornamentIndex===decorations.length-1;if(v)for(const field of ornamentFields)$('phCollageOrnament'+field).value=String(v[field[0].toLowerCase()+field.slice(1)]);}
   function syncTexts(busy){const select=$('phCollageTextSelect');if(select.options.length!==texts.length){select.replaceChildren();texts.forEach((v,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=String(i+1);select.append(o);});}textIndex=Math.max(0,Math.min(textIndex,texts.length-1));select.value=String(textIndex);const v=texts[textIndex];for(const id of textControls)$('phCollage'+id).disabled=busy||!v;$('phCollageTextAdd').disabled=busy||texts.length>=8;$('phCollageTextUp').disabled=busy||!v||textIndex===0;$('phCollageTextDown').disabled=busy||!v||textIndex===texts.length-1;if(v){$('phCollageTextValue').value=v.text;writeTypography('Extra',v.style);}}
@@ -440,8 +454,12 @@
   function change(op,newIndex=active){
     if(locked()||!modelCurrent())return;
     const next=editCells(history.current(),op,allRows().map(r=>r.path));
+    if(next&&next.length!==history.current().length){
+      const cfg=config();
+      if(!cfg||!tiles(next.length,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin)){sync();return;}
+    }
     if(!history.push(next)){sync();return;}
-    active=newIndex;$('phCollageReplace').value=next[active].path;void build();
+    active=Math.max(0,Math.min(newIndex,next.length-1));$('phCollageReplace').value=next[active].path;void build();
   }
   $('phCollageBuild').addEventListener('click',()=>void build());
   $('phCollageSave').addEventListener('click',()=>void save());
@@ -453,8 +471,14 @@
   $('phCollageCancel').addEventListener('click',()=>{controller?.abort();sync();});
   for(const id of [...ids,...styleIds])$('phCollage'+id).addEventListener('change',()=>{if(modelCurrent()&&!locked()&&visible())void build();else sync();});
   $('phCollageCell').addEventListener('change',()=>select(Number($('phCollageCell').value)));
-  $('phCollageReplace').addEventListener('change',()=>{const c=modelCurrent()?history.current()[active]:null;$('phCollageReplaceApply').disabled=locked()||!c||$('phCollageReplace').value===c.path||!labels().has($('phCollageReplace').value);});
+  $('phCollageReplace').addEventListener('change',()=>{
+    if(!modelCurrent()||locked())return;
+    renderEditor(history.current(),false);
+  });
   $('phCollageReplaceApply').addEventListener('click',()=>change({type:'replace',index:active,path:$('phCollageReplace').value}));
+  $('phCollageInsertCell').addEventListener('click',()=>change({type:'insert',index:active,path:$('phCollageReplace').value},active+1));
+  $('phCollageDuplicateCell').addEventListener('click',()=>change({type:'duplicate',index:active},active+1));
+  $('phCollageRemoveCell').addEventListener('click',()=>change({type:'remove',index:active}));
   for(const id of ['Zoom','PanX','PanY'])$('phCollage'+id).addEventListener('change',()=>change({type:'frame',index:active,frame:{zoom:Number($('phCollageZoom').value)/100,x:Number($('phCollagePanX').value)/100,y:Number($('phCollagePanY').value)/100}}));
   $('phCollageResetFrame').addEventListener('click',()=>change({type:'frame',index:active,frame:{zoom:1,x:0,y:0}}));
   function swap(from,to){change({type:'swap',index:from,target:to},to);}
