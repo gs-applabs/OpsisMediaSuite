@@ -114,6 +114,17 @@ public class PluginTests
     }
 
     [Fact]
+    public void StaleOrUntrustedRegistryEntryDoesNotHideValidInstall()
+    {
+        var pf = Environment.GetEnvironmentVariable("ProgramFiles")!;
+        var stale = Path.Combine(pf, "Stale", "Opsis Media Suite.exe");
+        var valid = Path.Combine(pf, "Custom", "Opsis Media Suite.exe");
+        Assert.Equal(valid, MediaSuiteLocator.FindRegistryCandidate(new string?[] { null, @"C:\\Temp\\Opsis Media Suite.exe", stale, valid }, p => p != stale));
+        Assert.Null(MediaSuiteLocator.FindRegistryCandidate(new[] { stale, valid }, _ => false));
+        Assert.False(MediaSuiteLocator.IsTrustedLocation(@"Programs\\Opsis Media Suite.exe"));
+    }
+
+    [Fact]
     public void KnownPathsMatchSuiteAppsJson()
     {
         var json = Up(6, "suite-apps.json");

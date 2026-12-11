@@ -225,10 +225,11 @@
         for (let i = 0; i < items.length; i++) {
           if (cancelled) { results.push({ item: items[i], status: 'cancelled' });notify(i,1);continue; }
           notify(i, 0);
+          let active=true;
           try {
-            const result = await run(items[i], { report: (p) => notify(i, Math.max(0, Math.min(1, p))), cancelled: () => cancelled });
+            const result = await run(items[i], { report: (p) => { if(active&&!cancelled&&Number.isFinite(p))notify(i, Math.max(0, Math.min(1, p))); }, cancelled: () => cancelled || !active });
             results.push(cancelled ? { item: items[i], status: 'cancelled' } : { item: items[i], status: 'done', result });
-          } catch (e) { results.push({ item: items[i], status: cancelled ? 'cancelled' : 'error', error: e && e.message || String(e) }); }
+          } catch (e) { results.push({ item: items[i], status: cancelled ? 'cancelled' : 'error', error: e && e.message || String(e) }); } finally { active=false; }
           notify(i, 1);
         }
         return results;

@@ -219,3 +219,13 @@ test('owned scratch cleanup is idempotent and preserves neighboring files',()=>{
 test('bounded crash log rotates without exceeding the limit, even with repeated writes',()=>{const fs=require('node:fs'),os=require('node:os'),{appendBoundedLog}=require('../resource-diagnostics');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-logtest-'));try{const file=path.join(dir,'crash.log');for(let i=0;i<100;i++){appendBoundedLog(file,'1234567890\\n',64);assert.ok(fs.statSync(file).size<=64);}assert.ok(fs.existsSync(file+'.old'));assert.equal(appendBoundedLog(file,'x'.repeat(65),64),false);}finally{fs.rmSync(dir,{recursive:true,force:true});}});
 
 test('progress throttle bounds message frequency and releases job keys',()=>{const {createProgressGate}=require('../resource-diagnostics');let now=0;const g=createProgressGate(100,()=>now);assert.equal(g.allow('one',0),true);for(let i=0;i<10000;i++)assert.equal(g.allow('one',.1),false);now=100;assert.equal(g.allow('one',.2),true);assert.equal(g.allow('one',1),true);g.release('one');assert.equal(g.size(),0);assert.equal(g.allow('one',0),true);g.release('one');assert.equal(g.size(),0);});
+
+
+test('converter ignores late progress and non-finite updates from completed and cancelled items',async()=>{
+ let first,second,release;const seen=[];
+ const q=C.createQueue(['a','b'],async(item,ctx)=>{if(item==='a'){first=ctx;ctx.report(Infinity);ctx.report(.4);return item;}second=ctx;await new Promise(r=>release=r);return item;},p=>seen.push([p.index,p.itemPct]));
+ const done=q.start();while(!release)await Promise.resolve();
+ const before=seen.length;first.report(1);second.report(-Infinity);assert.equal(seen.length,before);assert.equal(first.cancelled(),true);
+ q.cancel();second.report(.5);assert.equal(seen.length,before);release();await done;
+ assert.equal(seen.at(-1)[1],1);assert.equal(second.cancelled(),true);
+});

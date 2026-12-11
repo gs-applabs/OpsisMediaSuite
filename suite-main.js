@@ -368,7 +368,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       let last = -1;
       await S.downloadVerified(asset.url, dest, {
         expectedSha256: sha, expectedSize: asset.size,
-        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('suite:progress', { id: a.id, pct: n }); } },
+        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && fromSplash(e, 'family')) { last = n; splash.webContents.send('suite:progress', { id: a.id, pct: n }); } },
       });
       if (fromSplash(e, 'family')) shell.showItemInFolder(dest);
       return { status: 'downloaded', path: dest };
