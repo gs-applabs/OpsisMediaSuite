@@ -344,14 +344,14 @@ function httpGet(url, { lib = require('https'), timeout = 8000, maxBytes = RELEA
       }
       if (sc === 304) { res.resume(); return resolve({ status: 304, headers: res.headers, body: Buffer.alloc(0) }); }
       if (sc !== 200) { res.resume(); return fail(`http-${sc}`); }
-      if (Number(res.headers['content-length']) > maxBytes) { res.destroy(); return fail('too-large'); }
+      if (Number(res.headers['content-length']) > maxBytes) { fail('too-large'); res.destroy(); return; }
       const chunks = []; let n = 0;
-      res.on('data', (c) => { n += c.length; if (n > maxBytes) { res.destroy(); fail('too-large'); } else chunks.push(c); });
+      res.on('data', (c) => { n += c.length; if (n > maxBytes) { fail('too-large'); res.destroy(); } else chunks.push(c); });
       res.on('end', () => resolve({ status: 200, headers: res.headers, body: Buffer.concat(chunks) }));
       res.on('error', () => fail(signal?.aborted ? 'cancelled' : 'network'));
       res.on('aborted', () => fail(signal?.aborted ? 'cancelled' : 'network'));
     });
-    req.on('timeout', () => { req.destroy(); fail('timeout'); });
+    req.on('timeout', () => { fail('timeout'); req.destroy(); });
     req.on('error', () => fail(signal?.aborted ? 'cancelled' : 'network'));
   });
 }
