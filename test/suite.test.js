@@ -359,3 +359,27 @@ test('exact self-update asset and checksum identity rejects duplicate or mismatc
   const ck = {name:asset.name+'.sha256'};
   assert.equal(S.findChecksumAsset({assets:[ck,ck]},asset.name),null);
 });
+
+
+test('suite download cancellation drains the stream and removes only its own partial file', async () => {
+  const payload = Buffer.alloc(32768, 7);
+  const { srv, base } = await server((req, res) => {
+    res.writeHead(200, { 'content-length': payload.length * 2 });
+    res.write(payload);
+    const timer = setTimeout(() => res.end(payload), 2000);
+    res.on('close', () => clearTimeout(timer));
+  });
+  const dir = tmp(), dest = path.join(dir, 'cancel.exe'), existing = path.join(dir, 'existing.exe');
+  const hostOk = u => u.startsWith(base), ctl = new AbortController();
+  const opts = { expectedSha256: sha(Buffer.concat([payload,payload])), expectedSize: payload.length * 2, lib: http, hostOk };
+  try {
+    fs.writeFileSync(existing, 'preserve');
+    await assert.rejects(S.downloadVerified(base + '/a', existing, opts), { code: 'destination-exists' });
+    assert.equal(fs.readFileSync(existing, 'utf8'), 'preserve');
+    await assert.rejects(S.downloadVerified(base + '/a', dest, { ...opts, signal: ctl.signal, onProgress: () => ctl.abort() }), { code: 'cancelled' });
+    assert.equal(fs.existsSync(dest), false);
+    await assert.rejects(S.httpGet(base + '/a', { lib: http, hostOk, signal: ctl.signal }), { code: 'cancelled' });
+    await assert.rejects(S.downloadVerified(base + '/a', existing, { ...opts, signal: ctl.signal }), { code: 'cancelled' });
+    assert.equal(fs.readFileSync(existing, 'utf8'), 'preserve');
+  } finally { srv.closeAllConnections(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

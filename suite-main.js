@@ -42,22 +42,24 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
   }
   async function refreshCatalogue() {
     const cur = loadCatalogue();
-    if (Date.now() - cur.at < DAY) return;
+    if (closing || Date.now() - cur.at < DAY) return;
     try {
-      const r = await S.httpGet(S.CATALOGUE_URL, { timeout: 5000, maxBytes: S.CATALOGUE_MAX_BYTES, hostOpts: { hosts: S.API_HOSTS } });
+      const r = await S.httpGet(S.CATALOGUE_URL, { timeout: 5000, maxBytes: S.CATALOGUE_MAX_BYTES, hostOpts: { hosts: S.API_HOSTS }, signal: shutdown.signal });
       const raw = r.body.toString('utf8');
-      if (S.validateCatalogue(raw).ok) fs.writeFileSync(CAT_CACHE(), JSON.stringify({ at: Date.now(), raw }));
+      if (!closing && S.validateCatalogue(raw).ok) fs.writeFileSync(CAT_CACHE(), JSON.stringify({ at: Date.now(), raw }));
     } catch (_) { /* silently keep the previous copy */ }
   }
 
   /* ---------- releases (ETag, conditional) ---------- */
   async function getRelease(repo, maxAgeMs = 0) {
+    if (closing) return null;
     const st = store.get();
     const cached = st.releases[repo];
     if (cached && cached.release && maxAgeMs && Date.now() - cached.at < maxAgeMs) return cached.release;
     try {
       const headers = cached && cached.etag && cached.release ? { 'If-None-Match': cached.etag } : {};
-      const r = await S.httpGet(`https://api.github.com/repos/${S.OWNER}/${repo}/releases/latest`, { timeout: 8000, headers, hostOpts: { hosts: S.API_HOSTS } });
+      const r = await S.httpGet(`https://api.github.com/repos/${S.OWNER}/${repo}/releases/latest`, { timeout: 8000, headers, hostOpts: { hosts: S.API_HOSTS }, signal: shutdown.signal });
+      if (closing) return null;
       let release;
       if (r.status === 304 && cached) release = cached.release;
       else release = S.trimRelease(JSON.parse(r.body.toString('utf8')), repo);
@@ -65,7 +67,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       store.set({ releases });
       return release;
     } catch (_) {
-      return cached ? cached.release : null;
+      return !closing && cached ? cached.release : null;
     }
   }
 
@@ -73,9 +75,12 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
   // Balloon (once per version, never while a full-screen app is in front) -> click opens the update window with:
   // Download and install | Later | Skip this version | What's new. The download is verified with SHA-256 and installed silently.
   let balloon = null, pendingRelease = null, installing = false, retryTimer = null;
+  const shutdown = new AbortController();
+  let updateWork = false;
   let closing = false, updateStartTimer = null, updateInterval = null, welcomeTimer = null, updateCheck = null;
   app.once('before-quit', () => {
     closing = true;
+    shutdown.abort();
     clearTimeout(retryTimer); clearTimeout(updateStartTimer); clearInterval(updateInterval); clearTimeout(welcomeTimer);
     if (balloon) { try { balloon.close(); } catch (_) {} balloon = null; }
   });
@@ -96,13 +101,14 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
   }
 
   async function openUpdateWindow(rel) {
+    if (closing) return;
     pendingRelease = rel;
     const main = getMainWin();
     if (!main || main.isDestroyed()) return;
     if (main.isMinimized()) main.restore();
     main.show(); main.focus();
     // in the compact mini player there is no room for the window: go straight to the release page
-    if (isMini() || !(await openSplash('update'))) { if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url); }
+    if (isMini() || !(await openSplash('update'))) { if (!closing && S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url); }
   }
 
   async function checkForUpdate({ manual, reveal = true }) {
@@ -144,14 +150,16 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     if (closing || !rel || installing) return { status: 'busy' };
     installing = true;
     let staging = null, handedOff = false;
+    updateWork = true;
     try {
     const selfApp = embeddedCatalogue().apps.find((a) => a.id === 'waveframe');
     const asset = S.pickInstaller(rel, selfApp);
     let sha = asset && S.digestSha256(asset);
     if (asset && !sha) {
       const ck = S.findChecksumAsset(rel, asset.name);
-      if (ck && S.isExactReleaseAsset(ck, rel.tag, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
+      if (ck && S.isExactReleaseAsset(ck, rel.tag, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096, signal: shutdown.signal })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
     }
+    if (closing) return { status: 'cancelled' };
     // nothing to verify against, a portable copy, or a foreign URL: never run anything - the release page opens instead
     if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !S.isExactReleaseAsset(asset, rel.tag, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
       if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url);
@@ -167,8 +175,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
-        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024,
-        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
+        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024, signal: shutdown.signal,
+        onProgress: (p) => { const n = Math.floor(p * 100); if (!closing && n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
       });
       if (closing) return { status: 'cancelled' };
       const script = S.buildUpdateScript({ pid: process.pid, setupPath: file, sha256: sha, exePaths: [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Opsis Media Suite', 'Opsis Media Suite.exe'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Waveframe', 'Waveframe.exe'), process.execPath] });
@@ -180,9 +188,11 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };
     } catch (err) {
+      if (closing || err?.code === 'cancelled') return { status: 'cancelled' };
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
       return { status: 'failed', message: bad ? tx('upd.verifyFailed') : tx('upd.failed', { why: String(err && err.message || err).slice(0, 120) }) };
     } finally {
+      updateWork = false;
       if (!handedOff) {
         if (staging) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (_) {} }
         installing = false;
@@ -347,7 +357,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     let sha = S.digestSha256(asset);
     if (!sha && a.checksumAsset) {
       const ck = rel.assets.find((x) => x.name === a.checksumAsset);
-      if (ck) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* falls through to the page */ } }
+      if (ck) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096, signal: shutdown.signal })).body.toString('utf8'), asset.name); } catch (_) { /* falls through to the page */ } }
     }
     if (!sha) return page();
     if (!fromSplash(e, 'family')) return { status: 'cancelled' };
@@ -367,12 +377,14 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     try {
       let last = -1;
       await S.downloadVerified(asset.url, dest, {
-        expectedSha256: sha, expectedSize: asset.size,
+        expectedSha256: sha, expectedSize: asset.size, signal: shutdown.signal,
         onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && fromSplash(e, 'family')) { last = n; splash.webContents.send('suite:progress', { id: a.id, pct: n }); } },
       });
-      if (fromSplash(e, 'family')) shell.showItemInFolder(dest);
+      if (!fromSplash(e, 'family')) return { status: 'cancelled' };
+      shell.showItemInFolder(dest);
       return { status: 'downloaded', path: dest };
     } catch (err) {
+      if (closing || err?.code === 'cancelled') return { status: 'cancelled' };
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
       if (fromSplash(e, 'family')) dialog.showMessageBox(splash && !splash.isDestroyed() ? splash : getMainWin(), { type: bad ? 'error' : 'warning', title: 'Opsis Media Suite', message: bad ? tx('dl.bad') : tx('dl.fail'), buttons: ['OK'] });
       return { status: 'failed', code: err && err.code };
@@ -473,7 +485,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     return out;
   }
 
-  return { onMainLoaded, openSplash, selfTest, tx };
+  return { onMainLoaded, openSplash, selfTest, tx, shutdownBusy: () => downloading || updateWork || !!updateCheck };
 }
 
 module.exports = { init };

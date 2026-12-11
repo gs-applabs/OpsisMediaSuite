@@ -930,7 +930,7 @@ if (introLanguage) {
     });
     converterApi = converter.init({
       getMainWin: () => mainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownload,
-      otherBusy:()=>mediaApi?.shutdownBusy()===true,
+      otherBusy:()=>mediaApi?.shutdownBusy()===true || suiteApi?.shutdownBusy()===true,
       // default place for every encode: Windows Music folder > Opsis Media Suite (created automatically; the old Music\WaveFrame folder of earlier versions is left as it is)
       defaultVideoOutDir: () => { const d = path.join(app.getPath('videos'), 'Opsis Media Suite'); fs.mkdirSync(d, { recursive: true }); return d; },
       defaultOutDir: () => { const d = path.join(app.getPath('music'), 'Opsis Media Suite'); fs.mkdirSync(d, { recursive: true }); return d; },
