@@ -1800,6 +1800,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
       check('collage global redo restores inserted cell',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===3",10000));
       await js("document.getElementById('phCollageUndo').click();1");
       check('collage restores two-cell fixture for remaining export tests',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageCell').options.length===2&&document.getElementById('phCollageCell').value==='1'",10000));
+      await js("(()=>{const q=document.getElementById('phCollageEffect');q.value='warm';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage single photo look ready',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageEffect').value==='warm'",10000));
+      await js("document.getElementById('phCollageLookAll').click();1");
+      check('collage shared color look applies and disables redundant action',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageLookAll').disabled",10000));
+      await js("(()=>{const q=document.getElementById('phCollageCell');q.value='0';q.dispatchEvent(new Event('change'));return 1})()");
+      check('collage other photo has copied color look',await js("document.getElementById('phCollageEffect').value==='warm'"));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('collage undo restores independent photo look',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageEffect').value==='none'",10000));
+      await js("document.getElementById('phCollageUndo').click();1");
+      check('collage undo restores neutral export fixture',await until("document.getElementById('phCollageStatus').dataset.state==='ready'",10000));
+      await js("(()=>{const q=document.getElementById('phCollageCell');q.value='1';q.dispatchEvent(new Event('change'));return 1})()");
       await js("(()=>{const q=document.getElementById('phCollageOutputEdge');q.value='4096';q.dispatchEvent(new Event('change'));const f=document.getElementById('phCollageFormat');f.value='webp';f.dispatchEvent(new Event('change'));return 1})()");
       check('collage high-resolution selection retains bounded preview and enables export',await js("document.getElementById('phCollageCanvas').width===1600&&!document.getElementById('phCollageSave').disabled&&!document.getElementById('phCollageProjectSave').disabled"));
       for(const format of ['png','jpeg','webp','pdf']){

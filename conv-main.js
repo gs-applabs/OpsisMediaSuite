@@ -459,6 +459,18 @@ return out;})()`);out.push(...abChecks);
           const info = await require('./conv-video.js').probeVideo(ff, vr.output);
           check('encoded video decodes (h264, ~2 s, 320x180)', dec.ok && info.video && info.video.codec === 'h264' && info.video.height === 180 && Math.abs(dec.decodedSeconds - 2) < 0.3, JSON.stringify(info.video) + ' ' + dec.decodedSeconds);
         }
+        // Cancel before asynchronous capability discovery returns. No output is admitted.
+        const cancelled=await win.webContents.executeJavaScript(`(async()=>{
+          WaveframeVideoUi.clearItems();WaveframeVideoUi.addPaths([${JSON.stringify(vsrc)}]);WaveframeVideoUi.applyPreset('webSmall');
+          document.getElementById('vidOut').value='source';document.getElementById('vidOut').dispatchEvent(new Event('change'));
+          document.getElementById('vidSuffix').value='-cancel-preflight';
+          const start=document.getElementById('vidStart'),cancel=document.getElementById('vidCancel');
+          start.click();const visible=!cancel.classList.contains('dep-hidden');cancel.click();
+          const disabled=cancel.disabled;
+          const end=performance.now()+15000;while(WaveframeVideoUi.busy()&&performance.now()<end)await new Promise(r=>setTimeout(r,25));
+          return {visible,disabled,done:!WaveframeVideoUi.busy(),startEnabled:!start.disabled};
+        })()`);
+        check('video preflight cancel exits without starting encode',cancelled.visible&&cancelled.disabled&&cancelled.done&&cancelled.startEnabled&&!fs.existsSync(path.join(dir,'clip-cancel-preflight.mp4')),JSON.stringify(cancelled));
         // Use the real queue and verify that changing language does not destroy
         // its controls or allow another start during async preparation.
         const queue=await win.webContents.executeJavaScript(`(async()=>{
