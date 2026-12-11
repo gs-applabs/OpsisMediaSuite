@@ -241,6 +241,10 @@
   }else if(op.type==='frame'){
     if(!validFrame(op.frame))return null;
     next[i]={...next[i],zoom:op.frame.zoom,x:op.frame.x,y:op.frame.y};
+  }else if(op.type==='frameAll'||op.type==='resetFrameAll'){
+    const frame=op.type==='resetFrameAll'?{zoom:1,x:0,y:0}:next[i];
+    if(!validFrame(frame)||!next.every(c=>allowed.includes(c.path)))return null;
+    for(let n=0;n<next.length;n++)next[n]={...next[n],zoom:frame.zoom,x:frame.x,y:frame.y};
   }else if(op.type==='appearance'){
     const a=appearance(op.appearance);if(!a)return null;next[i]={...next[i],...a};
   }else if(op.type==='lookAll'||op.type==='resetLookAll'){
@@ -327,6 +331,8 @@
     $('phCollageInsertCell').disabled=!canGrow||!names.has(replace.value);
     $('phCollageDuplicateCell').disabled=!canGrow||!names.has(current.path);
     $('phCollageRemoveCell').disabled=!enabled||cells.length<=2||!fits(cells.length-1);
+    $('phCollageFrameAll').disabled=!enabled||!editCells(cells,{type:'frameAll',index:active},[...names.keys()]);
+    $('phCollageResetFrameAll').disabled=!enabled||!editCells(cells,{type:'resetFrameAll',index:active},[...names.keys()]);
     $('phCollageLookAll').disabled=!enabled||!editCells(cells,{type:'lookAll',index:active},[...names.keys()]);
     $('phCollageResetLookAll').disabled=!enabled||!editCells(cells,{type:'resetLookAll',index:active},[...names.keys()]);
   }
@@ -487,6 +493,8 @@
   $('phCollageRemoveCell').addEventListener('click',()=>change({type:'remove',index:active}));
   for(const id of ['Zoom','PanX','PanY'])$('phCollage'+id).addEventListener('change',()=>change({type:'frame',index:active,frame:{zoom:Number($('phCollageZoom').value)/100,x:Number($('phCollagePanX').value)/100,y:Number($('phCollagePanY').value)/100}}));
   $('phCollageResetFrame').addEventListener('click',()=>change({type:'frame',index:active,frame:{zoom:1,x:0,y:0}}));
+  $('phCollageFrameAll').addEventListener('click',()=>change({type:'frameAll',index:active}));
+  $('phCollageResetFrameAll').addEventListener('click',()=>change({type:'resetFrameAll',index:active}));
   $('phCollageLookAll').addEventListener('click',()=>change({type:'lookAll',index:active}));
   $('phCollageResetLookAll').addEventListener('click',()=>change({type:'resetLookAll',index:active}));
   function swap(from,to){change({type:'swap',index:from,target:to},to);}

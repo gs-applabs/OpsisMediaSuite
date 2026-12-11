@@ -235,3 +235,11 @@ test('resume selects only waiting, failed and cancelled jobs without mutating co
  const rows=[{state:'done',out:'keep.wav'},{state:'failed'},{state:'cancelled'},{state:'wait'},{state:'work'}];
  assert.deepEqual(C.queueSelection(rows,true),rows.slice(1,4));assert.deepEqual(C.queueSelection(rows),rows);assert.equal(rows[0].out,'keep.wav');assert.deepEqual(C.queueSelection(null,true),[]);
 });
+
+test('resume is available even when all prior attempts failed or were cancelled',()=>{
+ assert.equal(C.canResumeQueue([{state:'wait'}]),false);
+ assert.equal(C.canResumeQueue([{state:'done'}]),false);
+ assert.equal(C.canResumeQueue([{state:'failed'},{state:'cancelled'}]),true);
+ assert.equal(C.canResumeQueue([{state:'done'},{state:'wait'}]),true);
+ assert.equal(C.canResumeQueue(null),false);
+});

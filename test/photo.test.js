@@ -798,3 +798,22 @@ test('reset all collage color adjustments is undoable and preserves geometry, ca
  assert.equal(C.editCells(out,op,['a','b']),null);assert.equal(C.editCells(base,op,['a']),null);
  const hist=C.sceneHistory({cells:base});hist.push({cells:out});assert.deepEqual(hist.undo().cells,base);assert.deepEqual(hist.redo().cells,out);
 });
+
+test('bulk ratings preserve unselected entries, reject invalid keys and capacity atomically',()=>{
+ const a='a'.repeat(64),b='b'.repeat(64),c='c'.repeat(64),old=new Map([[a,2],[c,5]]);
+ assert.deepEqual([...P.parseRatingLibrary(P.batchRatingLibrary(old,[a,b,b],4))],[[a,4],[c,5],[b,4]]);
+ assert.deepEqual([...old],[[a,2],[c,5]]);
+ assert.deepEqual([...P.parseRatingLibrary(P.batchRatingLibrary(old,[a],0))],[[c,5]]);
+ assert.equal(P.batchRatingLibrary(old,[a,'outside'],5),null);
+ const full=new Map(Array.from({length:P.RATING_LIMIT},(_,i)=>[i.toString(16).padStart(64,'0'),1]));
+ assert.equal(P.batchRatingLibrary(full,[a,b],5),null);assert.equal(full.size,P.RATING_LIMIT);
+});
+test('collage all-frame edit preserves captions, color, order and undo; denies unapproved sources',()=>{
+ const C=require('../renderer/collage'),rows=[{...C.newCell('a'),zoom:2,x:0.25,y:-0.5,caption:'first'}, {...C.newCell('b'),caption:'second',brightness:20}];
+ const changed=C.editCells(rows,{type:'frameAll',index:0},['a','b']);
+ assert.equal(changed[1].zoom,2);assert.equal(changed[1].x,0.25);assert.equal(changed[1].caption,'second');assert.equal(changed[1].brightness,20);
+ assert.equal(C.editCells(rows,{type:'frameAll',index:0},['a']),null);
+ const reset=C.editCells(changed,{type:'resetFrameAll',index:0},['a','b']);
+ assert.equal(reset[0].zoom,1);assert.equal(reset[1].y,0);
+ const history=C.cellHistory(rows);assert.equal(history.push(changed),true);assert.deepEqual(history.undo(),rows);
+});

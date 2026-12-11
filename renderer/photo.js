@@ -122,7 +122,7 @@
     queueSlide(epoch,visibleGallery().some(r=>r.path===currentPhotoPath)?3000:0);
   }
   function syncGalleryActions(){
-    const locked=opening||picking||busy;
+    const locked=opening||picking||busy||ratingBusy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
     $('phGalleryQuery').disabled=$('phGallerySort').disabled=$('phGalleryRatingFilter').disabled=locked||!gallery.length;
@@ -131,6 +131,7 @@
     $('phGalleryRatingStatus').textContent=t(ratingError||!ratingAvailable?'ph.galleryRatingError':'ph.galleryRatingHint');
     $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
+    $('phGalleryBatchRating').disabled=$('phGalleryBatchRatingApply').disabled=locked||!ratingAvailable||!visible.length||!visible.every(r=>r.ratingKey);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
     $('phBatchSession').disabled=locked||!visible.length||!sessionRecipe||!recipeGroups().length;
     const prefix=$('phCopyPrefix').value;
@@ -367,6 +368,22 @@
     $('phGalleryPrev').addEventListener('click',()=>{if(!$('phGalleryPrev').disabled){galleryIndex--;renderGallery();}});
     $('phGalleryNext').addEventListener('click',()=>{if(!$('phGalleryNext').disabled){galleryIndex++;renderGallery();}});
     $('phGalleryRatingFilter').addEventListener('change',()=>{if($('phGalleryRatingFilter').disabled)return;galleryIndex=0;renderGallery();});
+    $('phGalleryBatchRatingApply').addEventListener('click',async()=>{
+      if($('phGalleryBatchRatingApply').disabled)return;
+      const keys=visibleGallery().map(r=>r.ratingKey),value=Number($('phGalleryBatchRating').value);
+      const reviewed=JSON.stringify(keys);
+      stopSlideshow();ratingBusy=true;syncActions();
+      try{
+        const message=t('ph.galleryBatchRatingConfirm').replace('{n}',String(keys.length)).replace('{rating}',String(value));
+        if(!await showConfirmDialog(t('ph.galleryBatchRatingApply'),message))return;
+        if(opening||picking||busy||JSON.stringify(visibleGallery().map(r=>r.ratingKey))!==reviewed)return;
+        const current=P.parseRatingLibrary(localStorage.getItem(RATING_KEY));
+        const raw=P.batchRatingLibrary(current,keys,value);
+        if(raw===null){ratingError=true;return;}
+        localStorage.setItem(RATING_KEY,raw);ratingError=false;loadRatings();renderGallery();
+      }catch{ratingError=true;}
+      finally{ratingBusy=false;syncActions();}
+    });
     $('phGalleryRatingReset').addEventListener('click',async()=>{
       if($('phGalleryRatingReset').disabled)return;
       ratingBusy=true;syncActions();

@@ -366,7 +366,7 @@
     const list = $('vidList');
     if (!list) return;
     list.textContent = '';
-    $('vidResume').disabled=!!(running||starting||coverPickBusy)||!items.some(f=>f.state==='done')||!C.queueSelection(items,true).length;
+    $('vidResume').disabled=!!(running||starting||coverPickBusy)||!C.canResumeQueue(items);
     $('vidDrop').classList.toggle('dep-hidden', items.length > 0);
     for (const f of items) {
       const status = f.state === 'failed' ? fmt(t('conv.st.failed'), { why: f.err || '' }) : t(`conv.st.${f.state}`);

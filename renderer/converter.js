@@ -329,7 +329,7 @@
     const list = $('convList');
     if (!list) return;
     list.textContent = '';
-    $('convResume').disabled=!!(running||starting)||!files.some(f=>f.state==='done')||!C.queueSelection(files,true).length;
+    $('convResume').disabled=!!(running||starting)||!C.canResumeQueue(files);
     $('convDrop').classList.toggle('dep-hidden', files.length > 0);
     for (const f of files) {
       const status = f.state === 'failed' ? fmt(t('conv.st.failed'), { why: f.err || '' }) : t(`conv.st.${f.state === 'work' ? 'work' : f.state}`);

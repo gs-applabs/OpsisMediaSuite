@@ -210,6 +210,9 @@
   function queueSelection(items, unfinishedOnly=false) {
     return Array.isArray(items)?items.filter(item=>item&&(!unfinishedOnly||['wait','failed','cancelled'].includes(item.state))):[];
   }
+  function canResumeQueue(items){
+    return Array.isArray(items)&&items.some(item=>item&&['done','failed','cancelled'].includes(item.state))&&queueSelection(items,true).length>0;
+  }
   function createQueue(items, run, onProgress) {
     items=Array.from(items);
     let cancelled=false,started=false,highest=0;
@@ -241,5 +244,5 @@
     };
   }
 
-  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, createQueue };
+  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });
