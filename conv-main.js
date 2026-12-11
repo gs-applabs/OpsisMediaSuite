@@ -327,6 +327,19 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
       check('A-B refuses to replace other queued file',!videoUi.prepareAB(names[1],{start:2,end:4})&&videoUi.collect().trimStart===1.125);
     }finally{videoUi.clearItems();}
 return out;})()`);out.push(...abChecks);
+      const audioCancel=await win.webContents.executeJavaScript(`(async()=>{
+        WaveframeConverter.clearFiles();WaveframeConverter.addPaths([${JSON.stringify(src)}]);
+        const start=document.getElementById('convStart'),cancel=document.getElementById('convCancel');
+        const format=document.getElementById('convFormat');format.value='wav';format.dispatchEvent(new Event('change'));
+        const out=document.getElementById('convOut');out.value='source';out.dispatchEvent(new Event('change'));
+        start.click();const visible=!cancel.classList.contains('dep-hidden');cancel.click();
+        const disabled=cancel.disabled,end=performance.now()+15000;
+        while(WaveframeConverter.busy()&&performance.now()<end)await new Promise(r=>setTimeout(r,25));
+        const status=document.getElementById('convStatus').textContent;
+        const result={visible,disabled,done:!WaveframeConverter.busy(),startEnabled:!start.disabled,cancelled:status===t('conv.st.cancelled')};
+        WaveframeConverter.clearFiles();return result;
+      })()`);
+      check('audio preflight cancel exits without starting encode',audioCancel.visible&&audioCancel.disabled&&audioCancel.done&&audioCancel.startEnabled&&audioCancel.cancelled&&fs.readdirSync(dir).length===1,JSON.stringify(audioCancel));
       // 1. processed route: normalise -23.. -> -16 LUFS, FLAC
       const a = await run({ format: 'flac', depth: 16, normalize: true, targetLufs: -16, suffix: '-selftest' });
       check('processed route (normalise to -16 LUFS -> FLAC) runs', a && a.output && !a.error, a && (a.error || path.basename(a.output)));
