@@ -92,13 +92,13 @@ public class PluginTests
     }
 
     [Fact]
-    public void InstalledDecisionMirrorsOpsisDetector()
+    public void InstalledDecisionRequiresSupportedExecutable()
     {
         Assert.False(MediaSuiteLocator.IsInstalled(new string[0], new[] { "Something else", null! }));
-        Assert.True(MediaSuiteLocator.IsInstalled(new string[0], new[] { "Opsis Media Suite 2.4.1" }));
-        Assert.True(MediaSuiteLocator.IsInstalled(new string[0], new[] { "Waveframe" }));
+        Assert.False(MediaSuiteLocator.IsInstalled(new string[0], new[] { "Opsis Media Suite 2.4.1" }));
+        Assert.False(MediaSuiteLocator.IsInstalled(new string[0], new[] { "Waveframe" }));
         var d = Directory.CreateTempSubdirectory().FullName;
-        try { Assert.False(MediaSuiteLocator.IsInstalled(new[] { d }, new string[0])); File.WriteAllText(Path.Combine(d, "x.exe"), ""); Assert.True(MediaSuiteLocator.IsInstalled(new[] { d }, new string[0])); }
+        try { Assert.False(MediaSuiteLocator.IsInstalled(new[] { d }, new string[0])); File.WriteAllText(Path.Combine(d, "unins000.exe"), ""); Assert.False(MediaSuiteLocator.IsInstalled(new[] { d }, new string[0])); File.WriteAllText(Path.Combine(d, "Opsis Media Suite.exe"), ""); Assert.True(MediaSuiteLocator.IsInstalled(new[] { d }, new string[0])); }
         finally { Directory.Delete(d, true); }
     }
 
@@ -111,6 +111,17 @@ public class PluginTests
         Assert.False(MediaSuiteLocator.IsTrustedLocation(@"C:UsersPublicOpsis Media Suite.exe"));
         Assert.False(MediaSuiteLocator.IsTrustedLocation(@"\servershareOpsis Media Suite.exe"));
         Assert.False(MediaSuiteLocator.IsTrustedLocation(Path.Combine(pf, "..", "Temp", "Opsis Media Suite.exe")));
+    }
+
+    [Fact]
+    public void StaleOrUntrustedRegistryEntryDoesNotHideValidInstall()
+    {
+        var pf = Environment.GetEnvironmentVariable("ProgramFiles")!;
+        var stale = Path.Combine(pf, "Stale", "Opsis Media Suite.exe");
+        var valid = Path.Combine(pf, "Custom", "Opsis Media Suite.exe");
+        Assert.Equal(valid, MediaSuiteLocator.FindRegistryCandidate(new string?[] { null, @"C:\\Temp\\Opsis Media Suite.exe", stale, valid }, p => p != stale));
+        Assert.Null(MediaSuiteLocator.FindRegistryCandidate(new[] { stale, valid }, _ => false));
+        Assert.False(MediaSuiteLocator.IsTrustedLocation(@"Programs\\Opsis Media Suite.exe"));
     }
 
     [Fact]

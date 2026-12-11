@@ -89,9 +89,7 @@ function createStore(file, defaults, sanitize, fsApi = fs) {
       data = sanitize({ ...data, ...patch });
       try {
         fsApi.mkdirSync(path.dirname(file), { recursive: true });
-        const tmp = file + '.tmp';
-        fsApi.writeFileSync(tmp, JSON.stringify(data));
-        fsApi.renameSync(tmp, file);
+        require('./atomic-write').atomicWrite(file,JSON.stringify(data),{io:fsApi});
       } catch (_) { /* best effort: losing the state only means a repeated hint */ }
       return data;
     },
@@ -249,7 +247,15 @@ function trimRelease(r, repo) {
 function pickInstaller(release, app) {
   if (!release || !app.installerAsset) return null;
   const re = new RegExp(app.installerAsset);
-  return release.assets.find((a) => re.test(a.name)) || null;
+  const matches = release.assets.filter((a) => re.test(a.name));
+  // Preserve the published rename compatibility contract; prefer the
+  // current product installer over the legacy Waveframe alias.
+  if (app.id === 'waveframe' && matches.length > 1) {
+    const current = matches.filter(a => /^OpsisMediaSuite-Setup-/i.test(a.name));
+    if (current.length === 1) return current[0];
+    if (current.length > 1) return null;
+  }
+  return matches.length === 1 ? matches[0] : null;
 }
 
 // Only files of THIS repository's own releases are ever downloaded as an update.
@@ -258,8 +264,15 @@ function isTrustedReleaseDownload(url, repo) {
   const m = /^\/([^/]+)\/([^/]+)\/releases\/download\//.exec(new URL(url).pathname);
   return !!m && isOwner(m[1]) && repoKey(m[2]) === repoKey(repo);
 }
+function isExactReleaseAsset(asset, tag, repo) {
+  if (!asset || !isTrustedReleaseDownload(asset.url, repo) || !/^[A-Za-z0-9._+-]{1,128}$/.test(tag) ||
+      !/^[A-Za-z0-9._+-]{1,200}$/.test(asset.name) || tag === '.' || tag === '..') return false;
+  const u = new URL(asset.url);
+  return !u.search && !u.hash && u.pathname.endsWith('/releases/download/' + encodeURIComponent(tag) + '/' + encodeURIComponent(asset.name));
+}
 function findChecksumAsset(release, installerName) {
-  return (release && release.assets || []).find((a) => a.name === installerName + '.sha256') || null;
+  const matches = (release && release.assets || []).filter((a) => a.name === installerName + '.sha256');
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function digestSha256(asset) {
@@ -314,73 +327,99 @@ function buildUpdateScript({ pid, setupPath, sha256, exePaths }) {
 /* ------------------------------ network (allow-list, size cap, timeout) ------------------------------ */
 
 // Resolves { status, headers, body } for 200/304; rejects with Error.code in: bad-host, too-large, timeout, http-<n>, too-many-redirects.
-function httpGet(url, { lib = require('https'), timeout = 8000, maxBytes = RELEASE_MAX_BYTES, headers = {}, hostOpts = DOWNLOAD_OPTS, hostOk, redirects = 0 } = {}) {
+function httpGet(url, { lib = require('https'), timeout = 8000, maxBytes = RELEASE_MAX_BYTES, headers = {}, hostOpts = DOWNLOAD_OPTS, hostOk, redirects = 0, signal } = {}) {
   const allowed = hostOk || ((u) => isAllowedUrl(u, hostOpts));
   return new Promise((resolve, reject) => {
     const fail = (code) => reject(Object.assign(new Error(code), { code }));
+    if (signal?.aborted) return fail('cancelled');
     if (!allowed(url)) return fail('bad-host');
-    const req = lib.get(url, { headers: { 'User-Agent': 'OpsisMediaSuite', Accept: 'application/vnd.github+json, */*', ...headers }, timeout }, (res) => {
+    const req = lib.get(url, { signal, headers: { 'User-Agent': 'OpsisMediaSuite', Accept: 'application/vnd.github+json, */*', ...headers }, timeout }, (res) => {
       const sc = res.statusCode;
       if (sc >= 300 && sc < 400 && sc !== 304 && res.headers.location) {
         res.resume();
         if (redirects >= 5) return fail('too-many-redirects');
         let next;
         try { next = new URL(res.headers.location, url).toString(); } catch (_) { return fail('bad-host'); }
-        return httpGet(next, { lib, timeout, maxBytes, headers, hostOpts, hostOk, redirects: redirects + 1 }).then(resolve, reject);
+        return httpGet(next, { lib, timeout, maxBytes, headers, hostOpts, hostOk, redirects: redirects + 1, signal }).then(resolve, reject);
       }
       if (sc === 304) { res.resume(); return resolve({ status: 304, headers: res.headers, body: Buffer.alloc(0) }); }
       if (sc !== 200) { res.resume(); return fail(`http-${sc}`); }
-      if (Number(res.headers['content-length']) > maxBytes) { res.destroy(); return fail('too-large'); }
+      if (Number(res.headers['content-length']) > maxBytes) { fail('too-large'); res.destroy(); return; }
       const chunks = []; let n = 0;
-      res.on('data', (c) => { n += c.length; if (n > maxBytes) { res.destroy(); fail('too-large'); } else chunks.push(c); });
+      res.on('data', (c) => { n += c.length; if (n > maxBytes) { fail('too-large'); res.destroy(); } else chunks.push(c); });
       res.on('end', () => resolve({ status: 200, headers: res.headers, body: Buffer.concat(chunks) }));
-      res.on('error', () => fail('network'));
+      res.on('error', () => fail(signal?.aborted ? 'cancelled' : 'network'));
+      res.on('aborted', () => fail(signal?.aborted ? 'cancelled' : 'network'));
     });
-    req.on('timeout', () => { req.destroy(); fail('timeout'); });
-    req.on('error', () => fail('network'));
+    req.on('timeout', () => { fail('timeout'); req.destroy(); });
+    req.on('error', () => fail(signal?.aborted ? 'cancelled' : 'network'));
   });
 }
 
 // Streams an installer to destPath while hashing; refuses (and deletes the file) when size or SHA-256 differ.
-function downloadVerified(url, destPath, { expectedSha256, expectedSize = 0, maxBytes = INSTALLER_MAX_BYTES, lib = require('https'), hostOk, onProgress, timeout = 30000, redirects = 0 } = {}) {
+async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 0, maxBytes = INSTALLER_MAX_BYTES, lib = require('https'), hostOk, onProgress, timeout = 30000, redirects = 0, signal } = {}) {
   const allowed = hostOk || ((u) => isAllowedUrl(u, DOWNLOAD_OPTS));
-  return new Promise((resolve, reject) => {
-    const fail = (code, cleanup) => { if (cleanup) { try { fs.unlinkSync(destPath); } catch (_) { /* gone */ } } reject(Object.assign(new Error(code), { code })); };
-    if (!/^[0-9a-f]{64}$/i.test(expectedSha256 || '')) return fail('no-checksum');
-    if (!allowed(url)) return fail('bad-host');
-    const req = lib.get(url, { headers: { 'User-Agent': 'OpsisMediaSuite' }, timeout }, (res) => {
-      const sc = res.statusCode;
-      if (sc >= 300 && sc < 400 && res.headers.location) {
-        res.resume();
-        if (redirects >= 5) return fail('too-many-redirects');
-        let next; try { next = new URL(res.headers.location, url).toString(); } catch (_) { return fail('bad-host'); }
-        return downloadVerified(next, destPath, { expectedSha256, expectedSize, maxBytes, lib, hostOk, onProgress, timeout, redirects: redirects + 1 }).then(resolve, reject);
-      }
-      if (sc !== 200) { res.resume(); return fail(`http-${sc}`); }
-      const total = Number(res.headers['content-length']) || expectedSize;
-      if (total > maxBytes || (expectedSize && total && total !== expectedSize)) { res.destroy(); return fail('size-mismatch'); }
-      const hash = crypto.createHash('sha256');
-      const out = fs.createWriteStream(destPath);
-      let n = 0;
-      res.on('data', (c) => {
-        n += c.length;
-        if (n > maxBytes) { res.destroy(); out.destroy(); return fail('too-large', true); }
-        hash.update(c);
-        if (onProgress && total) onProgress(n / total);
-      });
-      res.pipe(out);
-      res.on('error', () => { out.destroy(); fail('network', true); });
-      out.on('error', () => fail('write', true));
-      out.on('finish', () => out.close(() => {
-        if (expectedSize && n !== expectedSize) return fail('size-mismatch', true);
-        const actual = hash.digest('hex');
-        if (!sha256Matches(actual, expectedSha256)) return fail('sha-mismatch', true);
-        resolve({ path: destPath, sha256: actual, bytes: n });
-      }));
+  const error = code => Object.assign(new Error(code), { code });
+  if (signal?.aborted) throw error('cancelled');
+  if (!/^[0-9a-f]{64}$/i.test(expectedSha256 || '')) throw error('no-checksum');
+  if (!allowed(url)) throw error('bad-host');
+  let timedOut = false;
+  const res = await new Promise((resolve, reject) => {
+    const req = lib.get(url, { headers: { 'User-Agent': 'OpsisMediaSuite' }, timeout, signal }, response => {
+      // An abort can arrive before the asynchronous exclusive file open completes.
+      // Keep that early response error handled; pipeline still observes stream state.
+      response.on('error', () => {});
+      resolve(response);
     });
-    req.on('timeout', () => { req.destroy(); fail('timeout', true); });
-    req.on('error', () => fail('network', true));
+    req.on('timeout', () => { timedOut = true; req.destroy(error('timeout')); });
+    req.on('error', () => reject(error(signal?.aborted ? 'cancelled' : timedOut ? 'timeout' : 'network')));
   });
+  const sc = res.statusCode;
+  if (sc >= 300 && sc < 400 && res.headers.location) {
+    res.resume();
+    if (redirects >= 5) throw error('too-many-redirects');
+    let next;
+    try { next = new URL(res.headers.location, url).toString(); } catch (_) { throw error('bad-host'); }
+    return downloadVerified(next, destPath, { expectedSha256, expectedSize, maxBytes, lib, hostOk, onProgress, timeout, redirects: redirects + 1, signal });
+  }
+  if (sc !== 200) { res.resume(); throw error('http-' + sc); }
+  const total = Number(res.headers['content-length']) || expectedSize;
+  if (total > maxBytes || (expectedSize && total && total !== expectedSize)) { res.destroy(); throw error('size-mismatch'); }
+  const { Transform } = require('node:stream');
+  const { pipeline } = require('node:stream/promises');
+  const hash = crypto.createHash('sha256');
+  let n = 0, handle, created = false, verified = false;
+  try {
+    if (signal?.aborted) throw error('cancelled');
+    if (res.destroyed || res.aborted) throw error(timedOut ? 'timeout' : 'network');
+    // Exclusive create: a failed request must never truncate or delete somebody else's file.
+    try { handle = await fs.promises.open(destPath, 'wx'); created = true; }
+    catch (e) { throw error(e.code === 'EEXIST' ? 'destination-exists' : 'write'); }
+    const meter = new Transform({ transform(chunk, _encoding, done) {
+      n += chunk.length;
+      if (n > maxBytes) return done(error('too-large'));
+      hash.update(chunk);
+      try { if (onProgress && total && !signal?.aborted) onProgress(Math.min(1, n / total)); }
+      catch (_) { /* progress UI is not part of download integrity */ }
+      done(null, chunk);
+    } });
+    await pipeline(res, meter, handle.createWriteStream(), { signal });
+    if (signal?.aborted) throw error('cancelled');
+    if (expectedSize && n !== expectedSize) throw error('size-mismatch');
+    const actual = hash.digest('hex');
+    if (!sha256Matches(actual, expectedSha256)) throw error('sha-mismatch');
+    verified = true;
+    return { path: destPath, sha256: actual, bytes: n };
+  } catch (e) {
+    res.destroy();
+    if (signal?.aborted) throw error('cancelled');
+    if (timedOut) throw error('timeout');
+    if (['destination-exists','write','too-large','size-mismatch','sha-mismatch'].includes(e.code)) throw e;
+    throw error(e.code === 'ENOSPC' || e.code === 'EACCES' ? 'write' : 'network');
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+    if (created && !verified) await fs.promises.unlink(destPath).catch(() => {});
+  }
 }
 
 module.exports = {
@@ -390,7 +429,7 @@ module.exports = {
   STATE_DEFAULTS, sanitizeState, createStore, shouldShowWelcome, shouldNotify,
   isAllowedUrl, isRepoPageUrl, validateCatalogue,
   expandInstallPath, parseUninstallOutput, findInstalled,
-  trimRelease, pickInstaller, digestSha256, parseChecksumText, sha256Matches, isTrustedReleaseDownload, findChecksumAsset,
+  trimRelease, pickInstaller, digestSha256, parseChecksumText, sha256Matches, isTrustedReleaseDownload, isExactReleaseAsset, findChecksumAsset,
   isBusyNotificationState, FULLSCREEN_PS, psQuote, buildUpdateScript,
   httpGet, downloadVerified,
 };

@@ -18,7 +18,7 @@ function translate(lang, key, vars) {
   return t;
 }
 
-function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
+function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false, onLang }) {
   const userData = () => app.getPath('userData');
   const store = S.createStore(path.join(userData(), 'suite-state.json'), S.STATE_DEFAULTS, S.sanitizeState);
   let lang = 'el';
@@ -42,30 +42,32 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   }
   async function refreshCatalogue() {
     const cur = loadCatalogue();
-    if (Date.now() - cur.at < DAY) return;
+    if (closing || Date.now() - cur.at < DAY) return;
     try {
-      const r = await S.httpGet(S.CATALOGUE_URL, { timeout: 5000, maxBytes: S.CATALOGUE_MAX_BYTES, hostOpts: { hosts: S.API_HOSTS } });
+      const r = await S.httpGet(S.CATALOGUE_URL, { timeout: 5000, maxBytes: S.CATALOGUE_MAX_BYTES, hostOpts: { hosts: S.API_HOSTS }, signal: shutdown.signal });
       const raw = r.body.toString('utf8');
-      if (S.validateCatalogue(raw).ok) fs.writeFileSync(CAT_CACHE(), JSON.stringify({ at: Date.now(), raw }));
+      if (!closing && S.validateCatalogue(raw).ok) fs.writeFileSync(CAT_CACHE(), JSON.stringify({ at: Date.now(), raw }));
     } catch (_) { /* silently keep the previous copy */ }
   }
 
   /* ---------- releases (ETag, conditional) ---------- */
   async function getRelease(repo, maxAgeMs = 0) {
+    if (closing) return null;
     const st = store.get();
     const cached = st.releases[repo];
     if (cached && cached.release && maxAgeMs && Date.now() - cached.at < maxAgeMs) return cached.release;
     try {
       const headers = cached && cached.etag && cached.release ? { 'If-None-Match': cached.etag } : {};
-      const r = await S.httpGet(`https://api.github.com/repos/${S.OWNER}/${repo}/releases/latest`, { timeout: 8000, headers, hostOpts: { hosts: S.API_HOSTS } });
+      const r = await S.httpGet(`https://api.github.com/repos/${S.OWNER}/${repo}/releases/latest`, { timeout: 8000, headers, hostOpts: { hosts: S.API_HOSTS }, signal: shutdown.signal });
+      if (closing) return null;
       let release;
       if (r.status === 304 && cached) release = cached.release;
       else release = S.trimRelease(JSON.parse(r.body.toString('utf8')), repo);
-      const releases = { ...st.releases, [repo]: { at: Date.now(), etag: String(r.headers.etag || ''), release } };
+      const releases = { ...store.get().releases, [repo]: { at: Date.now(), etag: String(r.headers.etag || ''), release } };
       store.set({ releases });
       return release;
     } catch (_) {
-      return cached ? cached.release : null;
+      return !closing && cached ? cached.release : null;
     }
   }
 
@@ -73,6 +75,15 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   // Balloon (once per version, never while a full-screen app is in front) -> click opens the update window with:
   // Download and install | Later | Skip this version | What's new. The download is verified with SHA-256 and installed silently.
   let balloon = null, pendingRelease = null, installing = false, retryTimer = null;
+  const shutdown = new AbortController();
+  let updateWork = false;
+  let closing = false, updateStartTimer = null, updateInterval = null, welcomeTimer = null, updateCheck = null;
+  app.once('before-quit', () => {
+    closing = true;
+    shutdown.abort();
+    clearTimeout(retryTimer); clearTimeout(updateStartTimer); clearInterval(updateInterval); clearTimeout(welcomeTimer);
+    if (balloon) { try { balloon.close(); } catch (_) {} balloon = null; }
+  });
   const isPortable = () => !!process.env.PORTABLE_EXECUTABLE_DIR;
 
   function isFullscreenBusy() {
@@ -90,25 +101,31 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   }
 
   async function openUpdateWindow(rel) {
+    if (closing) return;
     pendingRelease = rel;
     const main = getMainWin();
     if (!main || main.isDestroyed()) return;
     if (main.isMinimized()) main.restore();
     main.show(); main.focus();
     // in the compact mini player there is no room for the window: go straight to the release page
-    if (isMini() || !(await openSplash('update'))) { if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url); }
+    if (isMini() || !(await openSplash('update'))) { if (!closing && S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url); }
   }
 
-  async function checkForUpdate({ manual }) {
+  async function checkForUpdate({ manual, reveal = true }) {
+    if (closing) return { status: 'error' };
     const rel = await getRelease(S.SELF_REPO);
+    if (closing) return { status: 'error' };
     store.set({ lastCheck: Date.now() });
     if (!rel) return { status: 'error' };
-    if (!S.isNewer(rel.tag, app.getVersion())) return { status: 'current', version: rel.version };
+    if (!S.isNewer(rel.tag, app.getVersion())) { if (manual) pendingRelease = null; return { status: 'current', version: rel.version }; }
     if (manual) {
-      store.set({ skippedVersion: '' }); // asking explicitly always shows the update
-      openUpdateWindow(rel);
+      store.set({ skippedVersion: '' });
+      pendingRelease = rel;
+      if (reveal) await openUpdateWindow(rel);
     } else if (S.shouldNotify(store.get(), rel.tag, app.getVersion())) {
-      if (await isFullscreenBusy()) { // a game / presentation is in front: ask again in 15 minutes
+      const fullscreen = await isFullscreenBusy();
+      if (closing) return { status: 'error' };
+      if (fullscreen) { // a game / presentation is in front: ask again in 15 minutes
         clearTimeout(retryTimer);
         retryTimer = setTimeout(() => checkForUpdate({ manual: false }).catch(() => {}), 15 * 60 * 1000);
         retryTimer.unref();
@@ -117,52 +134,70 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     return { status: 'newer', version: rel.version, url: rel.url };
   }
   function scheduleUpdateChecks() {
-    const run = () => { if (store.get().notifyEnabled) checkForUpdate({ manual: false }).catch(() => {}); };
-    setTimeout(run, 30000).unref();
-    setInterval(run, DAY).unref();
+    if (closing || updateInterval) return;
+    const run = () => {
+      if (closing || updateCheck || !store.get().notifyEnabled) return;
+      updateCheck = checkForUpdate({ manual: false }).catch(() => {}).finally(() => { updateCheck = null; });
+    };
+    updateStartTimer = setTimeout(run, 30000); updateStartTimer.unref();
+    updateInterval = setInterval(run, DAY); updateInterval.unref();
   }
 
   async function installUpdateForTest() { const open = shell.openExternal; shell.openExternal = () => {}; try { return await installUpdate(); } finally { shell.openExternal = open; } }
 
   async function installUpdate() {
     const rel = pendingRelease;
-    if (!rel || installing) return { status: 'busy' };
+    if (closing || !rel || installing) return { status: 'busy' };
+    installing = true;
+    let staging = null, handedOff = false;
+    updateWork = true;
+    try {
     const selfApp = embeddedCatalogue().apps.find((a) => a.id === 'waveframe');
     const asset = S.pickInstaller(rel, selfApp);
     let sha = asset && S.digestSha256(asset);
     if (asset && !sha) {
       const ck = S.findChecksumAsset(rel, asset.name);
-      if (ck && S.isTrustedReleaseDownload(ck.url, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
+      if (ck && S.isExactReleaseAsset(ck, rel.tag, S.SELF_REPO)) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096, signal: shutdown.signal })).body.toString('utf8'), asset.name); } catch (_) { /* no digest */ } }
     }
+    if (closing) return { status: 'cancelled' };
     // nothing to verify against, a portable copy, or a foreign URL: never run anything - the release page opens instead
-    if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
+    if (!asset || !sha || isPortable() || !S.isTrustedReleaseDownload(asset.url, S.SELF_REPO) || !S.isExactReleaseAsset(asset, rel.tag, S.SELF_REPO) || !/\.exe$/i.test(asset.name)) {
       if (S.isRepoPageUrl(rel.url, S.SELF_REPO)) shell.openExternal(rel.url);
       return { status: 'page', reason: !sha ? 'no-digest' : 'manual' };
     }
     const choice = await dialog.showMessageBox(splash && !splash.isDestroyed() ? splash : getMainWin(), {
       type: 'question', title: tx('upd.confirmTitle'), message: tx('upd.confirm', { v: rel.version }), buttons: [tx('dl.go'), tx('dl.cancel')], defaultId: 0, cancelId: 1, noLink: true,
     });
-    if (choice.response !== 0) return { status: 'cancelled' };
-    installing = true;
-    try {
-      const dir = path.join(app.getPath('userData'), 'update');
-      fs.mkdirSync(dir, { recursive: true });
-      for (const f of fs.readdirSync(dir)) { try { fs.unlinkSync(path.join(dir, f)); } catch (_) { /* in use */ } }
+    if (closing || choice.response !== 0) return { status: 'cancelled' };
+      const root = path.join(app.getPath('userData'), 'update');
+      fs.mkdirSync(root, { recursive: true });
+      const dir = staging = fs.mkdtempSync(path.join(root, 'release-'));
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
-        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024,
-        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
+        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024, signal: shutdown.signal,
+        onProgress: (p) => { const n = Math.floor(p * 100); if (!closing && n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
       });
+      if (closing) return { status: 'cancelled' };
       const script = S.buildUpdateScript({ pid: process.pid, setupPath: file, sha256: sha, exePaths: [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Opsis Media Suite', 'Opsis Media Suite.exe'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Waveframe', 'Waveframe.exe'), process.execPath] });
       const helper = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true, env: S.powershellEnv(process.env) });
+      // A failed helper spawn must never close the running application.
+      await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
       helper.unref();
+      handedOff = true;
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };
     } catch (err) {
+      if (closing || err?.code === 'cancelled') return { status: 'cancelled' };
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
       return { status: 'failed', message: bad ? tx('upd.verifyFailed') : tx('upd.failed', { why: String(err && err.message || err).slice(0, 120) }) };
-    } finally { installing = false; }
+    } finally {
+      updateWork = false;
+      if (!handedOff) {
+        if (staging) { try { fs.rmSync(staging, { recursive: true, force: true }); } catch (_) {} }
+        installing = false;
+      }
+    }
   }
 
   /* ---------- splash windows ---------- */
@@ -177,7 +212,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
 
   async function openSplash(kind, { auto = false } = {}) {
     const main = getMainWin();
-    if (!main || main.isDestroyed() || isMini()) return false;
+    if (closing || !main || main.isDestroyed() || isMini()) return false;
     if (splash && !splash.isDestroyed()) { splash.focus(); return true; }
     splashKind = kind;
     chainFamily = auto && kind === 'welcome' && !store.get().familyOffered;
@@ -194,6 +229,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     win.removeMenu();
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.webContents.on('will-navigate', (e) => e.preventDefault());
+    win.webContents.on('will-redirect', e => e.preventDefault());
+    win.webContents.on('will-attach-webview', e => e.preventDefault());
     const follow = () => { if (!win.isDestroyed() && !main.isDestroyed()) win.setBounds(main.getContentBounds()); };
     for (const ev of ['move', 'resize', 'maximize', 'unmaximize', 'restore']) main.on(ev, follow);
     win.on('closed', () => {
@@ -206,7 +243,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     return true;
   }
 
-  const fromSplash = (e) => !!splash && !splash.isDestroyed() && e.sender === splash.webContents;
+  const fromSplash = (e, kind) => !closing && !!splash && !splash.isDestroyed() && e.sender === splash.webContents && e.senderFrame === splash.webContents.mainFrame && (!kind || splashKind === kind);
 
   ipcMain.handle('splash:init', async (e) => {
     if (!fromSplash(e)) return null;
@@ -239,10 +276,10 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   ipcMain.on('splash:done', (e) => { if (fromSplash(e)) finishSplash(); });
 
   // update window actions (only from the splash window that shows the update)
-  ipcMain.handle('update:install', async (e) => (fromSplash(e) && splashKind === 'update' ? installUpdate() : { status: 'error' }));
-  ipcMain.handle('update:skip', (e) => { if (!fromSplash(e) || !pendingRelease) return false; store.set({ skippedVersion: pendingRelease.version }); return true; });
+  ipcMain.handle('update:install', async (e) => (fromSplash(e, 'update') ? installUpdate() : { status: 'error' }));
+  ipcMain.handle('update:skip', (e) => { if (!fromSplash(e, 'update') || !pendingRelease) return false; store.set({ skippedVersion: pendingRelease.version }); return true; });
   ipcMain.handle('update:whatsnew', (e) => {
-    if (!fromSplash(e) || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
+    if (!fromSplash(e, 'update') || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
     shell.openExternal(pendingRelease.url);
     return true;
   });
@@ -262,10 +299,11 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
 
   let installedVersions = {};
   ipcMain.handle('suite:catalogue', async (e) => {
-    if (!fromSplash(e)) return null;
+    if (!fromSplash(e, 'family')) return null;
     refreshCatalogue(); // background: used by the next opening
     const cat = loadCatalogue();
     const entries = await readUninstallEntries();
+    if (!fromSplash(e, 'family')) return null;
     const apps = cat.apps.map((a) => {
       const inst = S.findInstalled(a, { entries, exists: (p) => fs.existsSync(p), env: process.env });
       const self = a.id === 'waveframe';
@@ -283,19 +321,19 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
   });
 
   ipcMain.handle('suite:releases', async (e) => {
-    if (!fromSplash(e)) return null;
+    if (!fromSplash(e, 'family')) return null;
     const cat = loadCatalogue();
     const out = {};
     await Promise.all(cat.apps.map(async (a) => {
       const rel = await getRelease(a.repo, 3600 * 1000);
       if (rel) out[a.id] = { version: rel.version, update: !!installedVersions[a.id] && S.isNewer(rel.version, installedVersions[a.id]) };
     }));
-    return out;
+    return fromSplash(e, 'family') ? out : null;
   });
 
   let downloading = false;
   ipcMain.handle('suite:action', async (e, req) => {
-    if (!fromSplash(e) || !req || typeof req.id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(req.id)) return { status: 'error' };
+    if (!fromSplash(e, 'family') || !req || typeof req.id !== 'string' || !/^[a-z0-9_-]{1,32}$/.test(req.id)) return { status: 'error' };
     const a = loadCatalogue().apps.find((x) => x.id === req.id);
     if (!a) return { status: 'error' };
     const repoUrl = `https://github.com/${S.OWNER}/${a.repo}`;
@@ -308,18 +346,21 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     }
     if (req.action !== 'install') return { status: 'error' };
     if (downloading) return { status: 'busy' };
-
+    downloading = true;
+    try {
     const rel = await getRelease(a.repo, 3600 * 1000);
-    const page = () => { shell.openExternal(rel ? rel.url : `${repoUrl}/releases`); return { status: 'page' }; };
+    if (!fromSplash(e, 'family')) return { status: 'cancelled' };
+    const page = () => { if (!fromSplash(e, 'family')) return { status: 'cancelled' }; shell.openExternal(rel ? rel.url : `${repoUrl}/releases`); return { status: 'page' }; };
     if (!rel) return page();
     const asset = S.pickInstaller(rel, a);
     if (!asset || !/\.exe$/i.test(asset.name)) return page();
     let sha = S.digestSha256(asset);
     if (!sha && a.checksumAsset) {
       const ck = rel.assets.find((x) => x.name === a.checksumAsset);
-      if (ck) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096 })).body.toString('utf8'), asset.name); } catch (_) { /* falls through to the page */ } }
+      if (ck) { try { sha = S.parseChecksumText((await S.httpGet(ck.url, { timeout: 8000, maxBytes: 4096, signal: shutdown.signal })).body.toString('utf8'), asset.name); } catch (_) { /* falls through to the page */ } }
     }
     if (!sha) return page();
+    if (!fromSplash(e, 'family')) return { status: 'cancelled' };
 
     const safeName = path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_');
     const mb = (asset.size / 1048576).toFixed(1);
@@ -327,46 +368,61 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       type: 'question', title: 'Opsis Media Suite', message: tx('dl.title'), detail: tx('dl.detail', { name: safeName, mb, host: new URL(asset.url).hostname, sha: sha.slice(0, 16) }),
       buttons: [tx('dl.go'), tx('dl.page'), tx('dl.cancel')], defaultId: 0, cancelId: 2, noLink: true,
     });
+    if (!fromSplash(e, 'family')) return { status: 'cancelled' };
     if (choice.response === 1) return page();
     if (choice.response !== 0) return { status: 'cancelled' };
 
     let dest = path.join(app.getPath('downloads'), safeName);
     for (let n = 1; fs.existsSync(dest); n++) dest = path.join(app.getPath('downloads'), safeName.replace(/(\.exe)$/i, ` (${n})$1`));
-    downloading = true;
     try {
       let last = -1;
       await S.downloadVerified(asset.url, dest, {
-        expectedSha256: sha, expectedSize: asset.size,
-        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('suite:progress', { id: a.id, pct: n }); } },
+        expectedSha256: sha, expectedSize: asset.size, signal: shutdown.signal,
+        onProgress: (p) => { const n = Math.floor(p * 100); if (n !== last && fromSplash(e, 'family')) { last = n; splash.webContents.send('suite:progress', { id: a.id, pct: n }); } },
       });
+      if (!fromSplash(e, 'family')) return { status: 'cancelled' };
       shell.showItemInFolder(dest);
       return { status: 'downloaded', path: dest };
     } catch (err) {
+      if (closing || err?.code === 'cancelled') return { status: 'cancelled' };
       const bad = err && (err.code === 'sha-mismatch' || err.code === 'size-mismatch');
-      dialog.showMessageBox(splash && !splash.isDestroyed() ? splash : getMainWin(), { type: bad ? 'error' : 'warning', title: 'Opsis Media Suite', message: bad ? tx('dl.bad') : tx('dl.fail'), buttons: ['OK'] });
+      if (fromSplash(e, 'family')) dialog.showMessageBox(splash && !splash.isDestroyed() ? splash : getMainWin(), { type: bad ? 'error' : 'warning', title: 'Opsis Media Suite', message: bad ? tx('dl.bad') : tx('dl.fail'), buttons: ['OK'] });
       return { status: 'failed', code: err && err.code };
+    }
     } finally { downloading = false; }
   });
 
   /* ---------- main window / help window entry points ---------- */
   ipcMain.on('suite:open', (e, kind) => {
-    if (!isTrusted(e.sender)) return;
+    if (!(e.senderFrame === e.sender.mainFrame && (isTrusted(e.sender)||isHelpTrusted(e.sender)))) return;
     if (kind === 'welcome' || kind === 'family') openSplash(kind);
   });
   ipcMain.on('suite:settings', (e, s) => {
-    if (!isTrusted(e.sender) || !s || typeof s !== 'object') return;
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || !s || typeof s !== 'object') return;
     if (typeof s.lang === 'string' && /^[a-z]{2}$/.test(s.lang)) { lang = s.lang; if (onLang) onLang(lang); }
     if (typeof s.notify === 'boolean') store.set({ notifyEnabled: s.notify });
   });
   ipcMain.handle('updates:check-now', async (e) => {
-    if (!isTrusted(e.sender)) return { status: 'error' };
-    return checkForUpdate({ manual: true });
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender))) return { status: 'error' };
+    pendingRelease = null;
+    return checkForUpdate({ manual: true, reveal: false });
   });
-  ipcMain.on('suite:get-notify-sync', (e) => { e.returnValue = isTrusted(e.sender) ? store.get().notifyEnabled : true; });
+  ipcMain.handle('updates:offer', async (e) => {
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || installing || !pendingRelease || !S.isNewer(pendingRelease.tag, app.getVersion())) return false;
+    await openUpdateWindow(pendingRelease);
+    return true;
+  });
+  ipcMain.handle('updates:notes', async (e) => {
+    if (!(e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) || !pendingRelease || !S.isRepoPageUrl(pendingRelease.url, S.SELF_REPO)) return false;
+    await shell.openExternal(pendingRelease.url);
+    return true;
+  });
+  ipcMain.on('suite:get-notify-sync', (e) => { e.returnValue = (e.senderFrame === e.sender.mainFrame && isTrusted(e.sender)) ? store.get().notifyEnabled : true; });
 
   /* ---------- startup hooks ---------- */
   function onMainLoaded() {
-    if (S.shouldShowWelcome(store.get(), app.getVersion())) setTimeout(() => openSplash('welcome', { auto: true }), 1200);
+    if (closing || updateInterval) return;
+    if (S.shouldShowWelcome(store.get(), app.getVersion())) welcomeTimer = setTimeout(() => openSplash('welcome', { auto: true }), 1200);
     scheduleUpdateChecks();
   }
 
@@ -386,6 +442,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       lang = 'en';
       await openSplash('welcome');
       check('welcome window opens and renders 8 pages', await waitFor(async () => (await js('document.querySelectorAll(".page").length')) === 8));
+      const welcomeDenied = await js(`Promise.all([splashApi.catalogue(),splashApi.releases(),splashApi.action('waveframe','details'),splashApi.installUpdate(),splashApi.skipUpdate(),splashApi.whatsNew()])`);
+      check('welcome cannot invoke family or update privileges', JSON.stringify(welcomeDenied) === JSON.stringify([null,null,{status:'error'},{status:'error'},false,false]));
       check('welcome text is localised (no raw keys)', !/splash\./.test(await js('document.body.innerText')));
       check('welcome shows the version', (await js('document.body.innerText')).includes(app.getVersion()));
       await js('document.getElementById("btnNext").click()');
@@ -398,6 +456,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       await openSplash('family');
       const want = loadCatalogue().apps.length;
       check('family window lists every catalogue app', await waitFor(async () => (await js('document.querySelectorAll(".app-card").length')) === want, 15000), `${await js('document.querySelectorAll(".app-card").length')} of ${want}`);
+      const familyDenied = await js(`Promise.all([splashApi.installUpdate(),splashApi.skipUpdate(),splashApi.whatsNew()])`);
+      check('family cannot invoke update privileges', JSON.stringify(familyDenied) === JSON.stringify([{status:'error'},false,false]));
       check('family marks this app as "You are here"', (await js('document.querySelector(".app-card.self .badge-here")?.textContent || ""')) === 'You are here');
       check('family text is localised (no raw keys)', !/splash\./.test(await js('document.body.innerText')));
       const closed2 = new Promise((r) => splash.once('closed', () => r(true)));
@@ -408,6 +468,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
       pendingRelease = { tag: 'v99.0.0', version: '99.0.0', url: 'https://github.com/' + S.OWNER + '/waveframe/releases/tag/v99.0.0', assets: [], notes: 'Self-test release notes' };
       await openSplash('update');
       check('update window opens with notes and the four actions', await waitFor(async () => (await js('document.getElementById("updNotes").textContent')) === 'Self-test release notes'));
+      const updateDenied = await js(`Promise.all([splashApi.catalogue(),splashApi.releases(),splashApi.action('waveframe','details')])`);
+      check('update cannot invoke family privileges', JSON.stringify(updateDenied) === JSON.stringify([null,null,{status:'error'}]));
       const labels = await js('["btnNext","btnSkip","btnSkipVer","btnBack"].map((id) => document.getElementById(id).textContent)');
       check('update buttons are localised (no raw keys)', labels.join('|') === [tx('upd.install'), tx('upd.later'), tx('upd.skip'), tx('upd.notes')].join('|'), labels.join(' | '));
       if (process.env.WAVEFRAME_SELFTEST_SHOTS) { await wait(700); fs.writeFileSync(path.join(process.env.WAVEFRAME_SELFTEST_SHOTS, 'update-window.png'), (await splash.webContents.capturePage()).toPNG()); }
@@ -423,7 +485,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, onLang }) {
     return out;
   }
 
-  return { onMainLoaded, openSplash, selfTest, tx };
+  return { onMainLoaded, openSplash, selfTest, tx, shutdownBusy: () => downloading || updateWork || !!updateCheck };
 }
 
 module.exports = { init };

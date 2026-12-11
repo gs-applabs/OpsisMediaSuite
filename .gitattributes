@@ -1,0 +1,8 @@
+# Reproducible approved branding and binary media on every checkout.
+/icon.svg text eol=lf
+/renderer/app-icon.svg text eol=lf
+*.png -text
+*.ico -text
+*.bmp -text
+*.webm -text
+*.mp4 -text

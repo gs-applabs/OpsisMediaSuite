@@ -1,0 +1,205 @@
+name: Native playback host CI
+on:
+  push:
+    branches: [master]
+    paths: ['native-player/**', 'native-host.js', 'test/native-pipe-fixture.js', '.github/scripts/ensure-ffmpeg.ps1', '.github/workflows/native-player.yml']
+  pull_request:
+    paths: ['native-player/**', 'native-host.js', 'test/native-pipe-fixture.js', '.github/scripts/ensure-ffmpeg.ps1', '.github/workflows/native-player.yml']
+  workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore and audit native dependencies
+        shell: pwsh
+        run: |
+          dotnet restore native-player/Opsis.NativePlayer.csproj -r win-x64
+          if ($LASTEXITCODE) { throw 'restore failed' }
+          dotnet list native-player/Opsis.NativePlayer.csproj package --vulnerable --include-transitive 2>&1 | Tee-Object audit.txt
+          if ($LASTEXITCODE -or (Select-String -Path audit.txt -Pattern '\bHigh\b|\bCritical\b' -Quiet)) { throw 'native dependency audit failed' }
+      - name: Build native host
+        run: dotnet publish native-player/Opsis.NativePlayer.csproj -c Release -r win-x64 --self-contained true -o native-player/publish
+      - name: Real LibVLC output module selection (not physical output)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--audio-output-selftest') -PassThru -RedirectStandardOutput output-module-result.json -RedirectStandardError output-module-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'output module selection timeout' }
+          Get-Content output-module-result.json,output-module-error.log
+          if ($p.ExitCode -ne 0) { throw 'LibVLC output module selection failed' }
+      - name: Read-only Core Audio render endpoint inventory
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--audio-endpoints') -PassThru -RedirectStandardOutput audio-endpoint-result.json -RedirectStandardError audio-endpoint-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'audio inventory timeout' }
+          Get-Content audio-endpoint-result.json,audio-endpoint-error.log
+          $r = Get-Content audio-endpoint-result.json -Raw | ConvertFrom-Json
+          if ($p.ExitCode -ne 0 -or -not $r.ok -or $r.rolesKnown.Count -ne 3 -or $r.rows.Count -gt 64) { throw 'audio endpoint inventory failed' }
+      - name: Embedded Win32 viewport attachment and bounds self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--embed-selftest') -PassThru -RedirectStandardOutput embed-result.json -RedirectStandardError embed-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'viewport timeout' }
+          Get-Content embed-result.json,embed-error.log
+          if ($p.ExitCode -ne 0) { throw "viewport test failed: $($p.ExitCode)" }
+      - name: Native external fullscreen window and restore bounds
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--fullscreen-selftest') -PassThru -RedirectStandardOutput fullscreen-result.json -RedirectStandardError fullscreen-error.log
+          if (-not $p.WaitForExit(15000)) { $p.Kill(); throw 'fullscreen test timeout' }
+          Get-Content fullscreen-result.json,fullscreen-error.log
+          if ($p.ExitCode -ne 0) { throw 'native fullscreen restore test failed' }
+      - name: Generate real multitrack MKV
+        shell: pwsh
+        run: |
+          ./.github/scripts/ensure-ffmpeg.ps1
+          Set-Content -Encoding utf8 -Path fixture.srt -Value @('1','00:00:00,200 --> 00:00:04,000','Καλημέρα')
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=5 -f lavfi -i sine=frequency=440:duration=5 -f lavfi -i sine=frequency=880:duration=5 -i fixture.srt -map 0:v -map 1:a -map 2:a -map 3:s -c:v libx264 -pix_fmt yuv420p -c:a aac -c:s srt fixture.mkv
+          if ($LASTEXITCODE) { throw 'fixture failed' }
+      - name: Real LibVLC playback and track selection
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest', ('"' + (Resolve-Path fixture.mkv).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput native-result.json -RedirectStandardError native-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'native timeout' }
+          Get-Content native-result.json,native-error.log
+          if ($p.ExitCode -ne 0) { throw "native test failed: $($p.ExitCode)" }
+      - name: Explicit software decoding fallback
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest', ('"' + (Resolve-Path fixture.mkv).Path + '"'), '--decode-mode', 'none') -PassThru -NoNewWindow -RedirectStandardOutput software-result.json -RedirectStandardError software-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'software decoding timeout' }
+          Get-Content software-result.json,software-error.log
+          if ($p.ExitCode -ne 0) { throw "software decode failed: $($p.ExitCode)" }
+      - name: Real LibVLC command parsing, seek and chapters
+        shell: pwsh
+        run: |
+          Set-Content -Encoding ascii -Path chapters.ffmeta -Value @(';FFMETADATA1','[CHAPTER]','TIMEBASE=1/1000','START=0','END=3000','title=First','[CHAPTER]','TIMEBASE=1/1000','START=3000','END=5000','title=Second')
+          ffmpeg -hide_banner -v error -y -i fixture.mkv -f ffmetadata -i chapters.ffmeta -map 0 -map_chapters 1 -c copy chapter-fixture.mkv
+          if ($LASTEXITCODE) { throw 'chapter fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-control', ('"' + (Resolve-Path chapter-fixture.mkv).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput control-result.json -RedirectStandardError control-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'native command timeout' }
+          Get-Content control-result.json,control-error.log
+          if ($p.ExitCode -ne 0) { throw "native command test failed: $($p.ExitCode)" }
+      - name: Real LibVLC picture adjustment and neutral reset (snapshot pixels)
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i color=c=gray:size=320x180:rate=25:duration=25 -c:v libx264 -pix_fmt yuv420p picture-fixture.mp4
+          if ($LASTEXITCODE) { throw 'picture fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-picture', ('"' + (Resolve-Path picture-fixture.mp4).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput picture-result.json -RedirectStandardError picture-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'picture snapshot timeout' }
+          Get-Content picture-result.json,picture-error.log
+          if ($p.ExitCode -ne 0) { throw 'LibVLC actual picture pixel test failed' }
+      - name: Real redirected native pipe commands and acknowledgments
+        run: node test/native-pipe-fixture.js
+      - name: Real LibVLC external synchronized SRT
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -i fixture.mkv -map 0:v -map 0:a:0 -c copy no-sub.mkv
+          if ($LASTEXITCODE) { throw 'no-sub fixture failed' }
+          Set-Content -Encoding utf8 -Path synced.srt -Value @('1','00:00:01,200 --> 00:00:04,000','Συγχρονισμένος υπότιτλος')
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-sub', ('"' + (Resolve-Path no-sub.mkv).Path + '"'), ('"' + (Resolve-Path synced.srt).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput external-sub-result.json -RedirectStandardError external-sub-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'external subtitle timeout' }
+          Get-Content external-sub-result.json,external-sub-error.log
+          if ($p.ExitCode -ne 0) { throw "external subtitle test failed: $($p.ExitCode)" }
+      - name: Explicit DirectShow graph test (Windows built-in filters)
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i sine=frequency=440:duration=3 -c:a pcm_s16le fixture.wav
+          if ($LASTEXITCODE) { throw 'WAV fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--directshow-selftest', ('"' + (Resolve-Path fixture.wav).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput directshow-result.json -RedirectStandardError directshow-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'DirectShow timeout' }
+          Get-Content directshow-result.json,directshow-error.log
+          if ($p.ExitCode -ne 0) { throw "DirectShow test failed: $($p.ExitCode)" }
+      - name: DirectShow real redirected command pipe
+        env:
+          OPSIS_PIPE_ENGINE: directshow
+        run: node test/native-pipe-fixture.js
+      - name: Media Foundation real PCM and NV12 decoding
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=3 -f lavfi -i sine=frequency=440:duration=3 -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart -shortest mf-fixture.mp4
+          if ($LASTEXITCODE) { throw 'MF fixture failed' }
+          foreach ($case in @(@{mode='--mf-audio-selftest';file='fixture.wav';name='mf-wav'},@{mode='--mf-selftest';file='mf-fixture.mp4';name='mf-mp4'})) {
+            $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @($case.mode, ('"' + (Resolve-Path $case.file).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput ($case.name+'-result.json') -RedirectStandardError ($case.name+'-error.log')
+            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'MF timeout' }
+            Get-Content ($case.name+'-result.json'),($case.name+'-error.log')
+            if ($p.ExitCode -ne 0) { throw "MF decode failed: $($p.ExitCode)" }
+          }
+      - name: Experimental Media Foundation playback and transport
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--mf-play-selftest', ('"' + (Resolve-Path mf-fixture.mp4).Path + '"'), '--initial-audio', '37', '1') -PassThru -RedirectStandardOutput mf-play-result.json -RedirectStandardError mf-play-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'MF playback timeout' }
+          Get-Content mf-play-result.json,mf-play-error.log
+          if ($p.ExitCode -ne 0) { throw "MF playback test failed: $($p.ExitCode)" }
+          $verified = Get-Content mf-play-result.json | ForEach-Object { try { $_ | ConvertFrom-Json -ErrorAction Stop } catch {} } | Where-Object { $_.engine -eq 'media-foundation-mfplay' }
+          if (-not $verified.initialAudioVerified -or $verified.initialVolume -ne 37 -or -not $verified.initialMuted) { throw 'MF initial audio readback not verified' }
+      - name: Real LibVLC next frame with actual WinForms video output
+        shell: pwsh
+        run: |
+          ffmpeg -hide_banner -v error -y -f lavfi -i "nullsrc=size=320x180:rate=25:duration=20,geq=lum='64+128*mod(N,2)':cb=128:cr=128" -c:v libx264 -g 1 -pix_fmt yuv420p frame-fixture.mp4
+          if ($LASTEXITCODE) { throw 'moving frame fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-frame', ('"' + (Resolve-Path frame-fixture.mp4).Path + '"')) -PassThru -RedirectStandardOutput frame-result.json -RedirectStandardError frame-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'frame output timeout' }
+          Get-Content frame-result.json,frame-error.log
+          if ($p.ExitCode -ne 0) { throw 'actual frame advancement failed' }
+      - name: Real LibVLC audio output control (strict endpoint gate)
+        shell: pwsh
+        run: |
+          $inventory = Get-Content audio-endpoint-result.json -Raw | ConvertFrom-Json
+          $active = @($inventory.rows | Where-Object { $_.state -eq 1 })
+          if ($active.Count -eq 0) {
+            @{engine='libvlc'; audioVerified=$false; blocker='no-active-render-endpoint'} | ConvertTo-Json -Compress | Set-Content audio-control-result.json
+            throw 'BLOCKED: no active Windows render endpoint; native output NOT certified'
+          }
+          ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=15 -f lavfi -i sine=frequency=440:duration=15 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest audio-control.mp4
+          if ($LASTEXITCODE) { throw 'audio control fixture failed' }
+          $p = Start-Process -FilePath (Resolve-Path native-player/publish/Opsis.NativePlayer.exe) -ArgumentList @('--selftest-audio-control', ('"' + (Resolve-Path audio-control.mp4).Path + '"')) -PassThru -NoNewWindow -RedirectStandardOutput audio-control-result.json -RedirectStandardError audio-control-error.log
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'audio control timeout' }
+          Get-Content audio-control-result.json,audio-control-error.log
+          if ($p.ExitCode -ne 0) { throw "native real output control failed: $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-host-test-evidence
+          path: |
+            audit.txt
+            audio-endpoint-result.json
+            audio-endpoint-error.log
+            embed-result.json
+            embed-error.log
+            fullscreen-result.json
+            fullscreen-error.log
+            native-result.json
+            software-result.json
+            software-error.log
+            native-error.log
+            control-result.json
+            pipe-result.json
+            directshow-pipe-result.json
+            control-error.log
+            picture-result.json
+            picture-error.log
+            frame-result.json
+            frame-error.log
+            audio-control-result.json
+            output-module-result.json
+            output-module-error.log
+            audio-control-error.log
+            external-sub-result.json
+            external-sub-error.log
+            directshow-result.json
+            directshow-error.log
+            mf-*-result.json
+            mf-*-error.log

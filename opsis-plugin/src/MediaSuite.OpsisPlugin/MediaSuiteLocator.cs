@@ -12,12 +12,17 @@ public static class MediaSuiteLocator
         @"%LocalAppData%\Programs\Opsis Media Suite\Opsis Media Suite.exe",
     };
 
-    /// <summary>Same decision as Opsis' own MediaSuiteDetector (which turns on the native "Audio management" tab by itself): a usual folder with an .exe, or an uninstall entry named "Opsis Media Suite"/"Waveframe". The plugin only mirrors it to decide whether to show its page.</summary>
+    /// <summary>Show the launcher only when its supported executable exists.
+    /// Registry names and unrelated EXEs alone are not evidence of an installed player.
+    /// The optional folder list supports isolated tests; production uses the same
+    /// trusted path resolver as LaunchInstalled.</summary>
     public static bool IsInstalled(IEnumerable<string>? existingFolders = null, IEnumerable<string>? uninstallNames = null)
     {
-        existingFolders ??= CandidateFolders();
-        return existingFolders.Any(f => { try { return Directory.Exists(f) && Directory.EnumerateFiles(f, "*.exe", SearchOption.TopDirectoryOnly).Any(); } catch { return false; } })
-            || (uninstallNames ?? UninstallNames()).Any(n => n != null && new[] { "Opsis Media Suite", "Waveframe" }.Any(d => n.StartsWith(d, StringComparison.OrdinalIgnoreCase)));
+        if (existingFolders == null) return Find() != null;
+        return existingFolders.Any(f => {
+            try { return File.Exists(Path.Combine(f, "Opsis Media Suite.exe")); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
+        });
     }
 
     public static IEnumerable<string> CandidateFolders()
@@ -57,8 +62,15 @@ public static class MediaSuiteLocator
             var full = Environment.ExpandEnvironmentVariables(p);
             if (!full.Contains('%') && exists(full)) return full;
         }
-        var reg = (registryPath ?? FromUninstallKey)();
-        return !string.IsNullOrWhiteSpace(reg) && IsTrustedLocation(reg!) && exists(reg!) ? reg : null;
+        return FindRegistryCandidate(registryPath == null ? FromUninstallKeys() : new[] { registryPath() }, exists);
+    }
+
+    public static string? FindRegistryCandidate(IEnumerable<string?> paths, Func<string, bool> exists)
+    {
+        foreach (var candidate in paths)
+            if (!string.IsNullOrWhiteSpace(candidate) && IsTrustedLocation(candidate) && exists(candidate))
+                return candidate;
+        return null;
     }
 
     /// <summary>The registry (HKCU is user-writable) must not be able to point the launcher at an arbitrary program: only the real exe name under Program Files or LocalAppData\Programs.</summary>
@@ -66,20 +78,23 @@ public static class MediaSuiteLocator
     {
         try
         {
+            if (!Path.IsPathFullyQualified(exePath)) return false;
             var full = Path.GetFullPath(exePath);
             if (full.StartsWith(@"\\")) return false;
             if (!string.Equals(Path.GetFileName(full), "Opsis Media Suite.exe", StringComparison.OrdinalIgnoreCase)) return false;
+            var local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
             var roots = new[] { Environment.GetEnvironmentVariable("ProgramFiles"), Environment.GetEnvironmentVariable("ProgramFiles(x86)"),
-                Path.Combine(Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? "", "Programs") }
-                .Where(r => !string.IsNullOrEmpty(r)).Select(r => Path.GetFullPath(r!).TrimEnd('\\') + "\\");
+                string.IsNullOrWhiteSpace(local) ? null : Path.Combine(local, "Programs") }
+                .Where(r => !string.IsNullOrEmpty(r) && Path.IsPathFullyQualified(r)).Select(r => Path.GetFullPath(r!).TrimEnd('\\') + "\\");
             return roots.Any(r => full.StartsWith(r, StringComparison.OrdinalIgnoreCase));
         }
         catch { return false; }
     }
 
-    private static string? FromUninstallKey()
+    private static IEnumerable<string?> FromUninstallKeys()
     {
-        foreach (var (hive, view) in new[] { (RegistryHive.CurrentUser, RegistryView.Default), (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32) })
+        var paths = new List<string?>();
+        foreach (var (hive, view) in new[] { (RegistryHive.LocalMachine, RegistryView.Registry64), (RegistryHive.LocalMachine, RegistryView.Registry32), (RegistryHive.CurrentUser, RegistryView.Default) })
         {
             try
             {
@@ -91,11 +106,11 @@ public static class MediaSuiteLocator
                     using var k = un.OpenSubKey(name);
                     if (!string.Equals(k?.GetValue("DisplayName") as string, DisplayName, StringComparison.OrdinalIgnoreCase)) continue;
                     var loc = (k!.GetValue("InstallLocation") as string)?.Trim('"', ' ');
-                    if (!string.IsNullOrEmpty(loc)) return Path.Combine(loc, "Opsis Media Suite.exe");
+                    if (!string.IsNullOrEmpty(loc)) paths.Add(Path.Combine(loc, "Opsis Media Suite.exe"));
                 }
             }
             catch { /* unreadable key: treat as not found */ }
         }
-        return null;
+        return paths;
     }
 }
