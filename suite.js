@@ -365,7 +365,12 @@ async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 
   if (!allowed(url)) throw error('bad-host');
   let timedOut = false;
   const res = await new Promise((resolve, reject) => {
-    const req = lib.get(url, { headers: { 'User-Agent': 'OpsisMediaSuite' }, timeout, signal }, resolve);
+    const req = lib.get(url, { headers: { 'User-Agent': 'OpsisMediaSuite' }, timeout, signal }, response => {
+      // An abort can arrive before the asynchronous exclusive file open completes.
+      // Keep that early response error handled; pipeline still observes stream state.
+      response.on('error', () => {});
+      resolve(response);
+    });
     req.on('timeout', () => { timedOut = true; req.destroy(error('timeout')); });
     req.on('error', () => reject(error(signal?.aborted ? 'cancelled' : timedOut ? 'timeout' : 'network')));
   });
@@ -386,6 +391,7 @@ async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 
   let n = 0, handle, created = false, verified = false;
   try {
     if (signal?.aborted) throw error('cancelled');
+    if (res.destroyed || res.aborted) throw error(timedOut ? 'timeout' : 'network');
     // Exclusive create: a failed request must never truncate or delete somebody else's file.
     try { handle = await fs.promises.open(destPath, 'wx'); created = true; }
     catch (e) { throw error(e.code === 'EEXIST' ? 'destination-exists' : 'write'); }
