@@ -46,8 +46,8 @@ test('every page has a strict CSP (no inline script/style, no eval, no plugins, 
   }
 });
 
-test('every ipcMain channel of main.js, conv-main.js and suite-main.js checks who is asking', () => {
-  const cases = [['main.js', /fromMain\(|fromApp\(/], ['conv-main.js', /trusted\(/], ['suite-main.js', /fromSplash\(|isTrusted\(/]];
+test('every main, converter, media and suite IPC channel checks who is asking', () => {
+  const cases = [['main.js', /fromMain\(|fromApp\(/], ['conv-main.js', /trusted\(/], ['media-main.js', /trusted\(/], ['suite-main.js', /fromSplash\(|isTrusted\(/]];
   for (const [file, guard] of cases) {
     const src = read(file);
     const parts = src.split(/\n\s*ipcMain\.(?:on|handle)\(/).slice(1);

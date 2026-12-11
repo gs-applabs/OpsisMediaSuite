@@ -301,7 +301,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }
     catch{return {ok:false,code:'audit-failed'};}finally{subtitleAuditBusy=false;}
   });
-  ipcMain.handle('vp:sub-save-synced',(e,video,text,language)=>saveDownloaded(e,video,{ext:'srt',text},language,true));
+  ipcMain.handle('vp:sub-save-synced',(e,video,text,language)=>trusted(e)?saveDownloaded(e,video,{ext:'srt',text},language,true):{ok:false,code:'denied'});
   ipcMain.handle('vp:sub-website',async(e,id)=>{
     const url=trusted(e)&&website(id);if(!url)return false;
     try{await shell.openExternal(url);return true;}catch{return false;}
