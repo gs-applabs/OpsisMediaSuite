@@ -779,3 +779,13 @@ test('collage inserts, duplicates and removes cells without changing original fi
  const history=C.sceneHistory({cells:initial});history.push({cells:inserted});history.push({cells:duplicate});history.push({cells:removed});
  assert.deepEqual(history.undo().cells,duplicate);assert.deepEqual(history.undo().cells,inserted);assert.deepEqual(history.redo().cells,duplicate);
 });
+
+test('collage applies only color adjustments across granted cells as one undoable edit',()=>{
+ const C=require('../renderer/collage'),allowed=['a','b'];
+ const cells=[{...C.newCell('a'),effect:'warm',brightness:125,contrast:110,saturation:80,angle:33,caption:'A'}, {...C.newCell('b'),shape:'heart',offsetX:20,zoom:2,caption:'B'}];
+ const next=C.editCells(cells,{type:'lookAll',index:0},allowed);
+ assert.deepEqual(next[0],cells[0]);assert.deepEqual(next[1],{...cells[1],effect:'warm',brightness:125,contrast:110,saturation:80});
+ assert.equal(C.editCells(next,{type:'lookAll',index:0},allowed),null);
+ assert.equal(C.editCells(cells,{type:'lookAll',index:0},['a']),null);
+ const hist=C.cellHistory(cells);assert.ok(hist.push(next));assert.deepEqual(hist.undo(),cells);assert.deepEqual(hist.redo(),next);
+});

@@ -35,7 +35,7 @@
   function forgetPreview(it){previewQueue.delete(it);previewCache.delete(it);}
   function clearPreviews(){previewQueue.clear();previewCache.clear();}
 
-  let running = null,starting=false;
+  let running = null,starting=false,preflightCancelled=false;
   let current = null;
   let encInfo = null;      // result of vid:encoders (null until asked, { ffmpeg:false } when no ffmpeg)
   let mode = 'video';      // video | gif | audio (set by presets)
@@ -396,11 +396,11 @@
 
   async function start() {
     if(running||starting||coverPickBusy)return;
-    starting=true;$('vidStart').disabled=true;
+    starting=true;preflightCancelled=false;$('vidCancel').disabled=false;$('vidCancel').classList.remove('dep-hidden');$('vidStart').disabled=true;
     try{await startQueue();}
     catch(error){$('vidStatus').textContent=String(error?.message||error).slice(0,200);}
     finally{
-      starting=false;running=null;current=null;
+      starting=false;preflightCancelled=false;running=null;current=null;$('vidCancel').disabled=false;
       $('vidStart').disabled=false;$('vidStart').classList.remove('dep-hidden');$('vidCancel').classList.add('dep-hidden');
       renderList();document.dispatchEvent(new Event('waveframe:converter-idle'));
     }
@@ -415,11 +415,14 @@
     const applyOnlineTags=v.options.audioOnly&&v.options.operation==='encode'&&$('vidUseOnlineTags').checked;
     const coverEnabled=V.supportsOutputCover(v.options),coverForBatch=coverEnabled?outputCover:undefined;
     const st = await api.convStatus();
+    if(preflightCancelled)return;
     if (!st.ffmpeg) {
       const r = await api.convEnsureFfmpeg();
+      if(preflightCancelled)return;
       if (!r.ok) { status.textContent = r.declined ? t('vid.ffmpegNeeded') : fmt(t('conv.ffmpegFailed'), { why: r.error || '' }); return; }
       await refreshEncoders();
     } else if (!encInfo || !encInfo.ffmpeg) await refreshEncoders();
+    if(preflightCancelled)return;
     const needsEncoder = V.needsVideoEncoder(v.options);
     if (needsEncoder && encInfo && !V.encoderOrder(v.options.codec,new Set(encInfo.encoders||[]),{policy:v.options.encoderPolicy,passes:v.options.passes}).length) { status.textContent = fmt(t('vid.err.noEncoder'), { codec: V.CODECS[v.options.codec].label }); return; }
     for (const f of items) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
@@ -452,6 +455,7 @@
   }
 
   function cancel() {
+    if(starting&&!running){preflightCancelled=true;$('vidCancel').disabled=true;$('vidStatus').textContent=t('conv.st.cancelled');return;}
     if (!running) return;
     running.cancel();
     if (current) api.convCancel(current.id); // same cancel channel as the audio converter: kills ffmpeg and removes the partial file

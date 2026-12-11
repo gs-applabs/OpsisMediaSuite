@@ -14,7 +14,7 @@
   const root = document.getElementById('tab-converter');
   const $ = (id) => document.getElementById(id);
   let files = [];
-  let running = null,starting=false,languagePending=false;
+  let running = null,starting=false,preflightCancelled=false,languagePending=false;
   let seq = 0,activeDspSession=null;
 
   const h = (tag, props = {}, kids = []) => {
@@ -365,12 +365,12 @@
 
   async function start() {
     if(running||starting)return;
-    starting=true;
+    starting=true;preflightCancelled=false;$('convCancel').disabled=false;$('convCancel').classList.remove('dep-hidden');
     const startButton=$('convStart');startButton.disabled=true;
     try{await startQueue();}
     catch(e){$('convStatus').textContent=String(e?.message||e).slice(0,200);}
     finally{
-      starting=false;running=null;current=null;
+      starting=false;preflightCancelled=false;running=null;current=null;$('convCancel').disabled=false;
       $('convStart').disabled=false;
       $('convStart').classList.remove('dep-hidden');$('convCancel').classList.add('dep-hidden');renderList();
       refreshLanguageWhenIdle();
@@ -389,11 +389,14 @@
     }
     const warn = v.warnings.map((w) => t(w === 'rate-forced' ? 'conv.warn.rateForced' : 'conv.warn.rateClamped')).join(' ');
     let st = await api.convStatus();
+    if(preflightCancelled)return;
     if (o.format !== 'wav' && !st.ffmpeg) {
       status.textContent = '';
       const r = await api.convEnsureFfmpeg();
+      if(preflightCancelled)return;
       if (!r.ok) { status.textContent = r.declined ? t('conv.ffmpegDeclined') : fmt(t('conv.ffmpegFailed'), { why: r.error || '' }); return; }
       st = await api.convStatus();
+      if(preflightCancelled)return;
     }
     if (outMode === 'custom' && !outDir) { status.textContent = t('conv.out.needFolder'); return; }
     for (const f of files) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
@@ -424,6 +427,7 @@
   }
 
   function cancel() {
+    if(starting&&!running){preflightCancelled=true;$('convCancel').disabled=true;$('convStatus').textContent=t('conv.st.cancelled');return;}
     if (!running) return;
     running.cancel();
     if(activeDspSession)api.nativeDspCancel(activeDspSession).catch(()=>{});
