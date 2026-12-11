@@ -640,6 +640,15 @@ require('node:test')('collage grid and fit',()=>{
 });
 
 
+test('collage hero right and bottom preserve hero cell identity and mirror positions',()=>{
+ const C=require('../renderer/collage');
+ const {w,h}=C.dimensions('4:3');
+ const left=C.tiles(5,w,h,'hero-left',12,20),right=C.tiles(5,w,h,'hero-right',12,20);
+ const top=C.tiles(5,w,h,'hero-top',12,20),bottom=C.tiles(5,w,h,'hero-bottom',12,20);
+ assert.deepEqual(right,left.map(r=>({...r,x:w-r.x-r.w})));
+ assert.deepEqual(bottom,top.map(r=>({...r,y:h-r.y-r.h})));
+ assert.ok(right[0].x>right[1].x&&bottom[0].y>bottom[1].y);
+});
 test('collage layout matrix preserves integer bounds, gap and zero-gap coverage',()=>{
  const C=require('../renderer/collage');
  for(const ratio of Object.keys(C.RATIOS))for(const layout of C.LAYOUTS)for(let n=2;n<=12;n++)for(const [gap,margin] of [[0,0],[12,12],[80,80]]){

@@ -3,7 +3,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.WaveframeCollage=factory();})(typeof self!=='undefined'?self:this,function core(){
   const MAX_IMAGES=12, MAX_EDGE=1600, MAX_PIXELS=MAX_EDGE*MAX_EDGE;
   const RATIOS=Object.freeze({'1:1':[1,1],'4:3':[4,3],'3:2':[3,2],'16:9':[16,9],'3:4':[3,4],'2:3':[2,3],'9:16':[9,16],'4:5':[4,5],'5:4':[5,4]});
-  const LAYOUTS=Object.freeze(['grid','horizontal','vertical','hero-left','hero-top','mosaic','staggered']);
+  const LAYOUTS=Object.freeze(['grid','horizontal','vertical','hero-left','hero-right','hero-top','hero-bottom','mosaic','staggered']);
   function dimensions(ratio){
     if(!Object.hasOwn(RATIOS,ratio))return null;
     const [a,b]=RATIOS[ratio],scale=MAX_EDGE/Math.max(a,b);
@@ -38,7 +38,12 @@
     let ok;
     if(kind==='horizontal')ok=bands([n],[1]);
     else if(kind==='vertical')ok=bands([n],[1],true);
-    else if(kind==='hero-left'||kind==='hero-top')ok=bands([1,n-1],[3,2],kind==='hero-left');
+    else if(['hero-left','hero-right','hero-top','hero-bottom'].includes(kind)){
+      ok=bands([1,n-1],[3,2],kind==='hero-left'||kind==='hero-right');
+      // Mirror geometry, not image pixels or cell order: cell zero remains the hero.
+      if(ok&&kind==='hero-right')for(const cell of cells)cell.x=w-cell.x-cell.w;
+      if(ok&&kind==='hero-bottom')for(const cell of cells)cell.y=h-cell.y-cell.h;
+    }
     else if(kind==='mosaic'){
       const groups=Math.min(n,Math.max(2,Math.ceil(Math.sqrt(n*h/w))));
       ok=bands(balanced(n,groups),Array.from({length:groups},(_,i)=>i%2?1:2),false,true);
