@@ -16,5 +16,11 @@ if(!process.env.OPSIS_ISCC)throw Error('Inno Setup 7 compiler required');
  extraResources:[{from,to:'native-player',filter:['**/*']}]}});
  // The executable must keep our icon and product name (nothing is signed: no certificate is configured).
  const output=path.resolve('release-installer-ci',version);fs.mkdirSync(output,{recursive:true});
- execFileSync(process.env.OPSIS_ISCC,['/Qp','/DMyAppVersion='+version,'/DMyBinaryVersion='+binaryVersion,'/O'+output,'/FOpsisMediaSuite-CI-'+version,path.resolve('installer/OpsisMediaSuite.iss')],{stdio:'inherit'});
+ const args=['/Qp','/DMyAppVersion='+version,'/DMyBinaryVersion='+binaryVersion];
+ const iss=path.resolve('installer/OpsisMediaSuite.iss');
+ execFileSync(process.env.OPSIS_ISCC,[...args,'/O'+output,'/FOpsisMediaSuite-CI-'+version,iss],{stdio:'inherit'});
+ if(process.env.GITHUB_ACTIONS==='true'&&version!=='2.4.2'){
+   const fault=path.resolve('release-installer-ci','fault');fs.mkdirSync(fault,{recursive:true});
+   execFileSync(process.env.OPSIS_ISCC,[...args,'/DOpsisCiRollbackFault=1','/O'+fault,'/FOpsisMediaSuite-CI-fault',iss],{stdio:'inherit'});
+ }
 })().catch(e=>{console.error(e);process.exitCode=1;});

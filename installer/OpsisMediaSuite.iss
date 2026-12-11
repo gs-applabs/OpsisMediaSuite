@@ -88,6 +88,10 @@ Source: "{#MySourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdir
 
 Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.OpsisMediaSuite.txt"; Flags: ignoreversion
+#ifdef OpsisCiRollbackFault
+; Only a separately compiled, unpublished CI fixture. Fail after payload extraction and before uninstall-log finalization.
+Source: "{tmp}\opsis-ci-intentional-missing-payload-7f6a0d.txt"; DestDir: "{app}"; Flags: external ignoreversion; ExternalSize: 1
+#endif
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

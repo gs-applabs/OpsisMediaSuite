@@ -31,6 +31,19 @@ try{
   Set-Content $marker 'preserve settings'
   $candidate=(Get-Content package.json -Raw | ConvertFrom-Json).version
   if($candidate -notmatch '^3\.0\.0-rc\.[1-9][0-9]{0,3}$'){$candidate='3.0.0'}
+  # Before the ordinary upgrade, intentionally fail a CI-only setup after the candidate payload is copied.
+  # The failure must be the injected fault, not a random setup failure. No production installer has this flag.
+  $fault=(Resolve-Path 'release-installer-ci/fault/OpsisMediaSuite-CI-fault.exe').Path
+  $faultLog=Join-Path (Get-Location) 'installer-transaction-fault.log'
+  $f=Start-Process -FilePath $fault -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$faultLog`"") -PassThru -Wait
+  if($f.ExitCode -notin @(4,5)){throw "unexpected injected setup exit $($f.ExitCode)"}
+  if(!(Select-String -Path $faultLog -SimpleMatch 'opsis-ci-intentional-missing-payload-7f6a0d.txt' -Quiet)){throw 'injected failure not reached'}
+  $baseAsar=Join-Path $root 'resources/app.asar'
+  if(!(Test-Path $baseAsar) -or (Get-FileHash $baseAsar -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'transactional rollback did not restore base ASAR; recovery rollback is not equivalent'}
+  if(!(Test-Path $exe) -or (Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'transactional rollback removed executable or profile'}
+  npm run selftest 2>&1 | Tee-Object installer-transaction-rollback.log
+  if($LASTEXITCODE){throw 'transactional rollback base selftest failed'}
+  Write-Host 'PASS injected mid-install fault restores exact synthetic base and profile'
   Run-Setup $candidate
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'upgrade removed profile marker'}
   npm run selftest 2>&1 | Tee-Object installer-upgrade.log
