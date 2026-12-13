@@ -41,6 +41,18 @@ test('resume, recent, bookmarks', () => {
   assert.equal(V.clock(3723000), '1:02:03'); assert.equal(V.clock(65000), '1:05'); assert.equal(V.clock(-5), '0:00');
 });
 
+test('ROLLING15 bookmark labels are bounded, compatible and reject stale edits',()=>{
+  const rows=[{path:'x.mp4',ms:1000},{path:'y.mp4',ms:1000,label:'Other'},{path:'x.mp4',ms:3000}];
+  const next=V.renameBookmark(rows,'x.mp4',1000,'','  Εισαγωγή  ');
+  assert.equal(next[0].label,'Εισαγωγή');assert.equal(rows[0].label,undefined);assert.equal(next[1].label,'Other');
+  assert.equal(V.renameBookmark(next,'x.mp4',1000,'','Stale'),null);
+  assert.equal(V.renameBookmark(next,'x.mp4',1000,'Εισαγωγή','x'.repeat(121)),null);
+  assert.equal(V.renameBookmark(next,'x.mp4',1000,'Εισαγωγή','a\nb'),null);
+  assert.equal(V.renameBookmark(next,'x.mp4',999,'','No match'),null);
+  assert.equal(V.renameBookmark(next,'x.mp4',1000,'Εισαγωγή','')[0].label,undefined);
+  assert.deepEqual(V.sortedBookmarks(next,'x.mp4').map(b=>b.ms),[1000,3000]);
+});
+
 test('file kinds, titles and URLs', () => {
   assert.equal(V.kindOf('C:\\a\\b.MKV'), 'video'); assert.equal(V.kindOf('C:\\a\\b.flac'), 'audio'); assert.equal(V.kindOf('C:\\a\\b.txt'), '');
   assert.equal(V.kindOf('https://x.org/live'), 'video');

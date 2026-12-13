@@ -491,10 +491,22 @@
     if(!it)return;
     for (const b of rows) {
       const li = document.createElement('li');
-      const go = document.createElement('button'); go.className = 'vp-name'; go.textContent = VP.clock(b.ms); go.addEventListener('click', () => { if(current()===it)seekTo(b.ms / 1000); });
+      const label=VP.normalizeBookmarkLabel(b.label)||'';
+      const go = document.createElement('button'); go.className = 'vp-name'; go.textContent = VP.clock(b.ms)+(label?' · '+label:''); go.addEventListener('click', () => { if(current()===it)seekTo(b.ms / 1000); });
+      const edit=document.createElement('button');edit.className='vp-x';edit.textContent='✎';
+      edit.setAttribute('aria-label',t('vp.bookmarks')+' · ✎ '+VP.clock(b.ms));edit.title=edit.getAttribute('aria-label');
+      edit.addEventListener('click',async()=>{
+        const epoch=generation;
+        if(current()!==it)return;
+        const value=await showInputDialog(t('vp.bookmarks')+' · '+VP.clock(b.ms),label);
+        if(value===null||epoch!==generation||current()!==it)return;
+        const next=VP.renameBookmark(get(K.bookmarks,[]),it,b.ms,label,value);
+        if(next===null){say(t('vpm.bookmarkUnavailable'));return;}
+        put(K.bookmarks,next);renderBookmarks();
+      });
       const x = document.createElement('button'); x.className = 'vp-x'; x.textContent = '✕'; x.setAttribute('aria-label', t('vp.remove'));
       x.addEventListener('click', () => { put(K.bookmarks, get(K.bookmarks, []).filter((m) => !(m.path === it && m.ms === b.ms))); renderBookmarks(); });
-      li.append(go, x); ul.append(li);
+      li.append(go, edit, x); ul.append(li);
     }
   }
   function addBookmark() {

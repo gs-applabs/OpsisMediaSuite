@@ -46,7 +46,8 @@ const WaveframeBackup = (() => {
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
     'waveframe.video.bookmarks': (list) => Array.isArray(list) && list.every((item) =>
-      isRecord(item) && typeof item.path === 'string' && Number.isFinite(item.ms)),
+      isRecord(item) && typeof item.path === 'string' && Number.isFinite(item.ms) &&
+      (item.label===undefined||mixedLib().normalizeBookmarkLabel(item.label)!==null)),
     'waveframe.video.playlists': item => isRecord(item)&&mixedLib().validSavedLists(item),
     'waveframe.video.recent': strings,
     'waveframe.video.queue': strings,
