@@ -9,3 +9,5 @@ a card/page ("Media Suite"), a widget with the same card, and a tray entry that 
 - Build + zip: `powershell -File opsis-plugin\build.ps1`. Tests: `dotnet test opsis-plugin\tests\MediaSuite.OpsisPlugin.Tests`.
 - Install for testing: copy `dist\plugin` to `<OPSIS_APPDATA>\plugins\MediaSuite` (use a temp `OPSIS_APPDATA`, never the real one); Opsis asks to approve the SHA-256.
 - Release asset needs a PUBLIC releases page on `gs-applabs/OpsisMediaSuite` (checked by Opsis without a token).
+
+Host menu, page and widget availability now share the same live resolver, and launch rechecks availability instead of keeping a stale path. Registry lookup skips inaccessible or duplicate candidates. Tests use an injected resolver/launcher without starting an external executable; real host UI and SMTC acceptance remain separate.

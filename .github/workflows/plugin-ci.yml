@@ -1,7 +1,7 @@
 name: Opsis plugin build and contract CI
 on:
   push:
-    branches: [master]
+    branches: [master, 'integration/collage-advanced-a3']
     paths: ['opsis-plugin/**', '.github/workflows/plugin-ci.yml']
   pull_request:
     paths: ['opsis-plugin/**', '.github/workflows/plugin-ci.yml']
@@ -22,7 +22,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '11.0.x'
-          dotnet-quality: 'preview'
       - name: Restore, audit and test contract
         shell: pwsh
         run: |
@@ -34,6 +33,7 @@ jobs:
           dotnet test $p -c Release --no-restore --logger trx --results-directory test-results
           if ($LASTEXITCODE) { throw 'plugin tests failed' }
       - name: Package and verify contract identity
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
         shell: pwsh
         run: |
           ./opsis-plugin/build.ps1

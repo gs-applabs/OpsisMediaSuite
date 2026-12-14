@@ -134,4 +134,36 @@ public class PluginTests
         Assert.Equal(entry.GetProperty("paths").EnumerateArray().Select(x => x.GetString()).ToArray(), MediaSuiteLocator.KnownPaths);
         Assert.Equal(MediaSuiteLocator.DisplayName, entry.GetProperty("uninstallDisplayName").GetString());
     }
+    [Fact]
+    public void HostOffersAndLaunchUseCurrentAvailabilityInsteadOfStalePath()
+    {
+        string? path = null;
+        var launched = new List<string>();
+        var p = new MediaSuitePlugin(() => path, candidate => { launched.Add(candidate); return true; });
+        Assert.Empty(p.GetTrayMenuItems());
+        Assert.Empty(p.GetNavigationItems());
+        Assert.Empty(p.GetWidgets());
+        Assert.False(p.TryLaunch());
+        path = @"C:\Program Files\Opsis Media Suite\Opsis Media Suite.exe";
+        Assert.Single(p.GetTrayMenuItems());
+        Assert.Single(p.GetNavigationItems());
+        Assert.Single(p.GetWidgets());
+        Assert.True(p.TryLaunch());
+        Assert.Equal(new[]{path}, launched);
+        path = null;
+        Assert.False(p.TryLaunch());
+        Assert.Empty(p.GetTrayMenuItems());
+        Assert.Single(launched);
+    }
+
+    [Fact]
+    public void InaccessibleRegistryCandidateDoesNotBlockLaterValidCandidate()
+    {
+        var pf = Environment.GetEnvironmentVariable("ProgramFiles")!;
+        var denied = Path.Combine(pf, "Denied", "Opsis Media Suite.exe");
+        var valid = Path.Combine(pf, "Valid", "Opsis Media Suite.exe");
+        Assert.Equal(valid, MediaSuiteLocator.FindRegistryCandidate(new[]{denied,valid}, p =>
+            p == denied ? throw new UnauthorizedAccessException() : true));
+    }
+
 }

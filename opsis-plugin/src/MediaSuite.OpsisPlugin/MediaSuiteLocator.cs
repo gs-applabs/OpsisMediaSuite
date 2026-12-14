@@ -60,17 +60,27 @@ public static class MediaSuiteLocator
         foreach (var p in KnownPaths)
         {
             var full = Environment.ExpandEnvironmentVariables(p);
-            if (!full.Contains('%') && exists(full)) return full;
+            if (!full.Contains('%') && IsTrustedLocation(full) && ExistsSafely(full, exists)) return full;
         }
         return FindRegistryCandidate(registryPath == null ? FromUninstallKeys() : new[] { registryPath() }, exists);
     }
 
     public static string? FindRegistryCandidate(IEnumerable<string?> paths, Func<string, bool> exists)
     {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var candidate in paths)
-            if (!string.IsNullOrWhiteSpace(candidate) && IsTrustedLocation(candidate) && exists(candidate))
-                return candidate;
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !IsTrustedLocation(candidate)) continue;
+            var full = Path.GetFullPath(candidate);
+            if (seen.Add(full) && ExistsSafely(full, exists)) return full;
+        }
         return null;
+    }
+
+    private static bool ExistsSafely(string path, Func<string, bool> exists)
+    {
+        try { return exists(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException) { return false; }
     }
 
     /// <summary>The registry (HKCU is user-writable) must not be able to point the launcher at an arbitrary program: only the real exe name under Program Files or LocalAppData\Programs.</summary>
