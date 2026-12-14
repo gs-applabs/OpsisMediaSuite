@@ -5,6 +5,15 @@ Remove-Item "$here\dist\plugin" -Recurse -Force -ErrorAction SilentlyContinue
 dotnet build "$here\src\MediaSuite.OpsisPlugin" -c Release -o "$here\dist\plugin"
 if ($LASTEXITCODE) { throw 'build failed' }
 Remove-Item "$here\dist\plugin\OpsisNewsCrawler.Plugin.Abstractions.dll" -ErrorAction SilentlyContinue   # the host shares its own copy
+$dll = Join-Path "$here\dist\plugin" 'MediaSuite.OpsisPlugin.dll'
+if (!(Test-Path -LiteralPath $dll -PathType Leaf)) { throw 'plugin DLL missing' }
+$b = [IO.File]::ReadAllBytes($dll)
+foreach ($encoding in @([Text.Encoding]::Latin1, [Text.Encoding]::Unicode)) {
+    $s = $encoding.GetString($b)
+    foreach ($pattern in @('C:\Users\', 'C:\w\', 'D:\a\', '/Users/')) {
+        if ($s.IndexOf($pattern, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw 'plugin contains a prohibited build path' }
+    }
+}
 $zip = "$here\dist\MediaSuite-Plugin.zip"
 $stage = Join-Path "$here\dist" ("plugin-"+[Guid]::NewGuid().ToString("N")+".zip")
 try {
