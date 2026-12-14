@@ -13,6 +13,7 @@ try{
     const prefix='PASS queue normal shutdown '+phase+' ';
     const evidence=lines.filter(line=>line.startsWith(prefix));
     if(evidence.length!==1||JSON.parse(evidence[0].slice(prefix.length)).drained!==true)throw Error('missing coordinated shutdown: '+phase);
+    if(phase==='restore'&&(!lines.includes('PASS active FFmpeg before normal shutdown')||!lines.includes('PASS active FFmpeg cancelled and drained cancelled')))throw Error('missing live FFmpeg shutdown evidence');
   }
   console.log('PASS three-process queue migration and restart');
 }catch(e){console.error('FAIL queue restart: '+e.message);process.exitCode=1;}

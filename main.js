@@ -314,11 +314,35 @@ function createWindow() {
             if(!same(loaded.ids,expected)||!same(loaded.video,[video])||!same(loaded.kinds,['audio','video','audio'])||!same(loaded.legacy,[video])||loaded.playing)throw Error('lazy video or saved-list restart mismatch');
           }
         }
+        // The restore phase also proves that the actual converter engine drains a
+        // live FFmpeg subprocess during the normal quit path. No output file or
+        // device is touched; the generated signal goes to the null muxer.
+        let activeFixture=null;
+        if(queuePhase==='restore'){
+          const ff=await resolveFfmpegPath();
+          if(!ff)throw Error('FFmpeg required for active shutdown fixture');
+          const engine=require('./conv-engine.js');
+          let signalProgress;
+          const ready=new Promise(resolve=>{signalProgress=resolve;});
+          const run=engine.runFfmpeg(ff,['-hide_banner','-stats','-re','-f','lavfi','-i','sine=frequency=440:duration=30','-f','null','-'],{duration:30,timeoutMs:40000,onProgress:p=>{if(p>0)signalProgress(true);}});
+          activeFixture={outcome:'pending',engine};
+          run.promise.then(()=>{activeFixture.outcome='completed';signalProgress(false);},err=>{activeFixture.outcome=err?.code||'error';signalProgress(false);});
+          let timer;
+          try{
+            const started=await Promise.race([ready,new Promise(resolve=>{timer=setTimeout(()=>resolve(false),8000);})]);
+            if(!started||activeFixture.outcome!=='pending'||engine.activeRunCount()<1){run.cancel();throw Error('FFmpeg was not active before shutdown');}
+            console.log('PASS active FFmpeg before normal shutdown');
+          }finally{clearTimeout(timer);}
+        }
         win.webContents.session.flushStorageData();
         console.log('PASS queue restart '+queuePhase);
         app.once('will-quit',()=>{
           const report=converterApi.shutdownReport();
           console.log((report?.drained===true?'PASS':'FAIL')+' queue normal shutdown '+queuePhase+' '+JSON.stringify(report));
+          if(activeFixture){
+            const ok=report?.drained===true&&activeFixture.outcome==='cancelled'&&activeFixture.engine.activeRunCount()===0;
+            console.log((ok?'PASS':'FAIL')+' active FFmpeg cancelled and drained '+activeFixture.outcome);
+          }
         });
         app.quit();
       }catch(e){console.error('FAIL queue restart '+queuePhase+': '+e.message);app.exit(1);}
