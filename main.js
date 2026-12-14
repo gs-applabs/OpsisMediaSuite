@@ -315,7 +315,12 @@ function createWindow() {
           }
         }
         win.webContents.session.flushStorageData();
-        console.log('PASS queue restart '+queuePhase);app.exit(0);
+        console.log('PASS queue restart '+queuePhase);
+        app.once('will-quit',()=>{
+          const report=converterApi.shutdownReport();
+          console.log((report?.drained===true?'PASS':'FAIL')+' queue normal shutdown '+queuePhase+' '+JSON.stringify(report));
+        });
+        app.quit();
       }catch(e){console.error('FAIL queue restart '+queuePhase+': '+e.message);app.exit(1);}
     });
   }

@@ -5,8 +5,14 @@ const {execFileSync}=require('node:child_process');
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-queue-restart-'));
 try{
   for(const phase of ['seed','migrate','restore']){
-    execFileSync(require('electron'),['.'],{cwd:path.join(__dirname,'..'),timeout:60000,stdio:'inherit',
+    const output=execFileSync(require('electron'),['.'],{cwd:path.join(__dirname,'..'),timeout:60000,encoding:'utf8',stdio:['ignore','pipe','inherit'],
       env:{...process.env,WAVEFRAME_SELFTEST:'0',WAVEFRAME_NO_SPLASH:'1',WAVEFRAME_USER_DATA:profile,OPSIS_QUEUE_RESTART_TEST:phase}});
+    process.stdout.write(output);
+    const lines=output.split(/\r?\n/);
+    if(lines.some(line=>line.startsWith('FAIL'))||!lines.includes('PASS queue restart '+phase))throw Error('missing queue acceptance: '+phase);
+    const prefix='PASS queue normal shutdown '+phase+' ';
+    const evidence=lines.filter(line=>line.startsWith(prefix));
+    if(evidence.length!==1||JSON.parse(evidence[0].slice(prefix.length)).drained!==true)throw Error('missing coordinated shutdown: '+phase);
   }
   console.log('PASS three-process queue migration and restart');
 }catch(e){console.error('FAIL queue restart: '+e.message);process.exitCode=1;}
