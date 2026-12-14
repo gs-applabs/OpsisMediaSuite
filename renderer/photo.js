@@ -126,12 +126,12 @@
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
     $('phGalleryClear').disabled=locked||!gallery.length;
     $('phGalleryQuery').disabled=$('phGallerySort').disabled=$('phGalleryRatingFilter').disabled=locked||!gallery.length;
-    $('phGalleryRating').disabled=locked||ratingBusy||!ratingAvailable||!gallery.some(row=>row.path===currentPhotoPath&&row.ratingKey);
-    $('phGalleryRatingReset').disabled=locked||ratingBusy||(!ratingLibrary.size&&ratingAvailable);
+    $('phGalleryRating').disabled=locked||ratingBusy||!WaveframeBackup.canPersist(RATING_KEY)||!ratingAvailable||!gallery.some(row=>row.path===currentPhotoPath&&row.ratingKey);
+    $('phGalleryRatingReset').disabled=locked||ratingBusy||!WaveframeBackup.canPersist(RATING_KEY)||(!ratingLibrary.size&&ratingAvailable);
     $('phGalleryRatingStatus').textContent=t(ratingError||!ratingAvailable?'ph.galleryRatingError':'ph.galleryRatingHint');
     $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
-    $('phGalleryBatchRating').disabled=$('phGalleryBatchRatingApply').disabled=locked||!ratingAvailable||!visible.length||!visible.every(r=>r.ratingKey);
+    $('phGalleryBatchRating').disabled=$('phGalleryBatchRatingApply').disabled=locked||!WaveframeBackup.canPersist(RATING_KEY)||!ratingAvailable||!visible.length||!visible.every(r=>r.ratingKey);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
     $('phBatchSession').disabled=locked||!visible.length||!sessionRecipe||!recipeGroups().length;
     const prefix=$('phCopyPrefix').value;
@@ -197,7 +197,7 @@
     for(const row of gallery){const value=ratingLibrary.get(row.ratingKey);if(value)galleryRatings.set(row.path,value);}
   }
   function saveRating(path,value){
-    const row=gallery.find(r=>r.path===path);if(!ratingAvailable||!row?.ratingKey)return false;
+    const row=gallery.find(r=>r.path===path);if(!ratingAvailable||!row?.ratingKey||!WaveframeBackup.canPersist(RATING_KEY))return false;
     const raw=P.updateRatingLibrary(ratingLibrary,row.ratingKey,value);if(raw===null)return false;
     try{localStorage.setItem(RATING_KEY,raw);loadRatings();return ratingAvailable;}catch{return false;}
   }
@@ -376,7 +376,7 @@
       try{
         const message=t('ph.galleryBatchRatingConfirm').replace('{n}',String(keys.length)).replace('{rating}',String(value));
         if(!await showConfirmDialog(t('ph.galleryBatchRatingApply'),message))return;
-        if(opening||picking||busy||JSON.stringify(visibleGallery().map(r=>r.ratingKey))!==reviewed)return;
+        if(opening||picking||busy||!WaveframeBackup.canPersist(RATING_KEY)||JSON.stringify(visibleGallery().map(r=>r.ratingKey))!==reviewed)return;
         const current=P.parseRatingLibrary(localStorage.getItem(RATING_KEY));
         const raw=P.batchRatingLibrary(current,keys,value);
         if(raw===null){ratingError=true;return;}
@@ -388,7 +388,7 @@
       if($('phGalleryRatingReset').disabled)return;
       ratingBusy=true;syncActions();
       try{
-        if(!await showConfirmDialog(t('ph.galleryRatingReset'),t('ph.galleryRatingConfirm')))return;
+        if(!await showConfirmDialog(t('ph.galleryRatingReset'),t('ph.galleryRatingConfirm'))||!WaveframeBackup.canPersist(RATING_KEY))return;
         try{localStorage.removeItem(RATING_KEY);ratingError=false;loadRatings();renderGallery();}
         catch{ratingError=true;}
       }finally{ratingBusy=false;syncActions();}

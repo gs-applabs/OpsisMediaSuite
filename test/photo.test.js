@@ -817,3 +817,17 @@ test('collage all-frame edit preserves captions, color, order and undo; denies u
  assert.equal(reset[0].zoom,1);assert.equal(reset[1].y,0);
  const history=C.cellHistory(rows);assert.equal(history.push(changed),true);assert.deepEqual(history.undo(),rows);
 });
+
+test('photo ratings use the shared backup schema, reject malformed data and block stale writes after restore',()=>{
+ const B=require('../renderer/backup'),key='waveframe.photo.ratings',raw=JSON.stringify([['a'.repeat(64),4],['b'.repeat(64),2]]);
+ assert.ok(B.keys.includes(key));
+ const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
+ assert.equal(B.restoreForReload(storage,{[key]:raw}),true);
+ assert.equal(B.canPersist(key),false);
+ assert.equal(B.collect(storage)[key],raw);
+ for(const invalid of [null,{},[['a'.repeat(64),6]],[['a'.repeat(64),4],['a'.repeat(64),3]],[['C:/private.png',3]]]){
+   assert.equal(B.sanitize({[key]:JSON.stringify(invalid)}),null);
+   assert.equal(B.restore(storage,{[key]:JSON.stringify(invalid)}),false);
+   assert.equal(storage.getItem(key),raw);
+ }
+});

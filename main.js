@@ -285,7 +285,8 @@ function createWindow() {
           // Seed through the production backup contract; the two later
           // Electron processes must restore the recipe through the actual UI.
           if(!await js("(async()=>{await loadPhotoMath();const rows=[{name:'Restart recipe',recipe:WaveframePhoto.captureRecipe({...WaveframePhoto.defaults(),exposure:0.75,saturation:22})}];return WaveframeBackup.restoreForReload(localStorage,{'waveframe.photo.recipes':JSON.stringify(rows)})})()"))throw Error('photo recipe seed failed');
-          await js("localStorage.setItem('waveframe.photo.ratings',JSON.stringify([['a'.repeat(64),4]]));1");
+          const ratingsSeeded=await js("(()=>{const key='waveframe.photo.ratings',raw=JSON.stringify([['a'.repeat(64),4]]);return WaveframeBackup.restoreForReload(localStorage,{[key]:raw})&&!WaveframeBackup.canPersist(key)&&WaveframeBackup.collect(localStorage)[key]===raw})()");
+          if(!ratingsSeeded)throw Error('photo ratings backup seed/export mismatch');
         }else{
           const state=await js("(()=>{const rows=currentMixedRows(),q=JSON.parse(localStorage.getItem(MIXED_KEY));return {ids:rows.map(r=>r.id),paths:rows.map(r=>r.kind==='audio'?r.source.path:r.source),kinds:rows.map(r=>r.kind),mode:mixedMode,canonical:q,oldAudio:JSON.parse(localStorage.getItem(PLAYLIST_KEY)),oldVideo:JSON.parse(localStorage.getItem(VIDEO_QUEUE_KEY)),lazy:!window.WaveframeVideoPlayer?.queueSnapshot()?.built,playing:currentOsMedia().playing}})()");
           const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
