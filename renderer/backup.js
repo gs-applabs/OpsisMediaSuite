@@ -131,7 +131,13 @@ const WaveframeBackup = (() => {
     return true;
   }
   const canPersist=key=>!reloadKeys.has(key);
-  return { collect, restore, restoreForReload, canPersist, sanitize, validPreset, keys:Object.freeze([...keys]) };
+  // All converter preference writes, including async folder pick completion and
+  // rebuilding controls, share the import reload barrier.
+  function persist(storage,key,value){
+    if(!allowed.has(key)||!canPersist(key)||!validStoredValue(key,value))return false;
+    try{if(storage.getItem(key)!==value)storage.setItem(key,value);return true;}catch{return false;}
+  }
+  return { collect, restore, restoreForReload, canPersist, persist, sanitize, validPreset, keys:Object.freeze([...keys]) };
 })();
 
 if (typeof module !== 'undefined') module.exports = WaveframeBackup;

@@ -368,3 +368,21 @@ test('splash privileges are scoped by screen and download reservation precedes a
  assert.match(s,/clearInterval\(updateInterval\)/);
  assert.match(s,/\.\.\.store.get\(\).releases, \[repo\]/);
 });
+
+test('shared converter preference writes respect validated restore barrier and avoid redundant writes',()=>{
+ const B=require('../renderer/backup'),m=new Map(),writes=[];
+ const storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>{writes.push(k);m.set(k,v);},removeItem:k=>m.delete(k)};
+ // Isolate this test from earlier restore fixtures by using converter keys
+ // that were not restored by them.
+ const key='waveframe.conv.opts',mode='waveframe.vidDestMode',folder='waveframe.vidDestFolder';
+ assert.equal(B.persist(storage,key,'{"format":"flac"}'),true);
+ assert.equal(B.persist(storage,key,'{"format":"flac"}'),true);
+ assert.equal(writes.length,1);
+ assert.equal(B.persist(storage,folder,'relative'),false);
+ assert.equal(B.restoreForReload(storage,{[key]:'{"format":"mp3"}',[mode]:'source'}),true);
+ assert.equal(B.persist(storage,key,'{"format":"wav"}'),false);
+ assert.equal(B.persist(storage,mode,'default'),false);
+ assert.equal(m.get(key),'{"format":"mp3"}');
+ assert.equal(m.get(mode),'source');
+ assert.equal(B.persist(storage,folder,'D:/output'),true);
+});
