@@ -1182,3 +1182,30 @@ details.sec-panel > summary { display: none; }
   .ph-stage > .opt-box .vp-bar input[type=range] { max-width: 100%; }
   .ph-curve-fields { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Player settings and photo inspector */
+.vp-cards .vp-setting-group, .ph-controls .ph-side-box {
+  box-sizing: border-box;
+  background: var(--panel-solid);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  padding: clamp(12px, 1.4vw, 20px);
+  margin-block-end: 12px;
+}
+.vp-setting-group > summary {
+  border-radius: 8px;
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
+.vp-setting-group > summary h3 { font-size: 15px; line-height: 1.45; }
+.vp-setting-group[open] > summary {
+  box-shadow: inset 3px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.vp-setting-group > summary:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.vp-setting-group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.vp-setting-group .vp-row + .vp-row { padding-block-start: 12px; border-block-start: 1px solid var(--panel-border); }
+@media (forced-colors: active) {
+  .vp-setting-group[open] > summary { border-inline-start: 3px solid Highlight; }
+  .vp-setting-group > summary:focus-visible { outline-color: Highlight; }
+}
