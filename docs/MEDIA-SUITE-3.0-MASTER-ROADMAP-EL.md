@@ -8,6 +8,13 @@ R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην π
 
 
 
+## R4.1 — Media Suite visual reconciliation (15/12/2026)
+
+- Candidate `chatgpt/r4-collage-visual-closure` started at `02def59`, two visual commits ahead of A3 `60ea0bf`. Master `4d0ef32` had a separate dropdown fix; reconciled select/textarea keyboard focus, themed dropdown popup, converter height and forced-colour disabled state in `40c0096`, without changing transport, photo processing or generated shared tokens.
+- Four source-contract assertions passed in JS isolate; regression added to existing sections test in `54cbae3`. Windows/Electron rendering and exact-head CI remain pending; source checks are not certification.
+- A3 push CI run 49476418927 successful; older independent installer QA run 48058267352 successful at `22f9fb0`. Neither certifies the current integrated candidate. PR45 remains draft/diverged; PR47 tone curve is already present in A3 candidate source; PR51 installer QA is separate.
+- Remaining implementation: P1/P2 parity and subtitle rendering, P3 DSP/device profiles, P5 metadata, P7 integration, P8 help/feature-guide localization and narrow-layout checks, P9 resource closure; P0 moderate advisory review. Physical print/audio/GPU, Windows 10, exact-head installer and control-level evidence remain open. No release, no percentage increase without measured gate denominator. Shared tokens still declare OPSIS.UI 0.6.0; migration to 0.7.0 not certified.
+
 ### R16.0 — P2 native audio track readback and occurrence-local restoration (01/12/2026)
 - Frozen R15.7 fd64ee8 general 46575633010, packaged 46575633128, K-Lite 46575633017, installer 46575633036 lifecycle job 142397277155 and rc-security 142402233243 PASS. Native 46575633004 failed strict physical endpoint; not waived. Independent photo PR7 R15.9 c1b0b2e stays frozen with general/packaged/installer in progress at inspection. No transfer of CI certification to R16.0.
 - Reuse the existing LibVLC track inventory and request queue plus R15.7 complete-inventory matcher for audio. Confirm explicit audio track only through subsequent actual host status, not setter ACK; bounded existing poll, no new timer. Retain confirmed unique-name choice for the same occurrence through native re-entry; ambiguous/partial/unknown track defaults to current LibVLC selection rather than requesting -1. Clear on new source occurrence through existing clearSubs path. Disable audio delay when no selected track; localized three messages in all 20 dictionaries. Pure regression and syntax checks passed before commit; actual audio-track restore across real Windows sessions and physical endpoint still require independent tests, Chromium cannot guarantee equivalent track. No new dependency or release.
