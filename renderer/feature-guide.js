@@ -122,5 +122,21 @@ function createMediaIdentity(){
   return store.get(key);
  };
 }
-const api={MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+// Keep seek/volume events attached to the occurrence and engine that started them.
+function bindMediaRange(control,snapshot,send){
+ let started;
+ const same=(a,b)=>a&&b&&a.owner===b.owner&&a.id===b.id&&a.title===b.title&&a.native===b.native;
+ const begin=()=>{started=control.disabled?null:snapshot();};
+ control.addEventListener('pointerdown',begin);
+ control.addEventListener('keydown',e=>{if(!e.repeat&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key))begin();});
+ for(const event of ['pointercancel','blur'])control.addEventListener(event,()=>{started=null;});
+ for(const event of ['input','change'])control.addEventListener(event,()=>{
+  const current=snapshot(),target=started===undefined?current:started;
+  if(control.disabled||!same(target,current)){started=null;return;}
+  if((event==='change')!==target.native)return;
+  const value=Number(control.value);
+  if(Number.isFinite(value))send(value,target);
+ });
+}
+const api={bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);
