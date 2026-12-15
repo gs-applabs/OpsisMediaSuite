@@ -94,3 +94,12 @@ test('mounting again does not add a second row of tabs', () => {
   assert.equal(first.nav.isConnected, false);
   assert.equal(x.host.children.filter((c) => c.attributes.role === 'tablist').length, 1);
 });
+
+// Source contract only: actual Windows popup/focus rendering still needs Electron QA.
+test('R4.1 native dropdowns retain focus and theme/system colour contracts', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'renderer', 'styles.css'), 'utf8');
+  assert.match(css, /button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible[^{]*\{[^}]*outline: 2px solid var\(--accent\)/);
+  assert.match(css, /select option, select optgroup\s*\{[^}]*color:\s*var\(--text\);[^}]*background-color:\s*var\(--panel-solid\)/);
+  assert.match(css, /@media \(forced-colors: active\)\s*\{\s*select, select option, select optgroup\s*\{[^}]*color:\s*FieldText;[^}]*background-color:\s*Field;/);
+  assert.match(css, /select:disabled\s*\{\s*opacity:\s*1;\s*color:\s*GrayText;/);
+});
