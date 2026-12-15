@@ -2251,9 +2251,11 @@ document.getElementById('mixedSettings').addEventListener('click',()=>{
 });
 for(const [id,action] of [['mixedSeek','seek'],['mixedVolume','volume']]){
   const el=document.getElementById(id);
-  const native=()=>currentOsMedia().owner==='video'&&window.WaveframeVideoPlayer?.diagnostics()?.nativeActive;
-  el.addEventListener('input',e=>{if(!native())routeMediaCommand(action,Number(e.target.value));});
-  el.addEventListener('change',e=>{if(native())routeMediaCommand(action,Number(e.target.value));});
+  OpsisFeatureGuide.bindMediaRange(el,()=>{
+    const media=currentOsMedia();
+    return {owner:media.owner,id:media.id,title:media.title.slice(0,300),
+      native:media.owner==='video'&&window.WaveframeVideoPlayer?.diagnostics()?.nativeActive===true};
+  },(value,target)=>routeMediaCommand(action,value,target));
 }
 async function openSelectedMedia(paths,{probe=false,allowUrls=false,urlFallback='video',autoplay=true}={}){
   const initial=WaveframeVp.sourceSelection(paths,new Map(),allowUrls,urlFallback);
