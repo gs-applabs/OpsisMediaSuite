@@ -403,7 +403,15 @@ async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 
       catch (_) { /* progress UI is not part of download integrity */ }
       done(null, chunk);
     } });
-    await pipeline(res, meter, handle.createWriteStream(), { signal });
+    // A cancel raised while the last chunk is being handled can leave pipeline() unsettled
+    // (the response never emits 'close', seen on Node 24/26), which would hang shutdown.
+    let onAbort;
+    const cancelled = new Promise((_, reject) => {
+      onAbort = () => setImmediate(() => reject(error('cancelled')));
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    try { await Promise.race([pipeline(res, meter, handle.createWriteStream(), { signal }), cancelled]); }
+    finally { signal?.removeEventListener('abort', onAbort); }
     if (signal?.aborted) throw error('cancelled');
     if (expectedSize && n !== expectedSize) throw error('size-mismatch');
     const actual = hash.digest('hex');
