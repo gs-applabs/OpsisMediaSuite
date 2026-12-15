@@ -16,13 +16,28 @@
   // items: [{ key: 'dictionary.key', elements: [Element, ...], onShow? }]. The tab row is placed before the first element.
   function mount(name, items) {
     const list = items.map((item) => ({ key: item.key, onShow: item.onShow, elements: item.elements.filter(Boolean) })).filter((item) => item.elements.length);
+    const old = groups.find((g) => g.name === name);
+    const selectedKey = old?.list[old.selected]?.key;
+    const same = old && old.nav.isConnected && old.list.length === list.length &&
+      old.list.every((item, i) => item.key === list[i].key && item.onShow === list[i].onShow &&
+        item.elements.length === list[i].elements.length &&
+        item.elements.every((element, j) => element === list[i].elements[j]));
+    if (same) return old;
+    // Retire the old row and release only the panels it owned. A removed
+    // category must not remain hidden or lose its original details summary.
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const group = groups[i];
+      if (group.nav.isConnected && group.name !== name) continue;
+      for (const item of group.list) for (const element of item.elements) {
+        if (element.dataset.section !== group.name) continue;
+        element.classList.remove('sec-off', 'sec-panel');
+        delete element.dataset.section;
+      }
+      group.nav.remove();
+      groups.splice(i, 1);
+    }
     if (list.length < 2) return null;
     const first = list[0].elements[0];
-    const flat = (rows) => rows.flatMap((item) => item.elements);
-    const old = groups.find((g) => g.name === name);
-    if (old && old.nav.isConnected && flat(old.list).length === flat(list).length && flat(old.list).every((element, i) => element === flat(list)[i])) return old;
-    // a rebuilt panel replaces its earlier tab row
-    for (let i = groups.length - 1; i >= 0; i--) if (!groups[i].nav.isConnected || groups[i].name === name) { groups[i].nav.remove(); groups.splice(i, 1); }
     const nav = document.createElement('div');
     nav.className = 'sec-nav'; nav.setAttribute('role', 'tablist'); nav.dataset.sections = name;
     const group = { name, nav, list, tabs: [], selected: 0 };
@@ -31,11 +46,14 @@
       list.forEach((item, j) => {
         const on = j === index;
         for (const element of item.elements) { element.classList.toggle('sec-off', !on); if (on && element.tagName === 'DETAILS') element.open = true; }
-        if (on && item.onShow) item.onShow();
         group.tabs[j].setAttribute('aria-selected', String(on)); group.tabs[j].tabIndex = on ? 0 : -1; group.tabs[j].classList.toggle('active', on);
       });
+      if (list[index].onShow) list[index].onShow();
     };
-    group.select = (index) => { select(index); remember(name, index); };
+    group.select = (index) => {
+      if (!Number.isInteger(index) || index < 0 || index >= list.length || !group.nav.isConnected) return;
+      select(index); remember(name, index);
+    };
     list.forEach((item, index) => {
       const tab = document.createElement('button');
       tab.type = 'button'; tab.className = 'sec-tab'; tab.setAttribute('role', 'tab'); tab.id = 'secTab' + (++sequence);
@@ -52,7 +70,8 @@
     });
     first.parentNode.insertBefore(nav, first);
     groups.push(group);
-    select(recall(name, list.length));
+    const retained = list.findIndex((item) => item.key === selectedKey);
+    group.select(retained >= 0 ? retained : old ? 0 : recall(name, list.length));
     return group;
   }
 
