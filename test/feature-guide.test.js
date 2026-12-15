@@ -150,3 +150,30 @@ test('shared stationary media stage has original unique surfaces outside special
  for(const id of ['visualizer','visualizerWrap','vpStage','vpVideo','vpFrame']){assert.ok(stage.includes('id="'+id+'"'));assert.equal(html.split('id="'+id+'"').length,2);}
  assert.ok(html.indexOf('id="tab-player"')>end&&html.indexOf('id="tab-video"')>end);
 });
+
+test('shared range retains the original occurrence and playback engine until a fresh gesture',()=>{
+ const handlers={},sent=[],control={disabled:false,value:'400',addEventListener:(event,fn)=>{handlers[event]=fn;}};
+ const emit=(event,detail={})=>handlers[event](detail);
+ let state={owner:'audio',id:1,title:'Same title',native:false};
+ guide.bindMediaRange(control,()=>({...state}),(value,target)=>sent.push({value,target}));
+ emit('pointerdown');emit('input');assert.equal(sent.length,1);
+ state={...state,id:2};emit('input');emit('change');assert.equal(sent.length,1);
+ emit('pointerdown');emit('input');assert.equal(sent.length,2);assert.equal(sent[1].target.id,2);
+ state={...state,owner:'video',native:true};emit('pointerdown');emit('input');assert.equal(sent.length,2);
+ emit('change');assert.equal(sent.length,3);assert.equal(sent[2].target.native,true);
+ emit('pointerdown');state={...state,native:false};emit('change');emit('input');assert.equal(sent.length,3);
+ emit('pointerdown');emit('input');assert.equal(sent.length,4);
+});
+test('shared range suppresses cancelled, blurred and disabled gestures and held-key cross-track events',()=>{
+ const handlers={},sent=[],control={disabled:false,value:'42',addEventListener:(event,fn)=>{handlers[event]=fn;}};
+ const emit=(event,detail={})=>handlers[event](detail);
+ let state={owner:'video',id:9,title:'Video',native:true};
+ guide.bindMediaRange(control,()=>({...state}),(value,target)=>sent.push(value));
+ emit('pointerdown');emit('pointercancel');emit('change');assert.equal(sent.length,0);
+ emit('pointerdown');emit('blur');emit('change');assert.equal(sent.length,0);
+ emit('pointerdown');control.disabled=true;emit('change');assert.equal(sent.length,0);
+ control.disabled=false;emit('keydown',{key:'ArrowRight',repeat:false});emit('input');emit('change');assert.equal(sent.length,1);
+ state={...state,id:10};emit('keydown',{key:'ArrowRight',repeat:true});emit('change');assert.equal(sent.length,1);
+ emit('keydown',{key:'ArrowRight',repeat:false});emit('change');assert.equal(sent.length,2);
+ control.value='bad';emit('change');assert.equal(sent.length,2);
+});
