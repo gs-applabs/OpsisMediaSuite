@@ -1290,3 +1290,39 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
   #phCollageOrder button[aria-pressed=true] { border-inline-start: 4px solid Highlight; }
   #phCollageOrder button:focus-visible, #phCollage .ph-collage-section > summary:focus-visible { outline-color: Highlight; }
 }
+
+/* First-run guide: keep navigation reachable on short displays. */
+.tutorial-overlay { padding: clamp(8px, 3vw, 28px); box-sizing: border-box; }
+.tutorial-card {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: clamp(16px, 4vw, 32px);
+  scrollbar-gutter: stable;
+}
+.tutorial-slide { min-width: 0; padding-block-start: 28px; }
+.tutorial-slide h3 { font-size: clamp(18px, 2vw, 22px); line-height: 1.3; overflow-wrap: anywhere; }
+.tutorial-slide p { font-size: 14px; line-height: 1.6; max-width: 46ch; overflow-wrap: anywhere; }
+.tutorial-nav { flex-wrap: wrap; align-items: stretch; }
+.tutorial-nav .small-btn, .tutorial-nav .tutorial-next {
+  min-height: 40px;
+  min-width: 0;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tutorial-nav .tutorial-next { flex: 1 1 10rem; }
+.tutorial-card button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-height: 500px) {
+  .tutorial-card { max-height: calc(100dvh - 24px); padding: 14px; }
+  .tutorial-slide { gap: 6px; }
+  .tutorial-dots { margin-block: 10px; }
+}
+@media (forced-colors: active) {
+  .tutorial-dot { border: 1px solid CanvasText; }
+  .tutorial-dot.active { background: Highlight; forced-color-adjust: none; }
+  .tutorial-card button:focus-visible { outline-color: Highlight; }
+}
