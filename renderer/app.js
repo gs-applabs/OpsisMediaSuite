@@ -1022,9 +1022,9 @@ document.getElementById('miniBarVis').addEventListener('click', () => {
   visMode = next.key;
   window.dispatchEvent(new Event('waveframe:visual-changed'));
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
-  [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c.dataset.mode === visMode));
+  syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', false);
-  document.getElementById('miniBarVis').title = next.label;
+  document.getElementById('miniBarVis').title = modeLabel(next);
 });
 // Compact controls share the existing OS/flyout command owner; no music-only copy.
 for(const [id,action] of [['miniBarPlay','playpause'],['miniBarPrev','prev'],['miniBarNext','next']]){
@@ -3434,30 +3434,31 @@ els.btnBackupImport.addEventListener('click',()=>runBackup(true));
 /* ------------------------------------------------------------------ */
 
 const VIS_MODES = [
-  { key: 'none', icon: '🖼️', label: 'Album Art' },
-  { key: 'bars', icon: '📊', label: 'Bars' },
-  { key: 'wave', icon: '〜', label: 'Oscilloscope' },
-  { key: 'circular', icon: '◎', label: 'Radial Spectrum' },
-  { key: 'mirrorBars', icon: '🪞', label: 'Mirror Bars' },
-  { key: 'dualWave', icon: '≈', label: 'Dual Wave' },
-  { key: 'particles', icon: '✨', label: 'Particles' },
-  { key: 'starfield', icon: '✦', label: 'Starfield' },
-  { key: 'tunnel', icon: '🌀', label: 'Tunnel' },
-  { key: 'spiral', icon: '🐚', label: 'Spiral' },
-  { key: 'battery', icon: '▤', label: 'Battery Bars' },
-  { key: 'plasma', icon: '🔮', label: 'Plasma Blobs' },
-  { key: 'fireworks', icon: '🎆', label: 'Fireworks' },
-  { key: 'ribbon', icon: '🎗️', label: 'Ribbon' },
-  { key: 'kaleidoscope', icon: '🔷', label: 'Kaleidoscope' },
-  { key: 'rain', icon: '🌧️', label: 'Rain' },
-  { key: 'pulseRings', icon: '⭕', label: 'Pulse Rings' },
-  { key: 'gridWave', icon: '⛰️', label: 'Grid Wave' },
-  { key: 'vortex', icon: '🌪️', label: 'Vortex' },
-  { key: 'sunburst', icon: '☀️', label: 'Sunburst' },
-  { key: 'bubbles', icon: '🫧', label: 'Bubbles' },
+  { key: 'none', path: 'M3 4H21V20H3ZM3 17L9 10L14 15L17 12L21 16M16 8h1', label: 'Album Art' },
+  { key: 'bars', path: 'M4 17V9M8 20V4M12 16V8M16 19V5M20 15V10', label: 'Bars' },
+  { key: 'wave', path: 'M2 12C6 -7 8 31 12 12S18 31 22 12', label: 'Oscilloscope' },
+  { key: 'circular', path: 'M12 2V7M12 17V22M2 12H7M17 12H22M5 5L8 8M16 16L19 19M5 19L8 16M16 8L19 5', label: 'Radial Spectrum' },
+  { key: 'mirrorBars', path: 'M3 12H21M6 6V18M10 3V21M14 7V17M18 5V19', label: 'Mirror Bars' },
+  { key: 'dualWave', path: 'M2 8Q7 1 12 8T22 8M2 16Q7 9 12 16T22 16', label: 'Dual Wave' },
+  { key: 'particles', path: 'M12 2L14 9L21 11L14 13L12 20L10 13L3 11L10 9ZM4 3V6M2.5 4.5H5.5', label: 'Particles' },
+  { key: 'starfield', path: 'M12 2L15 9L22 9L17 14L18 21L12 17L6 21L7 14L2 9L9 9Z', label: 'Starfield' },
+  { key: 'tunnel', path: 'M2 2H22V22H2ZM7 7H17V17H7ZM2 2L7 7M22 22L17 17M2 22L7 17M22 2L17 7', label: 'Tunnel' },
+  { key: 'spiral', path: 'M12 12C7 8 18 5 17 13S3 20 4 11S22 0 22 13', label: 'Spiral' },
+  { key: 'battery', path: 'M2 6H20V18H2ZM22 10V14M6 10V14M10 10V14M14 10V14', label: 'Battery Bars' },
+  { key: 'plasma', path: 'M4 10C-2 2 13 0 14 6C24 0 24 18 16 16C13 26 0 19 4 10Z', label: 'Plasma Blobs' },
+  { key: 'fireworks', path: 'M12 22V15M12 3V7M4 10H8M16 10H20M5 3L9 7M15 7L19 3M5 17L9 13M15 13L19 17', label: 'Fireworks' },
+  { key: 'ribbon', path: 'M2 17C7 -18 18 39 22 7M2 12C7 -8 18 29 22 12', label: 'Ribbon' },
+  { key: 'kaleidoscope', path: 'M12 2L21 17H3ZM12 22L3 7H21Z', label: 'Kaleidoscope' },
+  { key: 'rain', path: 'M6 3L3 10M13 3L10 10M20 3L17 10M8 14L5 21M15 14L12 21', label: 'Rain' },
+  { key: 'pulseRings', path: 'M12 2A10 10 0 1 1 11.99 2M12 7A5 5 0 1 1 11.99 7', label: 'Pulse Rings' },
+  { key: 'gridWave', path: 'M3 5Q12 11 21 5M3 12Q12 18 21 12M3 19Q12 25 21 19M7 4V19M17 4V19', label: 'Grid Wave' },
+  { key: 'vortex', path: 'M12 12Q3 13 4 3M12 12Q11 3 21 4M12 12Q21 11 20 21M12 12Q13 21 3 20', label: 'Vortex' },
+  { key: 'sunburst', path: 'M12 7A5 5 0 1 1 11.99 7M2 12H4M20 12H22M12 2V4M12 20V22M5 5L6 6M18 18L19 19M5 19L6 18M18 6L19 5', label: 'Sunburst' },
+  { key: 'bubbles', path: 'M8 10A6 6 0 1 1 7.99 10M17 2A4 4 0 1 1 16.99 2M19 15A3 3 0 1 1 18.99 15', label: 'Bubbles' },
 ];
 
 let visMode = localStorage.getItem('waveframe.visMode') || 'bars';
+if (!VIS_MODES.some(m => m.key === visMode)) visMode = 'bars';
 let prevVisMode = null;
 let particles = [];
 
@@ -3479,21 +3480,507 @@ function syncVisAlbumArt(picture) {
 VIS_MODES.forEach((m) => {
   const card = document.createElement('button');
   card.className = 'vis-picker-card' + (m.key === visMode ? ' active' : '');
+  card.type = 'button';
   card.dataset.mode = m.key;
-  card.innerHTML = `<span class="vis-picker-icon">${m.icon}</span><span>${m.label}</span>`;
+  card.setAttribute('aria-pressed', String(m.key === visMode));
+  card.innerHTML = `<span class="vis-picker-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${m.path}"/></svg></span><span>${m.label}</span>`;
   visPickerGrid.appendChild(card);
 });
+const visualizerLabels = {
+  "el": {
+    "none": "Εξώφυλλο",
+    "bars": "Μπάρες",
+    "wave": "Παλμογράφος",
+    "circular": "Ακτινικό φάσμα",
+    "mirrorBars": "Κατοπτρικές μπάρες",
+    "dualWave": "Διπλό κύμα",
+    "particles": "Σωματίδια",
+    "starfield": "Έναστρος ουρανός",
+    "tunnel": "Σήραγγα",
+    "spiral": "Σπείρα",
+    "battery": "Στάθμες",
+    "plasma": "Πλάσμα",
+    "fireworks": "Πυροτεχνήματα",
+    "ribbon": "Κορδέλα",
+    "kaleidoscope": "Καλειδοσκόπιο",
+    "rain": "Βροχή",
+    "pulseRings": "Παλμικοί δακτύλιοι",
+    "gridWave": "Κυματιστό πλέγμα",
+    "vortex": "Δίνη",
+    "sunburst": "Ηλιακές ακτίνες",
+    "bubbles": "Φυσαλίδες"
+  },
+  "fr": {
+    "none": "Pochette",
+    "bars": "Barres",
+    "wave": "Oscilloscope",
+    "circular": "Spectre radial",
+    "mirrorBars": "Barres miroir",
+    "dualWave": "Double onde",
+    "particles": "Particules",
+    "starfield": "Ciel étoilé",
+    "tunnel": "Tunnel",
+    "spiral": "Spirale",
+    "battery": "Niveaux",
+    "plasma": "Plasma",
+    "fireworks": "Feu d’artifice",
+    "ribbon": "Ruban",
+    "kaleidoscope": "Kaléidoscope",
+    "rain": "Pluie",
+    "pulseRings": "Anneaux pulsés",
+    "gridWave": "Grille ondulée",
+    "vortex": "Tourbillon",
+    "sunburst": "Rayons de soleil",
+    "bubbles": "Bulles"
+  },
+  "de": {
+    "none": "Albumcover",
+    "bars": "Balken",
+    "wave": "Oszilloskop",
+    "circular": "Radialspektrum",
+    "mirrorBars": "Spiegelbalken",
+    "dualWave": "Doppelwelle",
+    "particles": "Partikel",
+    "starfield": "Sternenhimmel",
+    "tunnel": "Tunnel",
+    "spiral": "Spirale",
+    "battery": "Pegel",
+    "plasma": "Plasma",
+    "fireworks": "Feuerwerk",
+    "ribbon": "Band",
+    "kaleidoscope": "Kaleidoskop",
+    "rain": "Regen",
+    "pulseRings": "Pulsringe",
+    "gridWave": "Wellengitter",
+    "vortex": "Wirbel",
+    "sunburst": "Sonnenstrahlen",
+    "bubbles": "Blasen"
+  },
+  "es": {
+    "none": "Portada",
+    "bars": "Barras",
+    "wave": "Osciloscopio",
+    "circular": "Espectro radial",
+    "mirrorBars": "Barras reflejadas",
+    "dualWave": "Doble onda",
+    "particles": "Partículas",
+    "starfield": "Estrellas",
+    "tunnel": "Túnel",
+    "spiral": "Espiral",
+    "battery": "Niveles",
+    "plasma": "Plasma",
+    "fireworks": "Fuegos artificiales",
+    "ribbon": "Cinta",
+    "kaleidoscope": "Caleidoscopio",
+    "rain": "Lluvia",
+    "pulseRings": "Anillos pulsantes",
+    "gridWave": "Cuadrícula ondulada",
+    "vortex": "Vórtice",
+    "sunburst": "Rayos de sol",
+    "bubbles": "Burbujas"
+  },
+  "it": {
+    "none": "Copertina",
+    "bars": "Barre",
+    "wave": "Oscilloscopio",
+    "circular": "Spettro radiale",
+    "mirrorBars": "Barre speculari",
+    "dualWave": "Onda doppia",
+    "particles": "Particelle",
+    "starfield": "Cielo stellato",
+    "tunnel": "Tunnel",
+    "spiral": "Spirale",
+    "battery": "Livelli",
+    "plasma": "Plasma",
+    "fireworks": "Fuochi d’artificio",
+    "ribbon": "Nastro",
+    "kaleidoscope": "Caleidoscopio",
+    "rain": "Pioggia",
+    "pulseRings": "Anelli pulsanti",
+    "gridWave": "Griglia ondulata",
+    "vortex": "Vortice",
+    "sunburst": "Raggi di sole",
+    "bubbles": "Bolle"
+  },
+  "pt": {
+    "none": "Capa",
+    "bars": "Barras",
+    "wave": "Osciloscópio",
+    "circular": "Espectro radial",
+    "mirrorBars": "Barras espelhadas",
+    "dualWave": "Onda dupla",
+    "particles": "Partículas",
+    "starfield": "Céu estrelado",
+    "tunnel": "Túnel",
+    "spiral": "Espiral",
+    "battery": "Níveis",
+    "plasma": "Plasma",
+    "fireworks": "Fogos de artifício",
+    "ribbon": "Fita",
+    "kaleidoscope": "Caleidoscópio",
+    "rain": "Chuva",
+    "pulseRings": "Anéis pulsantes",
+    "gridWave": "Grelha ondulada",
+    "vortex": "Vórtice",
+    "sunburst": "Raios solares",
+    "bubbles": "Bolhas"
+  },
+  "ru": {
+    "none": "Обложка",
+    "bars": "Полосы",
+    "wave": "Осциллограф",
+    "circular": "Радиальный спектр",
+    "mirrorBars": "Зеркальные полосы",
+    "dualWave": "Двойная волна",
+    "particles": "Частицы",
+    "starfield": "Звёздное небо",
+    "tunnel": "Туннель",
+    "spiral": "Спираль",
+    "battery": "Уровни",
+    "plasma": "Плазма",
+    "fireworks": "Фейерверк",
+    "ribbon": "Лента",
+    "kaleidoscope": "Калейдоскоп",
+    "rain": "Дождь",
+    "pulseRings": "Пульсирующие кольца",
+    "gridWave": "Волнистая сетка",
+    "vortex": "Вихрь",
+    "sunburst": "Лучи солнца",
+    "bubbles": "Пузыри"
+  },
+  "tr": {
+    "none": "Albüm kapağı",
+    "bars": "Çubuklar",
+    "wave": "Osiloskop",
+    "circular": "Radyal spektrum",
+    "mirrorBars": "Aynalı çubuklar",
+    "dualWave": "Çift dalga",
+    "particles": "Parçacıklar",
+    "starfield": "Yıldızlar",
+    "tunnel": "Tünel",
+    "spiral": "Spiral",
+    "battery": "Seviyeler",
+    "plasma": "Plazma",
+    "fireworks": "Havai fişek",
+    "ribbon": "Şerit",
+    "kaleidoscope": "Kaleydoskop",
+    "rain": "Yağmur",
+    "pulseRings": "Nabız halkaları",
+    "gridWave": "Dalgalı ızgara",
+    "vortex": "Girdap",
+    "sunburst": "Güneş ışınları",
+    "bubbles": "Kabarcıklar"
+  },
+  "pl": {
+    "none": "Okładka",
+    "bars": "Słupki",
+    "wave": "Oscyloskop",
+    "circular": "Widmo radialne",
+    "mirrorBars": "Odbite słupki",
+    "dualWave": "Podwójna fala",
+    "particles": "Cząstki",
+    "starfield": "Gwiazdy",
+    "tunnel": "Tunel",
+    "spiral": "Spirala",
+    "battery": "Poziomy",
+    "plasma": "Plazma",
+    "fireworks": "Fajerwerki",
+    "ribbon": "Wstęga",
+    "kaleidoscope": "Kalejdoskop",
+    "rain": "Deszcz",
+    "pulseRings": "Pulsujące pierścienie",
+    "gridWave": "Falista siatka",
+    "vortex": "Wir",
+    "sunburst": "Promienie słońca",
+    "bubbles": "Bąbelki"
+  },
+  "nl": {
+    "none": "Albumhoes",
+    "bars": "Balken",
+    "wave": "Oscilloscoop",
+    "circular": "Radiaal spectrum",
+    "mirrorBars": "Spiegelbalken",
+    "dualWave": "Dubbele golf",
+    "particles": "Deeltjes",
+    "starfield": "Sterrenhemel",
+    "tunnel": "Tunnel",
+    "spiral": "Spiraal",
+    "battery": "Niveaus",
+    "plasma": "Plasma",
+    "fireworks": "Vuurwerk",
+    "ribbon": "Lint",
+    "kaleidoscope": "Caleidoscoop",
+    "rain": "Regen",
+    "pulseRings": "Pulserende ringen",
+    "gridWave": "Golvend raster",
+    "vortex": "Draaikolk",
+    "sunburst": "Zonnestralen",
+    "bubbles": "Bellen"
+  },
+  "sv": {
+    "none": "Skivomslag",
+    "bars": "Staplar",
+    "wave": "Oscilloskop",
+    "circular": "Radiellt spektrum",
+    "mirrorBars": "Speglade staplar",
+    "dualWave": "Dubbel våg",
+    "particles": "Partiklar",
+    "starfield": "Stjärnhimmel",
+    "tunnel": "Tunnel",
+    "spiral": "Spiral",
+    "battery": "Nivåer",
+    "plasma": "Plasma",
+    "fireworks": "Fyrverkerier",
+    "ribbon": "Band",
+    "kaleidoscope": "Kalejdoskop",
+    "rain": "Regn",
+    "pulseRings": "Pulserande ringar",
+    "gridWave": "Vågigt rutnät",
+    "vortex": "Virvel",
+    "sunburst": "Solstrålar",
+    "bubbles": "Bubblor"
+  },
+  "da": {
+    "none": "Albumcover",
+    "bars": "Søjler",
+    "wave": "Oscilloskop",
+    "circular": "Radialt spektrum",
+    "mirrorBars": "Spejlede søjler",
+    "dualWave": "Dobbelt bølge",
+    "particles": "Partikler",
+    "starfield": "Stjernehimmel",
+    "tunnel": "Tunnel",
+    "spiral": "Spiral",
+    "battery": "Niveauer",
+    "plasma": "Plasma",
+    "fireworks": "Fyrværkeri",
+    "ribbon": "Bånd",
+    "kaleidoscope": "Kalejdoskop",
+    "rain": "Regn",
+    "pulseRings": "Pulserende ringe",
+    "gridWave": "Bølget gitter",
+    "vortex": "Hvirvel",
+    "sunburst": "Solstråler",
+    "bubbles": "Bobler"
+  },
+  "no": {
+    "none": "Plateomslag",
+    "bars": "Stolper",
+    "wave": "Oscilloskop",
+    "circular": "Radialt spektrum",
+    "mirrorBars": "Speilvendte stolper",
+    "dualWave": "Dobbel bølge",
+    "particles": "Partikler",
+    "starfield": "Stjernehimmel",
+    "tunnel": "Tunnel",
+    "spiral": "Spiral",
+    "battery": "Nivåer",
+    "plasma": "Plasma",
+    "fireworks": "Fyrverkeri",
+    "ribbon": "Bånd",
+    "kaleidoscope": "Kaleidoskop",
+    "rain": "Regn",
+    "pulseRings": "Pulserende ringer",
+    "gridWave": "Bølget rutenett",
+    "vortex": "Virvel",
+    "sunburst": "Solstråler",
+    "bubbles": "Bobler"
+  },
+  "fi": {
+    "none": "Kansikuva",
+    "bars": "Pylväät",
+    "wave": "Oskilloskooppi",
+    "circular": "Säteittäinen spektri",
+    "mirrorBars": "Peilipylväät",
+    "dualWave": "Kaksoisaalto",
+    "particles": "Hiukkaset",
+    "starfield": "Tähtitaivas",
+    "tunnel": "Tunneli",
+    "spiral": "Spiraali",
+    "battery": "Tasot",
+    "plasma": "Plasma",
+    "fireworks": "Ilotulitus",
+    "ribbon": "Nauha",
+    "kaleidoscope": "Kaleidoskooppi",
+    "rain": "Sade",
+    "pulseRings": "Sykkivät renkaat",
+    "gridWave": "Aaltoruudukko",
+    "vortex": "Pyörre",
+    "sunburst": "Auringonsäteet",
+    "bubbles": "Kuplat"
+  },
+  "cs": {
+    "none": "Obal alba",
+    "bars": "Sloupce",
+    "wave": "Osciloskop",
+    "circular": "Radiální spektrum",
+    "mirrorBars": "Zrcadlené sloupce",
+    "dualWave": "Dvojitá vlna",
+    "particles": "Částice",
+    "starfield": "Hvězdné nebe",
+    "tunnel": "Tunel",
+    "spiral": "Spirála",
+    "battery": "Úrovně",
+    "plasma": "Plazma",
+    "fireworks": "Ohňostroj",
+    "ribbon": "Stuha",
+    "kaleidoscope": "Kaleidoskop",
+    "rain": "Déšť",
+    "pulseRings": "Pulzující kruhy",
+    "gridWave": "Vlnitá mřížka",
+    "vortex": "Vír",
+    "sunburst": "Sluneční paprsky",
+    "bubbles": "Bubliny"
+  },
+  "sk": {
+    "none": "Obal albumu",
+    "bars": "Stĺpce",
+    "wave": "Osciloskop",
+    "circular": "Radiálne spektrum",
+    "mirrorBars": "Zrkadlené stĺpce",
+    "dualWave": "Dvojitá vlna",
+    "particles": "Častice",
+    "starfield": "Hviezdna obloha",
+    "tunnel": "Tunel",
+    "spiral": "Špirála",
+    "battery": "Úrovne",
+    "plasma": "Plazma",
+    "fireworks": "Ohňostroj",
+    "ribbon": "Stuha",
+    "kaleidoscope": "Kaleidoskop",
+    "rain": "Dážď",
+    "pulseRings": "Pulzujúce kruhy",
+    "gridWave": "Zvlnená mriežka",
+    "vortex": "Vír",
+    "sunburst": "Slnečné lúče",
+    "bubbles": "Bubliny"
+  },
+  "hu": {
+    "none": "Albumborító",
+    "bars": "Oszlopok",
+    "wave": "Oszcilloszkóp",
+    "circular": "Sugaras spektrum",
+    "mirrorBars": "Tükrözött oszlopok",
+    "dualWave": "Kettős hullám",
+    "particles": "Részecskék",
+    "starfield": "Csillagos ég",
+    "tunnel": "Alagút",
+    "spiral": "Spirál",
+    "battery": "Szintek",
+    "plasma": "Plazma",
+    "fireworks": "Tűzijáték",
+    "ribbon": "Szalag",
+    "kaleidoscope": "Kaleidoszkóp",
+    "rain": "Eső",
+    "pulseRings": "Pulzáló gyűrűk",
+    "gridWave": "Hullámzó rács",
+    "vortex": "Örvény",
+    "sunburst": "Napsugarak",
+    "bubbles": "Buborékok"
+  },
+  "ro": {
+    "none": "Copertă",
+    "bars": "Bare",
+    "wave": "Osciloscop",
+    "circular": "Spectru radial",
+    "mirrorBars": "Bare în oglindă",
+    "dualWave": "Undă dublă",
+    "particles": "Particule",
+    "starfield": "Cer înstelat",
+    "tunnel": "Tunel",
+    "spiral": "Spirală",
+    "battery": "Niveluri",
+    "plasma": "Plasmă",
+    "fireworks": "Artificii",
+    "ribbon": "Panglică",
+    "kaleidoscope": "Caleidoscop",
+    "rain": "Ploaie",
+    "pulseRings": "Inele pulsatorii",
+    "gridWave": "Grilă ondulată",
+    "vortex": "Vârtej",
+    "sunburst": "Raze de soare",
+    "bubbles": "Bule"
+  },
+  "uk": {
+    "none": "Обкладинка",
+    "bars": "Смуги",
+    "wave": "Осцилограф",
+    "circular": "Радіальний спектр",
+    "mirrorBars": "Дзеркальні смуги",
+    "dualWave": "Подвійна хвиля",
+    "particles": "Частинки",
+    "starfield": "Зоряне небо",
+    "tunnel": "Тунель",
+    "spiral": "Спіраль",
+    "battery": "Рівні",
+    "plasma": "Плазма",
+    "fireworks": "Феєрверк",
+    "ribbon": "Стрічка",
+    "kaleidoscope": "Калейдоскоп",
+    "rain": "Дощ",
+    "pulseRings": "Пульсуючі кільця",
+    "gridWave": "Хвиляста сітка",
+    "vortex": "Вихор",
+    "sunburst": "Сонячні промені",
+    "bubbles": "Бульбашки"
+  }
+};
+function modeLabel(mode) {
+  return visualizerLabels[document.documentElement.lang]?.[mode.key] || mode.label;
+}
+function refreshModeLabels() {
+  for (const [index,mode] of VIS_MODES.entries()) {
+    visPickerGrid.children[index].lastElementChild.textContent = modeLabel(mode);
+  }
+  document.getElementById('miniBarVis').title = modeLabel(VIS_MODES.find(m => m.key === visMode));
+}
+refreshModeLabels();
+document.addEventListener('waveframe:language-changed', refreshModeLabels);
 visualizerWrap.classList.toggle('mode-none', visMode === 'none');
 visPickerGrid.addEventListener('click', (e) => {
   const card = e.target.closest('.vis-picker-card');
   if (!card) return;
   visMode = card.dataset.mode;
+  document.getElementById('miniBarVis').title = modeLabel(VIS_MODES.find(m => m.key === visMode));
   window.dispatchEvent(new Event('waveframe:visual-changed'));
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
-  [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c === card));
+  syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', visMode === 'none');
 });
-btnVisPicker.addEventListener('click', () => visPickerGrid.classList.toggle('dep-hidden'));
+function syncVisualizerSelection() {
+  [...visPickerGrid.children].forEach(card => {
+    const active = card.dataset.mode === visMode;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-pressed', String(active));
+  });
+}
+btnVisPicker.setAttribute('aria-controls', visPickerGrid.id);
+btnVisPicker.setAttribute('aria-expanded', String(!visPickerGrid.classList.contains('dep-hidden')));
+btnVisPicker.addEventListener('click', () => {
+  const hidden = visPickerGrid.classList.toggle('dep-hidden');
+  btnVisPicker.setAttribute('aria-expanded', String(!hidden));
+  if (!hidden) visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+});
+visPickerGrid.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  const cards = [...visPickerGrid.children];
+  const i = cards.indexOf(e.target);
+  if (i < 0) return;
+  const step = getComputedStyle(visPickerGrid).direction === 'rtl' ? -1 : 1;
+  const cols = cards.filter(c => c.offsetTop === cards[0].offsetTop).length;
+  const destinations = {Home:0, End:cards.length-1, ArrowLeft:i-step, ArrowRight:i+step, ArrowUp:i-cols, ArrowDown:i+cols};
+  if (Object.hasOwn(destinations,e.key)) {
+    e.stopPropagation();
+    e.preventDefault();
+    cards[destinations[e.key]]?.focus();
+    return;
+  }
+  if (e.key !== 'Escape') return;
+  e.stopPropagation();
+  visPickerGrid.classList.add('dep-hidden');
+  btnVisPicker.setAttribute('aria-expanded','false');
+  btnVisPicker.focus();
+});
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();

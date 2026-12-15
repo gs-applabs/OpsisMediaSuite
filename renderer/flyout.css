@@ -14,3 +14,20 @@ body.media-flyout{display:block;background:var(--panel-solid);color:var(--text);
 .flyout-progress,.flyout-volume{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums}
 .flyout-progress input,.flyout-volume input{flex:1;min-width:0;accent-color:var(--accent)}
 .flyout-progress output,.flyout-volume output{min-width:34px;text-align:right;font-size:12px}
+
+.flyout-controls #playpause { color:var(--on-accent); }
+.flyout-card { grid-template-rows:auto auto minmax(0,1fr) auto auto auto; overflow:auto; }
+.flyout-card > * { min-width:0; }
+.flyout-source,.flyout-card header strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.flyout-controls button:enabled:hover { border-color:var(--accent); }
+.flyout-card button:focus-visible { outline-color:var(--text); }
+.flyout-volume button[aria-pressed=true] { box-shadow:inset 0 -3px var(--accent); }
+@media (max-height:270px),(max-width:340px) {
+  .flyout-card { padding:8px; gap:4px; grid-template-rows:auto auto minmax(20px,1fr) auto auto auto; }
+  .flyout-title { -webkit-line-clamp:1; }
+  .flyout-controls { gap:4px; }
+}
+@media (forced-colors:active) {
+  .flyout-controls #playpause { background:Highlight; color:HighlightText; }
+  .flyout-card button:focus-visible { outline-color:Highlight; }
+}

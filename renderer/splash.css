@@ -258,3 +258,14 @@ body.reduced .page, body.reduced .page.active { transition: opacity .12s; transf
 
 /* Keep the extended guide readable in short windows without hiding footer controls. */
 #welcomeBody .pages{overflow-y:auto;overscroll-behavior:contain;min-height:0}#welcomeBody .dots{flex-shrink:0}
+
+:is(button,summary,a,select,input):focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+:is(button,summary,.upd-status,.upd-notes,.lic pre) { overflow-wrap:anywhere; max-width:100%; }
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; transition:none!important; scroll-behavior:auto!important; }
+}
+@media (forced-colors:active) {
+  :is(button,summary,a,input,select):focus-visible { outline-color:Highlight; }
+  button:disabled { color:GrayText; }
+  .upd-fill { forced-color-adjust:none; background:Highlight; }
+}

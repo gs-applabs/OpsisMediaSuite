@@ -429,7 +429,9 @@
     const needsEncoder = V.needsVideoEncoder(v.options);
     if (needsEncoder && encInfo && !V.encoderOrder(v.options.codec,new Set(encInfo.encoders||[]),{policy:v.options.encoderPolicy,passes:v.options.passes}).length) { status.textContent = fmt(t('vid.err.noEncoder'), { codec: V.CODECS[v.options.codec].label }); return; }
     for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
-    $('vidStart').classList.add('dep-hidden'); $('vidCancel').classList.remove('dep-hidden'); $('vidTrack').classList.remove('dep-hidden');
+    $('vidStart').classList.add('dep-hidden'); $('vidCancel').classList.remove('dep-hidden'); $('vidFill').style.width = '0%';
+    $('vidTrack').setAttribute('aria-valuenow', '0');
+    $('vidTrack').classList.remove('dep-hidden');
     status.textContent = '';
     const queue = C.createQueue(selected, async (item) => {
       current = item; item.state = 'work'; renderList();

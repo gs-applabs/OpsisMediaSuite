@@ -19,7 +19,7 @@
 
   const h = (tag, props = {}, kids = []) => {
     const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('data-')) e.setAttribute(k, v); else e[k] = v; }
+    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('data-') || k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; }
     for (const c of [].concat(kids)) if (c) e.append(c);
     return e;
   };
@@ -255,7 +255,7 @@
     );
     const bStart = h('button', { class: 'export-btn', id: 'convStart', 'data-i18n': 'conv.start', text: t('conv.start') });
     const bCancel = h('button', { class: 'small-btn dep-hidden', id: 'convCancel', 'data-i18n': 'conv.cancel', text: t('conv.cancel') });
-    const track = h('div', { class: 'progress-track dep-hidden', id: 'convTrack' }, [h('div', { class: 'progress-fill', id: 'convFill' })]);
+    const track = h('div', { class: 'progress-track dep-hidden', id: 'convTrack', role: 'progressbar', 'aria-labelledby': 'convTitle', 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':'0' }, [h('div', { class: 'progress-fill', id: 'convFill' })]);
     const bResume=h('button',{class:'small-btn',id:'convResume',text:t('conv.resume'),disabled:true});
     bResume.addEventListener('click',()=>start(true));
     panel.append(bStart, bResume, bCancel, track, h('p', { class: 'export-status', id: 'convStatus', role: 'status' }));
@@ -404,7 +404,9 @@
     }
     if (outMode === 'custom' && !outDir) { status.textContent = t('conv.out.needFolder'); return; }
     for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
-    $('convStart').classList.add('dep-hidden'); $('convCancel').classList.remove('dep-hidden'); $('convTrack').classList.remove('dep-hidden');
+    $('convStart').classList.add('dep-hidden'); $('convCancel').classList.remove('dep-hidden'); $('convFill').style.width = '0%';
+    $('convTrack').setAttribute('aria-valuenow', '0');
+    $('convTrack').classList.remove('dep-hidden');
     status.textContent = warn;
     const queue = C.createQueue(selected, async (item, qctx) => {
       current = item; base = 0; item.state = 'work'; renderList();
@@ -419,7 +421,7 @@
         item.err = ({ 'decode-failed': t('conv.err.decode'), 'no-audio': t('conv.err.noaudio'), trim: t('conv.err.trim') })[e.code] || e.message;
         throw e;
       } finally { renderList(); }
-    }, (p) => { $('convFill').style.width = `${Math.round(p.overall * 100)}%`; });
+    }, (p) => { const pct = Math.round(p.overall * 100); $('convFill').style.width = pct + '%'; $('convTrack').setAttribute('aria-valuenow', String(pct)); });
     running = queue;
     const results = await queue.start();
     for(const result of results)if(result.status==='cancelled'&&result.item.state!=='done')result.item.state='cancelled';
