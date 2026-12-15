@@ -3075,6 +3075,29 @@ function isLightSkin(theme) {
   return skin ? skin.isLight : false;
 }
 
+const surfaceMode = document.getElementById('surfaceMode');
+const surfaceState = document.getElementById('surfaceState');
+const savedSurface = localStorage.getItem('waveframe.material');
+surfaceMode.value = ['mica','acrylic'].includes(savedSurface) ? savedSurface : 'none';
+function renderSurfaceState() {
+  const root = document.documentElement;
+  const actual = root.dataset.material || 'none';
+  surfaceState.textContent = actual === 'none'
+    ? (surfaceMode.value === 'none' ? '' : '↳ ' + t('settings.layoutDefault'))
+    : '✓ ' + (actual === 'mica' ? 'Mica' : 'Acrylic');
+}
+window.waveframe?.onMaterial?.((value, restricted) => {
+  const root = document.documentElement;
+  root.dataset.material = ['mica','acrylic'].includes(value) ? value : 'none';
+  root.toggleAttribute('data-solid-surface', restricted);
+  renderSurfaceState();
+});
+surfaceMode.addEventListener('change', () => {
+  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.material',surfaceMode.value);
+  window.waveframe?.sendThemeChange?.(document.documentElement.dataset.theme || 'midnight', surfaceMode.value);
+});
+document.addEventListener('waveframe:language-changed', renderSurfaceState);
+
 function applySkin(theme) {
   document.documentElement.dataset.theme = theme;
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.skin', theme);
@@ -3082,7 +3105,7 @@ function applySkin(theme) {
   const light = isLightSkin(theme);
   btnThemeToggle.textContent = light ? '🌙' : '☀️';
   if (!light) OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.lastDarkSkin', theme);
-  window.waveframe?.sendThemeChange?.(theme);
+  window.waveframe?.sendThemeChange?.(theme, surfaceMode.value);
 }
 
 els.skinGrid.addEventListener('click', (e) => {

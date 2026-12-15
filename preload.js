@@ -139,6 +139,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   cancelMusicFolder: () => ipcRenderer.invoke('music:cancel-folder'),
   setThumbbarIcons: (icons) => ipcRenderer.send('thumbbar:icons', icons),
   updateNowPlaying: (data) => ipcRenderer.send('now-playing:update', data),
-  sendThemeChange: (theme) => ipcRenderer.send('theme:changed', theme),
+  sendThemeChange: (theme, material) => ipcRenderer.send('theme:changed', theme, material),
+  onMaterial: (cb) => ipcRenderer.on('appearance:material', (_event, value, restricted) => cb(value, restricted)),
   onThemeSync: (cb) => ipcRenderer.on('theme:sync', (event, theme) => cb(theme)),
 });

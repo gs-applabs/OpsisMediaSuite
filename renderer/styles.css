@@ -1550,3 +1550,23 @@ select:disabled { cursor: default; opacity: .6; }
 @media (forced-colors:active) {
   .vis-picker-card.active .vis-picker-icon { background:Highlight; color:HighlightText; }
 }
+
+/* R4.1 system backdrop. Only make the host transparent after native acknowledgement. */
+.surface-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+#surfaceMode { min-height:36px; max-width:100%; padding:6px 12px; color:var(--text); background:var(--panel-solid); border:1px solid var(--panel-border); border-radius:8px; }
+#surfaceState { color:var(--text); font-size:12px; overflow-wrap:anywhere; }
+@media (forced-colors:none) and (prefers-reduced-transparency:no-preference) {
+  html:is([data-material=mica],[data-material=acrylic]):not([data-solid-surface]) { background:transparent; }
+  html[data-material=mica]:not([data-solid-surface]) body { background:color-mix(in srgb,var(--bg) 72%,transparent); }
+  html[data-material=acrylic]:not([data-solid-surface]) body { background:color-mix(in srgb,var(--bg) 60%,transparent); }
+  html:is([data-material=mica],[data-material=acrylic]) #bgCanvas { opacity:.38; }
+  html:is([data-material=mica],[data-material=acrylic]) .panel:not(.vp-source-panel) {
+    background:color-mix(in srgb,var(--panel-solid) 83%,transparent);
+    box-shadow:inset 0 1px color-mix(in srgb,var(--text) 10%,transparent),0 8px 26px #0001;
+  }
+}
+html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { backdrop-filter:none; background:var(--panel-solid); }
+@media (prefers-reduced-transparency:reduce) {
+  .panel:not(.vp-source-panel),.playlist-drawer { backdrop-filter:none; background:var(--panel-solid); }
+  #bgCanvas { display:none; }
+}

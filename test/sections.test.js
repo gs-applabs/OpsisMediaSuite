@@ -155,3 +155,39 @@ test('onShow runs after every sibling panel and tab state is updated', () => {
   group.select(2);
   assert.deepEqual(seen, [false, false, true]);
 });
+
+test('Glass follows OS accessibility, fullscreen and supported builds without repeated native writes', () => {
+  const { EventEmitter } = require('node:events');
+  const { bindMaterial } = require('../window-material');
+  for (const [platform,build,supported] of [['linux','6.8.0',false],['win32','10.0.22000',false],['win32','10.0.22621',true]]) {
+    const theme = new EventEmitter(), win = new EventEmitter();
+    let full = false, calls = [], last;
+    Object.assign(win, {
+      isFullScreen:()=>full, isDestroyed:()=>false,
+      setBackgroundMaterial:value=>calls.push(value), setBackgroundColor:()=>{},
+      webContents:{isDestroyed:()=>false,send:(_,value)=>{last=value;}}
+    });
+    const set = bindMaterial(win,theme,platform,build);
+    set('mica'); set('mica');
+    assert.deepEqual(calls,supported?['mica']:[]);
+    for (const key of ['prefersReducedTransparency','shouldUseHighContrastColors','shouldUseInvertedColorScheme']) {
+      theme[key]=true; theme.emit('updated'); assert.equal(last,'none');
+      theme[key]=false; theme.emit('updated'); assert.equal(last,supported?'mica':'none');
+    }
+    full=true; win.emit('enter-full-screen'); assert.equal(last,'none');
+    full=false; win.emit('leave-full-screen'); assert.equal(last,supported?'mica':'none');
+    set('acrylic'); assert.equal(last,supported?'acrylic':'none');
+    set('unknown'); assert.equal(last,'none');
+    win.setBackgroundMaterial=()=>{throw Error('unsupported')};
+    set('mica'); assert.equal(last,'none');
+    win.emit('closed'); assert.equal(theme.listenerCount('updated'),0);
+  }
+});
+test('Appearance backups only restore supported material preferences', () => {
+  const backup=require('../renderer/backup');
+  for(const value of ['mica','acrylic','none']) {
+    const data={'waveframe.material':value};
+    assert.deepEqual(backup.sanitize(data),data);
+  }
+  assert.equal(backup.sanitize({'waveframe.material':'unsupported'}),null);
+});

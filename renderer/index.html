@@ -797,6 +797,17 @@
             <button class="lang-arrow" id="skinArrowRight" aria-label="Next">›</button>
           </div>
 <div class="opt-box">
+<label class="field-label" for="surfaceMode">Signature Glass</label>
+<div class="surface-row">
+  <select id="surfaceMode" aria-describedby="surfaceState">
+    <option value="none" data-i18n="settings.layoutDefault">Προεπιλογή</option>
+    <option value="mica">Mica</option>
+    <option value="acrylic">Acrylic</option>
+  </select>
+  <output id="surfaceState" for="surfaceMode" aria-live="polite"></output>
+</div>
+</div>
+<div class="opt-box">
 <label class="field-label" data-i18n="settings.layout">Διάταξη κύριου παραθύρου</label>
 <div class="segmented" id="layoutSeg">
             <button class="seg-btn active" data-layout="default" data-i18n="settings.layoutDefault">Προεπιλογή</button>

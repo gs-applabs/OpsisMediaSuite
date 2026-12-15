@@ -33,6 +33,7 @@
       "flyout-main.js",
       "flyout-policy.js",
       "taskbar-policy.js",
+      "window-material.js",
       "flyout-preload.js",
       "preload.js",
       "help-preload.js",

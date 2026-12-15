@@ -1425,3 +1425,9 @@ Total 35.5/60 = 59.2% indicative implementation progress towards full scope; pre
 - Integrated the R16.31 gallery and responsive changes from e8f2e6b into the A3 renderer. Added 21 SVGs, localized mode names for 20 languages, keyboard navigation, selection sync, flyout contrast, equalizer overflow handling, photo and collage selection cues, converter progress semantics, narrow action layout, help and welcome focus and reduced motion.
 - Chromium component check via tools/r4-renderer-check.py with Playwright and CHROMIUM set to the executable. Tested 20 palettes and 20 languages separately at widths 360, 768 and 1280, keyboard activation, Escape focus return, forced colors and two flyout sizes. No native IPC is exercised by this fixture.
 - Windows Electron acceptance, full application layout review, native composition, installer and physical devices remain open. No approved intro binary or frozen release changed. Linux external subtitle burn-in test fails on the Windows-only path rule in the original c37c5b2 as well. Keep the path restriction.
+
+### R4.1 · Signature Glass · 15/12/2026
+
+Settings → Appearance → Signature Glass controls the main Electron window. Default preserves the existing skin. Mica and Acrylic request the system material on Windows builds 22621 and later. The renderer waits for main-process acknowledgement. High contrast, inverted colours, reduced transparency, fullscreen, unsupported platforms and native setter failures fall back to the regular surface. Settings backup accepts only none, mica and acrylic. No new renderer command channel or dependency.
+
+Checked the material policy with simulated Electron events and the actual selector in Chromium at 100%, 125%, 150%, 175% and 200% device scale. The fixture verifies storage, CSS state and fallback. Physical Windows compositor appearance, full-window DPI transitions, installers and R7 media are still outstanding.

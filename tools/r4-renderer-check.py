@@ -46,5 +46,28 @@ with sync_playwright() as pw:
  for width,height in [(320,250),(420,310)]:
   p.set_viewport_size(dict(width=width,height=height))
   assert p.evaluate("""()=>{document.querySelector('#title').textContent='Σύνθεση '.repeat(60);const c=document.querySelector('.flyout-card');return c.scrollWidth<=c.clientWidth+1 && c.scrollHeight<=c.clientHeight+1}"""),(width,height)
+ # Isolate the actual settings controls. Simulate only Electron's acknowledgement.
+ for scale in (1,1.25,1.5,1.75,2):
+  page=b.new_page(viewport={'width':1180,'height':760},device_scale_factor=scale)
+  page.goto((root/'index.html').as_uri(),wait_until='domcontentloaded')
+  code=js[js.index('const surfaceMode ='):js.index('function applySkin(theme)')]
+  page.evaluate("""() => {
+   const box=document.querySelector('#surfaceMode').closest('.opt-box');
+   document.body.replaceChildren(box);
+   window.waveframe={onMaterial(cb){this.notify=cb},sendThemeChange(theme,value){this.notify(value,false)}};
+   const OpsisFeatureGuide={setIfChanged(storage,key,value){storage.setItem(key,value)}};
+   const t=()=> 'Default';
+   """+code+"}")
+  assert page.evaluate('devicePixelRatio')==scale
+  for mode in ('mica','acrylic','none'):
+   page.select_option('#surfaceMode',mode)
+   assert page.evaluate("""mode=>document.documentElement.dataset.material===mode &&
+     localStorage.getItem('waveframe.material')===mode &&
+     document.querySelector('.surface-row').scrollWidth<=document.querySelector('.surface-row').clientWidth &&
+     (getComputedStyle(document.documentElement).backgroundColor==='rgba(0, 0, 0, 0)')===(mode!=='none')""",mode),(scale,mode)
+  page.evaluate("window.waveframe.notify('none',true)")
+  assert page.evaluate("document.documentElement.hasAttribute('data-solid-surface')")
+  page.close()
+ print('PASS material selector, persistence, transparency and fallback at 100/125/150/175/200 percent')
  b.close()
  print('PASS 20 skins x 3 widths, 21 choices, selection, focus return, forced colors and 2 flyout sizes')

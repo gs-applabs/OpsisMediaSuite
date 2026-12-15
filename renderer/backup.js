@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'music.resume', 'photo.recipes', 'photo.ratings', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'material', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'music.resume', 'photo.recipes', 'photo.ratings', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat', 'video.settingsOpen',
@@ -17,6 +17,7 @@ const WaveframeBackup = (() => {
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
   const literalEnums={
+    'waveframe.material':['none','mica','acrylic'],
     'waveframe.fxSoundMode':['native','external','auto'],
     'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
     'waveframe.automaticFlyout':['0','1'],

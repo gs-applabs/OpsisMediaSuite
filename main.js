@@ -639,9 +639,12 @@ function createWindow() {
     if (!title) lastNotifiedTitle = null;
   });
 
-  ipcMain.on('theme:changed', (event, theme) => {
+  const applyMaterial = require('./window-material').bindMaterial(
+    win, require('electron').nativeTheme, process.platform, os.release());
+  ipcMain.on('theme:changed', (event, theme, material) => {
     if (!fromMain(event) || typeof theme !== 'string' || !/^[a-z0-9-]{1,30}$/.test(theme)) return;
     currentTheme = theme;
+    applyMaterial(material);
     flyout?.send();
     if (helpWindow && !helpWindow.isDestroyed()) {
       helpWindow.webContents.send('theme:sync', theme);
