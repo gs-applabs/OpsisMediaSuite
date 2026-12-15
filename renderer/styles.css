@@ -13,6 +13,7 @@
   --good: #22c55e;
   --danger: #ef4444;
   --titlebar-h: 76px;
+  --on-accent: #000000;
 }
 
 :root[data-theme="light"] {
@@ -25,6 +26,7 @@
   --accent: #6d5bf0;
   --accent-2: #6366f1;
   --accent-3: #7c3aed;
+  --on-accent: #ffffff;
 }
 
 :root[data-theme="retro"] {
@@ -37,6 +39,7 @@
   --accent: #39ff14;
   --accent-2: #0f9d2e;
   --accent-3: #39ff14;
+  --on-accent: #000000;
 }
 
 :root[data-theme="sunset"] {
@@ -49,6 +52,7 @@
   --accent: #fb7185;
   --accent-2: #f97316;
   --accent-3: #fb7185;
+  --on-accent: #000000;
 }
 
 :root[data-theme="mono"] {
@@ -61,82 +65,98 @@
   --accent: #9ca3af;
   --accent-2: #6b7280;
   --accent-3: #9ca3af;
+  --on-accent: #000000;
 }
 
 :root[data-theme="ocean"] {
   --bg: #071b26; --panel: rgba(10, 35, 48, 0.86); --panel-solid: #0d2b3a; --panel-border: #123244;
   --text: #dff3fa; --text-dim: #7fa8b8;
   --accent: #22b8cf; --accent-2: #0891b2; --accent-3: #06b6d4;
+  --on-accent: #000000;
 }
 :root[data-theme="forest"] {
   --bg: #0c1f14; --panel: rgba(16, 36, 24, 0.86); --panel-solid: #15301f; --panel-border: #1f4530;
   --text: #e3f5e9; --text-dim: #86ab93;
   --accent: #22c55e; --accent-2: #16a34a; --accent-3: #4ade80;
+  --on-accent: #000000;
 }
 :root[data-theme="rose"] {
   --bg: #22101a; --panel: rgba(41, 20, 32, 0.86); --panel-solid: #331828; --panel-border: #4a2438;
   --text: #fbe6f0; --text-dim: #c98fa8;
   --accent: #ec4899; --accent-2: #db2777; --accent-3: #f472b6;
+  --on-accent: #000000;
 }
 :root[data-theme="amber"] {
   --bg: #1c1305; --panel: rgba(38, 26, 10, 0.86); --panel-solid: #2c1f0c; --panel-border: #4a3410;
   --text: #fdf1dc; --text-dim: #c9a570;
   --accent: #f59e0b; --accent-2: #d97706; --accent-3: #fbbf24;
+  --on-accent: #000000;
 }
 :root[data-theme="ice"] {
   --bg: #eef7fb; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #d3e8f0;
   --text: #123240; --text-dim: #5c7f8c;
   --accent: #0ea5e9; --accent-2: #0284c7; --accent-3: #38bdf8;
+  --on-accent: #000000;
 }
 :root[data-theme="lavender"] {
   --bg: #f3effb; --panel: rgba(255, 255, 255, 0.82); --panel-solid: #ffffff; --panel-border: #e0d6f5;
   --text: #2e1f47; --text-dim: #7d6a99;
   --accent: #a855f7; --accent-2: #9333ea; --accent-3: #c084fc;
+  --on-accent: #000000;
 }
 :root[data-theme="crimson"] {
   --bg: #1a0808; --panel: rgba(38, 14, 14, 0.86); --panel-solid: #2c1010; --panel-border: #4a1c1c;
   --text: #fbe4e4; --text-dim: #c98d8d;
   --accent: #ef4444; --accent-2: #dc2626; --accent-3: #f87171;
+  --on-accent: #000000;
 }
 :root[data-theme="emerald"] {
   --bg: #04120e; --panel: rgba(8, 32, 25, 0.86); --panel-solid: #0b241c; --panel-border: #114337;
   --text: #d9f5ec; --text-dim: #6fab9a;
   --accent: #10b981; --accent-2: #059669; --accent-3: #34d399;
+  --on-accent: #000000;
 }
 :root[data-theme="slate"] {
   --bg: #10151c; --panel: rgba(22, 29, 38, 0.86); --panel-solid: #1a222c; --panel-border: #2a3441;
   --text: #e6ebf1; --text-dim: #8b98a8;
   --accent: #64748b; --accent-2: #475569; --accent-3: #94a3b8;
+  --on-accent: #ffffff;
 }
 :root[data-theme="coral"] {
   --bg: #fff1ec; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #ffd9cc;
   --text: #4a231a; --text-dim: #a3705f;
   --accent: #fb7185; --accent-2: #f97316; --accent-3: #fda4af;
+  --on-accent: #000000;
 }
 :root[data-theme="neon"] {
   --bg: #06040f; --panel: rgba(15, 10, 30, 0.88); --panel-solid: #120c24; --panel-border: #2c1a52;
   --text: #f0e6ff; --text-dim: #9a86c9;
   --accent: #d946ef; --accent-2: #06b6d4; --accent-3: #f472b6;
+  --on-accent: #000000;
 }
 :root[data-theme="sepia"] {
   --bg: #f2e8d5; --panel: rgba(255, 250, 240, 0.85); --panel-solid: #fffaf0; --panel-border: #ddc9a3;
   --text: #3c2c17; --text-dim: #8a7454;
   --accent: #92400e; --accent-2: #b45309; --accent-3: #d97706;
+  --on-accent: #ffffff;
 }
 :root[data-theme="graphite"] {
   --bg: #08090b; --panel: rgba(18, 19, 22, 0.88); --panel-solid: #121317; --panel-border: #26282d;
   --text: #e5e6e8; --text-dim: #7c7f85;
   --accent: #a1a1aa; --accent-2: #71717a; --accent-3: #d4d4d8;
+  --on-accent: #000000;
 }
 :root[data-theme="mint"] {
   --bg: #eafbf4; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #c9f0e0;
   --text: #08372a; --text-dim: #4f8f7c;
   --accent: #14b8a6; --accent-2: #0d9488; --accent-3: #2dd4bf;
+  --on-accent: #000000;
 }
 :root[data-theme="solar"] {
   --bg: #1b1406; --panel: rgba(40, 30, 10, 0.86); --panel-solid: #2c220e; --panel-border: #4d3a12;
   --text: #fdf6d8; --text-dim: #c9b06f;
   --accent: #eab308; --accent-2: #ca8a04; --accent-3: #facc15;
+  --on-accent: #000000;
 }
 
 * { box-sizing: border-box; }
@@ -608,7 +628,7 @@ input[type=range] { accent-color: var(--accent); }
   flex: 1; background: var(--panel-solid); border: 1px solid var(--panel-border); color: var(--text-dim);
   padding: 8px; border-radius: 8px; cursor: pointer; font-size: 12px;
 }
-.seg-btn.active { color: #fff; border-color: var(--accent); background: rgba(124,108,240,0.15); }
+.seg-btn.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--panel-solid)); }
 
 /* ---- Language carousel ---- */
 .lang-carousel { position: relative; display: flex; align-items: center; gap: 8px; }
@@ -668,7 +688,7 @@ input[type=range] { accent-color: var(--accent); }
   background: var(--panel-solid); border: 1px solid var(--panel-border); color: var(--text);
   padding: 10px 4px; border-radius: 8px; cursor: pointer; font-size: 12px; text-align: center;
 }
-.format-btn.active { color: #fff; border-color: var(--accent); background: rgba(124,108,240,0.15); }
+.format-btn.active { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, var(--panel-solid)); }
 
 .quality-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .quality-btn {
@@ -680,7 +700,7 @@ input[type=range] { accent-color: var(--accent); }
 
 .export-btn {
   width: 100%; margin-top: 14px; padding: 11px; border-radius: 10px; border: none;
-  background: linear-gradient(to right, var(--accent-2), var(--accent-3)); color: #fff; font-weight: 600; cursor: pointer;
+  background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer;
 }
 .export-btn:disabled { opacity: 0.6; cursor: default; }
 .export-status { font-size: 11.5px; color: var(--text-dim); margin: 8px 0 0; min-height: 14px; }
@@ -889,7 +909,7 @@ body.mini-mode #bgCanvas { display: none; }
 .vid-meta { font-size: 11px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vid-estimate { min-height: 16px; }
 .vid-sub-row { align-items: center; gap: 10px; }
-.vid-panel .conv-presets .small-btn[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.vid-panel .conv-presets .small-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 
 /* bug fix: "#convCancel { display: block }" beat ".dep-hidden", so Cancel was visible while nothing runs */
 .conv-panel #convCancel { display: none; }
@@ -1085,8 +1105,7 @@ details.opt-box[open] > summary, details.opt-sub[open] > summary { margin-bottom
 .sec-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--panel-border); grid-column: 1 / -1; }
 .sec-tab { min-height: 36px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--panel-border); background: var(--panel-solid); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
 .sec-tab:hover { border-color: var(--accent); }
-.sec-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-:root[data-theme="retro"] .sec-tab.active { color: #000; }
+.sec-tab.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
 .sec-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 details.sec-panel > summary { display: none; }
 .vp-cards { display: block; }
@@ -1386,4 +1405,37 @@ select:disabled { cursor: default; opacity: .6; }
 @media (forced-colors: active) {
   select, select option, select optgroup { color: FieldText; background-color: Field; border-color: ButtonText; }
   select:disabled { opacity: 1; color: GrayText; }
+}
+
+/* R4.1 visual pass 01: host skin bridge, not a modified upstream generated asset. */
+:root { color-scheme: dark; }
+:root:is([data-theme="light"],[data-theme="ice"],[data-theme="lavender"],[data-theme="coral"],[data-theme="sepia"],[data-theme="mint"]) { color-scheme: light; }
+:where(.opsis-ui6-card,.opsis-ui6-tile,.opsis-ui6-button,.opsis-ui6-notice,.opsis-ui6-table,.opsis-ui6-muted) {
+  --opsis-background: var(--bg);
+  --opsis-surface: var(--panel-solid);
+  --opsis-border: var(--panel-border);
+  --opsis-text: var(--text);
+  --opsis-text-muted: var(--text-dim);
+  --opsis-accent: var(--accent);
+  --opsis-on-accent: var(--on-accent);
+  --opsis-readable-muted: var(--text);
+  --opsis-focus: var(--text);
+}
+.skin-card[aria-pressed=true] {
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px var(--accent);
+  color: var(--text);
+}
+.skin-card:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+@supports not (backdrop-filter: blur(1px)) {
+  .panel, .playlist-drawer { background: var(--panel-solid); }
+}
+@media (forced-colors: active) {
+  .panel, .playlist-drawer { background: Canvas; border-color: CanvasText; backdrop-filter: none; }
+  .sec-tab.active, .export-btn:not(:disabled), .vid-panel .conv-presets .small-btn[aria-pressed=true] { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .skin-card[aria-pressed=true] { border: 2px solid Highlight; box-shadow: none; }
+  .skin-card:focus-visible { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skin-grid { scroll-behavior: auto; }
 }
