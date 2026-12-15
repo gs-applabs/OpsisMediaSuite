@@ -1336,3 +1336,14 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
 #phCollage .ph-collage-commandbar output { max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 720px) { #phCollage .ph-collage-commandbar output { flex-basis: 100%; margin-inline-start: 0; } }
 @media (forced-colors: active) { #phCollage .ph-collage-workspace { border-color: CanvasText; box-shadow: none; } }
+
+/* R4 visual: player transport and visualizer chrome; no canvas/render engine changes. */
+.visualizer-tabs { flex-wrap: wrap; row-gap: 8px; }
+.visualizer-tabs .pill-btn { min-height: 32px; white-space: normal; }
+.visualizer-wrap { border: 1px solid var(--panel-border); border-radius: 12px; }
+.transport { flex-wrap: wrap; }
+.transport button { flex-shrink: 0; }
+.transport button:focus-visible, .visualizer-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.transport #volume { min-width: 90px; }
+@media (max-width: 640px) { .transport { gap: 8px; } .transport #volume { flex-basis: 100%; } }
+@media (forced-colors: active) { .transport .toggle-icon.active { outline: 2px solid Highlight; } .transport button:focus-visible, .visualizer-tabs button:focus-visible { outline-color: Highlight; } }
