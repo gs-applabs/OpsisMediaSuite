@@ -1326,3 +1326,13 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
   .tutorial-dot.active { background: Highlight; forced-color-adjust: none; }
   .tutorial-card button:focus-visible { outline-color: Highlight; }
 }
+
+/* R4 visual: collage workspace — separate tool inspector from the preview, preserve canvas pixels. */
+#phCollage .ph-collage-settings { padding-inline: 2px; }
+#phCollage .ph-collage-commandbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#phCollage .ph-collage-commandbar button { min-height: 36px; }
+#phCollage .ph-collage-workspace { border: 1px solid var(--panel-border); border-radius: 8px; box-shadow: 0 4px 16px #0002; }
+#phCollage .ph-collage-settings .vp-bar > label:not(:has(> input[type=checkbox])) > :is(select,input:not([type=range],[type=color],[type=checkbox])) { width: 100%; box-sizing: border-box; min-height: 36px; }
+#phCollage .ph-collage-commandbar output { max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 720px) { #phCollage .ph-collage-commandbar output { flex-basis: 100%; margin-inline-start: 0; } }
+@media (forced-colors: active) { #phCollage .ph-collage-workspace { border-color: CanvasText; box-shadow: none; } }
