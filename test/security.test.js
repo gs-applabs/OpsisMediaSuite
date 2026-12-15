@@ -386,3 +386,12 @@ test('shared converter preference writes respect validated restore barrier and a
  assert.equal(m.get(mode),'source');
  assert.equal(B.persist(storage,folder,'D:/output'),true);
 });
+
+test('backup carries the selected tab of every sectioned panel', () => {
+  const B = require('../renderer/backup');
+  const names = [...read('renderer/app.js').matchAll(/OpsisSections\.mount\('([a-z-]+)'/g)].map((m) => m[1]);
+  assert.ok(names.length >= 9);
+  for (const name of names) assert.ok(B.keys.includes('waveframe.section.' + name), name);
+  assert.deepEqual(B.sanitize({ 'waveframe.section.video': '2' }), { 'waveframe.section.video': '2' });
+  assert.equal(B.sanitize({ 'waveframe.section.video': '"x"' }), null);
+});

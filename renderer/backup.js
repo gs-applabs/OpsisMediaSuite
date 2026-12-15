@@ -9,6 +9,9 @@ const WaveframeBackup = (() => {
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat', 'video.settingsOpen',
     'video.resume', 'video.speed', 'video.subs', 'visMode',
   ].map((key) => 'waveframe.' + key);
+  // The selected tab of each panel built by sections.js.
+  const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
+  keys.push(...sectionKeys);
   const allowed = new Set(keys);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
@@ -67,6 +70,7 @@ const WaveframeBackup = (() => {
   function validStoredValue(key, value) {
     if (typeof value !== 'string' || value.length >= 5 * 1024 * 1024) return false;
     if (outputFolders.has(key) && value && (value.length > 32767 || !/^[a-z]:[\\/]/i.test(value) || /[\u0000-\u001f\u007f:]/.test(value.slice(2)))) return false;
+    if(sectionKeys.includes(key)&&!/^\d{1,2}$/.test(value))return false;
     if(Object.hasOwn(literalEnums,key)&&!literalEnums[key].includes(value))return false;
     if (!Object.hasOwn(schemas, key)) return true;
     try { return schemas[key](JSON.parse(value)); } catch { return false; }
