@@ -12,7 +12,7 @@ class Element {
   constructor(tag = 'div') {
     this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.attributes = {}; this.dataset = {}; this.listeners = {}; this.open = false;
     const names = new Set();
-    this.classList = { add: (n) => names.add(n), contains: (n) => names.has(n), toggle: (n, on) => { if (on) names.add(n); else names.delete(n); } };
+    this.classList = { add: (n) => names.add(n), remove: (...ns) => ns.forEach((n) => names.delete(n)), contains: (n) => names.has(n), toggle: (n, on) => { if (on) names.add(n); else names.delete(n); } };
   }
   setAttribute(name, value) { this.attributes[name] = value; }
   addEventListener(type, run) { this.listeners[type] = run; }
@@ -102,4 +102,56 @@ test('R4.1 native dropdowns retain focus and theme/system colour contracts', () 
   assert.match(css, /select option, select optgroup\s*\{[^}]*color:\s*var\(--text\);[^}]*background-color:\s*var\(--panel-solid\)/);
   assert.match(css, /@media \(forced-colors: active\)\s*\{\s*select, select option, select optgroup\s*\{[^}]*color:\s*FieldText;[^}]*background-color:\s*Field;/);
   assert.match(css, /select:disabled\s*\{\s*opacity:\s*1;\s*color:\s*GrayText;/);
+});
+
+test('remount releases removed categories and restores details summaries', () => {
+  const x = load(), first = x.sections.mount('demo', x.items());
+  assert.equal(x.panels[2].classList.contains('sec-off'), true);
+  x.sections.mount('demo', x.items().slice(0, 2));
+  assert.equal(first.nav.isConnected, false);
+  assert.equal(x.panels[2].classList.contains('sec-off'), false);
+  assert.equal(x.panels[2].classList.contains('sec-panel'), false);
+  assert.equal(x.panels[2].dataset.section, undefined);
+  assert.equal(x.sections.reveal(x.control), false);
+});
+
+test('one remaining category retires navigation and releases all panels', () => {
+  const x = load(), first = x.sections.mount('demo', x.items());
+  assert.equal(x.sections.mount('demo', x.items().slice(0, 1)), null);
+  assert.equal(first.nav.isConnected, false);
+  assert.deepEqual(shown(x.panels), [true, true, true]);
+  assert.equal(x.host.children.length, 3);
+  assert.equal(x.panels.every(p => !p.classList.contains('sec-panel')), true);
+});
+
+test('reordered or regrouped categories preserve selection by key rather than flat element order', () => {
+  const x = load(), first = x.sections.mount('demo', x.items());
+  first.select(2);
+  const second = x.sections.mount('demo', [x.items()[2], x.items()[0], x.items()[1]]);
+  assert.notEqual(first, second);
+  assert.equal(second.selected, 0);
+  assert.deepEqual(shown(x.panels), [false, false, true]);
+  const third = x.sections.mount('demo', [{key:'k.2',elements:[x.panels[2], x.panels[0]]}, x.items()[1]]);
+  assert.notEqual(second, third);
+  assert.deepEqual(shown(x.panels), [true, false, true]);
+  assert.equal(x.store.get('waveframe.section.demo'), '0');
+});
+
+test('invalid selection and detached navigation cannot hide or overwrite current category', () => {
+  const x = load(), first = x.sections.mount('demo', x.items());
+  for (const invalid of [-1, 3, 0.5, '2', NaN]) first.select(invalid);
+  assert.deepEqual(shown(x.panels), [true, false, false]);
+  const next = x.sections.mount('demo', x.items().slice(1));
+  first.select(2);
+  assert.equal(next.selected, 0);
+  assert.equal(x.store.get('waveframe.section.demo'), '0');
+  assert.deepEqual(shown(x.panels), [true, true, false]);
+});
+
+test('onShow runs after every sibling panel and tab state is updated', () => {
+  const x = load(), items = x.items(); let seen = [];
+  items[2].onShow = () => { seen = shown(x.panels); };
+  const group = x.sections.mount('demo', items);
+  group.select(2);
+  assert.deepEqual(seen, [false, false, true]);
 });
