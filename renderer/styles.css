@@ -1347,3 +1347,32 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
 .transport #volume { min-width: 90px; }
 @media (max-width: 640px) { .transport { gap: 8px; } .transport #volume { flex-basis: 100%; } }
 @media (forced-colors: active) { .transport .toggle-icon.active { outline: 2px solid Highlight; } .transport button:focus-visible, .visualizer-tabs button:focus-visible { outline-color: Highlight; } }
+
+/* R4: preserve A3 geometry, layers, gestures and history; improve viewport composition only. */
+#phCollage .ph-collage-grid > * { min-width: 0; }
+#phCollage .ph-collage-commandbar { border-bottom: 1px solid var(--panel-border); padding-bottom: 10px; }
+#phCollage .ph-collage-workspace { max-width: 100%; background: var(--panel-solid); }
+#phCollageCanvas { max-width: 100%; }
+#phCollageCanvas:focus-visible { outline: 3px solid var(--opsis-accent); outline-offset: 3px; }
+#phCollage .ph-collage-settings .vp-bar > label { min-width: 0; overflow-wrap: anywhere; }
+#phCollage .ph-collage-settings .vp-bar > label > span { line-height: 1.35; }
+#phCollage .ph-collage-section:focus-within { border-color: var(--opsis-accent); }
+#phCollageOrder button[aria-pressed=true] { border-inline-start: 4px solid var(--opsis-accent); }
+#phCollageStatus, #phCollageGestureHelp, #phCollageKeyboardHelp { overflow-wrap: anywhere; }
+@media (max-height: 760px) {
+  #phCollage .ph-collage-grid .ph-collage-top { position: static; }
+  #phCollageCanvas { max-height: min(45vh, 500px); }
+}
+@media (max-width: 680px) {
+  #phCollage .ph-collage-settings .vp-bar { grid-template-columns: repeat(auto-fit,minmax(min(100%,130px),1fr)); }
+  #phCollage .ph-collage-commandbar > button { flex: 1 1 110px; white-space: normal; }
+  #phCollage .ph-collage-commandbar output { flex-basis: 100%; }
+}
+@media (forced-colors: active) {
+  #phCollageCanvas:focus-visible { outline-color: Highlight; }
+  #phCollage .ph-collage-section:focus-within { border-color: Highlight; }
+  #phCollageOrder button[aria-pressed=true] { border-inline-start-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #phCollage .ph-collage-commandbar button, #phCollage .ph-collage-section > summary { transition: none !important; }
+}
