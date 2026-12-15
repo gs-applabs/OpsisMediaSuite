@@ -1,7 +1,7 @@
 name: Opsis plugin build and contract CI
 on:
   push:
-    branches: [master, 'integration/collage-advanced-a3']
+    branches: [master, 'integration/collage-advanced-a3', 'chatgpt/r4-collage-visual-closure']
     paths: ['opsis-plugin/**', '.github/workflows/plugin-ci.yml']
   pull_request:
     paths: ['opsis-plugin/**', '.github/workflows/plugin-ci.yml']

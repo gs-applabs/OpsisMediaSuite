@@ -5,7 +5,7 @@ using System.Windows.Forms;
 namespace MediaSuite.OpsisPlugin;
 
 /// <summary>Card control: name, tagline, install state and a launch button. Used for the Opsis page and the widget.</summary>
-public sealed class MediaSuiteCard : UserControl
+public sealed partial class MediaSuiteCard : UserControl
 {
     private readonly Label _title = new() { AutoSize = true, Font = new Font("Segoe UI", 14f, FontStyle.Bold) };
     private readonly Label _tagline = new() { AutoSize = true, MaximumSize = new Size(520, 0) };
@@ -31,6 +31,7 @@ public sealed class MediaSuiteCard : UserControl
         };
         _flow.Controls.AddRange(new Control[] { _title, _tagline, _status, _launch });
         Controls.Add(_flow);
+        AttachSession();
         Dock = DockStyle.Fill;
         Apply();
     }
@@ -51,6 +52,9 @@ public sealed class MediaSuiteCard : UserControl
             var (bg, fg, muted, accent) = MediaSuitePlugin.Colors;
             BackColor = bg; _flow.BackColor = bg;
             _title.ForeColor = fg; _tagline.ForeColor = muted; _status.ForeColor = muted;
+            _track.ForeColor = fg;
+            foreach (Button button in _transport.Controls) { button.BackColor = bg; button.ForeColor = fg; button.FlatStyle = FlatStyle.Flat; button.FlatAppearance.BorderColor = accent; }
+            SyncPolling();
             _launch.BackColor = accent; _launch.ForeColor = Color.White; _launch.FlatAppearance.BorderColor = accent;
         }
         if (InvokeRequired) { if (IsHandleCreated) BeginInvoke((Action)Do); } else Do();
