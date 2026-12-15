@@ -3065,6 +3065,7 @@ SKINS.forEach((skin) => {
   const card = document.createElement('button');
   card.className = 'skin-card' + (skin.key === 'midnight' ? ' active' : '');
   card.dataset.theme = skin.key;
+  card.setAttribute('aria-pressed',String(skin.key==='midnight'));
   card.innerHTML = `<span class="skin-swatch"></span><span>${skin.name}</span>`;
   card.querySelector('.skin-swatch').style.background = skin.swatch;
   els.skinGrid.appendChild(card);
@@ -3077,7 +3078,7 @@ function isLightSkin(theme) {
 function applySkin(theme) {
   document.documentElement.dataset.theme = theme;
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.skin', theme);
-  [...els.skinGrid.children].forEach((b) => b.classList.toggle('active', b.dataset.theme === theme));
+  [...els.skinGrid.children].forEach((b) => {const selected=b.dataset.theme===theme;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});
   const light = isLightSkin(theme);
   btnThemeToggle.textContent = light ? '🌙' : '☀️';
   if (!light) OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.lastDarkSkin', theme);
@@ -3099,8 +3100,8 @@ btnThemeToggle.addEventListener('click', () => {
   }
 });
 
-document.getElementById('skinArrowLeft').addEventListener('click', () => els.skinGrid.scrollBy({ left: -200, behavior: 'smooth' }));
-document.getElementById('skinArrowRight').addEventListener('click', () => els.skinGrid.scrollBy({ left: 200, behavior: 'smooth' }));
+document.getElementById('skinArrowLeft').addEventListener('click', () => els.skinGrid.scrollBy({ left: -200, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth' }));
+document.getElementById('skinArrowRight').addEventListener('click', () => els.skinGrid.scrollBy({ left: 200, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth' }));
 
 /* ---- custom accent color (overrides the active skin's accent) ---- */
 function hexToHsl(hex) {
@@ -3139,8 +3140,10 @@ function hslToHex(h, s, l) {
 let pendingAccent=null,accentTimer=0;
 function commitAccent(){clearTimeout(accentTimer);accentTimer=0;if(pendingAccent!==null){if(WaveframeBackup.canPersist('waveframe.accentColor'))OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',pendingAccent);pendingAccent=null;}}
 function applyAccentColor(hex,persist=true) {
+  const foreground=OpsisFeatureGuide.onAccent(hex);if(!foreground)return;
   const [h, s, l] = hexToHsl(hex);
   document.documentElement.style.setProperty('--accent', hex);
+  document.documentElement.style.setProperty('--on-accent',foreground);
   document.documentElement.style.setProperty('--accent-2', hslToHex(h, s, Math.max(0, l - 10)));
   document.documentElement.style.setProperty('--accent-3', hslToHex(h, s, Math.min(100, l + 12)));
   if(persist)OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',hex);
@@ -3148,6 +3151,7 @@ function applyAccentColor(hex,persist=true) {
 function resetAccentColor() {
   clearTimeout(accentTimer);accentTimer=0;pendingAccent=null;
   document.documentElement.style.removeProperty('--accent');
+  document.documentElement.style.removeProperty('--on-accent');
   document.documentElement.style.removeProperty('--accent-2');
   document.documentElement.style.removeProperty('--accent-3');
   localStorage.removeItem('waveframe.accentColor');
