@@ -241,3 +241,20 @@ test('individual output cover can inherit, override or opt out; format limits sh
  assert.equal(V.outputCoverLimit('opus'),40*1024);
  assert.equal(V.outputCoverLimit('m4a'),2*1024*1024);
 });
+
+test('subtitle filter accepts native POSIX paths only in non-Windows Node', () => {
+  const local = '/tmp/Ελληνικά [1], test/sub;1=a.SRT';
+  assert.equal(V.validSubtitlePath(local), process.platform !== 'win32');
+  for (const p of ['//host/a.srt','/a//b.srt','/tmp/../b.srt','/tmp/./b.srt',
+    '/tmp/a:b.srt','/tmp/a\\b.srt',"/tmp/a'b.srt",'/tmp/a\nb.srt',
+    '/tmp/a%1.srt','/tmp/$file.srt','/tmp/in.mp4','https://host/a.srt','/tmp/'+'a'.repeat(260)+'.srt']) {
+    assert.equal(V.validSubtitlePath(p), false, p);
+  }
+  const source = require('node:fs').readFileSync(require.resolve('../renderer/vidlib.js'),'utf8');
+  for (const host of [{}, { module:{exports:{}}, process:{platform:'win32'}, require:()=>({}) }]) {
+    require('node:vm').runInNewContext(source,host);
+    const lib = host.module?.exports || host.WaveframeVideo;
+    assert.equal(lib.validSubtitlePath(local),false);
+    assert.equal(lib.validSubtitlePath('C:\\subs\\δοκιμή.srt'),true);
+  }
+});

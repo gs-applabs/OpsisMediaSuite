@@ -3,9 +3,9 @@
 // ARRAY, never a shell string), encoder detection/selection, size prediction and probe parsing. UMD like convlib.js: loaded lazily by the
 // renderer (window.WaveframeVideo), required by the main process and the unit tests.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory(require('./path-identity'));
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./path-identity'), process.platform !== 'win32');
   else root.WaveframeVideo = factory(root.OpsisPathIdentity);
-})(typeof self !== 'undefined' ? self : this, function (identity) {
+})(typeof self !== 'undefined' ? self : this, function (identity, allowPosix = false) {
   // software encoders first are NOT preferred: hardware (if listed) comes first, then software; the engine retries the next one on failure.
   const CODECS = {
     h264: { label: 'H.264', hw: ['h264_nvenc', 'h264_qsv', 'h264_amf'], sw: ['libx264', 'libopenh264'], containers: ['mp4', 'mkv'], crf: [0, 51], crfDefault: 21, webCodec: 'avc1.42001f' },
@@ -44,8 +44,16 @@
 
   function sanitizeSuffix(s) { return String(s == null ? '' : s).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/[. ]+$/, '').slice(0, 40); }
 
-  // Burn-in subtitles use a filter option that contains a path: only plain, existing-looking absolute Windows paths without filter metacharacters.
-  function validSubtitlePath(p) { return typeof p === 'string' && /^[A-Za-z]:[\\/]/.test(p) && p.length < 260 && !/['"\n\r\x00%`$]/.test(p) && /\.(srt|ass|ssa|vtt|sub)$/i.test(p); }
+  // The sandboxed renderer and Windows keep drive-only paths. Node on POSIX
+  // also needs native absolute paths. Reject characters that FFmpeg would
+  // reinterpret or that escapeFilterPath would rewrite to another filename.
+  function validSubtitlePath(p) {
+    if (typeof p !== 'string' || p.length >= 260 || /['"\x00-\x1f\x7f%`$]/.test(p) ||
+        !/\.(srt|ass|ssa|vtt|sub)$/i.test(p)) return false;
+    if (/^[A-Za-z]:[\\/]/.test(p)) return true;
+    return allowPosix && p.startsWith('/') && !/[\\:]/.test(p) &&
+      p.slice(1).split('/').every(part => part && part !== '.' && part !== '..');
+  }
   // The path goes into a filter option inside single quotes (validSubtitlePath already rejects quotes): inside quotes only the drive-letter colon
   // needs a backslash, and backslashes of Windows paths become forward slashes. Wrapped in quotes by quoteFilterPath.
   function escapeFilterPath(p) { return p.replace(/\\/g, '/').replace(/:/g, '\\:'); }

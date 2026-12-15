@@ -128,16 +128,25 @@ test('subtitles: embedded into MP4 (mov_text) and burned in from an external SRT
   const srt = path.join(dir, 'sub dir, [odd]', 'my sub;1=a.srt'); // spaces, comma, brackets, semicolon and '=' must all survive the filter parsing
   fs.writeFileSync(srt, '1\n00:00:00,500 --> 00:00:02,500\nHello Waveframe\n\n');
   const withSub = path.join(dir, 'with-sub.mkv');
-  try { ff(['-i', SRC, '-i', srt, '-map', '0:v', '-map', '0:a:0', '-map', '1:0', '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'srt', withSub]); } catch (_) { return; }
+  ff(['-i', SRC, '-i', srt, '-map', '0:v', '-map', '0:a:0', '-map', '1:0', '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'srt', withSub]);
   const e = new Set([sw264()]);
   const emb = await encode({ preset: 'webSmall', subtitle: 'embed', subtitleTrack: 0, suffix: '-emb' }, e, withSub);
   const { info } = await check(emb.output);
   assert.equal(info.subtitles.length, 1, 'the subtitle track is embedded');
   const filters = execFileSync(FFMPEG, ['-hide_banner', '-filters']).toString();
   if (!/\bsubtitles\b/.test(filters)) return; // this ffmpeg has no libass: burn-in cannot be tested
-  const burn = await encode({ preset: 'webSmall', subtitle: 'burn', subtitleFile: srt, suffix: '-burn' }, e);
+  // A black source distinguishes visible glyphs from an accidentally dropped track.
+  const black = path.join(dir,'black.mp4');
+  ff(['-f','lavfi','-i','color=black:size=640x360:rate=25:duration=3','-c:v','mpeg4',black]);
+  const burn = await encode({ preset: 'webSmall', subtitle: 'burn', subtitleFile: srt, suffix: '-burn' }, e, black);
   const b = await check(burn.output);
   assert.equal(b.info.subtitles.length, 0, 'burned in: no separate subtitle track');
+  const litPixels = seconds => execFileSync(FFMPEG, ['-v','error','-ss',String(seconds),'-i',burn.output,
+    '-frames:v','1','-pix_fmt','gray','-f','rawvideo','pipe:1'], { maxBuffer: 8*1024*1024 })
+    .reduce((n,value) => n + Number(value > 128), 0);
+  assert.equal(litPixels(0.2),0,'blank before cue');
+  assert.ok(litPixels(1.5)>20,'visible text during cue');
+  assert.equal(litPixels(2.8),0,'blank after cue');
 });
 
 test('cancel stops ffmpeg, rejects with "cancelled" and leaves no partial file', { skip }, async () => {
