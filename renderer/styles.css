@@ -1036,3 +1036,14 @@ body.mini-mode #bgCanvas { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .vp-video,.conv-bar-fill,.progress-fill,.media-nav-btn,.tab-btn,.mini-bar-controls button { transition: none !important; }
 }
+
+/* R4 Visualizer gallery: retain all modes and skin choices, improve legibility and keyboard state. */
+.vis-picker-grid:not(.dep-hidden) { grid-template-columns: repeat(auto-fit,minmax(min(100%,100px),1fr)); max-height: min(250px,40vh); padding: 3px; }
+.vis-picker-card { min-width: 0; min-height: 64px; padding: 9px 5px; font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
+.vis-picker-icon { font-size: 20px; }
+.vis-picker-card.active { background: color-mix(in srgb,var(--accent) 12%,var(--panel-solid)); box-shadow: inset 0 -3px 0 var(--accent); }
+.vis-picker-card:focus-visible,#btnVisPicker:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#btnVisPicker[aria-expanded=true] { border-color: var(--accent); color: var(--text); }
+.time-row input[type=range] { min-width: 0; }
+.time-row .vp-time,#timeLabel { font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) { .vis-picker-card.active { outline: 2px solid Highlight; box-shadow:none; } .vis-picker-card:focus-visible,#btnVisPicker:focus-visible { outline-color:Highlight; } }

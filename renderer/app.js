@@ -1020,7 +1020,7 @@ document.getElementById('miniBarVis').addEventListener('click', () => {
   visMode = next.key;
   window.dispatchEvent(new Event('waveframe:visual-changed'));
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
-  [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c.dataset.mode === visMode));
+  syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', false);
   document.getElementById('miniBarVis').title = next.label;
 });
@@ -3334,8 +3334,10 @@ function syncVisAlbumArt(picture) {
 VIS_MODES.forEach((m) => {
   const card = document.createElement('button');
   card.className = 'vis-picker-card' + (m.key === visMode ? ' active' : '');
+  card.type = 'button';
   card.dataset.mode = m.key;
-  card.innerHTML = `<span class="vis-picker-icon">${m.icon}</span><span>${m.label}</span>`;
+  card.setAttribute('aria-pressed', String(m.key === visMode));
+  card.innerHTML = `<span class="vis-picker-icon" aria-hidden="true">${m.icon}</span><span>${m.label}</span>`;
   visPickerGrid.appendChild(card);
 });
 visualizerWrap.classList.toggle('mode-none', visMode === 'none');
@@ -3345,10 +3347,30 @@ visPickerGrid.addEventListener('click', (e) => {
   visMode = card.dataset.mode;
   window.dispatchEvent(new Event('waveframe:visual-changed'));
   OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
-  [...visPickerGrid.children].forEach((c) => c.classList.toggle('active', c === card));
+  syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', visMode === 'none');
 });
-btnVisPicker.addEventListener('click', () => visPickerGrid.classList.toggle('dep-hidden'));
+function syncVisualizerSelection() {
+  [...visPickerGrid.children].forEach(card => {
+    const active = card.dataset.mode === visMode;
+    card.classList.toggle('active', active);
+    card.setAttribute('aria-pressed', String(active));
+  });
+}
+btnVisPicker.setAttribute('aria-controls', visPickerGrid.id);
+btnVisPicker.setAttribute('aria-expanded', String(!visPickerGrid.classList.contains('dep-hidden')));
+btnVisPicker.addEventListener('click', () => {
+  const hidden = visPickerGrid.classList.toggle('dep-hidden');
+  btnVisPicker.setAttribute('aria-expanded', String(!hidden));
+  if (!hidden) visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+});
+visPickerGrid.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  e.stopPropagation();
+  visPickerGrid.classList.add('dep-hidden');
+  btnVisPicker.setAttribute('aria-expanded','false');
+  btnVisPicker.focus();
+});
 
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
