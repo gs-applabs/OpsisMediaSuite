@@ -1245,3 +1245,48 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
   .playlist li.active { border-inline-start: 3px solid Highlight; }
   .playlist li:focus-visible, .playlist .remove-track:focus-visible { outline-color: Highlight; }
 }
+
+/* Collage inspector and layer selection */
+#phCollage .ph-collage-section, #phCollage .ph-collage-top {
+  border-radius: 12px;
+  padding: clamp(8px, 1vw, 14px);
+  margin-block: 0 12px;
+}
+#phCollage .ph-collage-section > summary {
+  padding: 9px 12px;
+  line-height: 1.4;
+  border-radius: 8px;
+  list-style-position: inside;
+}
+#phCollage .ph-collage-section > summary::marker { color: var(--opsis-accent); }
+#phCollage .ph-collage-section[open] > summary {
+  margin-bottom: 12px;
+  background: color-mix(in srgb, var(--opsis-accent) 12%, transparent);
+}
+#phCollage .ph-collage-section > summary:hover { background: color-mix(in srgb, var(--opsis-accent) 18%, transparent); }
+#phCollage .ph-collage-section > summary:focus-visible,
+#phCollageOrder button:focus-visible { outline: 2px solid var(--opsis-text); outline-offset: 2px; }
+#phCollageOrder button {
+  min-height: 36px;
+  max-width: min(100%, 220px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+}
+#phCollageOrder button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--opsis-accent) 14%, var(--opsis-surface));
+  color: var(--opsis-text);
+  font-weight: 650;
+  box-shadow: inset 4px 0 var(--opsis-accent);
+}
+#phCollage input[type=number] { font-variant-numeric: tabular-nums; min-height: 32px; }
+#phCollage .ph-collage-workspace { margin-inline: auto; }
+@media (max-width: 720px) {
+  #phCollage .vp-bar > label { flex: 1 1 12rem; }
+  #phCollage input[type=text] { flex: 1 1 9rem; }
+  #phCollageOrder button { flex: 1 1 8rem; }
+}
+@media (forced-colors: active) {
+  #phCollageOrder button[aria-pressed=true] { border-inline-start: 4px solid Highlight; }
+  #phCollageOrder button:focus-visible, #phCollage .ph-collage-section > summary:focus-visible { outline-color: Highlight; }
+}
