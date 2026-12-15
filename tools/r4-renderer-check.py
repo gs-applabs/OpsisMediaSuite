@@ -42,7 +42,30 @@ with sync_playwright() as pw:
   p.locator('#visPickerGrid').screenshot(path=sys.argv[1])
  p.emulate_media(forced_colors='active',reduced_motion='reduce')
  assert cards.nth(1).evaluate("c=>getComputedStyle(c).outlineStyle==='solid'")
+ p.emulate_media(forced_colors='none',reduced_motion='reduce')
+ for skin in skins:
+  assert p.evaluate("""skin=>{
+   document.documentElement.dataset.theme=skin;
+   const control=document.createElement('button');
+   control.className='switch'; document.body.append(control);
+   const off=getComputedStyle(control).backgroundColor;
+   control.classList.add('active');
+   control.getAnimations().forEach(a=>a.finish()); const on=getComputedStyle(control).backgroundColor;
+   const knob=getComputedStyle(control,'::after');
+   const ok=off!==on && knob.backgroundColor!==on && parseFloat(knob.transitionDuration)<=0.000001;
+   control.remove();return ok;
+  }""",skin),skin
+ p.add_init_script("window.mediaFlyout={onState(fn){window.showTrack=fn},command(){}}")
  p.goto((root/'flyout.html').as_uri())
+ p.evaluate("""()=>window.showTrack({lang:'el',theme:'light',owner:'audio',id:1,title:'Δοκιμή',
+   playing:true,labels:{audio:'Ήχος',seek:'Χρόνος',volume:'Ένταση'},
+   progress:{position:2,duration:120,volume:37,muted:false}})""")
+ for selector,value,label in [('#seek','750','1:30 / 2:00'),('#volume','68','68%')]:
+  slider=p.locator(selector)
+  slider.evaluate("(el,value)=>{el.value=value;el.dispatchEvent(new Event('input'))}",value)
+  assert slider.get_attribute('aria-valuetext')==label
+ print('PASS active switches with reduced motion across all themes and flyout time/volume previews')
+ p.emulate_media(forced_colors='active',reduced_motion='reduce')
  for width,height in [(320,250),(420,310)]:
   p.set_viewport_size(dict(width=width,height=height))
   assert p.evaluate("""()=>{document.querySelector('#title').textContent='Σύνθεση '.repeat(60);const c=document.querySelector('.flyout-card');return c.scrollWidth<=c.clientWidth+1 && c.scrollHeight<=c.clientHeight+1}"""),(width,height)

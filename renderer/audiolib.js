@@ -128,22 +128,26 @@
 
   /** Waveframe EQ -> Equalizer APO text. state: { bands:[10 dB values], bassBoost: dB (optional) }. */
   function toEqualizerApo(state, name = 'Waveframe EQ') {
-    const bands = (state.bands || []).slice(0, EQ_FREQS.length);
-    while (bands.length < EQ_FREQS.length) bands.push(0);
-    const bass = Number(state.bassBoost) || 0;
-    // Headroom: the largest boost anywhere (band + bass shelf) is cancelled by the preamp so the output cannot clip.
-    const maxBoost = Math.max(0, ...bands, bass, ...bands.map((g, i) => g + (i <= 2 ? bass : 0)));
-    const preamp = -(Math.ceil(maxBoost * 10) / 10);
-    const f = (v) => (Math.round(v * 10) / 10).toFixed(1);
+    // Work in tenths of a dB so the headroom estimate uses exactly the gains
+    // written to disk, even for restored profiles with string or fractional gains.
+    const gain = (value) => {
+      const n = typeof value === 'string' ? Number(value) : value;
+      return Number.isFinite(n) ? Math.round(Math.max(-12, Math.min(12, n)) * 10) : 0;
+    };
+    const source = state?.bands;
+    const bands = EQ_FREQS.map((_, i) => Array.isArray(source) || ArrayBuffer.isView(source) ? gain(source[i]) : 0);
+    const bass = gain(state?.bassBoost);
+    const preamp = -Math.max(0, ...bands, bass, ...bands.slice(0, 3).map(g => g + bass));
+    const f = (v) => (v / 10).toFixed(1);
     const lines = [`# ${String(name).replace(/[\r\n]+/g, ' ')} — exported by Waveframe (open with Equalizer APO or Opsis > Audio Enhancement)`, `Preamp: ${f(preamp)} dB`];
     let n = 1;
     EQ_FREQS.forEach((freq, i) => {
-      if (Math.abs(bands[i]) < 0.05) return;
+      if (!bands[i]) return;
       const type = i === 0 ? 'LSC' : i === EQ_FREQS.length - 1 ? 'HSC' : 'PK';
       const q = type === 'PK' ? 1.41 : 0.70;
       lines.push(`Filter ${n++}: ON ${type} Fc ${freq} Hz Gain ${f(bands[i])} dB Q ${q.toFixed(2)}`);
     });
-    if (Math.abs(bass) >= 0.05) lines.push(`Filter ${n++}: ON LSC Fc 100 Hz Gain ${f(bass)} dB Q 0.70`);
+    if (bass) lines.push(`Filter ${n++}: ON LSC Fc 100 Hz Gain ${f(bass)} dB Q 0.70`);
     return lines.join('\r\n') + '\r\n';
   }
 

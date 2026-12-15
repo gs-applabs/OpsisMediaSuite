@@ -287,10 +287,13 @@ test('flyout late range events cannot seek or change volume of a different playb
  vm.runInNewContext(read('renderer/flyout.js'),{document,window:{mediaFlyout:{onState:fn=>{receive=fn;},command:cmd=>commands.push(cmd)}}});
  const labels=Object.fromEntries(['audio','video','empty','seek','volume','mute','unmute','prev','next','pause','play','stop','close'].map(k=>[k,k]));
  const state=id=>({id,owner:'audio',title:'Same title',lang:'en',theme:'dark',labels,playing:true,progress:{position:2,duration:20,volume:50,muted:false}});
- receive(state(1));get('seek').dispatch('pointerdown');receive(state(2));get('seek').value='800';get('seek').dispatch('pointerup');get('seek').dispatch('change');
+ receive(state(1));get('seek').dispatch('pointerdown');
+ get('seek').value='750';get('seek').dispatch('input');receive(state(1));
+ assert.equal(get('elapsed').textContent,'0:15');assert.equal(commands.length,0);
+ receive(state(2));assert.equal(get('elapsed').textContent,'0:02');get('seek').value='800';get('seek').dispatch('pointerup');get('seek').dispatch('change');
  assert.equal(commands.length,0);
  get('volume').dispatch('keydown',{key:'ArrowRight'});receive(state(3));get('volume').value='72';get('volume').dispatch('change');assert.equal(commands.length,0);
- get('volume').dispatch('pointerdown');get('volume').value='33';get('volume').dispatch('change');assert.equal(commands.length,1);assert.equal(commands[0].id,3);assert.equal(commands[0].value,33);
+ get('volume').dispatch('pointerdown');get('volume').value='33';get('volume').dispatch('input');receive(state(3));assert.equal(get('volume-level').textContent,'33%');get('volume').dispatch('change');assert.equal(commands.length,1);assert.equal(commands[0].id,3);assert.equal(commands[0].value,33);
  get('seek').dispatch('pointerdown');get('seek').dispatch('pointercancel');get('seek').dispatch('change');assert.equal(commands.length,1);
 });
 

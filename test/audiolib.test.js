@@ -257,3 +257,20 @@ test('normalization headroom uses measured true peak without changing the LUFS t
  assert.equal(lib.normalizationPlan(-30,NaN).gain,1);assert.equal(lib.normalizationPlan(-30,NaN).peakVerified,false);
  assert.equal(lib.normalizationPlan(-10,NaN).gainDb,-8);
 });
+
+test('APO headroom matches rounded profile gains and numeric strings', () => {
+  const profile = { bands: ['4.05', -0.049], bassBoost: '6.05' };
+  const p = lib.parseEqualizerApo(lib.toEqualizerApo(profile));
+  assert.deepEqual(p.filters.map(f => f.gain), [4.1, 6.1]);
+  assert.equal(p.preamp, -10.2);
+  assert.deepEqual(profile.bands, ['4.05', -0.049]);
+});
+
+test('APO export clamps restored values and ignores invalid or absent bands', () => {
+  const text = lib.toEqualizerApo({ bands: new Float32Array([NaN, Infinity, -24, 42]), bassBoost: 'invalid' });
+  assert.doesNotMatch(text, /NaN|Infinity/);
+  const p = lib.parseEqualizerApo(text);
+  assert.equal(p.preamp, -12);
+  assert.deepEqual(p.filters.map(f => [f.fc, f.gain]), [[125, -12], [250, 12]]);
+  assert.deepEqual(lib.parseEqualizerApo(lib.toEqualizerApo(null)), {preamp: 0, filters: []});
+});

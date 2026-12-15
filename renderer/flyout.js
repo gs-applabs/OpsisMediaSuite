@@ -2,8 +2,19 @@
 const $=id=>document.getElementById(id);
 let target=null,previousTarget='',editing=new Set(),gestures=new Map();
 const identityOf=value=>JSON.stringify(value);
+let duration=0;
+function preview(id,seconds){
+ const seek=id==='seek';
+ const value=Number($(id).value);
+ const text=seek?clock(seconds??Math.round(value*duration/1000)):value+'%';
+ $(seek?'elapsed':'volume-level').textContent=text;
+ $(id).setAttribute('aria-valuetext',seek?text+' / '+clock(duration):text);
+}
 for(const id of ['seek','volume']){
  const control=$(id);
+ control.addEventListener('input',()=>{
+   if(!control.disabled&&(!gestures.has(id)||identityOf(gestures.get(id))===identityOf(target)))preview(id);
+ });
  const begin=()=>{gestures.set(id,target);editing.add(id);};
  control.addEventListener('pointerdown',begin);
  control.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(e.key)&&!e.repeat)begin();});
@@ -31,10 +42,16 @@ window.mediaFlyout.onState(state=>{
  for(const id of ['seek','volume','mute'])$(id).disabled=!target||!p||(id==='seek'&&!p.duration);
  for(const id of ['seek','volume'])$(id).setAttribute('aria-label',state.labels[id]);
  $('mute').textContent=p?.muted?'🔇':'🔊';$('mute').setAttribute('aria-label',p?.muted?state.labels.unmute:state.labels.mute);$('mute').setAttribute('aria-pressed',String(!!p?.muted));
- $('elapsed').textContent=clock(p?.position||0);$('duration').textContent=clock(p?.duration||0);
- if(!editing.has('seek')||!p?.duration)$('seek').value=String(p?.duration?Math.round(p.position/p.duration*1000):0);
- if(!editing.has('volume')||!p)$('volume').value=String(p?.volume??0);
- $('volume-level').textContent=(p?.volume??0)+'%';
+ duration=p?.duration||0;
+ $('duration').textContent=clock(duration);
+ if(!editing.has('seek')||!duration){
+  $('seek').value=String(duration?Math.round(p.position/duration*1000):0);
+  preview('seek',p?.position||0);
+ }
+ if(!editing.has('volume')||!p){
+  $('volume').value=String(p?.volume??0);
+  preview('volume');
+ }
  $('source').textContent=state.owner==='video'?state.labels.video:state.labels.audio;
  $('title').textContent=state.title||state.labels.empty;
  $('playpause').textContent=state.playing?'⏸':'▶';

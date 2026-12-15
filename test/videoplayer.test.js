@@ -1283,3 +1283,13 @@ test('bookmark navigation is bounded to current media, avoids current marker and
  assert.deepEqual(V.clearFileBookmarks(rows,'a'),[{path:'b',ms:1500},null]);
  assert.equal(rows.length,6);
 });
+
+test('numbered SRT without blank separators retains independent timing, text and numeric dialogue', () => {
+  const src = ['1','00:00:00,000 --> 00:00:01,000','Α','2','κεφάλαια',
+    '2','00:00:01,000 --> 00:00:02,000','Β','3','00:00:02,000 --> 00:00:03,000','Γ'].join('\r\n');
+  const parsed = V.srtToVtt(src, -500);
+  assert.deepEqual(parsed.entries.map(c => [c.start, c.end, c.text]),
+    [[0, .5, 'Α\n2\nκεφάλαια'], [.5, 1.5, 'Β'], [1.5, 2.5, 'Γ']]);
+  assert.equal(V.srtToVtt(src, -1500).cues, 2);
+  assert.equal(V.srtToVtt('WEBVTT\n\nNOTE\n' + src, 0).cues, 0);
+});

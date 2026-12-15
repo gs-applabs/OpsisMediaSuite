@@ -77,6 +77,25 @@
   }
   const cleanText = (t) => t.replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\\n/g, '\n').replace(/\0/g, '').trim();
 
+  // Some SRT writers omit the blank line between numbered cues. Recover only
+  // consecutive indexes with a real timestamp pair, never split WebVTT comments.
+  function* subtitleBlocks(src, webVtt) {
+    for (const block of src.split(/\n[\t ]*\n+/)) {
+      if (webVtt || !/^\s*\d{1,9}[ \t]*\n/.test(block)) { yield block; continue; }
+      const lines = block.trimStart().split('\n');
+      let start = 0;
+      for (let i = 3; i + 1 < lines.length; i++) {
+        if (!/^\d{1,9}$/.test(lines[i].trim()) || +lines[i] !== +lines[start] + 1) continue;
+        const pair = lines[i + 1].split('-->');
+        if (pair.length !== 2 || !TS.test(pair[0]) || !TS.test(pair[1])) continue;
+        yield lines.slice(start, i).join('\n');
+        start = i;
+        i += 2;
+      }
+      yield start ? lines.slice(start).join('\n') : block;
+    }
+  }
+
   // SubRip (.srt) or WebVTT text -> WebVTT text, every cue moved by shiftMs (negative = earlier). Cues that would start before 0 are clamped.
   function srtToVtt(text, shiftMs, scale=1) {
     scale=Number.isFinite(Number(scale))?Math.max(.5,Math.min(2,Number(scale))):1;
@@ -84,7 +103,7 @@
     const src = String(text || '').replace(/^﻿/, '').replace(/\r\n?/g, '\n').replace(/^WEBVTT[^\n]*\n/, '');
     const out = ['WEBVTT', ''];
     let cues = 0; const entries = [];
-    for (const block of src.split(/\n[\t ]*\n+/)) {
+    for (const block of subtitleBlocks(src, /^\uFEFF?WEBVTT(?:\s|$)/.test(text))) {
       if (/^(NOTE(?:\s|$)|STYLE(?:\s|$)|REGION(?:\s|$))/.test(block.trimStart())) continue;
       const lines = block.split('\n').filter((l, i, a) => !(i === 0 && /^\d+$/.test(l.trim()) && a.length > 1 && /-->/.test(a[1])));
       const k = lines.findIndex((l) => l.includes('-->'));
