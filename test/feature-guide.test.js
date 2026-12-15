@@ -177,3 +177,16 @@ test('shared range suppresses cancelled, blurred and disabled gestures and held-
  emit('keydown',{key:'ArrowRight',repeat:false});emit('change');assert.equal(sent.length,2);
  control.value='bad';emit('change');assert.equal(sent.length,2);
 });
+
+test('R4.1 all twenty native skins choose readable on-accent text',()=>{
+ const css=fs.readFileSync(path.join(__dirname,'../renderer/styles.css'),'utf8');
+ const colors=[...css.matchAll(/:root(?:\[data-theme="([^"]+)"\])? \{([^}]+)\}/g)].map(m=>[m[2].match(/--accent:\s*(#[0-9a-f]{6});/i)?.[1],m[2].match(/--on-accent:\s*(#[0-9a-f]{6});/i)?.[1]]).filter(x=>x[0]);
+ assert.equal(colors.length,20);
+ const lum=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+ for(const [bg,fg] of colors){assert.equal(fg,guide.onAccent(bg));assert.ok((Math.max(lum(bg),lum(fg))+.05)/(Math.min(lum(bg),lum(fg))+.05)>=4.5,bg);}
+});
+test('custom accent foreground uses canonical luminance and rejects malformed values',()=>{
+ assert.equal(guide.onAccent('#ffffff'),'#000000');assert.equal(guide.onAccent('#000000'),'#ffffff');
+ assert.equal(guide.onAccent('#757575'),'#ffffff');assert.equal(guide.onAccent('#767676'),'#000000');
+ for(const bad of [null,'','red','#fff','url(x)','#00000000'])assert.equal(guide.onAccent(bad),null);
+});
