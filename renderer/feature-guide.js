@@ -138,5 +138,12 @@ function bindMediaRange(control,snapshot,send){
   if(Number.isFinite(value))send(value,target);
  });
 }
-const api={bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+// Match the canonical OPSIS.UI luminance threshold for text on an accent.
+function onAccent(hex){
+ if(typeof hex!=='string'||!/^#[0-9a-f]{6}$/i.test(hex))return null;
+ const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+ const l=rgb.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+ return l[0]*.2126+l[1]*.7152+l[2]*.0722>.179?'#000000':'#ffffff';
+}
+const api={onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);
