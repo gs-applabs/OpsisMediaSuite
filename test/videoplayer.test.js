@@ -1293,3 +1293,21 @@ test('numbered SRT without blank separators retains independent timing, text and
   assert.equal(V.srtToVtt(src, -1500).cues, 2);
   assert.equal(V.srtToVtt('WEBVTT\n\nNOTE\n' + src, 0).cues, 0);
 });
+
+test('subtitle edit and export survive multiple whitespace-only lines and malformed neighbours', () => {
+  const cue = {start: 1, end: 3, text: 'Α\r\n \n\t\nΒ'};
+  assert.equal(V.editCue([cue], 0, cue)[0].text, 'Α\nΒ');
+  for (const format of ['srt', 'vtt']) {
+    const exported = V.exportSubtitles([null, {...cue, end: 1.0001}, {...cue, end: 3600000}, cue], format);
+    assert.deepEqual(V.subtitleToVtt(exported, format, 0).entries,
+      [{start:1, end:3, text:'Α\nΒ', settings:''}]);
+    assert.ok(!exported.includes('1000:00:00'));
+    assert.ok(!exported.includes('01.000 --> 00:00:01.000'));
+  }
+});
+
+test('fractional FPS conversion uses the same precision as serialized cue boundaries', () => {
+  const parsed = V.srtToVtt('00:01.001 --> 00:01.002\nshort\n\n00:01.003 --> 00:02.000\nvisible', 0, .5);
+  assert.deepEqual(parsed.entries, [{start:.502, end:1, text:'visible', settings:''}]);
+  assert.deepEqual(V.srtToVtt(parsed.vtt, 0).entries, parsed.entries);
+});

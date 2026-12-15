@@ -711,6 +711,17 @@ SOFTWARE.
     if(!EXTS.includes(ext)&&!['tif','tiff'].includes(ext))return null;
     return base+'-'+String(index+1).padStart(3,'0')+'.'+ext;
   }
+  // Preview, activation and the result list must use the same filtered order.
+  function batchCopyPlan(prefix,rows){
+    if(!Array.isArray(rows)||!rows.length||rows.length>GALLERY_LIMIT)return null;
+    const names=[];
+    for(const [index,row] of rows.entries()){
+      const name=batchCopyName(prefix,row?.name,index);
+      if(!name)return null;
+      names.push(name);
+    }
+    return names;
+  }
   function galleryRows(rows){
     if(!Array.isArray(rows)||rows.length>GALLERY_LIMIT)return null;
     const seen=new Set(),out=[];
@@ -1069,5 +1080,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

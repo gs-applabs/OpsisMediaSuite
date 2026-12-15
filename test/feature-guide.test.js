@@ -179,7 +179,8 @@ test('shared range suppresses cancelled, blurred and disabled gestures and held-
 });
 
 test('R4.1 all twenty native skins choose readable on-accent text',()=>{
- const css=fs.readFileSync(path.join(__dirname,'../renderer/styles.css'),'utf8');
+ for(const sheet of ['styles.css','help.css'])assert.ok(fs.readFileSync(path.join(__dirname,'../renderer',sheet),'utf8').includes('@import url("./themes.css")'));
+ const css=fs.readFileSync(path.join(__dirname,'../renderer/themes.css'),'utf8');
  const colors=[...css.matchAll(/:root(?:\[data-theme="([^"]+)"\])? \{([^}]+)\}/g)].map(m=>[m[2].match(/--accent:\s*(#[0-9a-f]{6});/i)?.[1],m[2].match(/--on-accent:\s*(#[0-9a-f]{6});/i)?.[1]]).filter(x=>x[0]);
  assert.equal(colors.length,20);
  const lum=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);

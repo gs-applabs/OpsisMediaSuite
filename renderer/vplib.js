@@ -75,7 +75,7 @@
     const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, f = ms % 1000;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(f).padStart(3, '0')}`;
   }
-  const cleanText = (t) => t.replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\\n/g, '\n').replace(/\0/g, '').trim();
+  const cleanText = (t) => t.replace(/\{\\[^}]*\}/g, '').replace(/\\N/g, '\n').replace(/\\n/g, '\n').replace(/\0/g, '').replace(/\n(?:[\t ]*\n)+/g, '\n').trim();
 
   // Some SRT writers omit the blank line between numbered cues. Recover only
   // consecutive indexes with a real timestamp pair, never split WebVTT comments.
@@ -111,7 +111,9 @@
       const parts = lines[k].split('-->');
       const a = TS.exec(parts[0]), b = TS.exec(parts[1] || '');
       if (!a || !b) continue;
-      const s = toMs(a[1] || 0, a[2], a[3], a[4])*scale + shift, e = toMs(b[1] || 0, b[2], b[3], b[4])*scale + shift;
+      // Compare on the same millisecond grid used by WebVTT and SRT.
+      const s = Math.round(toMs(a[1] || 0, a[2], a[3], a[4])*scale + shift);
+      const e = Math.round(toMs(b[1] || 0, b[2], b[3], b[4])*scale + shift);
       if (e <= 0 || e <= s) continue;
       const body = cleanText(lines.slice(k + 1).join('\n'));
       if (!body) continue;
@@ -225,7 +227,7 @@
     if(!Array.isArray(entries)||!Number.isInteger(index)||index<0||index>=entries.length||!patch)return null;
     const {start,end}=patch;
     if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>3599999||end-start<.05||typeof patch.text!=='string'||patch.text.length>4000)return null;
-    const text=patch.text.replace(/\r\n?/g,'\n').replace(/\0/g,'').replace(/\n[\t ]*\n+/g,'\n').trim();
+    const text=patch.text.replace(/\r\n?/g,'\n').replace(/\0/g,'').replace(/\n(?:[\t ]*\n)+/g,'\n').trim();
     if(!text||text.includes('-->'))return null;
     return entries.map((c,i)=>i===index?{...c,start:Math.round(start*1000)/1000,end:Math.round(end*1000)/1000,text}:c);
   }
@@ -234,8 +236,9 @@
     const out=format==='vtt'?['WEBVTT','']:[];
     let count=0;
     for(const cue of entries.slice(0,LIMITS.cues)){
-      if(!Number.isFinite(cue.start)||!Number.isFinite(cue.end)||cue.start<0||cue.end<=cue.start||cue.end>3600000||typeof cue.text!=='string')continue;
-      const body=cue.text.replace(/\0/g,'').replace(/\r\n?/g,'\n').replace(/\n[\t ]*\n+/g,'\n').trim();if(!body)continue;
+      if(!cue||!Number.isFinite(cue.start)||!Number.isFinite(cue.end)||cue.start<0||typeof cue.text!=='string')continue;
+      if(Math.round(cue.end*1000)<=Math.round(cue.start*1000)||Math.round(cue.end*1000)>=3600000000)continue;
+      const body=cue.text.replace(/\0/g,'').replace(/\r\n?/g,'\n').replace(/\n(?:[\t ]*\n)+/g,'\n').trim();if(!body)continue;
       const ts=n=>format==='srt'?vttTime(n*1000).replace('.',','):vttTime(n*1000);
       if(format==='srt')out.push(String(++count));else count++;
       const settings=format==='vtt'&&typeof cue.settings==='string'?cue.settings.split(/\s+/).filter(x=>/^(?:align|line|position|size|vertical):[-a-z0-9.,%]+$/i.test(x)).join(' '):'';

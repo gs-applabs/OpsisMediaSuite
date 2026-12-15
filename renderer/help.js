@@ -7,13 +7,70 @@ window.waveframe?.onThemeSync?.((theme) => {
   document.documentElement.dataset.theme = theme;
 });
 
-document.querySelectorAll('.help-tab').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.help-tab').forEach((b) => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.help-pane').forEach((p) => {
-      p.classList.toggle('active', p.id === `help-${btn.dataset.tab}`);
-    });
-  });
+const navigation = {
+ el:['Οδηγίες χρήσης','Ιστορικό εκδόσεων','Βοήθεια','Άδεια χρήσης'],
+ en:['Guide','Changelog','Help','License'],
+ fr:['Guide','Historique','Aide','Licence'],
+ de:['Anleitung','Änderungen','Hilfe','Lizenz'],
+ es:['Guía','Cambios','Ayuda','Licencia'],
+ it:['Guida','Novità','Aiuto','Licenza'],
+ pt:['Guia','Alterações','Ajuda','Licença'],
+ ru:['Руководство','История версий','Помощь','Лицензия'],
+ tr:['Kılavuz','Değişiklikler','Yardım','Lisans'],
+ pl:['Poradnik','Historia zmian','Pomoc','Licencja'],
+ nl:['Handleiding','Wijzigingen','Hulp','Licentie'],
+ sv:['Guide','Ändringar','Hjälp','Licens'],
+ da:['Vejledning','Ændringer','Hjælp','Licens'],
+ no:['Veiledning','Endringer','Hjelp','Lisens'],
+ fi:['Opas','Muutosloki','Ohje','Lisenssi'],
+ cs:['Průvodce','Historie změn','Nápověda','Licence'],
+ sk:['Príručka','Zmeny','Pomocník','Licencia'],
+ hu:['Útmutató','Változások','Súgó','Licenc'],
+ ro:['Ghid','Modificări','Ajutor','Licență'],
+ uk:['Посібник','Історія змін','Допомога','Ліцензія']
+};
+const requested = new URLSearchParams(location.search).get('lang') || 'el';
+const locale = Object.hasOwn(navigation,requested) ? requested : 'en';
+const tabs = [...document.querySelectorAll('.help-tab')];
+const body = document.querySelector('.help-body');
+const labels = navigation[locale];
+document.title = 'Opsis Media Suite — ' + labels[2];
+const tabList = document.querySelector('.help-tabs');
+tabList.lang = locale;
+tabList.setAttribute('aria-label',labels[2]);
+function activateTab(index,focus=true){
+ tabs.forEach((tab,i)=>{
+   const selected=i===index;
+   tab.tabIndex=selected?0:-1;
+   tab.setAttribute('aria-selected',String(selected));
+   tab.classList.toggle('active',selected);
+   document.getElementById(tab.getAttribute('aria-controls')).classList.toggle('active',selected);
+ });
+ body.scrollTop=0;
+ if(focus) tabs[index].focus();
+}
+tabs.forEach((tab,i)=>{
+ const panel=document.getElementById('help-'+tab.dataset.tab);
+ tab.textContent=labels[i];
+ tab.id='tab-'+tab.dataset.tab;
+ tab.setAttribute('role','tab');
+ tab.setAttribute('aria-controls',panel.id);
+ panel.setAttribute('role','tabpanel');
+ panel.setAttribute('aria-labelledby',tab.id);
+ panel.tabIndex=0;
+ tab.addEventListener('click',()=>activateTab(i));
+ tab.addEventListener('keydown',e=>{
+   const dest={Home:0,End:tabs.length-1,ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length};
+   if(!Object.hasOwn(dest,e.key)||e.ctrlKey||e.altKey||e.metaKey)return;
+   e.preventDefault();activateTab(dest[e.key]);
+ });
+});
+activateTab(0,false);
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=='f')return;
+ e.preventDefault();activateTab(0,false);
+ const input=document.getElementById('featureHelpSearch');
+ input.focus();input.select();input.scrollIntoView({block:'center'});
 });
 
 document.getElementById('helpWelcome').addEventListener('click', () => window.waveframe?.openWelcome?.());
@@ -24,7 +81,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 
 // The newest changelog entry is shown in the app's language (all 20); older entries stay in the static (Greek) text.
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV200');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -33,7 +90,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 }
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV210');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -43,7 +100,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV230');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -53,7 +110,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV232');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -62,7 +119,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 }
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV240');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -71,7 +128,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 }
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV241');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -80,7 +137,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 }
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV242');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];
@@ -89,7 +146,7 @@ for (const [k, v] of Object.entries(window.WAVEFRAME_LICENSES || {})) { const el
 }
 
 {
-const lang=new URLSearchParams(location.search).get('lang')||'el',gr=lang==='el';
+const lang=locale,gr=lang==='el';
 document.querySelectorAll('[data-i18n^="collage."]').forEach(el=>{el.textContent=(I18N[lang]||I18N.en)[el.dataset.i18n]||el.textContent;});
 const target=document.getElementById('featureHelpList');document.getElementById('featureHelpTitle').textContent=OpsisFeatureGuide.ui(lang).helpTitle;const guideUi=OpsisFeatureGuide.ui(lang);document.getElementById('featureHelpIntro').textContent=guideUi.welcome+' '+guideUi.experimental;
 const search=document.getElementById('featureHelpSearch');document.getElementById('featureHelpSearchLabel').textContent=OpsisFeatureGuide.ui(lang).helpSearch;
@@ -99,7 +156,7 @@ for(const line of gr?['18E.1/18F: Inno Setup: επιτυχείς δοκιμές 
 }
 
 {
-  const lang = new URLSearchParams(location.search).get('lang') || 'el';
+  const lang = locale;
   const ul = document.getElementById('changelogV300');
   if (ul && typeof I18N !== 'undefined') {
     const pick = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || I18N.el[k];

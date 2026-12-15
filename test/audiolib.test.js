@@ -274,3 +274,20 @@ test('APO export clamps restored values and ignores invalid or absent bands', ()
   assert.deepEqual(p.filters.map(f => [f.fc, f.gain]), [[125, -12], [250, 12]]);
   assert.deepEqual(lib.parseEqualizerApo(lib.toEqualizerApo(null)), {preamp: 0, filters: []});
 });
+
+test('DSP preset startup and import share control limits and accept legacy EQ-only profiles', () => {
+  const B = require('../renderer/backup');
+  const legacy = { name: 'Δοκιμή', bands: [-12, 12, 0, 0, 0, 0, 0, 0, 0, 0] };
+  const full = { ...legacy, balance: -100, bassBoost: 12, volumeBoost: 12, presence: 100,
+    reverbAmount: 0, exciterAmount: 100, surround: 100, compressorMode: 'night' };
+  const restore = p => B.sanitize({ 'waveframe.userPresets': JSON.stringify([legacy, p]) });
+  assert.ok(restore(full));
+  assert.equal(B.validPreset({ ...legacy, bands: Array(10) }), false);
+  for (const change of [{ bands: Array(10).fill(-13) }, { balance: -101 }, { bassBoost: -1 },
+    { volumeBoost: 1e30 }, { presence: 101 }, { reverbAmount: -1 }, { exciterAmount: 101 },
+    { surround: 101 }, { compressorMode: 'invalid' }]) {
+    const bad = { ...full, ...change };
+    assert.equal(B.validPreset(bad), false);
+    assert.equal(restore(bad), null);
+  }
+});

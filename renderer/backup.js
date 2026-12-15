@@ -33,10 +33,16 @@ const WaveframeBackup = (() => {
   const strings = (value) => Array.isArray(value) && value.every((item) => typeof item === 'string');
   // Use the same validation for startup/rendering and imported settings.
   function validPreset(item){
-    if(!isRecord(item)||typeof item.name!=='string'||!item.name.trim()||item.name.length>512||!Array.isArray(item.bands)||item.bands.length!==10||!item.bands.every(x=>Number.isFinite(x)&&Math.abs(x)<=24))return false;
-    for(const k of ['bassBoost','presence','balance','reverbAmount','exciterAmount','volumeBoost','surround'])if(item[k]!==undefined&&!Number.isFinite(item[k]))return false;
+    if(!isRecord(item)||typeof item.name!=='string'||!item.name.trim()||item.name.length>512||!Array.isArray(item.bands)||item.bands.length!==10)return false;
+    // Keep older presets with optional effects omitted. Bound supplied controls
+    // before applying them to either the Web Audio graph or the native DSP.
+    const within=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
+    for(const gain of item.bands)if(!within(gain,-12,12))return false;
+    for(const k of ['bassBoost','volumeBoost'])if(item[k]!==undefined&&!within(item[k],0,12))return false;
+    for(const k of ['presence','reverbAmount','exciterAmount','surround'])if(item[k]!==undefined&&!within(item[k],0,100))return false;
+    if(item.balance!==undefined&&!within(item.balance,-100,100))return false;
     for(const k of ['compressor','reverb','exciter'])if(item[k]!==undefined&&typeof item[k]!=='boolean')return false;
-    return item.compressorMode===undefined||typeof item.compressorMode==='string';
+    return item.compressorMode===undefined||['gentle','standard','night'].includes(item.compressorMode);
   }
   const mixedLib=()=>typeof module!=='undefined'&&module.exports?require('./vplib'):globalThis.WaveframeVp;
   const schemas = {

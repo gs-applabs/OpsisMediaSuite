@@ -136,8 +136,9 @@
     $('phBatchSession').disabled=locked||!visible.length||!sessionRecipe||!recipeGroups().length;
     const prefix=$('phCopyPrefix').value;
     $('phCopyPrefix').disabled=locked||!visible.length;
-    $('phCopyStart').disabled=locked||!visible.length||!P.batchCopyName(prefix,visible[0]?.name,0);
-    $('phCopyPreview').textContent=visible.length&&P.batchCopyName(prefix,visible[0].name,0)?P.batchCopyName(prefix,visible[0].name,0)+' … '+P.batchCopyName(prefix,visible[visible.length-1].name,visible.length-1):'';
+    const names=P.batchCopyPlan(prefix,visible);
+    $('phCopyStart').disabled=locked||!names;
+    $('phCopyPreview').textContent=!names?'':names.length===1?names[0]:names[0]+' … '+names.at(-1);
     $('phBatchCancel').disabled=!batchController||batchController.signal.aborted;
     $('phGalleryPrev').disabled=locked||page.index===0;
     $('phGalleryNext').disabled=locked||page.index+1>=page.count;
@@ -817,7 +818,8 @@
   async function batchCopy(){
     if(busy||opening||picking)return;
     const rows=visibleGallery(),prefix=$('phCopyPrefix').value;
-    if(!rows.length||!rows.every((r,i)=>P.batchCopyName(prefix,r.name,i)))return;
+    const copyNames=P.batchCopyPlan(prefix,rows);
+    if(!copyNames)return;
     picking=true;syncActions();let token=null;
     try{token=await api.photoBatchBegin(rows.map(r=>r.path),'copy',prefix);}catch{}
     finally{picking=false;syncActions();}
@@ -835,10 +837,11 @@
     $('phBatchStatus').textContent=batchSummary?fmt(t('ph.batchStatus'),batchSummary)+(batchSummary.cancelled?' · '+t('ph.batchStopped'):''):'';
   }
   async function runPhotoBatch(token,rows,snapshot,{f,q,maxEdge,matte,prefix}){
-    if(busy||opening||picking){await api.photoBatchEnd(token).catch(()=>{});return;}
+    const copyNames=f==='copy'?P.batchCopyPlan(prefix,rows):null;
+    if(busy||opening||picking||(f==='copy'&&!copyNames)){await api.photoBatchEnd(token).catch(()=>{});return;}
     busy=true;activeBatchToken=token;const controller=batchController=new AbortController();syncActions();
     const counts={ok:0,exists:0,failed:0,done:0,total:rows.length};
-    batchReport=rows.map((row,i)=>({name:f==='copy'?row.name+' → '+P.batchCopyName(prefix,row.name,i):row.name,key:'ph.batchPending'}));
+    batchReport=rows.map((row,i)=>({name:f==='copy'?row.name+' → '+copyNames[i]:row.name,key:'ph.batchPending'}));
     const show=()=>{batchSummary={...counts,cancelled:controller.signal.aborted};renderBatchReport();};
     show();
     try{

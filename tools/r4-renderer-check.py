@@ -4,7 +4,7 @@ import re, os,sys
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]/'renderer'
 js=(root/'app.js').read_text()
-css=(root/'styles.css').read_text()
+css=(root/'themes.css').read_text()
 skins=['midnight']+re.findall(r'^:root\[data-theme="([^"]+)"\] \{',css,re.M)
 assert len(skins)==20,skins
 with sync_playwright() as pw:
@@ -92,5 +92,24 @@ with sync_playwright() as pw:
   assert page.evaluate("document.documentElement.hasAttribute('data-solid-surface')")
   page.close()
  print('PASS material selector, persistence, transparency and fallback at 100/125/150/175/200 percent')
+ help_page=b.new_page(viewport={'width':340,'height':520})
+ errors=[]
+ help_page.on('pageerror',lambda error:errors.append(str(error)))
+ for lang,skin in zip('en fr de es it pt ru tr pl nl sv da no fi cs sk hu ro uk el'.split(),skins):
+  help_page.goto((root/'help.html').as_uri()+'?lang='+lang+'&theme='+skin)
+  assert not errors,errors
+  assert help_page.evaluate('''lang=>document.querySelector('[role=tablist]').lang===lang &&
+   document.querySelectorAll('[role=tab]').length===4 &&
+   document.querySelector('#featureHelpList').childElementCount>0 &&
+   document.documentElement.scrollWidth<=innerWidth && document.documentElement.scrollHeight<=innerHeight''',lang),lang
+  expected=p.evaluate('''skin=>{document.documentElement.dataset.theme=skin;return getComputedStyle(document.documentElement).getPropertyValue('--bg')}''',skin)
+  assert help_page.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--bg')")==expected,skin
+  help_page.locator('#tab-guide').focus()
+  help_page.keyboard.press('ArrowLeft')
+  assert help_page.locator('#tab-license').get_attribute('aria-selected')=='true'
+  help_page.keyboard.press('Control+f')
+  assert help_page.evaluate("document.activeElement.id==='featureHelpSearch' && document.querySelector('#help-guide').offsetHeight>0")
+ assert not errors,errors
+ print('PASS 20 help languages and shared skins, narrow window, keyboard navigation and search')
  b.close()
  print('PASS 20 skins x 3 widths, 21 choices, selection, focus return, forced colors and 2 flyout sizes')

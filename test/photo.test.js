@@ -831,3 +831,12 @@ test('photo ratings use the shared backup schema, reject malformed data and bloc
    assert.equal(storage.getItem(key),raw);
  }
 });
+
+test('batch copy preview validates the full filtered order before opening a destination',()=>{
+  const row=name=>({name});
+  assert.deepEqual(P.batchCopyPlan('Δείγμα',[row('x.TIFF')]),['Δείγμα-001.tiff']);
+  assert.deepEqual(P.batchCopyPlan('X',[row('z.JPG'),row('a.png')]),['X-001.jpg','X-002.png']);
+  for(const rows of [[],null,[row('a.png'),row('b.exe'),row('c.png')],Array(97).fill(row('x.png'))])
+    assert.equal(P.batchCopyPlan('X',rows),null);
+  assert.equal(P.batchCopyPlan('X',Array(96).fill(row('x.png'))).at(-1),'X-096.png');
+});

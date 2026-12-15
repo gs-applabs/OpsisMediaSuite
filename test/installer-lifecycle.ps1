@@ -18,6 +18,8 @@ function Run-Setup([string]$version){
   $env:OPSIS_EXPECTED_VERSION=$version
   node -e "const a=require('@electron/asar');const p=JSON.parse(a.extractFile(process.env.OPSIS_ASAR,'package.json'));if(p.version!==process.env.OPSIS_EXPECTED_VERSION)throw Error('installed version '+p.version);const entries=a.listPackage(process.env.OPSIS_ASAR).map(x=>x.replaceAll('\\','/'));if(entries.some(x=>x.includes('/dsp-dev/')||x.endsWith('/index-dsp-dev.html')))throw Error('experimental assets installed');console.log('PASS installed version '+p.version)"
   if($LASTEXITCODE){throw 'installed version verification failed'}
+  node test/verify-installed-renderer.js
+  if($LASTEXITCODE){throw 'installed renderer verification failed'}
 }
 try{
   Run-Setup '2.4.2'
