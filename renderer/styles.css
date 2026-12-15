@@ -998,3 +998,41 @@ body.mini-mode #bgCanvas { display: none; }
 #phGalleryItems { --opsis-surface:var(--panel-solid); --opsis-border:var(--panel-border); --opsis-text:var(--text); --opsis-accent:var(--accent); }
 #phGalleryItems .opsis-ui6-tile { background:var(--opsis-surface); border-color:var(--opsis-border); color:var(--opsis-text); }
 #phGalleryItems .opsis-ui6-tile[aria-pressed="true"] { border-color:var(--opsis-accent); }
+
+/* R4 visual workspace refinement; preserves each existing skin and media pipeline. */
+.vp-layout > *, .ph-layout > *, .vp-cards > *, .conv-cols > *, .conv-grid > * { min-width: 0; }
+.panel-header-row { flex-wrap: wrap; gap: 8px 12px; }
+.visualizer-tabs, .transport, .mini-bar-controls { flex-wrap: wrap; }
+.tab-btn.active, .media-nav-btn.active { box-shadow: inset 0 -2px 0 var(--accent); }
+.vp-list li.current, .playlist li.active { outline: 1px solid var(--accent); outline-offset: -1px; }
+.vp-list .vp-name, .playlist-track-name, .conv-name { direction: inherit; }
+.conv-cols { grid-template-columns: repeat(auto-fit,minmax(min(100%,540px),1fr)); }
+.conv-panel .conv-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,230px),1fr)); }
+.conv-state { overflow-wrap: anywhere; max-width: 16ch; }
+.conv-bar { height: 6px; border-radius: 4px; }
+.conv-row.done { border-inline-start: 3px solid var(--good); }
+.conv-row.failed { border-inline-start: 3px solid var(--danger); }
+.vp-settings > summary:focus-visible, .vp-setting-group > summary:focus-visible,
+.mixed-queue-panel > summary:focus-visible, .conv-drop:focus-visible,
+.media-nav-btn:focus-visible, .tab-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 920px) {
+  .vp-layout, .ph-layout { grid-template-columns: minmax(0,1fr); }
+  .vp-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+  .ph-slider { grid-template-columns: minmax(76px,1fr) minmax(0,2fr) minmax(36px,auto); }
+  .vp-field { grid-template-columns: minmax(80px,1fr) minmax(0,2fr); }
+}
+@media (max-width: 550px) {
+  .conv-row { grid-template-columns: minmax(0,1fr) auto; }
+  .conv-row > .small-btn { grid-column: 2; grid-row: 1; }
+  .conv-row > .conv-state { grid-column: 1/-1; grid-row: 2; max-width: none; }
+  .conv-row > .conv-bar { grid-row: 3; }
+  .vp-frame, .ph-drop { min-height: 180px; }
+}
+@media (forced-colors: active) {
+  .conv-row.done,.conv-row.failed,.vp-list li.current,.playlist li.active { border: 2px solid Highlight; }
+  .conv-bar-fill,.progress-fill { background: Highlight; }
+  .vp-settings > summary:focus-visible,.vp-setting-group > summary:focus-visible,.mixed-queue-panel > summary:focus-visible { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vp-video,.conv-bar-fill,.progress-fill,.media-nav-btn,.tab-btn,.mini-bar-controls button { transition: none !important; }
+}
