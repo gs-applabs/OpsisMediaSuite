@@ -40,10 +40,13 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
     public string Name => "Opsis Media Suite";
     public string Version => PluginVersion;
 
-    public void Start() { }
-    public void Stop() { }
-    public void Pause() { }
-    public void Resume() { }
+    private volatile bool _running = true;
+    private volatile bool _paused;
+    internal bool PlaybackEnabled => _running && !_paused;
+    public void Start() { _paused = false; _running = true; RefreshCards(); }
+    public void Stop() { _running = false; RefreshCards(); }
+    public void Pause() { _paused = true; RefreshCards(); }
+    public void Resume() { _paused = false; RefreshCards(); }
     public void Refresh() => RefreshCards();
     public void SetMode(string mode) { }
     public void SetPosition(string position) { }
@@ -92,7 +95,7 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
 
     private System.Windows.Forms.Control CreateCard()
     {
-        var c = new MediaSuiteCard(_locate, TryLaunch);
+        var c = new MediaSuiteCard(_locate, TryLaunch, () => PlaybackEnabled);
         lock (_cards) { _cards.RemoveAll(w => !w.TryGetTarget(out _)); _cards.Add(new WeakReference<MediaSuiteCard>(c)); }
         return c;
     }

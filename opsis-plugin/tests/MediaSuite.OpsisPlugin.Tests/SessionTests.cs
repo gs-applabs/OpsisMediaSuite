@@ -6,6 +6,21 @@ public class SessionTests
 {
     private const string Suite = "com.example.waveframe";
     [Fact]
+    public void ResumeCannotReviveStoppedWidget()
+    {
+        var plugin = new MediaSuitePlugin(() => null, _ => false);
+        plugin.Start();
+        plugin.Pause();
+        Assert.False(plugin.PlaybackEnabled);
+        plugin.Resume();
+        Assert.True(plugin.PlaybackEnabled);
+        plugin.Stop();
+        plugin.Resume();
+        Assert.False(plugin.PlaybackEnabled);
+        plugin.Start();
+        Assert.True(plugin.PlaybackEnabled);
+    }
+    [Fact]
     public void NoSession() => Assert.Null(SuiteSession.Unique(Array.Empty<string>(), s => s));
     [Fact]
     public void NeverUseOtherPlayer() => Assert.Null(SuiteSession.Unique(

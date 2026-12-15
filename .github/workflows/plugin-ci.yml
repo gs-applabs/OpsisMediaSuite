@@ -33,7 +33,7 @@ jobs:
           dotnet test $p -c Release --no-restore --logger trx --results-directory test-results
           if ($LASTEXITCODE) { throw 'plugin tests failed' }
       - name: Package and verify contract identity
-        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/chatgpt/r4-collage-visual-closure'
         shell: pwsh
         run: |
           ./opsis-plugin/build.ps1

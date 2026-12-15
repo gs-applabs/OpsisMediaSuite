@@ -47,20 +47,20 @@ public sealed partial class MediaSuiteCard
     {
         if (Disposing || IsDisposed) return;
         ClearSession();
-        if (!Visible || !IsHandleCreated || !_launch.Enabled) return;
+        if (!_active() || !Visible || !IsHandleCreated || !_launch.Enabled) return;
         _poll.Start();
         RefreshSession();
     }
 
     private async void RefreshSession(Button? action = null)
     {
-        if (_busy || !_poll.Enabled) return;
+        if (!_active() || _busy || !_poll.Enabled) return;
         int generation = _generation;
         _busy = true;
         try
         {
             var manager = _manager ?? await Manager.RequestAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(4));
-            if (generation != _generation) return;
+            if (generation != _generation || !_active()) return;
             _manager = manager;
             var session = SuiteSession.Find(manager);
             if (session == null) { HideTrack(); return; }
@@ -72,10 +72,10 @@ public sealed partial class MediaSuiteCard
                     : action == _next && controls.IsNextEnabled ? session.TrySkipNextAsync()
                     : action == _toggle && controls.IsPlayPauseToggleEnabled ? session.TryTogglePlayPauseAsync() : null;
                 if (command != null) await command.AsTask().WaitAsync(TimeSpan.FromSeconds(3));
-                if (generation != _generation) return;
+                if (generation != _generation || !_active()) return;
             }
             var media = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
-            if (generation != _generation) return;
+            if (generation != _generation || !_active()) return;
             if (!ReferenceEquals(session, SuiteSession.Find(manager))) { HideTrack(); return; }
             info = session.GetPlaybackInfo();
             if (info.PlaybackStatus is State.Closed or State.Stopped) { HideTrack(); return; }

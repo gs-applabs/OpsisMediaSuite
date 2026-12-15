@@ -15,13 +15,15 @@ public sealed partial class MediaSuiteCard : UserControl
 
     private readonly Func<string?> _locate;
     private readonly Func<bool> _tryLaunch;
+    private readonly Func<bool> _active;
 
     public MediaSuiteCard() : this(() => MediaSuiteLocator.Find(), () => LaunchInstalled(true)) { }
 
-    internal MediaSuiteCard(Func<string?> locate, Func<bool> tryLaunch)
+    internal MediaSuiteCard(Func<string?> locate, Func<bool> tryLaunch, Func<bool>? active = null)
     {
         _locate = locate;
         _tryLaunch = tryLaunch;
+        _active = active ?? (() => true);
         _launch.Click += (_, _) =>
         {
             if (_tryLaunch()) return;
