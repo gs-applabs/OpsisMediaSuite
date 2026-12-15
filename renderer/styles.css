@@ -142,7 +142,7 @@
 * { box-sizing: border-box; }
 
 /* ---- Accessibility: consistent focus rings across all skins/button styles ---- */
-button:focus-visible, input:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, [tabindex]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -971,3 +971,9 @@ body.mini-mode #bgCanvas { display: none; }
 .vp-audio-notice:not([hidden]) { display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--panel-border);border-radius:8px; }
 .vp-audio-notice[hidden],.vp-audio-notice button[hidden] { display:none !important; }
 .vp-audio-notice span { flex:1 1 200px;overflow-wrap:anywhere; }
+
+/* R4: native dropdown contrast without overriding transport button skins. */
+select { color: var(--text); background-color: var(--panel-solid); border-color: var(--panel-border); }
+select option, select optgroup { color: var(--text); background-color: var(--panel-solid); }
+.conv-field select { min-height: 36px; box-sizing: border-box; }
+button:disabled, select:disabled { cursor: default; opacity: .6; }
