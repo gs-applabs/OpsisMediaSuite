@@ -18,12 +18,17 @@ function seasonPlan(videos,anchor){
 }
 async function runSeasonBatch({files,provider,providerId,credentials={},autoSave=false,hashEnabled=false,approved,audit,hash,save,progress=()=>{},cancelled=()=>false,sleep=ms=>new Promise(r=>setTimeout(r,ms))}){
  const rows=[],total=Math.min(files.length,MAX_BATCH);let stopped=null,started=Date.now();
+ const processed=new Set();
  const stop=()=>cancelled()?'cancelled':Date.now()-started>180000?'time-budget':null;
  const add=(file,status,extra={})=>{rows.push({file,status,...extra});progress({done:rows.length,total,rows:rows.slice(),stopped:null});};
  for(const file of files.slice(0,MAX_BATCH)){
   if((stopped=stop()))break;
+  if(typeof file!=='string'||processed.has(file)){add(file,'duplicate-or-invalid');continue;}
+  processed.add(file);
   if(!approved(file)){add(file,'not-approved');continue;}
   const existing=await audit(file);
+  if((stopped=stop()))break;
+  if(!approved(file)){add(file,'not-approved');continue;}
   if(existing==='greek'||existing==='embedded-greek'){add(file,'already-present');continue;}
   if(existing!=='missing'&&existing!=='other-language'){add(file,'local-review');continue;}
   if((stopped=stop()))break;
@@ -34,7 +39,9 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
   // Give the provider an honest cadence; no parallel requests or retry loops.
   await sleep(1000);
   if((stopped=stop()))break;
-  const req={query:VP.titleOf(file),language:'el',moviehash,...credentials};
+  if(!approved(file)){add(file,'not-approved');continue;}
+  // Credentials cannot override language, moviehash or search identity.
+  const req={apiKey:credentials.apiKey,username:credentials.username,password:credentials.password,query:VP.titleOf(file),language:'el',moviehash};
   const found=await provider.search(req);
   // Credentials are used on the first actual search only; provider retains
   // its key/token in memory. Do not repeatedly log in for each episode.
@@ -53,10 +60,16 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
   const current=await audit(file);
   if(current!=='missing'&&current!=='other-language'){add(file,'local-review');continue;}
   if((stopped=stop()))break;
+  if(!approved(file)){add(file,'not-approved');continue;}
   const downloaded=await provider.download(exact[0].id);
   if(!downloaded?.ok){const code=downloaded?.code||'network-or-provider';add(file,'download-failed',{code});if(STOP.has(code)){stopped=code;break;}continue;}
   if((stopped=stop()))break;
   if(!approved(file)){add(file,'not-approved');continue;}
+  if(downloaded.language!=='el'||require('./subtitle-sidecar').detectGreekScript(downloaded.subtitle)!=='greek'){
+   add(file,'local-review',{code:'language-not-confirmed'});
+   if(downloaded.remaining===0){stopped='quota';break;}
+   continue;
+  }
   const result=await save(file,downloaded.subtitle,'el');
   add(file,result?.ok?(result.reused?'already-present':'saved'):'save-failed',{...(result?.ok?{name:result.name}:{code:result?.code||'save-failed'})});
   if(downloaded.remaining===0){stopped='quota';break;}

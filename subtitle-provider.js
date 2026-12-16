@@ -76,6 +76,7 @@ function createProvider({fetchImpl=globalThis.fetch,decode=b=>new TextDecoder('u
     reply=await json('subtitles?'+q);
    }
    if(!Array.isArray(reply.data))throw Error('bad-response');
+   const conflicts=new Set();
    for(const row of reply.data.slice(0,50)){
     const a=row?.attributes;if(!a||a.language!==lang||!Array.isArray(a.files))continue;
     for(const f of a.files.slice(0,4)){
@@ -86,6 +87,11 @@ function createProvider({fetchImpl=globalThis.fetch,decode=b=>new TextDecoder('u
      const nameScore=VP.releaseScore(query,item.name);
      if(!item.hashMatch&&(score===-1000||nameScore===-1000))continue;
      item.matchScore=item.hashMatch?10000:Math.max(score,nameScore);
+     if(conflicts.has(item.id))continue;
+     const previous=results.get(item.id);
+     if(previous&&(previous.name!==item.name||previous.release!==item.release||previous.hashMatch!==item.hashMatch||previous.language!==item.language)){
+      results.delete(item.id);conflicts.add(item.id);continue;
+     }
      results.set(item.id,item);
     }
    }
