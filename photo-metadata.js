@@ -5,6 +5,16 @@ const exif = Buffer.from('Exif\0\0');
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const datePattern = /^\d{4}:(?:0[1-9]|1[0-2]):(?:0[1-9]|[12]\d|3[01]) (?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/;
 
+// EXIF timestamps are local wall-clock metadata, not UTC instants.
+// Validate Gregorian dates without Date's timezone or year-0..99 coercion.
+function validCaptureDate(value) {
+  if(typeof value!=='string'||!datePattern.test(value))return false;
+  const year=Number(value.slice(0,4)),month=Number(value.slice(5,7)),day=Number(value.slice(8,10));
+  if(year===0)return false;
+  const leap=year%4===0&&(year%100!==0||year%400===0);
+  return day<=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+}
+
 function findExif(bytes) {
   if (!Buffer.isBuffer(bytes)) return null;
   const end = Math.min(bytes.length, 1024 * 1024);
@@ -61,8 +71,13 @@ function captureDate(bytes) {
     if (dir < 8 || dir + 2 > data.length) return -1;
     const count = u16(dir);
     if (count > 512 || dir + 2 + 12 * count > data.length) return -1;
-    for (let p = dir + 2; p < dir + 2 + 12 * count; p += 12) if (u16(p) === tag) return p;
-    return -1;
+    let found=-1;
+    for (let p = dir + 2; p < dir + 2 + 12 * count; p += 12) {
+      if(u16(p)!==tag)continue;
+      if(found!==-1)return -1; // ambiguous duplicate tag
+      found=p;
+    }
+    return found;
   }
   if (u16(2) !== 42) return null;
   const pointer = entry(u32(4), 0x8769);
@@ -70,9 +85,10 @@ function captureDate(bytes) {
   const date = entry(u32(pointer + 8), 0x9003);
   if (date < 0 || u16(date + 2) !== 2 || u32(date + 4) !== 20) return null;
   const start = u32(date + 8);
-  if (start + 20 > data.length || data[start + 19] !== 0) return null;
+  if (start < 8 || start + 20 > data.length || data[start + 19] !== 0) return null;
+  if(data.subarray(start,start+19).some(b=>b<0x20||b>0x7e))return null;
   const value = data.toString('ascii', start, start + 19);
-  return datePattern.test(value) ? value : null;
+  return validCaptureDate(value) ? value : null;
 }
 
 // Only static WebP layouts produced by the canvas encoder; permit its bounded ICC color profile.
@@ -116,7 +132,7 @@ function attachWebpDate(bytes,tiff){
 }
 
 function attachCaptureDate(bytes, format, value) {
-  if (!Buffer.isBuffer(bytes) || typeof value !== 'string' || !datePattern.test(value) || findExif(bytes)) return bytes;
+  if (!Buffer.isBuffer(bytes) || !validCaptureDate(value) || findExif(bytes)) return bytes;
   const tiff = Buffer.alloc(64);
   tiff.write('II');
   tiff.writeUInt16LE(42, 2);
