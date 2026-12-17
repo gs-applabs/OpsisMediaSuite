@@ -1,5 +1,10 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — branch reconciliation / CI repair (17/12/2026)
+
+- Candidate PR #55; compared 69 branches (68 unique tips). Initial 56/69 tips already included, 13 divergent. Preserved current hardening, Windows M3U paths, offline audio analysis, object URL ownership, exact launcher detection, scoped 0.7 design tokens, and minimatch 11.0.10. Reconciled seven corresponding historical branches without dependency rollback. Fixed two observed unit failures: high-contrast disabled selects and a stale subtitle fixture that lacked provider language and valid Greek cues; added negative-language regression without relaxing runtime safeguards. Repaired stale cross-spawn 7.1.1 gate to match current 7.1.2 lock; retained strict audit. Native LibVLC real output gate remains failing and requires an actual endpoint, not a bypass. No release promotion, branch deletion or new media rendering.
+
+
 Αναθεώρηση R6 / R5-AUDIT • 28 Νοεμβρίου 2026 • Draft PR #3 • βάση κώδικα `0c9e15bef830beb144844eea3b2875d66455cb89`
 Στόχος: ασφαλές, αποδοτικό και ολοκληρωμένο 3.0.0 για Windows 10/11 x64, με Inno Setup και συμβατότητα plugin 1.0.0.0. Το master παραμένει 2.4.2 μέχρι την εγκεκριμένη έκδοση.
 R6 υπερισχύει στη σειρά εργασιών, R5-AUDIT στην πύλη ελέγχου, χωρίς να επανεκκινούν υλοποιημένες εργασίες. Το παρόν αρχείο είναι το μοναδικό ενεργό σχέδιο προτεραιοτήτων. Το παλαιό σχέδιο και το ιστορικό παραμένουν στο τέλος ως αρχείο αναφοράς, όχι ως δεύτερη ουρά υλοποίησης.

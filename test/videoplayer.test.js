@@ -517,10 +517,20 @@ test('season batch skips existing and uncertain files, saves one exact hash only
  const {runSeasonBatch}=require('../subtitle-batch');
  const calls=[],files=['a','b','c','d','e','f'];
  const result=await runSeasonBatch({files,providerId:'opensubtitles',credentials:{apiKey:'fixture'},autoSave:true,hashEnabled:true,approved:()=>true,audit:async p=>p==='a'?'greek':p==='b'?'unknown':'missing',hash:async()=> '0123456789abcdef',sleep:async()=>{},
- provider:{search:async req=>{calls.push(['search',req.apiKey]);return {ok:true,items:[{id:1,language:'el',hashMatch:calls.length!==1,name:'candidate.srt'}]};},download:async()=>{calls.push(['download']);return {ok:true,subtitle:{ext:'srt',text:'fixture'},remaining:0};}},
+ provider:{search:async req=>{calls.push(['search',req.apiKey]);return {ok:true,items:[{id:1,language:'el',hashMatch:calls.length!==1,name:'candidate.srt'}]};},download:async()=>{calls.push(['download']);return {ok:true,language:'el',subtitle:{ext:'srt',text:'1\n00:00:01,000 --> 00:00:03,000\nΑυτό είναι ένα ελληνικό κείμενο υποτίτλων για δοκιμή.\n'},remaining:0};}},
  save:async()=>({ok:true,name:'saved.el.srt'})});
  assert.deepEqual(result.rows.map(r=>r.status),['already-present','local-review','review','saved']);
  assert.equal(result.stopped,'quota');assert.deepEqual(calls,[['search','fixture'],['search',undefined],['download']]);
+});
+test('season batch refuses mislabeled or unconfirmed Greek downloads even when hashes match',async()=>{
+ const {runSeasonBatch}=require('../subtitle-batch');
+ let saved=0;
+ const greek='1\n00:00:01,000 --> 00:00:03,000\nΑυτό είναι ένα ελληνικό κείμενο υποτίτλων για δοκιμή.\n';
+ for(const reply of [{language:'el',text:'1\n00:00:01,000 --> 00:00:03,000\nThis subtitle is not Greek and must not be automatically saved.\n'},{language:'en',text:greek},{text:greek}]){
+  const result=await runSeasonBatch({files:['episode.mkv'],providerId:'opensubtitles',autoSave:true,hashEnabled:true,approved:()=>true,audit:async()=> 'missing',hash:async()=> '0123456789abcdef',sleep:async()=>{},provider:{search:async()=>({ok:true,items:[{id:1,language:'el',hashMatch:true}]}),download:async()=>({ok:true,language:reply.language,subtitle:{ext:'srt',text:reply.text},remaining:0})},save:async()=>{saved++;return {ok:true};}});
+  assert.equal(result.rows[0].status,'local-review');assert.equal(result.rows[0].code,'language-not-confirmed');assert.equal(result.stopped,'quota');
+ }
+ assert.equal(saved,0);
 });
 test('season batch respects cancellation and never auto-downloads SubDL or ambiguous hash results',async()=>{
  const {runSeasonBatch}=require('../subtitle-batch');

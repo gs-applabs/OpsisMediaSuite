@@ -1259,6 +1259,7 @@ select option, select optgroup { color: var(--text); background-color: var(--pan
 :where(button, select):disabled { cursor: default; opacity: .6; }
 @media (forced-colors: active) {
   select, select option, select optgroup { color: FieldText; background-color: Field; border-color: ButtonText; }
+  select:disabled { opacity: 1; color: GrayText; }
   :where(button, select):disabled { opacity: 1; color: GrayText; }
 }
 
