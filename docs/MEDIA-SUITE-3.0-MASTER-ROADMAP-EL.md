@@ -2,6 +2,9 @@
 
 ## R4.1 — branch reconciliation / CI repair (17/12/2026)
 
+- Electron candidate branch reconciled by retaining current Electron 45.5.0 and newer electron-builder 26.18.1, with exact lock/override regression coverage. Its old write-enabled manifest generator remains in branch history; current read-only CI, audited install, selftest and package checks supersede it. Maintenance branch restored the cumulative backup script and exact candidate inventory of 117 graphical/media assets, plus synthetic restore/failure tests; no remote deletion, no automatic full-repository backup. The three historical desktop branches still contain independent Windows helper/mixer/taskbar ownership and require selective feature reconciliation; the older installer-media import is deferred until the end. Native-host failure on run 50058936162 is explicitly BLOCKED because the runner had no active Windows render endpoint. Never change this gate to success without physical/runtime evidence.
+
+
 - Candidate PR #55; compared 69 branches (68 unique tips). Initial 56/69 tips already included, 13 divergent. Preserved current hardening, Windows M3U paths, offline audio analysis, object URL ownership, exact launcher detection, scoped 0.7 design tokens, and minimatch 11.0.10. Reconciled seven corresponding historical branches without dependency rollback. Fixed two observed unit failures: high-contrast disabled selects and a stale subtitle fixture that lacked provider language and valid Greek cues; added negative-language regression without relaxing runtime safeguards. Repaired stale cross-spawn 7.1.1 gate to match current 7.1.2 lock; retained strict audit. Native LibVLC real output gate remains failing and requires an actual endpoint, not a bypass. No release promotion, branch deletion or new media rendering.
 
 

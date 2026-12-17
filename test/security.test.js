@@ -8,6 +8,22 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const read = (f) => fs.readFileSync(path.join(root, f), 'utf8');
 
+// The legacy Electron 45 candidate used an older builder. Keep the current
+// manifest and resolved security overrides synchronized rather than replaying it.
+test('current Electron candidate and patched dependency lock agree without version rollback', () => {
+  const pkg=JSON.parse(read('package.json')),lock=JSON.parse(read('package-lock.json'));
+  assert.deepEqual(lock.packages[''].devDependencies,pkg.devDependencies);
+  for(const name of ['electron','electron-builder']) {
+    assert.match(pkg.devDependencies[name],/^\d+\.\d+\.\d+$/);
+    assert.equal(lock.packages['node_modules/'+name].version,pkg.devDependencies[name]);
+  }
+  for(const name of ['minimatch','cross-spawn','tar']) {
+    const copies=Object.entries(lock.packages).filter(([key])=>key.endsWith('/'+name));
+    assert.ok(copies.length>0,name+' missing from lock');
+    for(const [key,value] of copies) assert.equal(value.version,pkg.overrides[name],key);
+  }
+});
+
 test('every BrowserWindow keeps contextIsolation on, nodeIntegration off and the sandbox on', () => {
   for (const f of ['main.js', 'suite-main.js', 'flyout-main.js']) {
     const src = read(f);
