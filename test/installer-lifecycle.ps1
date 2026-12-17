@@ -6,7 +6,16 @@ if(Test-Path $root){throw 'unexpected existing fixture directory'}
 $exe=Join-Path $root 'Opsis Media Suite.exe'
 function Run-Setup([string]$version){
   $setup=(Resolve-Path "release-installer-ci/$version/OpsisMediaSuite-CI-$version.exe").Path
-  Get-FileHash $setup -Algorithm SHA256 | Format-List
+  # Retain the Codex unsigned-artifact and unchanged-byte gate in the canonical lifecycle.
+  if((Get-AuthenticodeSignature -LiteralPath $setup).Status -ne 'NotSigned'){throw 'expected unsigned test installer'}
+  $expectedHash=(Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
+  $expectedLength=(Get-Item -LiteralPath $setup).Length
+  Write-Host "Installer SHA256: $expectedHash; bytes: $expectedLength"
+  if($expectedLength -le 0){throw 'empty installer'}
+  $published=Join-Path 'rc-artifacts' "OpsisMediaSuite-Setup-$version.exe"
+  if(Test-Path -LiteralPath $published){
+    if((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne $expectedHash -or (Get-Item -LiteralPath $published).Length -ne $expectedLength){throw 'published candidate differs from lifecycle fixture'}
+  }
   $p=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english') -PassThru -Wait
   if($p.ExitCode -ne 0){throw "setup exited $($p.ExitCode)"}
   foreach($file in @('Opsis Media Suite.exe','resources/app.asar','resources/native-player/Opsis.NativePlayer.exe','resources/app.asar.unpacked/subtitle-sync-worker.js')){
@@ -20,6 +29,7 @@ function Run-Setup([string]$version){
   if($LASTEXITCODE){throw 'installed version verification failed'}
   node test/verify-installed-renderer.js
   if($LASTEXITCODE){throw 'installed renderer verification failed'}
+  if((Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash -ne $expectedHash -or (Get-Item -LiteralPath $setup).Length -ne $expectedLength){throw 'installer bytes changed during QA'}
 }
 try{
   Run-Setup '2.4.2'
