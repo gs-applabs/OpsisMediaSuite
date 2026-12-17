@@ -162,7 +162,9 @@ async function auditSubtitles({videos,extensions,approved,decode,embeddedProbe})
   // Authorization may disappear while directory or subtitle I/O is pending.
   if(!approved(source)||allowedFile(source,extensions)!==source){rows.push({path:input,status:'not-approved'});continue;}
   let embedded='not-requested',tracks=null;
-  if(embeddedProbe&&path.extname(source).toLowerCase()==='.mkv'){
+  // Match the existing guarded ffprobe demuxer admission, not only MKV.
+  // Without a completed probe, an admitted container stays unchecked.
+  if(embeddedProbe&&require('./subtitle-probe').SUBTITLE_CONTAINERS.includes(path.extname(source).slice(1).toLowerCase())){
    embedded='unchecked';
    if(!greekContent&&!greek&&probeBudget>0&&Date.now()-started<35000&&approved(source)){
     probeBudget--;
