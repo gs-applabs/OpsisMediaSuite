@@ -21,18 +21,18 @@ function cancelAuxiliary(){for(const child of auxChildren)try{child.kill();}catc
 
 
 // Runs ffmpeg and returns ALL of stdout + stderr (capped at 1 MB): the encoder list is longer than runFfmpeg's progress tail.
-function capture(ffmpegPath, args, timeoutMs = 15000) {
+function capture(ffmpegPath, args, timeoutMs = 15000, strict=false) {
   if(shuttingDown)return Promise.resolve('');
   return new Promise((resolve) => {
-    let out = ''; let child;
-    try { child = spawn(ffmpegPath, args, { windowsHide: true }); } catch (_) { return resolve(''); }
+    let out = ''; let child,timedOut=false,truncated=false;
+    try { child = spawn(ffmpegPath, args, { windowsHide: true,stdio:['ignore','pipe','pipe'] }); } catch (_) { return resolve(''); }
     trackAux(child);
-    const timer = setTimeout(() => { try { child.kill(); } catch (_) { /* gone */ } }, timeoutMs);
-    const take = (c) => { if (out.length < 1024 * 1024) out += c.toString().slice(0,1024*1024-out.length); };
+    const timer = setTimeout(() => { timedOut=true;try { child.kill(); } catch (_) { /* gone */ } }, timeoutMs);
+    const take = (c) => {const chunk=c.toString(),room=1024*1024-out.length;if(chunk.length>room)truncated=true;if(room>0)out+=chunk.slice(0,room);};
     child.stdout.on('data', take);
     child.stderr.on('data', take);
-    child.on('error', () => { clearTimeout(timer); resolve(out); });
-    child.on('close', () => { clearTimeout(timer); resolve(out); });
+    child.on('error', () => { clearTimeout(timer); resolve(strict?'':out); });
+    child.on('close', code => { clearTimeout(timer); resolve(strict&&(code!==0||timedOut||truncated)?'':out); });
   });
 }
 
@@ -42,10 +42,14 @@ async function detectEncoders(ffmpegPath) {
   let key=ffmpegPath;try{const st=fs.statSync(ffmpegPath);key=ffmpegPath+'|'+st.size+'|'+st.mtimeMs;}catch{}
   if (encoderCache.has(key)) return encoderCache.get(key);
   if(encoderPending.has(key))return encoderPending.get(key);
-  const task=(async()=>{const res={
-    encoders:V.parseEncoders(await capture(ffmpegPath,['-hide_banner','-encoders'])),
-    hwaccels:V.parseHwaccels(await capture(ffmpegPath,['-hide_banner','-hwaccels']))
-  };if(res.encoders.size){if(encoderCache.size>=8)encoderCache.delete(encoderCache.keys().next().value);encoderCache.set(key,res);}return res;})();
+  const task=(async()=>{
+    const listing=await capture(ffmpegPath,['-hide_banner','-encoders'],15000,true);
+    const encoders=V.parseEncoders(listing),audioEncoders=V.parseEncoders(listing,'A');
+    const res={encoders,audioEncoders,encoderListKnown:encoders.size>0||audioEncoders.size>0,
+      hwaccels:V.parseHwaccels(await capture(ffmpegPath,['-hide_banner','-hwaccels'],15000,true))};
+    if(res.encoderListKnown){if(encoderCache.size>=8)encoderCache.delete(encoderCache.keys().next().value);encoderCache.set(key,res);}
+    return res;
+  })();
   encoderPending.set(key,task);try{return await task;}finally{encoderPending.delete(key);}
 }
 

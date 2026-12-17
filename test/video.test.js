@@ -258,3 +258,17 @@ test('subtitle filter accepts native POSIX paths only in non-Windows Node', () =
     assert.equal(lib.validSubtitlePath('C:\\subs\\δοκιμή.srt'),true);
   }
 });
+
+test('encoder listing separates audio from video and ignores FFmpeg legends',()=>{
+ const listing=' V..... = Video\n A..... = Audio\n V....D libx264 H264\n A..... aac AAC\n A..... libopus Opus\n S..... srt Subtitle\n';
+ assert.deepEqual([...V.parseEncoders(listing)],['libx264']);
+ assert.deepEqual([...V.parseEncoders(listing,'A')],['aac','libopus']);
+ assert.equal(V.parseEncoders(listing,'S').size,0);
+ assert.equal(V.requiredAudioEncoder({...V.DEFAULTS,audioOnly:true,audioOnlyFormat:'opus'}),'libopus');
+ assert.equal(V.requiredAudioEncoder({...V.DEFAULTS,removeAudio:true}),null);
+ assert.equal(V.requiredAudioEncoder({...V.DEFAULTS,audioCodec:'copy'}),null);
+ assert.equal(V.requiredAudioEncoder({...V.DEFAULTS,operation:'remux'}),null);
+ const C=require('../renderer/convlib');
+ for(const [format,expected] of [['mp3','libmp3lame'],['aac','aac'],['ogg','libvorbis'],['opus','libopus'],['flac','flac']])
+   assert.equal(C.audioEncoder({format}),expected);
+});

@@ -170,6 +170,12 @@
     }
   }
 
+  // Derive the capability check from the actual encoding arguments, not an
+  // independently maintained list that could drift from the converter.
+  function audioEncoder(options){
+    return codecArgs(options)[1];
+  }
+
   // mode 'direct': ffmpeg decodes the original (any audio, or the first audio track of a video) and applies trim / rate / channels.
   // mode 'encode': the input is the already processed WAV from the renderer (trim, rate, channels, effects, gain are done), only the codec runs.
   function buildFfmpegArgs({ input, output, options, mode }) {
@@ -244,5 +250,5 @@
     };
   }
 
-  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
+  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });

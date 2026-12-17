@@ -402,6 +402,7 @@
       st = await api.convStatus();
       if(preflightCancelled)return;
     }
+    if(o.format!=='wav'&&st?.encoderListKnown&&!st.audioEncoders?.includes(C.audioEncoder(o))){status.textContent=fmt(t('vid.err.noEncoder'),{codec:C.audioEncoder(o)});return;}
     if (outMode === 'custom' && !outDir) { status.textContent = t('conv.out.needFolder'); return; }
     for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }
     $('convStart').classList.add('dep-hidden'); $('convCancel').classList.remove('dep-hidden'); $('convFill').style.width = '0%';

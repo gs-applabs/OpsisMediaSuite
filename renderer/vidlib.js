@@ -113,13 +113,20 @@
   /* ---------- encoder detection and choice ---------- */
 
   // `ffmpeg -encoders` lists encoders as " V....D libx264   libx264 H.264 ..." -> Set of video encoder names
-  function parseEncoders(text) {
+  function parseEncoders(text, kind='V') {
     const set = new Set();
+    if(kind!=='V'&&kind!=='A')return set;
     for (const line of String(text).split(/\r?\n/)) {
-      const m = /^\s*V[.A-Z]{5}\s+(\S+)/.exec(line);
-      if (m) set.add(m[1]);
+      const m = /^\s*([VA])[.A-Z]{5}\s+([A-Za-z0-9_][A-Za-z0-9_.-]*)(?:\s|$)/.exec(line);
+      if (m&&m[1]===kind) set.add(m[2]);
     }
     return set;
+  }
+  function requiredAudioEncoder(o){
+    if(!o||o.operation!=='encode'||o.gif)return null;
+    if(o.audioOnly)return AUDIO_ONLY[o.audioOnlyFormat]?.codec||null;
+    if(o.removeAudio||o.audioCodec==='copy')return null;
+    return ({aac:'aac',opus:'libopus',mp3:'libmp3lame',flac:'flac'})[o.audioCodec]||null;
   }
   // `ffmpeg -hwaccels` prints a header and one accelerator per line ("cuda", "qsv", "d3d11va", ...)
   function parseHwaccels(text) {
@@ -383,5 +390,5 @@
     if(paths.length>capacity)return {ok:false,code:'queue-full'};
     return {ok:true,paths};
   }
-  return { supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
+  return { supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, requiredAudioEncoder, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
 });

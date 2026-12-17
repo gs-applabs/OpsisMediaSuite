@@ -300,6 +300,11 @@
       rows.push(h('span', { class: 'vid-chip' + (s.best ? '' : ' none') + (s.best && V.isHardware(s.best) ? ' gpu' : ''), text }));
     }
     el.append(h('span', { class: 'vid-enc-title', text: t('vid.encoders') }), ...rows);
+    if(encInfo.encoderListKnown){
+      const audio=new Set(encInfo.audioEncoders||[]);
+      el.append(h('span',{class:'vid-enc-title',text:t('vid.audioCodec')}),
+        ...Object.entries(V.AUDIO_ONLY).map(([format,spec])=>h('span',{class:'vid-chip'+(audio.has(spec.codec)?'':' none'),text:audio.has(spec.codec)?format.toUpperCase()+' · '+spec.codec:fmt(t('vid.enc.nobest'),{codec:format.toUpperCase()})})));
+    }
   }
   async function detectWeb() {
     const el = $('vidEnc');
@@ -424,8 +429,14 @@
       if(preflightCancelled)return;
       if (!r.ok) { status.textContent = r.declined ? t('vid.ffmpegNeeded') : fmt(t('conv.ffmpegFailed'), { why: r.error || '' }); return; }
       await refreshEncoders();
-    } else if (!encInfo || !encInfo.ffmpeg) await refreshEncoders();
+    } else await refreshEncoders();
     if(preflightCancelled)return;
+    const audioEncoder=V.requiredAudioEncoder(v.options);
+    // Audio extraction necessarily needs an audio encoder; regular video may
+    // have no audio stream, so defer that decision to the actual encode.
+    if(v.options.audioOnly&&audioEncoder&&encInfo?.encoderListKnown&&!encInfo.audioEncoders?.includes(audioEncoder)){
+      status.textContent=fmt(t('vid.err.noEncoder'),{codec:audioEncoder});return;
+    }
     const needsEncoder = V.needsVideoEncoder(v.options);
     if (needsEncoder && encInfo && !V.encoderOrder(v.options.codec,new Set(encInfo.encoders||[]),{policy:v.options.encoderPolicy,passes:v.options.passes}).length) { status.textContent = fmt(t('vid.err.noEncoder'), { codec: V.CODECS[v.options.codec].label }); return; }
     for (const f of selected) { f.state = 'wait'; f.pct = 0; f.err = ''; f.note = ''; f.out = ''; }

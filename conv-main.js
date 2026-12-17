@@ -78,7 +78,14 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
     return r.canceled ? [] : r.filePaths.slice(0,2000).map(approveSource).filter(Boolean);
   });
 
-  ipcMain.handle('conv:status', async (e) => (trusted(e) ? { ffmpeg: !!(await resolveFfmpegPath()) } : null));
+  ipcMain.handle('conv:status', async (e) => {
+    if(!trusted(e))return null;
+    const ff=await resolveFfmpegPath();
+    if(closing||!ff||!trusted(e))return {ffmpeg:false};
+    const d=await EV.detectEncoders(ff);
+    if(closing||!trusted(e))return {ffmpeg:false};
+    return {ffmpeg:true,encoderListKnown:d.encoderListKnown,audioEncoders:[...d.audioEncoders].filter(x=>KNOWN_AUDIO_ENCODERS.has(x))};
+  });
 
   // Offers the on-demand LGPL ffmpeg download (confirmation dialog with source/size/SHA-256 inside installFfmpeg's confirm callback).
   ipcMain.handle('conv:ensure-ffmpeg', async (e) => {
@@ -169,6 +176,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
   const MEDIA_EXTS = new Set([...E.AUDIO_EXTS, ...E.VIDEO_EXTS].map((x) => '.' + x));
   const okMedia = (p) => !!inputFile(p) && MEDIA_EXTS.has(path.extname(p).toLowerCase());
   const KNOWN_ENCODERS = new Set(Object.values(V.CODECS).flatMap((c) => [...c.hw, ...c.sw]));
+  const KNOWN_AUDIO_ENCODERS=new Set(Object.keys(L.FORMATS).flatMap(format=>[16,24,32].map(depth=>L.audioEncoder({format,depth}))));
 
   ipcMain.handle('vid:default-dir', (e) => (trusted(e) ? defaultVideoOutDir() : null));
 
@@ -243,7 +251,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
     const d = await EV.detectEncoders(ff);
     if(closing)return {ffmpeg:false};
     const known = new Set([...d.encoders].filter((x) => KNOWN_ENCODERS.has(x)));
-    return { ffmpeg: true, hwaccels: d.hwaccels.slice(0, 30), encoders: [...known], summary: V.summarize(known) };
+    return { ffmpeg: true, encoderListKnown:d.encoderListKnown, audioEncoders:[...d.audioEncoders].filter(x=>KNOWN_AUDIO_ENCODERS.has(x)), hwaccels: d.hwaccels.slice(0, 30), encoders: [...known], summary: V.summarize(known) };
   });
 
   ipcMain.handle('vid:probe', async (e, p) => {

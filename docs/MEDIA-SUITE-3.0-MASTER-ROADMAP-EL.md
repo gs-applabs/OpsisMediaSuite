@@ -2,6 +2,9 @@
 
 ## R4.1 — branch reconciliation / CI repair (17/12/2026)
 
+- Recovered independent FFmpeg audio-encoder detection from the 2.4.2 installer history through the current one-owner converter: one shared cached enumeration, ignores legend rows, separate audio/video capability sets, no cached partial result on failed/truncated probe. Audio extraction/converter preflight and capability chips distinguish missing encoders from absent FFmpeg; unconfirmed enumeration does not falsely block audio. Existing hardening, process tracking, dependencies and installer version retained. Regression added; Windows CI pending.
+
+
 - Desktop branch selective port: optional notification-area minimization with one Electron tray and unchanged playback owner, 20 locales, backup validation, recovery/failure tests, real-window acceptance fixture. Local flyout uses current screen work area and actual taskbar edge, with four-edge/negative-origin/small-display tests. Rechecked OPSIS R4 candidate `02f8b5c` and its U68 audio ownership contract: existing host owns OS volume/endpoint UI, MediaSessionReader and DeskStrip; Media Suite owns its local playback transport and DSP. Do not copy the obsolete Windows helper, Explorer taskbar injection or an extra SMTC poller. External per-app mixer, Lock Toast and legacy installer security/protocol deltas still need explicit reconciliation; no claim that the three histories have been merged. Real Windows acceptance and physical endpoint remain pending. The R5 intro import is deferred until final media pass.
 
 
