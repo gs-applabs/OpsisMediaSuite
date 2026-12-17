@@ -163,3 +163,26 @@ test('Windows process and window identity match the existing Media Suite contrac
   assert.match(main, /app\.setAppUserModelId\(appId\)/);
   assert.match(main, /window\.setAppDetails\(\{ appId,/);
 });
+
+test('tray is opt-in, keeps the same window and restores before ordinary close',()=>{
+ let hidden=false,closed=0,destroyed=0,click,items,created=0;
+ const window={isDestroyed:()=>false,isMinimized:()=>hidden,restore:()=>{hidden=false;},show:()=>{hidden=false;},focus:()=>{},hide:()=>{hidden=true;},close:()=>{closed++;}};
+ const lifecycle=T.createTrayLifecycle({window,platform:'win32',menu:x=>x,createTray:()=>{created++;return {setToolTip(){},on(_name,fn){click=fn;},setContextMenu(v){items=v;},destroy(){destroyed++;}};}});
+ assert.equal(lifecycle.minimize(),false);assert.equal(created,0);
+ assert.equal(lifecycle.configure({enabled:true,show:'Εμφάνιση',quit:'Έξοδος'}),true);
+ assert.equal(lifecycle.minimize(),true);assert.equal(lifecycle.minimize(),true);assert.equal(created,1);assert.equal(hidden,true);
+ click();assert.equal(hidden,false);assert.equal(destroyed,1);assert.equal(closed,0);
+ lifecycle.minimize();items[2].click();assert.equal(hidden,false);assert.equal(closed,1);assert.equal(destroyed,2);
+ lifecycle.minimize();lifecycle.configure({enabled:false,show:'Show',quit:'Quit'});assert.equal(hidden,false);assert.equal(lifecycle.active(),false);
+});
+test('failed tray initialization never hides the only recoverable window',()=>{
+ let hides=0,destroys=0;
+ const window={isDestroyed:()=>false,hide(){hides++;}};
+ const options={window,menu:x=>x,createTray:()=>({setToolTip(){},on(){},setContextMenu(){throw Error('not available');},destroy(){destroys++;}})};
+ const life=T.createTrayLifecycle({...options,platform:'win32'});
+ assert.equal(life.configure({enabled:'true',show:'Show',quit:'Quit'}),false);
+ life.configure({enabled:true,show:'Show',quit:'Quit'});
+ assert.equal(life.minimize(),false);assert.equal(hides,0);assert.equal(destroys,1);
+ const other=T.createTrayLifecycle({...options,platform:'linux'});
+ other.configure({enabled:true,show:'Show',quit:'Quit'});assert.equal(other.minimize(),false);
+});

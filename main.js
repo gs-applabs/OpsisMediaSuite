@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, nativeImage, Notification, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, nativeImage, Notification, screen, Menu, Tray } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -238,6 +238,11 @@ function createWindow() {
   });
 
   mainWin = win;
+  const trayLifecycle=taskbar.createTrayLifecycle({window:win,createTray:()=>new Tray(path.join(__dirname,'icon.ico')),menu:items=>Menu.buildFromTemplate(items)});
+  win.on('minimize',()=>trayLifecycle.minimize());
+  win.on('show',()=>trayLifecycle.destroy());
+  win.on('restore',()=>trayLifecycle.destroy());
+  win.once('closed',()=>trayLifecycle.destroy());
   // Hardening + stability: the app only ever shows its own local pages.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -651,6 +656,7 @@ function createWindow() {
     }
   });
 
+  ipcMain.on('window:tray-settings',(e,data)=>{if(fromMain(e))trayLifecycle.configure(data);});
   ipcMain.on('window:minimize', (e) => { if (fromMain(e)) win.minimize(); });
   ipcMain.on('window:maximize-toggle', (e) => {
     if (!fromMain(e)) return;
@@ -948,6 +954,7 @@ if (introLanguage) {
   app.on('second-instance', (event, argv) => {
     if (mainWin) {
       if (mainWin.isMinimized()) mainWin.restore();
+      if (!mainWin.isVisible()) mainWin.show();
       mainWin.focus();
       forwardJumpListAction(argv);
       forwardOpenFile(argv);
@@ -979,6 +986,7 @@ if (introLanguage) {
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
+      else if(mainWin&&!mainWin.isDestroyed()){if(mainWin.isMinimized())mainWin.restore();mainWin.show();mainWin.focus();}
     });
   });
 

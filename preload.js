@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   nativeDspCancel:session=>ipcRenderer.invoke('audio:dsp-cancel',session),
   musicPath,
   minimize: () => ipcRenderer.send('window:minimize'),
+  setTraySettings: data => ipcRenderer.send('window:tray-settings',data),
   maximizeToggle: () => ipcRenderer.send('window:maximize-toggle'),
   setMiniMode: (enable) => ipcRenderer.send('window:mini-mode', enable),
   setTrackNotifications: (enabled) => ipcRenderer.send('settings:track-notifications', enabled),

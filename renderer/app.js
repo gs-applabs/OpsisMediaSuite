@@ -3210,6 +3210,13 @@ wireSwitch(swMediaFlyout,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'wavef
 btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
 document.addEventListener('waveframe:language-changed',pushFlyoutSettings);
 pushFlyoutSettings();
+const swTray=document.getElementById('swMinimizeToTray');
+if(swTray){
+ const pushTraySettings=()=>window.waveframe.setTraySettings({enabled:swTray.classList.contains('active'),show:t('ui.trayShow'),quit:t('ui.trayQuit')});
+ wireSwitch(swTray,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.minimizeToTray',on?'1':'0');pushTraySettings();},localStorage.getItem('waveframe.minimizeToTray')==='1');
+ document.addEventListener('waveframe:language-changed',pushTraySettings);
+ pushTraySettings();
+}
 
 /* ---- auto-launch on login ---- */
 const swAutostart = document.getElementById('swAutostart');

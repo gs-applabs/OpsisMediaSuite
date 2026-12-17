@@ -114,4 +114,47 @@ function jumpListAction(argv) {
   return JUMPLIST_ACTIONS.includes(action) ? action : null;
 }
 
-module.exports = { MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
+// The only tray owner is the existing main window. Never hide unless a usable
+// restore surface exists, and never close the player when merely minimizing.
+function createTrayLifecycle({window,createTray,menu,platform=process.platform}) {
+  let tray=null,enabled=false,labels={show:'Show Opsis Media Suite',quit:'Quit'};
+  const live=()=>!window.isDestroyed();
+  const destroy=()=>{const old=tray;tray=null;if(old){try{old.destroy();}catch{}}};
+  function restore(){
+    if(!live()){destroy();return false;}
+    if(window.isMinimized())window.restore();
+    window.show();window.focus();destroy();return true;
+  }
+  function refresh(){
+    if(!tray)return;
+    tray.setContextMenu(menu([
+      {label:labels.show,click:restore},
+      {type:'separator'},
+      {label:labels.quit,click:()=>{if(restore())window.close();}}
+    ]));
+  }
+  function configure(value){
+    if(!value||typeof value.enabled!=='boolean'||typeof value.show!=='string'||typeof value.quit!=='string'||
+      !value.show.trim()||!value.quit.trim()||value.show.length>120||value.quit.length>120)return false;
+    enabled=platform==='win32'&&value.enabled;
+    labels={show:value.show.trim(),quit:value.quit.trim()};
+    if(!enabled&&tray)restore();
+    else if(tray){try{refresh();}catch{restore();}}
+    return true;
+  }
+  function minimize(){
+    if(!enabled||!live())return false;
+    if(tray)return true;
+    try{
+      tray=createTray();
+      tray.setToolTip('Opsis Media Suite');
+      tray.on('click',restore);
+      refresh();
+      window.hide();
+      return true;
+    }catch{destroy();return false;}
+  }
+  return {configure,minimize,restore,destroy,active:()=>!!tray};
+}
+
+module.exports = { createTrayLifecycle, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
