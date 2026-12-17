@@ -262,7 +262,8 @@
   }
   function releaseScore(video,candidate){
     const a=releaseInfo(video),b=releaseInfo(candidate);
-    if(a.season!==null&&b.season!==null&&(a.season!==b.season||a.episode!==b.episode))return -1000;
+    // A season pack or multi-episode subtitle is not an exact single-episode candidate.
+    if(a.season!==null&&(b.multiple||(b.season!==null&&(a.season!==b.season||a.episode!==b.episode))))return -1000;
     let score=0;
     if(a.season!==null&&b.season===a.season&&b.episode===a.episode)score+=50;
     if(a.source&&b.source)score+=a.source===b.source?20:-15;

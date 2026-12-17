@@ -26,7 +26,8 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
   if(typeof file!=='string'||processed.has(file)){add(file,'duplicate-or-invalid');continue;}
   processed.add(file);
   if(!approved(file)){add(file,'not-approved');continue;}
-  const existing=await audit(file);
+  let existing;
+  try{existing=await audit(file);}catch{if((stopped=stop()))break;add(file,'local-review',{code:'audit-failed'});continue;}
   if((stopped=stop()))break;
   if(!approved(file)){add(file,'not-approved');continue;}
   if(existing==='greek'||existing==='embedded-greek'){add(file,'already-present');continue;}
@@ -42,7 +43,8 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
   if(!approved(file)){add(file,'not-approved');continue;}
   // Credentials cannot override language, moviehash or search identity.
   const req={apiKey:credentials.apiKey,username:credentials.username,password:credentials.password,query:VP.titleOf(file),language:'el',moviehash};
-  const found=await provider.search(req);
+  let found;
+  try{found=await provider.search(req);}catch{found={ok:false,code:'network-or-provider'};}
   // Credentials are used on the first actual search only; provider retains
   // its key/token in memory. Do not repeatedly log in for each episode.
   credentials={};
@@ -57,11 +59,14 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
   if((stopped=stop()))break;
   if(!approved(file)){add(file,'not-approved');continue;}
   // Recheck local state immediately before spending download quota.
-  const current=await audit(file);
+  let current;
+  try{current=await audit(file);}catch{if((stopped=stop()))break;add(file,'local-review',{code:'audit-failed'});continue;}
   if(current!=='missing'&&current!=='other-language'){add(file,'local-review');continue;}
   if((stopped=stop()))break;
   if(!approved(file)){add(file,'not-approved');continue;}
-  const downloaded=await provider.download(exact[0].id);
+  let downloaded;
+  try{downloaded=await provider.download(exact[0].id);}catch{downloaded={ok:false,code:'network-or-provider'};}
+  if((stopped=stop()))break;
   if(!downloaded?.ok){const code=downloaded?.code||'network-or-provider';add(file,'download-failed',{code});if(STOP.has(code)){stopped=code;break;}continue;}
   if((stopped=stop()))break;
   if(!approved(file)){add(file,'not-approved');continue;}
@@ -70,7 +75,8 @@ async function runSeasonBatch({files,provider,providerId,credentials={},autoSave
    if(downloaded.remaining===0){stopped='quota';break;}
    continue;
   }
-  const result=await save(file,downloaded.subtitle,'el');
+  let result;
+  try{result=await save(file,downloaded.subtitle,'el');}catch{result={ok:false,code:'save-failed'};}
   add(file,result?.ok?(result.reused?'already-present':'saved'):'save-failed',{...(result?.ok?{name:result.name}:{code:result?.code||'save-failed'})});
   if(downloaded.remaining===0){stopped='quota';break;}
  }

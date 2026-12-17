@@ -3,3 +3,8 @@
 #stage.still{background:url(poster.png) center/contain no-repeat}#stage.still video{visibility:hidden}
 
 #sound{position:absolute;left:2%;top:3%;border:1px solid #7996b6;background:#101b30e8;color:#eef6ff;font:500 16px "Segoe UI",sans-serif;padding:.4em .8em;border-radius:6px;cursor:pointer}#sound:focus-visible{outline:2px solid #79ddff}#sound[hidden]{display:none}
+
+/* Keep installer controls legible with system contrast and long translations. */
+#skip,#sound{min-height:36px;max-width:45%;overflow-wrap:anywhere;line-height:1.2}
+#skip{right:auto;inset-inline-end:2%}#sound{left:auto;inset-inline-start:2%}
+@media (forced-colors:active){#skip,#sound{background:ButtonFace;color:ButtonText;border-color:ButtonText}#skip:focus-visible,#sound:focus-visible{outline:2px solid Highlight;outline-offset:2px}}
