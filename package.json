@@ -54,6 +54,7 @@
       "media-main.js",
       "photo-metadata.js",
       "local-media-policy.js",
+      "ipc-page-policy.js",
       "media-stream.js",
       "playback-core.js",
       "codec-inventory.js",

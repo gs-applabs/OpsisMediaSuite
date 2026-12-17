@@ -5,6 +5,7 @@ const os = require('os');
 const https = require('https');
 const { execFile, spawn } = require('child_process');
 const { localPath } = require('./local-media-policy.js');
+const { isUiPage, isMainPage } = require('./ipc-page-policy');
 // The archive library is loaded only during a user-authorized FFmpeg install.
 const suite = require('./suite-main.js');
 const suiteLib = require('./suite.js');
@@ -251,7 +252,7 @@ function createWindow() {
   // Only the trusted main renderer may request fullscreen or microphone input.
   // Never grant remote subframes, other windows, cameras or other permissions.
   win.webContents.session.setPermissionRequestHandler((wc, permission, cb, details) => {
-    const owner=wc===win.webContents&&details.isMainFrame===true;
+    const owner=wc===win.webContents&&details.isMainFrame===true&&isMainPage(wc.mainFrame?.url,app.isPackaged);
     cb(owner&&(permission==='fullscreen'||(permission==='media'&&Array.isArray(details.mediaTypes)&&details.mediaTypes.length===1&&details.mediaTypes[0]==='audio')));
   });
   // A crashed/killed renderer (GPU driver reset, out of memory on low-RAM PCs) used to leave a blank window until restart.
@@ -542,7 +543,7 @@ function createWindow() {
 
   // IPC hardening: every channel is answered only to the main window (or, for the two read-only constants, the Help window)
   // and every argument is type-checked and size-limited here - the renderer is not trusted.
-  const fromMain = (e) => e.sender === win.webContents && e.senderFrame === win.webContents.mainFrame;
+  const fromMain = (e) => !win.isDestroyed() && e.sender === win.webContents && !!e.senderFrame && e.senderFrame === win.webContents.mainFrame && isMainPage(e.senderFrame.url,app.isPackaged);
   ipcMain.handle('audio:worklet-dev',async e=>{
     if(!fromMain(e)||!experimentalDsp)return null;
     const file=localPath(path.join(__dirname,'renderer','dsp-dev','opsis-dsp.wasm'));
@@ -559,7 +560,7 @@ function createWindow() {
       }finally{await handle.close();}
     }catch{return null;}
   });
-  const fromApp = (e) => fromMain(e) || (!!helpWindow && !helpWindow.isDestroyed() && e.sender === helpWindow.webContents && e.senderFrame === helpWindow.webContents.mainFrame);
+  const fromApp = (e) => fromMain(e) || (!!helpWindow && !helpWindow.isDestroyed() && e.sender === helpWindow.webContents && !!e.senderFrame && e.senderFrame === helpWindow.webContents.mainFrame && isUiPage(e.senderFrame.url,'help.html'));
   // Read-only detection of installed FxSound; never launch it or change system audio settings.
   let fxStatusCache=null,fxStatusAt=0,fxStatusPending=null;
   function fxSoundStatus() {
@@ -983,8 +984,8 @@ if (introLanguage) {
       getMainWin: () => mainWin,
       getTheme: () => currentTheme,
       isMini: () => !!mainWin && !mainWin.isDestroyed() && taskbar.isMiniWidth(mainWin.getBounds().width),
-      isTrusted: (wc) => !!mainWin && !mainWin.isDestroyed() && wc === mainWin.webContents,
-      isHelpTrusted: (wc) => !!helpWindow && !helpWindow.isDestroyed() && wc === helpWindow.webContents,
+      isTrusted: (wc) => !!mainWin && !mainWin.isDestroyed() && wc === mainWin.webContents && isMainPage(wc.mainFrame?.url,app.isPackaged),
+      isHelpTrusted: (wc) => !!helpWindow && !helpWindow.isDestroyed() && wc === helpWindow.webContents && isUiPage(wc.mainFrame?.url,'help.html'),
     });
     converterApi = converter.init({
       getMainWin: () => mainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownload,

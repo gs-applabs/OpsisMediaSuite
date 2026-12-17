@@ -1,4 +1,5 @@
 'use strict';
+const { isUiPage } = require('./ipc-page-policy');
 // Main-process glue for the welcome guide, the "Opsis family" showcase and the new-version balloon.
 // All network access (catalogue, releases, installer download) happens here; the windows never fetch anything themselves.
 // Pure logic and its unit tests: suite.js / test/suite.test.js.
@@ -243,7 +244,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     return true;
   }
 
-  const fromSplash = (e, kind) => !closing && !!splash && !splash.isDestroyed() && e.sender === splash.webContents && e.senderFrame === splash.webContents.mainFrame && (!kind || splashKind === kind);
+  const fromSplash = (e, kind) => !closing && !!splash && !splash.isDestroyed() && e.sender === splash.webContents && !!e.senderFrame && e.senderFrame === splash.webContents.mainFrame && isUiPage(e.senderFrame.url,'splash.html') && (!kind || splashKind === kind);
 
   ipcMain.handle('splash:init', async (e) => {
     if (!fromSplash(e)) return null;

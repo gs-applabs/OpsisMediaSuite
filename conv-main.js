@@ -10,6 +10,7 @@ const E = require('./conv-engine.js');
 const EV = require('./conv-video.js');
 const V = require('./renderer/vidlib.js');
 const { localPath, localDirectory, allowedFile } = require('./local-media-policy.js');
+const { isMainPage } = require('./ipc-page-policy');
 const MEDIA_TYPES = new Set([...E.AUDIO_EXTS, ...E.VIDEO_EXTS]);
 const SUB_TYPES = new Set(['srt','ass','ssa','vtt','sub']);
 const COVER_TYPES=new Set(['jpg','jpeg','png']);
@@ -17,7 +18,7 @@ const COVER_TYPES=new Set(['jpg','jpeg','png']);
 const MAX_READ = 600 * 1024 * 1024; // the renderer decodes the whole file in memory
 
 function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownload, defaultOutDir, defaultVideoOutDir, otherBusy=()=>false }) {
-  const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && e.senderFrame === w.webContents.mainFrame; };
+  const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && !!e.senderFrame && e.senderFrame === w.webContents.mainFrame && isMainPage(e.senderFrame.url,app.isPackaged); };
   const jobs = new Map(); // id -> { cancel }
   const cancelledEarly = new Set();
   const pending = new Set(); // cancel requests that arrived while the job was still being prepared

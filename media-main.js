@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const M3U = require('./m3u.js');
 const { localPath, localDirectory, allowedFile } = require('./local-media-policy.js');
+const { isMainPage } = require('./ipc-page-policy');
 const { randomBytes,createHash } = require('node:crypto');
 const { serveFile,mediaIdentity,createMediaGrants } = require('./media-stream.js');
 const inventory=(...args)=>require('./codec-inventory.js').inventory(...args);
@@ -83,7 +84,7 @@ function siblingSubtitles(video,languages=['el','en']) {
 function init({ getMainWin, resolveFfmpegPath }) {
   let closing=false;
   app.once('before-quit',()=>{closing=true;});
-  const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && e.senderFrame === w.webContents.mainFrame; };
+  const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && !!e.senderFrame && e.senderFrame === w.webContents.mainFrame && isMainPage(e.senderFrame.url,app.isPackaged); };
   ipcMain.handle('vp:codec-inventory', (e,refresh) => trusted(e) ? inventory(refresh===true) : null);
   const approved = createMediaGrants(), tickets = new Map();
   const remember = p => approved.remember(p);
