@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('waveframe', {
   setMiniMode: (enable) => ipcRenderer.send('window:mini-mode', enable),
   setTrackNotifications: (enabled) => ipcRenderer.send('settings:track-notifications', enabled),
   openFlyout:()=>ipcRenderer.invoke('flyout:open'),
+  windowsDesktop:process.platform==='win32',
+  openWindowsMixer:()=>ipcRenderer.invoke('desktop:windows-mixer'),
   onFlyoutVisible:cb=>ipcRenderer.on('flyout:visible',(_e,visible)=>cb(visible)),
   updateFlyoutProgress:data=>ipcRenderer.send('flyout:progress',data),
   setFlyoutSettings:data=>ipcRenderer.send('flyout:settings',data),

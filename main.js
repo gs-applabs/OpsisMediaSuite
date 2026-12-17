@@ -601,6 +601,12 @@ function createWindow() {
     return flyout.open(manual);
   }
   ipcMain.handle('flyout:open',event=>fromMain(event)?openFlyout(true):false);
+  ipcMain.handle('desktop:windows-mixer',async event=>{
+    if(!fromMain(event)||!win.isFocused()||!win.isVisible())return false;
+    const uri=taskbar.windowsMixerUri(process.platform);
+    if(!uri)return false;
+    try{await require('electron').shell.openExternal(uri);return true;}catch{return false;}
+  });
   ipcMain.on('flyout:settings',(event,data)=>{
     if(!fromMain(event)||!data||typeof data.automatic!=='boolean'||typeof data.lang!=='string'||!/^[a-z]{2}$/.test(data.lang))return;
     if(!data.labels||!Object.keys(flyoutLabels).every(k=>typeof data.labels[k]==='string'&&data.labels[k].length<=120))return;

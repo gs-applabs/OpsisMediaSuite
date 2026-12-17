@@ -8,6 +8,7 @@
 </head>
 <body>
   <canvas id="bgCanvas"></canvas>
+  <div id="localLockToast" class="local-lock-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <header class="titlebar">
     <div class="titlebar-drag">
@@ -874,6 +875,11 @@
 <h2 data-i18n="settings.systemTitle">Σύστημα</h2>
 <div class="opt-box" role="group" aria-labelledby="optTitleFlyout23"><h4 class="opt-title" id="optTitleFlyout23" data-i18n="box.flyout">Πλωτός έλεγχος</h4>
 <div class="settings-btn-row"><button id="btnMediaFlyout" class="small-btn" type="button" data-i18n="ui.flyout">Πλωτός έλεγχος πολυμέσων</button></div>
+<div id="windowsDesktopControls" class="dep-hidden">
+  <div class="settings-btn-row"><button id="btnWindowsMixer" class="small-btn" type="button" data-i18n="ui.windowsMixer">Μίκτης ήχου των Windows</button></div>
+  <p id="windowsMixerStatus" class="hint" role="status"></p>
+  <div class="switch-row"><div><div class="switch-title" data-i18n="ui.lockIndicators">Ενδείξεις πλήκτρων κλειδώματος</div><div class="switch-sub" data-i18n="ui.lockScope">Μόνο όταν το Media Suite έχει εστίαση</div></div><button id="swLocalLockToast" type="button" class="switch" aria-label="Ενδείξεις πλήκτρων κλειδώματος" data-i18n-aria="ui.lockIndicators"></button></div>
+</div>
 <div class="switch-row"><div><div class="switch-title" data-i18n="ui.autoFlyout">Αυτόματη εμφάνιση του πλωτού ελέγχου</div><div class="switch-sub" data-i18n="ui.autoFlyoutSub">Σε νέο τίτλο αναπαραγωγής</div></div><button id="swMediaFlyout" class="switch" aria-label="Αυτόματη εμφάνιση του πλωτού ελέγχου" data-i18n-aria="ui.autoFlyout"></button></div>
 </div>
 <div class="opt-box" role="group" aria-labelledby="optTitleTrayR41"><h4 class="opt-title" id="optTitleTrayR41" data-i18n="ui.trayTitle">Περιοχή ειδοποιήσεων</h4>

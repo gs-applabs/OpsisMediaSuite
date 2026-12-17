@@ -168,4 +168,6 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
   return {configure,minimize,restore,destroy,active:()=>!!tray};
 }
 
-module.exports = { createTrayLifecycle, flyoutBounds, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
+function windowsMixerUri(platform){return platform==='win32'?'ms-settings:apps-volume':null;}
+
+module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };

@@ -2,6 +2,8 @@
 
 ## R4.1 — branch reconciliation / CI repair (17/12/2026)
 
+- Desktop delta: Windows per-app mixer delegates explicitly to the OS-owned Settings page through one fixed URI and focused trusted IPC; no duplicate COM session owner, DSP or polling. Legacy lock status labels recovered in 20 locales; new opt-in focused-only Caps/Num/Scroll status in the existing renderer, no global hooks, separate validated backup key and no focus stealing. Global lock notifications outside Media Suite remain unresolved by design pending a single shared desktop owner; physical Windows acceptance and prior native endpoint/audit failures remain open.
+
 - Selective installer security recovery: exact bundled entry-page validation complements existing main-frame/window identity checks for main, help, converter, media, splash and flyout IPC, plus the main permission request gate. The existing file origin, settings and stronger local-media-policy remain unchanged; no legacy custom scheme or duplicate desktop service is installed. Packaged allowlist and negative regression tests added. CI and full installer/protocol reconciliation remain pending.
 
 - Recovered independent FFmpeg audio-encoder detection from the 2.4.2 installer history through the current one-owner converter: one shared cached enumeration, ignores legend rows, separate audio/video capability sets, no cached partial result on failed/truncated probe. Audio extraction/converter preflight and capability chips distinguish missing encoders from absent FFmpeg; unconfirmed enumeration does not falsely block audio. Existing hardening, process tracking, dependencies and installer version retained. Regression added; Windows CI pending.

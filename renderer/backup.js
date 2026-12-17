@@ -3,7 +3,7 @@
 const WaveframeBackup = (() => {
   const keys = [
     'accentColor', 'automaticFlyout', 'minimizeToTray', 'featureGuideGroup', 'fxSoundMode', 'metadata.inferDisplay', 'video.nativeDecoder', 'video.nativeAudioOutput', 'video.remainingTime', 'video.subSaveBeside', 'bg', 'btnStyle', 'conv.opts', 'destFolder', 'destMode', 'hueMode', 'hueValue',
-    'lang', 'lastDarkSkin', 'layout', 'material', 'lockFlyout', 'notifyUpdates', 'playHistory', 'musicViews', 'music.resume', 'photo.recipes', 'photo.ratings', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
+    'lang', 'lastDarkSkin', 'layout', 'material', 'lockFlyout', 'localLockToast', 'notifyUpdates', 'playHistory', 'musicViews', 'music.resume', 'photo.recipes', 'photo.ratings', 'playlist', 'mixedQueueOrder', 'playlistHeight', 'preferManagedFfmpeg', 'skin',
     'taskbarWidget', 'taskbarWidgetCoverBackground', 'taskbarWidgetMinimizedOnly', 'taskbarWidgetOffset',
     'taskbarWidgetPosition', 'trackNotifications', 'tutorialSeen', 'userPresets', 'vid.opts', 'vidDestFolder',
     'vidDestMode', 'video.bookmarks', 'video.playlists', 'video.queue', 'video.recent', 'video.repeat', 'video.settingsOpen',
@@ -22,6 +22,7 @@ const WaveframeBackup = (() => {
     'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
     'waveframe.automaticFlyout':['0','1'],
     'waveframe.minimizeToTray':['0','1'],
+    'waveframe.localLockToast':['0','1'],
     'waveframe.metadata.inferDisplay':['true','false'],
     'waveframe.destMode':['default','source','custom'],
     'waveframe.vidDestMode':['default','source','custom'],

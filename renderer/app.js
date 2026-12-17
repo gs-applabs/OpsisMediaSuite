@@ -3210,6 +3210,32 @@ wireSwitch(swMediaFlyout,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'wavef
 btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
 document.addEventListener('waveframe:language-changed',pushFlyoutSettings);
 pushFlyoutSettings();
+const desktopControls=document.getElementById('windowsDesktopControls');
+if(desktopControls&&window.waveframe.windowsDesktop){
+ desktopControls.classList.remove('dep-hidden');
+ const button=document.getElementById('btnWindowsMixer'),status=document.getElementById('windowsMixerStatus');
+ button.addEventListener('click',async()=>{
+   if(button.disabled)return;
+   button.disabled=true;status.textContent='';
+   try{if(!await window.waveframe.openWindowsMixer())status.textContent=t('ui.windowsMixerFailed');}
+   catch{status.textContent=t('ui.windowsMixerFailed');}
+   finally{button.disabled=false;}
+ });
+ document.addEventListener('waveframe:language-changed',()=>{if(status.textContent)status.textContent=t('ui.windowsMixerFailed');});
+ const toggle=document.getElementById('swLocalLockToast'),toast=document.getElementById('localLockToast');
+ let timer=null;
+ const clear=()=>{clearTimeout(timer);timer=null;toast.textContent='';};
+ // A new scoped setting avoids silently re-enabling the legacy global hook.
+ wireSwitch(toggle,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.localLockToast',on?'1':'0');if(!on)clear();},localStorage.getItem('waveframe.localLockToast')==='1');
+ document.addEventListener('keyup',event=>{
+   if(!toggle.classList.contains('active')||!event.isTrusted||!document.hasFocus()||document.hidden||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+   const key=({CapsLock:'ui.lockCaps',NumLock:'ui.lockNum',ScrollLock:'ui.lockScroll'})[event.key];
+   if(!key||!['CapsLock','NumLock','ScrollLock'].includes(event.key))return;
+   clear();toast.textContent=t(key)+' · '+t(event.getModifierState(event.key)?'ui.lockOn':'ui.lockOff');timer=setTimeout(clear,2300);
+ });
+ window.addEventListener('blur',clear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+}
 const swTray=document.getElementById('swMinimizeToTray');
 if(swTray){
  const pushTraySettings=()=>window.waveframe.setTraySettings({enabled:swTray.classList.contains('active'),show:t('ui.trayShow'),quit:t('ui.trayQuit')});
