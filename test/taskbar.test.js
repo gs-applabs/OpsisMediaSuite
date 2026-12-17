@@ -48,6 +48,11 @@ test('Windows media keys never register a competing global shortcut', () => {
   assert.equal(calls, 0);
 });
 
+test('Windows media-key teardown never probes or unregisters global shortcuts', () => {
+  const fail = () => { throw Error('Windows must not touch global shortcuts on close'); };
+  assert.deepEqual(T.releaseMediaKeys({ isRegistered: fail, unregister: fail }, 'win32'), []);
+});
+
 test('media keys: all four are taken when free and forward their actions', () => {
   const sent = [], shortcuts = fakeShortcuts(), report = T.registerMediaKeys(shortcuts, (a) => sent.push(a), 'linux');
   assert.deepEqual(report.registered, ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack', 'MediaStop']);
@@ -71,9 +76,9 @@ test('media keys: a key owned by another program (for example the Crawler or the
 test('media keys: only the keys this app holds are released', () => {
   const shortcuts = fakeShortcuts(['MediaStop']);
   T.registerMediaKeys(shortcuts, () => {}, 'linux');
-  assert.deepEqual(T.releaseMediaKeys(shortcuts), ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack']);
+  assert.deepEqual(T.releaseMediaKeys(shortcuts, 'linux'), ['MediaPlayPause', 'MediaNextTrack', 'MediaPreviousTrack']);
   assert.equal(shortcuts.mine.size, 0);
-  assert.deepEqual(T.releaseMediaKeys(shortcuts), [], 'releasing twice does nothing');
+  assert.deepEqual(T.releaseMediaKeys(shortcuts, 'linux'), [], 'releasing twice does nothing');
 });
 
 test('media keys never collide with the Crawler hot key, which always has Ctrl or Alt', () => {

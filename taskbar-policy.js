@@ -34,7 +34,9 @@ function registerMediaKeys(shortcuts, send, platform = process.platform) {
 }
 
 // Releases only the keys this app holds; a key owned by another program is never touched.
-function releaseMediaKeys(shortcuts) {
+function releaseMediaKeys(shortcuts, platform = process.platform) {
+  // Windows never registered these keys; do not query or unregister them on close.
+  if (platform === 'win32') return [];
   const released = [];
   for (const { accelerator } of MEDIA_KEYS) {
     let held = false;
