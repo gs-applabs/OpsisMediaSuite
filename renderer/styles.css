@@ -1256,10 +1256,10 @@ body:not(.mini-mode) .track-sub { font-size: 13px; line-height: 1.45; }
 select { color: var(--text); background-color: var(--panel-solid); border-color: var(--panel-border); }
 select option, select optgroup { color: var(--text); background-color: var(--panel-solid); }
 .conv-field select { min-height: 36px; box-sizing: border-box; }
-select:disabled { cursor: default; opacity: .6; }
+:where(button, select):disabled { cursor: default; opacity: .6; }
 @media (forced-colors: active) {
   select, select option, select optgroup { color: FieldText; background-color: Field; border-color: ButtonText; }
-  select:disabled { opacity: 1; color: GrayText; }
+  :where(button, select):disabled { opacity: 1; color: GrayText; }
 }
 
 /* R4.1 visual pass 01: host skin bridge, not a modified upstream generated asset. */
