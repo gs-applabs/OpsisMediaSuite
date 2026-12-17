@@ -1,0 +1,36 @@
+name: Media Suite repository backup (maintenance only)
+on:
+  push:
+    branches: ['maintenance/media-suite-storage']
+    paths: ['tools/backup-repository.sh', '.github/workflows/repository-backup.yml', 'docs/ASSET-RETENTION-EL.md', 'docs/ASSET-INVENTORY.tsv']
+  pull_request:
+    paths: ['tools/backup-repository.sh', '.github/workflows/repository-backup.yml', 'docs/ASSET-RETENTION-EL.md', 'docs/ASSET-INVENTORY.tsv']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: media-suite-repository-backup
+  cancel-in-progress: false
+jobs:
+  backup:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'maintenance/media-suite-storage')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Make and verify complete Git bundle of all remote refs
+        shell: bash
+        run: |
+          mkdir -p backup-output
+          bash tools/backup-repository.sh backup-output/OpsisMediaSuite-Cumulative.bundle
+          git bundle list-heads backup-output/OpsisMediaSuite-Cumulative.bundle > backup-output/REFS.txt
+          (cd backup-output && sha256sum OpsisMediaSuite-Cumulative.bundle > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpsisMediaSuite-Cumulative-Backup
+          path: backup-output/
+          if-no-files-found: error
+          retention-days: 90
