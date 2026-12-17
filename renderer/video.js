@@ -302,7 +302,7 @@
     el.append(h('span', { class: 'vid-enc-title', text: t('vid.encoders') }), ...rows);
     if(encInfo.encoderListKnown){
       const audio=new Set(encInfo.audioEncoders||[]);
-      el.append(h('span',{class:'vid-enc-title',text:t('vid.audioCodec')}),
+      el.append(h('span',{class:'vid-enc-title',text:t('vid.audio')}),
         ...Object.entries(V.AUDIO_ONLY).map(([format,spec])=>h('span',{class:'vid-chip'+(audio.has(spec.codec)?'':' none'),text:audio.has(spec.codec)?format.toUpperCase()+' · '+spec.codec:fmt(t('vid.enc.nobest'),{codec:format.toUpperCase()})})));
     }
   }

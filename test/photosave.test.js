@@ -6,6 +6,9 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const Module = require('node:module');
+const {pathToFileURL}=require('node:url');
+const trustedPage=pathToFileURL(path.join(__dirname,'..','renderer','index.html')).href;
+const makeSender=()=>({mainFrame:{url:trustedPage}});
 
 const handlers = {};
 let target = '',openTarget=null;
@@ -23,28 +26,34 @@ Module._load = origLoad;
 
 test('photo save writes only the supplied ArrayBuffer view', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wf-photo-'));
-  const sender = {};
+  const sender = makeSender(),e={sender,senderFrame:sender.mainFrame};
   M.init({ getMainWin: () => ({ isDestroyed: () => false, webContents: sender }), resolveFfmpegPath: () => null });
   const save = handlers['photo:save'];
   assert.equal(typeof save, 'function');
   const big = new Uint8Array([9, 9, 1, 2, 3, 9]);
   target = path.join(dir, 'a.png');
-  assert.equal((await save({ sender }, { format: 'png', name: 'x', bytes: big.subarray(2, 5) })).ok, true);
+  assert.equal((await save(e, { format: 'png', name: 'x', bytes: big.subarray(2, 5) })).ok, true);
   assert.deepEqual([...fs.readFileSync(target)], [1, 2, 3]);
   target = path.join(dir, 'b.png');
-  assert.equal((await save({ sender }, { format: 'png', name: 'x', bytes: new DataView(big.buffer, 1, 2) })).ok, true);
+  assert.equal((await save(e, { format: 'png', name: 'x', bytes: new DataView(big.buffer, 1, 2) })).ok, true);
   assert.deepEqual([...fs.readFileSync(target)], [9, 1]);
   target = path.join(dir, 'c.png');
-  assert.equal((await save({ sender }, { format: 'png', name: 'x', bytes: new Uint8Array([7, 8]).buffer })).ok, true);
+  assert.equal((await save(e, { format: 'png', name: 'x', bytes: new Uint8Array([7, 8]).buffer })).ok, true);
   assert.deepEqual([...fs.readFileSync(target)], [7, 8]);
   target = path.join(dir, 'd.png');
+  const request={format:'png',name:'x',bytes:new Uint8Array([1]).buffer};
+  assert.equal((await save({sender},request)).ok,false);
+  assert.equal((await save({sender,senderFrame:{url:trustedPage}},request)).ok,false);
+  sender.mainFrame.url='https://example.invalid/index.html';
+  assert.equal((await save(e,request)).ok,false);
+  sender.mainFrame.url=trustedPage;
   assert.equal((await save({ sender: {} }, { format: 'png', name: 'x', bytes: new Uint8Array([1]).buffer })).ok, false);
   assert.equal(fs.existsSync(target), false);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 test('photo read requires a picker grant and does not expose a different local image',async()=>{
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wf-photo-read-'));const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'wf-photo-read-'));const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
  const a=path.join(dir,'a.png'),b=path.join(dir,'b.png');
  try{
@@ -59,7 +68,7 @@ test('photo read requires a picker grant and does not expose a different local i
 
 
 test('photo export refuses existing destinations and removes only owned scratch',async()=>{
- const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-photo-safe-'))),sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-photo-safe-'))),sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
  try{
   target=path.join(dir,'original.png');fs.writeFileSync(target,Buffer.from([9,8,7]));
@@ -73,7 +82,7 @@ test('photo export refuses existing destinations and removes only owned scratch'
 
 
 test('dropped photo header uses the shared date token without granting arbitrary file reads',async()=>{
- const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-photo-date-'))),sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-photo-date-'))),sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
  const P=require('../photo-metadata'),date='2024:07:18 09:14:30',jpeg=Buffer.from([0xff,0xd8,0xff,0xd9]);
  const original=P.attachCaptureDate(jpeg,'jpeg',date),source=path.join(dir,'source.jpg');
@@ -100,7 +109,7 @@ test('dropped photo header uses the shared date token without granting arbitrary
 });
 
 test('PDF IPC rejects unauthorized, invalid and oversized inputs without a save dialog',async()=>{
- const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
  const pdf=handlers['photo:pdf'];
  assert.deepEqual(await pdf({sender,senderFrame:{}},{bytes:new Uint8Array([255,216,255,217])}),{ok:false});
@@ -111,7 +120,7 @@ test('PDF IPC rejects unauthorized, invalid and oversized inputs without a save 
 
 
 test('collage project IPC requires gallery grants, new file and validated project',async()=>{
- const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-collage-'))),sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};
+ const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-collage-'))),sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
  const C=require('../renderer/collage'),a=path.join(dir,'a.png'),b=path.join(dir,'b.png'),outside=path.join(dir,'outside.png');
  const save=handlers['photo:collage-project-save'],open=handlers['photo:collage-project-open'];
@@ -134,7 +143,7 @@ test('collage project IPC requires gallery grants, new file and validated projec
 });
 
 
-test('collage print IPC rejects wrong sender and malformed image before print dialog',async()=>{const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});const print=handlers['photo:collage-print'];assert.deepEqual(await print({sender,senderFrame:{}},{bytes:new Uint8Array([255,216,255,217])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array([1,2,3])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array(8*1024*1024+1)}),{ok:false});});
+test('collage print IPC rejects wrong sender and malformed image before print dialog',async()=>{const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});const print=handlers['photo:collage-print'];assert.deepEqual(await print({sender,senderFrame:{}},{bytes:new Uint8Array([255,216,255,217])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array([1,2,3])}),{ok:false});assert.deepEqual(await print(e,{bytes:new Uint8Array(8*1024*1024+1)}),{ok:false});});
 
 
-test('collage font enumeration denies untrusted renderer',async()=>{const sender={mainFrame:{}},e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});assert.deepEqual(await handlers['photo:collage-fonts']({sender,senderFrame:{}}),[]);});
+test('collage font enumeration denies untrusted renderer',async()=>{const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});assert.deepEqual(await handlers['photo:collage-fonts']({sender,senderFrame:{}}),[]);});

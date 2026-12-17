@@ -17,6 +17,11 @@ test('current Electron candidate and patched dependency lock agree without versi
     assert.match(pkg.devDependencies[name],/^\d+\.\d+\.\d+$/);
     assert.equal(lock.packages['node_modules/'+name].version,pkg.devDependencies[name]);
   }
+  assert.equal(pkg.overrides['semver@7'],'7.8.6');
+  for(const [key,value] of Object.entries(lock.packages).filter(([key])=>key.endsWith('/semver'))){
+    const major=Number(value.version.split('.')[0]);
+    assert.equal(value.version,({5:'5.7.3',6:'6.3.2',7:'7.8.6'})[major],key);
+  }
   for(const name of ['minimatch','cross-spawn','tar']) {
     const copies=Object.entries(lock.packages).filter(([key])=>key.endsWith('/'+name));
     assert.ok(copies.length>0,name+' missing from lock');
