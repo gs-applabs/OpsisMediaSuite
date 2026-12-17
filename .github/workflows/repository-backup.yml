@@ -1,0 +1,40 @@
+name: Media Suite repository retention
+on:
+  pull_request:
+    paths:
+      - 'tools/backup-repository.sh'
+      - 'tools/test-backup-repository.sh'
+      - '.github/workflows/repository-backup.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash tools/test-backup-repository.sh
+  backup:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'gs-applabs/OpsisMediaSuite'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and retain all publicly accessible remote Git refs
+        run: |
+          mkdir -p backup-output
+          bash tools/backup-repository.sh backup-output/OpsisMediaSuite-Cumulative.bundle
+          git bundle list-heads backup-output/OpsisMediaSuite-Cumulative.bundle > backup-output/REFS.txt
+          (cd backup-output && sha256sum OpsisMediaSuite-Cumulative.bundle > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpsisMediaSuite-Cumulative-Backup
+          path: backup-output/
+          if-no-files-found: error
+          retention-days: 90
