@@ -43,6 +43,25 @@ try{
   Set-Content $marker 'preserve settings'
   $candidate=(Get-Content package.json -Raw | ConvertFrom-Json).version
   if($candidate -notmatch '^3\.0\.0-rc\.[1-9][0-9]{0,3}$'){$candidate='3.0.0'}
+  # A registry-controlled legacy record must block before modifying installed
+  # bytes or the existing user profile. This is a disposable runner fixture.
+  $legacyKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.example.waveframe'
+  if(Test-Path $legacyKey){throw 'unexpected pre-existing legacy record'}
+  $legacyLog=Join-Path (Get-Location) 'installer-legacy-refusal.log'
+  $legacyCommand='"'+(Join-Path $root 'nonexistent-legacy-uninstaller.exe')+'"'
+  try{
+    New-Item -Path $legacyKey -Force | Out-Null
+    New-ItemProperty -Path $legacyKey -Name DisplayName -Value 'Waveframe fixture' -PropertyType String | Out-Null
+    New-ItemProperty -Path $legacyKey -Name UninstallString -Value $legacyCommand -PropertyType String | Out-Null
+    $legacySetup=(Resolve-Path "release-installer-ci/$candidate/OpsisMediaSuite-CI-$candidate.exe").Path
+  $legacy=Start-Process -FilePath $legacySetup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$legacyLog`"") -PassThru -Wait
+    if($legacy.ExitCode -eq 0){throw 'legacy record did not block elevated setup'}
+    if(!(Select-String -Path $legacyLog -SimpleMatch 'OPSIS_LEGACY_MANUAL_MIGRATION_REQUIRED' -Quiet)){throw 'explicit legacy gate not reached'}
+    if((Get-ItemProperty -Path $legacyKey).UninstallString -ne $legacyCommand){throw 'legacy record changed'}
+    if((Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'legacy refusal changed existing ASAR'}
+    if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'legacy refusal changed profile'}
+    Write-Host 'PASS legacy migration refuses registry-driven execution and preserves installed bytes'
+  }finally{if(Test-Path $legacyKey){Remove-Item $legacyKey -Recurse -Force}}
   # Before the ordinary upgrade, intentionally fail a CI-only setup after the candidate payload is copied.
   # The failure must be the injected fault, not a random setup failure. No production installer has this flag.
   $fault=(Resolve-Path 'release-installer-ci/fault/OpsisMediaSuite-CI-fault.exe').Path

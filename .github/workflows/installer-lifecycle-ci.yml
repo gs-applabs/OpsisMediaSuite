@@ -127,6 +127,7 @@ jobs:
             installer-first.log
             installer-upgrade.log
             installer-rollback.log
+            installer-legacy-refusal.log
             installer-transaction-fault.log
             installer-transaction-rollback.log
           retention-days: 7

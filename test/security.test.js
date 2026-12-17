@@ -419,3 +419,11 @@ test('backup carries the selected tab of every sectioned panel', () => {
   assert.deepEqual(B.sanitize({ 'waveframe.section.video': '2' }), { 'waveframe.section.video': '2' });
   assert.equal(B.sanitize({ 'waveframe.section.video': '"x"' }), null);
 });
+
+test('elevated installer does not execute registry-controlled legacy uninstallers',()=>{
+  const src=read('installer/OpsisMediaSuite.iss');
+  assert.doesNotMatch(src,/\b(?:Exec|ExecAsOriginalUser|ShellExec|ShellExecAsOriginalUser)\s*\(/i);
+  assert.match(src,/function LegacyInstallPresent: Boolean/);
+  assert.match(src,/if LegacyInstallPresent then[\s\S]*?OPSIS_LEGACY_MANUAL_MIGRATION_REQUIRED[\s\S]*?Exit;[\s\S]*?MigrateLegacyAutostart;/);
+  for(const lang of ['greek','english','french','german']) assert.match(src,new RegExp('^'+lang+'\\.LegacyMigrationRequired=','m'));
+});

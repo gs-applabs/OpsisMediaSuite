@@ -1,4 +1,4 @@
-; Opsis Media Suite (formerly Waveframe) - Inno Setup installer script (machine-wide, Program Files; asks for administrator rights; removes an earlier per-user install).
+; Opsis Media Suite (formerly Waveframe) - machine-wide Inno Setup installer. Legacy Waveframe migration requires explicit manual uninstall.
 ; Build:  npm run dist        (creates release\win-unpacked and the portable exe via electron-builder)
 ;         ISCC.exe /DMyAppVersion=1.7.0 installer\OpsisMediaSuite.iss      -> installer\output\OpsisMediaSuite-Setup-<version>.exe
 ; Greek.isl is the unofficial community translation from the Inno Setup repository (copied in Languages\ so the script compiles anywhere).
@@ -77,6 +77,10 @@ english.AssocVideoTask=Add Opsis Media Suite to the "Open with" list for video f
 french.AssocVideoTask=Ajouter Opsis Media Suite à la liste « Ouvrir avec » des fichiers vidéo
 german.AssocVideoTask=Opsis Media Suite zur Liste „Öffnen mit“ für Videodateien hinzufügen
 german.AssocTask=Opsis Media Suite zur Liste „Öffnen mit“ für Audiodateien hinzufügen
+greek.LegacyMigrationRequired=Εντοπίστηκε παλαιά εγκατάσταση Waveframe ή δοκιμαστική έκδοση. Δημιουργήστε αντίγραφο ασφαλείας των ρυθμίσεών σας και απεγκαταστήστε την παλαιά έκδοση από τις Ρυθμίσεις των Windows, χωρίς διαγραφή δεδομένων χρήστη. Εκκινήστε ξανά την εγκατάσταση.
+english.LegacyMigrationRequired=An old Waveframe or preview installation was detected. Back up your settings and uninstall the old version from Windows Settings without removing user data. Then run setup again.
+french.LegacyMigrationRequired=Une ancienne installation Waveframe ou une version de test a été détectée. Sauvegardez vos paramètres, désinstallez cette version depuis les paramètres Windows sans supprimer les données utilisateur, puis relancez le programme d'installation.
+german.LegacyMigrationRequired=Eine alte Waveframe- oder Vorschauinstallation wurde erkannt. Sichern Sie Ihre Einstellungen, deinstallieren Sie die alte Version über die Windows-Einstellungen ohne Benutzerdaten zu löschen und starten Sie das Setup erneut.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -130,65 +134,54 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--installer-intro {language}"; D
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-// The product was renamed from Waveframe to Opsis Media Suite (2.2/2.3) WITHOUT changing the AppId, so this setup is a normal upgrade for Windows and for
-// the update helper of old versions. Only the files differ: the old product lived in Program Files\Waveframe (or %LocalAppData%\Programs\Waveframe) with
-// Waveframe.exe, shortcuts and "Open with" entries of its own. Its uninstaller (found through the same uninstall key) removes all of that first, silently.
-// Settings live in %AppData%\waveframe and are kept. If the old copy had autostart on, a flag asks the new exe to register itself again on first start.
-function OldProductUninstaller(var Root: Integer; var Cmd: String): Boolean;
+// Same AppId and normal Media Suite upgrades are retained. The older
+// Waveframe/pre-release/NSIS installations are a separate trust boundary:
+// never execute an UninstallString from registry in this elevated installer.
+// Even HKLM records may point at a user-writable executable or reparse path.
+function IsLegacyWaveframe(Root: Integer; Key: String): Boolean;
 var
-  Key, Name: String;
+  Name: String;
 begin
-  Result := False;
-  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#OldAppId}_is1';
-  if RegQueryStringValue(HKLM64, Key, 'DisplayName', Name) and (Pos('Waveframe', Name) = 1) and RegQueryStringValue(HKLM64, Key, 'UninstallString', Cmd) then begin Root := HKLM64; Result := True; end
-  else if RegQueryStringValue(HKLM32, Key, 'DisplayName', Name) and (Pos('Waveframe', Name) = 1) and RegQueryStringValue(HKLM32, Key, 'UninstallString', Cmd) then begin Root := HKLM32; Result := True; end
-  else if RegQueryStringValue(HKCU, Key, 'DisplayName', Name) and (Pos('Waveframe', Name) = 1) and RegQueryStringValue(HKCU, Key, 'UninstallString', Cmd) then begin Root := HKCU; Result := True; end;
+  Result := RegQueryStringValue(Root, Key, 'DisplayName', Name) and
+    (Pos('waveframe', Lowercase(Trim(Name))) = 1);
 end;
 
-procedure RunUninstaller(Cmd: String; Args: String);
+function LegacyInstallPresent: Boolean;
 var
-  Exe: String;
-  ResultCode: Integer;
-begin
-  Exe := RemoveQuotes(Cmd);
-  if FileExists(Exe) then
-    Exec(Exe, Args, '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-end;
-
-// The unpublished local 2.2.0 build was installed with an AppId of its own. This setup replaces it: its uninstaller runs first (silently), the settings
-// in %AppData%\waveframe are not touched, and the files go to the same Program Files folder again.
-procedure UninstallLocalPreRelease;
-var
-  Key, Cmd: String;
+  Key: String;
 begin
   Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#PreReleaseAppId}_is1';
-  if RegQueryStringValue(HKLM64, Key, 'UninstallString', Cmd) or RegQueryStringValue(HKLM32, Key, 'UninstallString', Cmd) or RegQueryStringValue(HKCU, Key, 'UninstallString', Cmd) then
-    RunUninstaller(Cmd, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART');
+  Result := RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key) or RegKeyExists(HKCU, Key);
+  if Result then Exit;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#OldAppId}_is1';
+  Result := IsLegacyWaveframe(HKLM64, Key) or IsLegacyWaveframe(HKLM32, Key) or IsLegacyWaveframe(HKCU, Key);
+  if Result then Exit;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\com.example.waveframe';
+  Result := RegKeyExists(HKLM64, Key) or RegKeyExists(HKLM32, Key) or RegKeyExists(HKCU, Key);
 end;
 
-procedure RemoveOldInstalls;
+procedure MigrateLegacyAutostart;
 var
-  Root: Integer;
-  Cmd, Dummy: String;
+  Dummy: String;
 begin
-  UninstallLocalPreRelease;
-  if OldProductUninstaller(Root, Cmd) then
-    RunUninstaller(Cmd, '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART');
-  // the NSIS installer of 1.6 / 1.7
-  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\com.example.waveframe', 'UninstallString', Cmd) then
-    RunUninstaller(Cmd, '/S');
-  // a stale autostart entry would start the removed copy: drop it and leave the flag for the new exe
+  // Only after legacy admission succeeds; preserve existing re-enable contract.
   if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Waveframe', Dummy) then
   begin
-    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Waveframe');
-    ForceDirectories(ExpandConstant('{userappdata}\waveframe'));
-    SaveStringToFile(ExpandConstant('{userappdata}\waveframe\reenable-autostart.flag'), '1', False);
+    if ForceDirectories(ExpandConstant('{userappdata}\waveframe')) and
+      SaveStringToFile(ExpandConstant('{userappdata}\waveframe\reenable-autostart.flag'), '1', False) then
+      RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Waveframe');
   end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  RemoveOldInstalls;
+  if LegacyInstallPresent then
+  begin
+    Log('OPSIS_LEGACY_MANUAL_MIGRATION_REQUIRED');
+    Result := CustomMessage('LegacyMigrationRequired');
+    Exit;
+  end;
+  MigrateLegacyAutostart;
   Result := '';
 end;
 
