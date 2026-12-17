@@ -49,8 +49,10 @@ test('Windows media keys never register a competing global shortcut', () => {
 });
 
 test('Windows media-key teardown never probes or unregisters global shortcuts', () => {
-  const fail = () => { throw Error('Windows must not touch global shortcuts on close'); };
+  let calls = 0;
+  const fail = () => { calls++; throw Error('Windows must not touch global shortcuts on close'); };
   assert.deepEqual(T.releaseMediaKeys({ isRegistered: fail, unregister: fail }, 'win32'), []);
+  assert.equal(calls, 0);
 });
 
 test('media keys: all four are taken when free and forward their actions', () => {
