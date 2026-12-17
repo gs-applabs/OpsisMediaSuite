@@ -19,10 +19,24 @@ jobs:
       - name: Require 7-Zip 25.01 or newer
         shell: pwsh
         run: |
-          node -e "require('./subtitle-rar').resolve7Zip().then(x=>process.exitCode=x?0:1)"
+          $probe = "require('./subtitle-rar').resolve7Zip().then(x=>{console.log(x?JSON.stringify(x):'No admissible 7-Zip CLI');process.exitCode=x?0:1})"
+          node -e $probe
           if ($LASTEXITCODE) {
-            choco install 7zip --version=25.01 --no-progress -y
-            if ($LASTEXITCODE) { throw '7-Zip install failed' }
+            # Hosted runner images evolve. Never downgrade a newer patched CLI.
+            choco upgrade 7zip --no-progress -y
+            if ($LASTEXITCODE) { throw '7-Zip upgrade failed' }
+            node -e $probe
+            if ($LASTEXITCODE) {
+              foreach ($root in @($env:ProgramW6432,$env:ProgramFiles,${env:ProgramFiles(x86)}) | Select-Object -Unique) {
+                if (-not $root) { continue }
+                $exe=Join-Path $root '7-Zip/7z.exe'
+                if (Test-Path -LiteralPath $exe -PathType Leaf) {
+                  Get-Item -LiteralPath $exe | Select-Object FullName,Attributes,@{N='FileVersion';E={$_.VersionInfo.FileVersion}} | Format-List
+                  & $exe i | Select-Object -First 8
+                } else { Write-Output "Expected CLI absent: $exe" }
+              }
+              throw '7-Zip >=25.01 failed application admission; no extraction attempted'
+            }
           }
       - name: Actual RAR listing and extraction
         run: node test/rar-fixture.js
