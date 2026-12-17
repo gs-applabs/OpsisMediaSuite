@@ -645,7 +645,25 @@
   async function openBlob(blob,nm){
     if(busy||opening||picking)return;
     opening=true;syncActions();
-    try{const generation=++openGeneration,guard=documentGuard();if(!await allowReplace(guard)||generation!==openGeneration)return;if(await decodeBlob(blob,nm,generation,null,null,true,guard))currentPhotoPath=null;}finally{opening=false;syncActions();}
+    try{
+      const generation=++openGeneration,guard=documentGuard();
+      if(!await allowReplace(guard)||generation!==openGeneration||!guard())return;
+      if(/\.tiff?$/i.test(nm||'')){
+        if(!blob.size||blob.size>64*1024*1024){info(t('ph.tooLarge'));return;}
+        const header=P.tiffImportSize(new Uint8Array(await blob.slice(0,1024*1024).arrayBuffer()));
+        if(generation!==openGeneration||!guard())return;
+        if(!header){info(t('ph.cantOpen'));return;}
+        if(!P.replacementBudget(header.width,header.height,blob.size,bmp)){info(t('ph.tooLarge'));return;}
+        info(t('ph.loading'));
+        const bytes=await blob.arrayBuffer();
+        if(generation!==openGeneration||!guard())return;
+        const decoded=await api.photoDecodeTiffBlob(bytes).catch(()=>null);
+        if(generation!==openGeneration||!guard())return;
+        if(!decoded?.bytes||decoded.error){info(decoded?.error==='no-ffmpeg'?t('ph.tiffDependency'):decoded?.error==='too-large'?t('ph.tooLarge'):t('ph.cantOpen'));return;}
+        // Preserve the same transactional replacement path as picker TIFF.
+        if(await decodeBlob(new Blob([decoded.bytes]),nm,generation,null,null,false,guard))currentPhotoPath=null;
+      }else if(await decodeBlob(blob,nm,generation,null,null,true,guard))currentPhotoPath=null;
+    }catch{info(t('ph.cantOpen'));}finally{opening=false;syncActions();}
   }
   async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard) {
     if (busy) return;

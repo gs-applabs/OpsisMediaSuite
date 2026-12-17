@@ -622,6 +622,19 @@ function init({ getMainWin, resolveFfmpegPath }) {
       return {bytes:Uint8Array.from(png).buffer};
     }catch{return {error:'unsupported'};}finally{scratch.release();}
   }
+  // A dropped browser File supplies bytes, never a pathname or a new disk grant.
+  ipcMain.handle('photo:decode-tiff-blob',async(e,bytes)=>{
+    if(!trusted(e)||imageReadBusy||thumbnailBusy||!(bytes instanceof ArrayBuffer||ArrayBuffer.isView(bytes)))return null;
+    if(!bytes.byteLength||bytes.byteLength>64*1024*1024)return {error:'too-large'};
+    const view=bytes instanceof ArrayBuffer?new Uint8Array(bytes):new Uint8Array(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+    const dimensions=require('./renderer/photolib').tiffImportSize(view.subarray(0,1024*1024));
+    if(!dimensions)return {error:'unsupported'};
+    imageReadBusy=true;
+    try{
+      const decoded=await decodeTiffImport(view,dimensions);
+      return trusted(e)?decoded:null;
+    }finally{imageReadBusy=false;}
+  });
   async function readPhoto(e, p, batchToken=null) {
     if (!trusted(e) || imageReadBusy) return null;
     const f=allowedFile(p,imageTypes);
@@ -1436,6 +1449,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
           tif=require('./local-media-policy').localPath(tif)||tif;
           const original=fs.readFileSync(tif);
           check('TIFF import denies unapproved file',await js("waveframe.photoRead("+JSON.stringify(tif)+")")===null);
+          const blobCode="Uint8Array.from(atob("+JSON.stringify(original.toString('base64'))+"),c=>c.charCodeAt(0))";
+          const dropped=await js("waveframe.photoDecodeTiffBlob("+blobCode+")");
+          check('TIFF byte IPC decodes actual input without granting its path',!!dropped?.bytes&&JSON.stringify(require('./renderer/photolib').headerSize(new Uint8Array(dropped.bytes)))===JSON.stringify({width:W,height:H})&&await js("waveframe.photoRead("+JSON.stringify(tif)+")")===null&&fs.readFileSync(tif).equals(original));
           approveImage(tif);
           const decoded=await js("waveframe.photoRead("+JSON.stringify(tif)+")");
           check('real FFmpeg TIFF import returns matching PNG dimensions and preserves source',decoded?.importedFormat==='TIFF'&&!!decoded?.bytes&&JSON.stringify(require('./renderer/photolib').headerSize(new Uint8Array(decoded.bytes)))===JSON.stringify({width:W,height:H})&&fs.readFileSync(tif).equals(original));

@@ -147,3 +147,18 @@ test('collage print IPC rejects wrong sender and malformed image before print di
 
 
 test('collage font enumeration denies untrusted renderer',async()=>{const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});assert.deepEqual(await handlers['photo:collage-fonts']({sender,senderFrame:{}}),[]);});
+
+test('TIFF drop accepts only bounded bytes from the trusted frame and never grants a path',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const decode=handlers['photo:decode-tiff-blob'];
+ assert.equal(await decode(e,'C:\\private.tiff'),null);
+ assert.equal(await decode({sender,senderFrame:{}},new Uint8Array([1,2])),null);
+ assert.deepEqual(await decode(e,new Uint8Array([1,2])),{error:'unsupported'});
+ assert.deepEqual(await decode(e,new Uint8Array(64*1024*1024+1)),{error:'too-large'});
+ const fixture=Buffer.alloc(86);fixture.write('II');fixture.writeUInt16LE(42,2);fixture.writeUInt32LE(8,4);fixture.writeUInt16LE(6,8);
+ [[256,4,64],[257,4,48],[258,3,8],[262,3,1],[274,3,1],[277,3,1]].forEach(([tag,type,value],j)=>{const i=10+j*12;fixture.writeUInt16LE(tag,i);fixture.writeUInt16LE(type,i+2);fixture.writeUInt32LE(1,i+4);if(type===3)fixture.writeUInt16LE(value,i+8);else fixture.writeUInt32LE(value,i+8);});
+ assert.deepEqual(await decode(e,fixture),{error:'no-ffmpeg'});
+ const padded=Buffer.concat([Buffer.alloc(8),fixture,Buffer.alloc(4)]);
+ assert.deepEqual(await decode(e,padded.subarray(8,8+fixture.length)),{error:'no-ffmpeg'});
+});
