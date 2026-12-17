@@ -96,6 +96,17 @@ function taskbarEdge(bounds, workArea) {
   return null; // hidden automatically, or none
 }
 
+// Place the local flyout near the current taskbar edge, never in the strip.
+// Use physical screen work-area coordinates, including negative monitor origins.
+function flyoutBounds(display) {
+  const work=display?.workArea;
+  if(!validRect(work))return null;
+  const edge=taskbarEdge(display.bounds,work),width=Math.min(360,work.width),height=Math.min(300,work.height);
+  const gapX=Math.min(12,work.width-width),gapY=Math.min(12,work.height-height);
+  return {x:edge==='left'?work.x+gapX:work.x+work.width-width-gapX,
+    y:edge==='top'?work.y+gapY:work.y+work.height-height-gapY,width,height};
+}
+
 // The jump list tasks, with the labels of the interface language.
 function jumpListTasks(labels, execPath) {
   const text = { play: cleanLabel(labels?.play, FALLBACK_LABELS.play), pause: cleanLabel(labels?.pause, FALLBACK_LABELS.pause), next: cleanLabel(labels?.next, FALLBACK_LABELS.next), prev: cleanLabel(labels?.prev, FALLBACK_LABELS.prev) };
@@ -157,4 +168,4 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
   return {configure,minimize,restore,destroy,active:()=>!!tray};
 }
 
-module.exports = { createTrayLifecycle, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
+module.exports = { createTrayLifecycle, flyoutBounds, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };

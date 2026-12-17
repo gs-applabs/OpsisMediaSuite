@@ -377,11 +377,26 @@ function createWindow() {
           await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
           flyoutCheck('flyout fixture uses exactly two common audio occurrences',await js("currentMixedRows().length===2&&currentMixedRows().every(r=>r.kind==='audio')&&mixedMode==='off'"));
           flyoutCheck('flyout fixture actually plays decoded audio',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused&&engine.activeEl.duration>20"));
+          if(process.platform==='win32'){
+            const ownerId=win.webContents.id;
+            const waitWindow=async(predicate)=>{const end=Date.now()+2500;while(Date.now()<end){if(predicate())return true;await new Promise(r=>setTimeout(r,25));}return predicate();};
+            try{
+              await js("waveframe.setTraySettings({enabled:true,show:'Show',quit:'Quit'});true");
+              win.minimize();
+              flyoutCheck('opt-in tray minimizes the existing window with a live restore surface',await waitWindow(()=>trayLifecycle.active()&&!win.isVisible()));
+              trayLifecycle.restore();
+              flyoutCheck('tray restores the same window and actual audio playback',await waitWindow(()=>win.isVisible()&&!trayLifecycle.active())&&win.webContents.id===ownerId&&await js("currentTrackIndex===0&&!engine.activeEl.paused"));
+            }finally{
+              trayLifecycle.configure({enabled:false,show:'Show',quit:'Quit'});
+              trayLifecycle.restore();
+            }
+          }
           await js("document.getElementById('btnMediaFlyout').click();true");
           await new Promise(r=>setTimeout(r,100));
           await win.webContents.executeJavaScript("waveframe.openFlyout()");
           const fw=flyout?.window();
           flyoutCheck('explicit local flyout opens isolated renderer',!!fw&&!fw.isDestroyed()&&fw.isVisible());
+          if(fw&&!fw.isDestroyed())flyoutCheck('local flyout stays inside the selected display work area',taskbar.insideWorkArea(fw.getBounds(),screen.getDisplayMatching(fw.getBounds()).workArea));
           if(fw&&!fw.isDestroyed()){
             flyoutCheck('flyout only exposes restricted playback bridge',await fw.webContents.executeJavaScript("!!window.mediaFlyout&&!window.waveframe&&!window.require"));
             flyoutCheck('flyout rejects owner invoking restricted command',await win.webContents.executeJavaScript("typeof waveframe.flyoutCommand==='undefined'"));

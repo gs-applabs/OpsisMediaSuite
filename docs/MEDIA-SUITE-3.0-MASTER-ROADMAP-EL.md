@@ -2,6 +2,9 @@
 
 ## R4.1 — branch reconciliation / CI repair (17/12/2026)
 
+- Desktop branch selective port: optional notification-area minimization with one Electron tray and unchanged playback owner, 20 locales, backup validation, recovery/failure tests, real-window acceptance fixture. Local flyout uses current screen work area and actual taskbar edge, with four-edge/negative-origin/small-display tests. Rechecked OPSIS R4 candidate `02f8b5c` and its U68 audio ownership contract: existing host owns OS volume/endpoint UI, MediaSessionReader and DeskStrip; Media Suite owns its local playback transport and DSP. Do not copy the obsolete Windows helper, Explorer taskbar injection or an extra SMTC poller. External per-app mixer, Lock Toast and legacy installer security/protocol deltas still need explicit reconciliation; no claim that the three histories have been merged. Real Windows acceptance and physical endpoint remain pending. The R5 intro import is deferred until final media pass.
+
+
 - Electron candidate branch reconciled by retaining current Electron 45.5.0 and newer electron-builder 26.18.1, with exact lock/override regression coverage. Its old write-enabled manifest generator remains in branch history; current read-only CI, audited install, selftest and package checks supersede it. Maintenance branch restored the cumulative backup script and exact candidate inventory of 117 graphical/media assets, plus synthetic restore/failure tests; no remote deletion, no automatic full-repository backup. The three historical desktop branches still contain independent Windows helper/mixer/taskbar ownership and require selective feature reconciliation; the older installer-media import is deferred until the end. Native-host failure on run 50058936162 is explicitly BLOCKED because the runner had no active Windows render endpoint. Never change this gate to success without physical/runtime evidence.
 
 

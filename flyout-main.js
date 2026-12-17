@@ -4,6 +4,7 @@
 const {BrowserWindow,ipcMain,screen}=require('electron');
 const path=require('node:path');
 const {command:validateCommand}=require('./flyout-policy');
+const {flyoutBounds}=require('./taskbar-policy');
 function attachFlyout(owner,getState,onClose=()=>{}){
  let win=null,ready=false,timer=null,manual=false,loading=null;
  const stopTimer=()=>{clearTimeout(timer);timer=null;};
@@ -27,10 +28,10 @@ function attachFlyout(owner,getState,onClose=()=>{}){
    return loading||Promise.resolve(true);
   }
   manual=explicit;ready=false;
-  const work=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const width=Math.min(360,work.width),height=Math.min(300,work.height);
+  const bounds=flyoutBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()));
+  if(!bounds)return Promise.resolve(false);
   const local=new BrowserWindow({
-   width,height,x:work.x+Math.max(0,work.width-width-12),y:work.y+Math.max(0,work.height-height-12),
+   ...bounds,
    show:false,frame:false,skipTaskbar:true,resizable:false,alwaysOnTop:true,
    minimizable:false,maximizable:false,fullscreenable:false,backgroundColor:'#14141f',
    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,preload:path.join(__dirname,'flyout-preload.js')},

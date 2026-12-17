@@ -186,3 +186,18 @@ test('failed tray initialization never hides the only recoverable window',()=>{
  const other=T.createTrayLifecycle({...options,platform:'linux'});
  other.configure({enabled:true,show:'Show',quit:'Quit'});assert.equal(other.minimize(),false);
 });
+
+test('flyout follows all taskbar edges without covering the Crawler strip',()=>{
+ const rect={x:0,y:0,width:1920,height:1080};
+ for(const workArea of [bottom,top,left,right,rect]){
+   const b=T.flyoutBounds({bounds:rect,workArea});
+   assert.equal(T.insideWorkArea(b,workArea),true);
+   assert.equal(b.width,360);assert.equal(b.height,300);
+ }
+ assert.equal(T.flyoutBounds({bounds:rect,workArea:top}).y,top.y+12);
+ assert.equal(T.flyoutBounds({bounds:rect,workArea:left}).x,left.x+12);
+ assert.equal(T.flyoutBounds({bounds:rect,workArea:right}).x+360,right.x+right.width-12);
+ const small={x:-240,y:-200,width:240,height:200};
+ assert.deepEqual(T.flyoutBounds({bounds:small,workArea:small}),small);
+ assert.equal(T.flyoutBounds(null),null);
+});
