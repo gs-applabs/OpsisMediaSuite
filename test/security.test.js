@@ -427,3 +427,15 @@ test('elevated installer does not execute registry-controlled legacy uninstaller
   assert.match(src,/if LegacyInstallPresent then[\s\S]*?OPSIS_LEGACY_MANUAL_MIGRATION_REQUIRED[\s\S]*?Exit;[\s\S]*?MigrateLegacyAutostart;/);
   for(const lang of ['greek','english','french','german']) assert.match(src,new RegExp('^'+lang+'\\.LegacyMigrationRequired=','m'));
 });
+
+test('native endpoint absence is explicitly untested, not fabricated audio success',()=>{
+ const src=read('.github/workflows/native-player.yml');
+ const block=src.slice(src.indexOf('if ($active.Count -eq 0)'),src.indexOf('ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=15'));
+ assert.match(block,/audioVerified=\$false/);
+ assert.match(block,/physicalOutputVerified=\$false/);
+ assert.match(block,/status='NOT_TESTED'/);
+ assert.match(block,/reason='no-active-render-endpoint'/);
+ assert.match(block,/exit 0/);
+ assert.match(src,/if \(\$p.ExitCode -ne 0\) \{ throw "native real output control failed:/);
+ assert.doesNotMatch(src,/continue-on-error:\s*true/);
+});

@@ -155,14 +155,16 @@ jobs:
           if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'frame output timeout' }
           Get-Content frame-result.json,frame-error.log
           if ($p.ExitCode -ne 0) { throw 'actual frame advancement failed' }
-      - name: Real LibVLC audio output control (strict endpoint gate)
+      - name: Real LibVLC audio output control (when endpoint available)
         shell: pwsh
         run: |
           $inventory = Get-Content audio-endpoint-result.json -Raw | ConvertFrom-Json
           $active = @($inventory.rows | Where-Object { $_.state -eq 1 })
           if ($active.Count -eq 0) {
-            @{engine='libvlc'; audioVerified=$false; blocker='no-active-render-endpoint'} | ConvertTo-Json -Compress | Set-Content audio-control-result.json
-            throw 'BLOCKED: no active Windows render endpoint; native output NOT certified'
+            @{engine='libvlc'; audioVerified=$false; physicalOutputVerified=$false; status='NOT_TESTED'; reason='no-active-render-endpoint'; ownerWaiver='2026-12-18'} | ConvertTo-Json -Compress | Set-Content audio-control-result.json
+            Write-Host '::notice::NOT TESTED: no active Windows render endpoint; physical output waived by owner for CI completion, not certified.'
+            Get-Content audio-control-result.json
+            exit 0
           }
           ffmpeg -hide_banner -v error -y -f lavfi -i testsrc2=size=320x180:rate=25:duration=15 -f lavfi -i sine=frequency=440:duration=15 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest audio-control.mp4
           if ($LASTEXITCODE) { throw 'audio control fixture failed' }

@@ -110,7 +110,7 @@ jobs:
             "Source commit: $source"
             "Install / upgrade / recovery rollback / repair / uninstall lifecycle checks passed."
             "The separate rc-security job and other release gates must also be checked."
-            "Physical audio remains unverified until real endpoint/readback and listening checks pass; see PHYSICAL-AUDIO-ACCEPTANCE-EL.md."
+            "Physical audio is optional/non-blocking by owner decision 2026-12-18; it remains unverified unless separately tested. See PHYSICAL-AUDIO-ACCEPTANCE-EL.md."
             "This is not a signed production release."
           ) | Set-Content -Encoding utf8 installer-download/README.txt
       - uses: actions/upload-artifact@v4

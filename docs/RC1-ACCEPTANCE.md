@@ -52,3 +52,6 @@ Base source 7ac8b2129b5c2efba52f0dde68121a247aba0a90: all nine existing workflow
 - Intentional: the splash window wires its buttons once per mode; LICENSE has a copy under `licenses/`; icon copy under `docs/img/`. Four screenshots under `docs/img/` are two identical pairs.
 - Not covered: anonymous/arrow functions and similar-but-not-identical logic. The overlap register OV-01–25 in the master roadmap stays authoritative for open items.
 - Branches: `master` merged into the candidate. `codex/opsis-media-flyout`, `codex/flyout-test-download` and `build/opsis-2.4.2-review-installer` (Windows desktop helper, OV-01/02) are NOT merged: they diverge from the current player and need a feature-by-feature comparison.
+
+## Owner scope decision — 18/12/2026
+Physical audio endpoint/listening acceptance is optional and non-blocking when hardware is absent. Record NOT_TESTED separately; never infer audibility or mark it PASS. Keep all software/security gates and fail real output-control errors when a render endpoint is available. Other hardware/functional release requirements are unchanged; no release approval is implied.
