@@ -1008,7 +1008,7 @@ function leaveMiniMode() {
   document.body.classList.remove('mini-mode');
   window.waveframe.setMiniMode(false);
   visualizerWrap.prepend(canvas);
-  Backgrounds.setMode(localStorage.getItem('waveframe.bg') || 'equalizer');
+  Backgrounds.setMode(WaveframeBackup.readPreference(localStorage,'waveframe.bg','equalizer'));
   requestAnimationFrame(resizeCanvas);
 }
 document.getElementById('btnMiniMode').addEventListener('click', enterMiniMode);
@@ -1103,7 +1103,7 @@ const loadScripts=createLazyLoader(src=>new Promise((resolve,reject)=>{
 }));
 function reportTabLoad(tab,error){
   if(document.querySelector('.tab-btn.active')?.dataset.tab!==tab)return;
-  void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);
+  void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).loadFailed);
 }
 function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
 function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
@@ -1113,7 +1113,7 @@ function initFeatureGuide(){
  const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
  const group=document.getElementById('featureGuideGroup'),search=document.getElementById('featureGuideSearch'),popover=document.getElementById('featureGuidePopover'),clear=document.getElementById('featureGuideClear');
  const key='waveframe.featureGuideGroup';
- const lang=()=>localStorage.getItem('waveframe.lang')||'el';
+ const lang=()=>WaveframeBackup.readPreference(localStorage,'waveframe.lang','el');
  const gr=()=>lang()==='el';
  const dictionary=()=>I18N[lang()]||I18N.en||{};
  let navGeneration=0;
@@ -2286,7 +2286,7 @@ async function admitSelectedPlan(plan,{epoch=++mediaOpenEpoch,selectionEpoch=++m
   const rows=prepared.filter(Boolean);if(!rows.length)return false;
   // Do not load native/video code for a music-only selection. Load before
   // committing either queue so a failed lazy load cannot half-import a batch.
-  try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(localStorage.getItem('waveframe.lang')||'el').loadFailed);return false;}
+  try{if(plan.video.length)await loadVideoPlayer();}catch{if(epoch===mediaOpenEpoch)await showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).loadFailed);return false;}
   if(epoch!==mediaOpenEpoch||selectionEpoch!==mixedEpoch)return false;
   mixedBatch=true;
   try{
@@ -3085,7 +3085,7 @@ function isLightSkin(theme) {
 
 const surfaceMode = document.getElementById('surfaceMode');
 const surfaceState = document.getElementById('surfaceState');
-const savedSurface = localStorage.getItem('waveframe.material');
+const savedSurface = WaveframeBackup.readPreference(localStorage,'waveframe.material','none');
 surfaceMode.value = ['mica','acrylic'].includes(savedSurface) ? savedSurface : 'none';
 function renderSurfaceState() {
   const root = document.documentElement;
@@ -3125,7 +3125,7 @@ els.skinGrid.addEventListener('click', (e) => {
 btnThemeToggle.addEventListener('click', () => {
   const current = document.documentElement.dataset.theme;
   if (isLightSkin(current)) {
-    applySkin(localStorage.getItem('waveframe.lastDarkSkin') || 'midnight');
+    applySkin(WaveframeBackup.readPreference(localStorage,'waveframe.lastDarkSkin','midnight'));
   } else {
     applySkin('light');
   }
@@ -3212,7 +3212,7 @@ wireSwitch(swTrackNotif, (on) => {
 const swMediaFlyout=document.getElementById('swMediaFlyout'),btnMediaFlyout=document.getElementById('btnMediaFlyout');
 function pushFlyoutSettings(){
  const labels={audio:t('tab.player'),video:t('tab.video'),empty:t('player.noTrack'),prev:t('vp.prev'),next:t('vp.next'),play:t('vp.play'),pause:t('vp.pause'),stop:t('vp.stop'),close:t('splash.close'),seek:t('vp.seek'),volume:t('vp.volume'),mute:t('vp.mute'),unmute:t('vp.unmute')};
- window.waveframe.setFlyoutSettings({automatic:swMediaFlyout.classList.contains('active'),lang:localStorage.getItem('waveframe.lang')||'el',labels});
+ window.waveframe.setFlyoutSettings({automatic:swMediaFlyout.classList.contains('active'),lang:WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),labels});
 }
 wireSwitch(swMediaFlyout,on=>{WaveframeBackup.persist(localStorage,'waveframe.automaticFlyout',on?'1':'0');pushFlyoutSettings();},localStorage.getItem('waveframe.automaticFlyout')==='1');
 btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
@@ -3260,7 +3260,7 @@ window.waveframe.getAutostart().then((enabled) => swAutostart.classList.toggle('
 /* ---- new-version check: runs in the main process (GitHub latest release, once a day, ETag); nothing is installed automatically ---- */
 const swNotifyUpdates = document.getElementById('swNotifyUpdates');
 function pushSuiteSettings() {
-  window.waveframe.setSuiteSettings({ notify: swNotifyUpdates.classList.contains('active'), lang: localStorage.getItem('waveframe.lang') || 'el' });
+  window.waveframe.setSuiteSettings({ notify: swNotifyUpdates.classList.contains('active'), lang: WaveframeBackup.readPreference(localStorage,'waveframe.lang','el') });
 }
 wireSwitch(swNotifyUpdates, (on) => { if(WaveframeBackup.persist(localStorage,'waveframe.notifyUpdates',on?'1':'0'))pushSuiteSettings(); });
 swNotifyUpdates.classList.toggle('active', localStorage.getItem('waveframe.notifyUpdates') !== '0');
@@ -3381,25 +3381,25 @@ document.addEventListener('visibilitychange',syncHueSchedule);
 window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',syncHueSchedule);
 
 function restorePreferences() {
-  const lang = localStorage.getItem('waveframe.lang') || 'el';
+  const lang = WaveframeBackup.readPreference(localStorage,'waveframe.lang','el');
   setLanguage(lang);
   syncLangActiveCard();
 
-  applySkin(localStorage.getItem('waveframe.skin') || 'midnight');
-  applyLayout(localStorage.getItem('waveframe.layout') || 'default');
-  applyBtnStyle(localStorage.getItem('waveframe.btnStyle') || 'rounded');
-  const savedAccent = localStorage.getItem('waveframe.accentColor');
+  applySkin(WaveframeBackup.readPreference(localStorage,'waveframe.skin','midnight'));
+  applyLayout(WaveframeBackup.readPreference(localStorage,'waveframe.layout','default'));
+  applyBtnStyle(WaveframeBackup.readPreference(localStorage,'waveframe.btnStyle','rounded'));
+  const savedAccent = WaveframeBackup.readPreference(localStorage,'waveframe.accentColor');
   if (savedAccent) {
     applyAccentColor(savedAccent);
     document.getElementById('accentColorPicker').value = savedAccent;
   }
 
-  const bg = localStorage.getItem('waveframe.bg') || 'equalizer';
+  const bg = WaveframeBackup.readPreference(localStorage,'waveframe.bg','equalizer');
   Backgrounds.setMode(bg);
   [...els.bgGrid.children].forEach((b) => b.classList.toggle('active', b.dataset.bg === bg));
 
-  hueSlider.value = localStorage.getItem('waveframe.hueValue') || '0';
-  applyHueMode(localStorage.getItem('waveframe.hueMode') || 'auto');
+  hueSlider.value = WaveframeBackup.readPreference(localStorage,'waveframe.hueValue','0');
+  applyHueMode(WaveframeBackup.readPreference(localStorage,'waveframe.hueMode','auto'));
 }
 
 window.addEventListener('waveframe:audio-graph-ready',()=>Backgrounds.setAnalyser(engine.analyser,new Uint8Array(engine.analyser.frequencyBinCount)));
@@ -3521,7 +3521,7 @@ const VIS_MODES = [
   { key: 'bubbles', path: 'M8 10A6 6 0 1 1 7.99 10M17 2A4 4 0 1 1 16.99 2M19 15A3 3 0 1 1 18.99 15', label: 'Bubbles' },
 ];
 
-let visMode = localStorage.getItem('waveframe.visMode') || 'bars';
+let visMode = WaveframeBackup.readPreference(localStorage,'waveframe.visMode','bars');
 if (!VIS_MODES.some(m => m.key === visMode)) visMode = 'bars';
 let prevVisMode = null;
 let particles = [];

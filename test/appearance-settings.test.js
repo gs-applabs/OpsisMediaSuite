@@ -32,3 +32,15 @@ test('main renderer appearance writers use the shared persistence policy',()=>{
  }
  assert.ok(source.includes("WaveframeBackup.remove(localStorage,'waveframe.accentColor')"));
 });
+
+test('validated startup reads reject legacy invalid values without changing stored data',()=>{
+ const data=new Map([['waveframe.skin','unknown'],['waveframe.lang','zz'],['waveframe.hueValue','999'],['waveframe.accentColor','bad'],['waveframe.bg','aurora']]);
+ const storage={getItem:k=>data.get(k)??null,setItem(){throw Error('read must not write');},removeItem(){throw Error('read must not delete');}};
+ assert.equal(backup.readPreference(storage,'waveframe.skin','midnight'),'midnight');
+ assert.equal(backup.readPreference(storage,'waveframe.lang','el'),'el');
+ assert.equal(backup.readPreference(storage,'waveframe.hueValue','0'),'0');
+ assert.equal(backup.readPreference(storage,'waveframe.accentColor'),null);
+ assert.equal(backup.readPreference(storage,'waveframe.bg','equalizer'),'aurora');
+ assert.equal(data.get('waveframe.skin'),'unknown');
+ assert.equal(backup.readPreference({getItem(){throw Error('offline');}},'waveframe.skin','midnight'),'midnight');
+});

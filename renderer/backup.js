@@ -161,11 +161,17 @@ const WaveframeBackup = (() => {
     if(!allowed.has(key)||!canPersist(key)||!validStoredValue(key,value))return false;
     try{if(storage.getItem(key)!==value)storage.setItem(key,value);return true;}catch{return false;}
   }
+  // Startup and live consumers must not apply unsupported values left by old
+  // builds or manual storage edits. Do not write defaults while reading.
+  function readPreference(storage,key,fallback=null){
+    if(!allowed.has(key))return fallback;
+    try{const value=storage.getItem(key);return value!==null&&validStoredValue(key,value)?value:fallback;}catch{return fallback;}
+  }
   function remove(storage,key){
     if(!allowed.has(key)||!canPersist(key))return false;
     try{if(storage.getItem(key)!==null)storage.removeItem(key);return true;}catch{return false;}
   }
-  return { collect, restore, restoreForReload, canPersist, persist, remove, sanitize, validPreset, keys:Object.freeze([...keys]) };
+  return { collect, restore, restoreForReload, canPersist, persist, readPreference, remove, sanitize, validPreset, keys:Object.freeze([...keys]) };
 })();
 
 if (typeof module !== 'undefined') module.exports = WaveframeBackup;
