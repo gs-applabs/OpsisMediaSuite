@@ -25,3 +25,16 @@ internal static class SuiteSession
     internal static Session? Find(Manager manager) =>
         Unique(manager.GetSessions(), s => s.SourceAppUserModelId);
 }
+
+// All cards created by one host plugin share a command gate. A UI timeout must
+// not release the gate while the underlying WinRT operation is still pending.
+internal sealed class SessionCommandGate
+{
+    private int _busy;
+    internal async Task<bool> ExecuteAsync(Func<Task<bool>> command)
+    {
+        if (Interlocked.CompareExchange(ref _busy, 1, 0) != 0) return false;
+        try { return await command().ConfigureAwait(false); }
+        finally { Volatile.Write(ref _busy, 0); }
+    }
+}

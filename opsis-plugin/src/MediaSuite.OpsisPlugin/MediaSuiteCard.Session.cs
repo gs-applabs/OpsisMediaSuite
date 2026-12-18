@@ -46,9 +46,14 @@ public sealed partial class MediaSuiteCard
     private void SyncPolling()
     {
         if (Disposing || IsDisposed) return;
-        ClearSession();
-        if (!_active() || !Visible || !IsHandleCreated || !_launch.Enabled) return;
-        _poll.Start();
+        if (!_active() || !Visible || !IsHandleCreated || !_launch.Enabled)
+        {
+            ClearSession();
+            return;
+        }
+        // Theme/language updates must not discard an admitted live session.
+        // An actual visibility/host stop transition still invalidates it.
+        if (!_poll.Enabled) _poll.Start();
         RefreshSession();
     }
 
@@ -68,10 +73,15 @@ public sealed partial class MediaSuiteCard
             if (action != null && ReferenceEquals(session, _shown))
             {
                 var controls = info.Controls;
-                var command = action == _previous && controls.IsPreviousEnabled ? session.TrySkipPreviousAsync()
-                    : action == _next && controls.IsNextEnabled ? session.TrySkipNextAsync()
-                    : action == _toggle && controls.IsPlayPauseToggleEnabled ? session.TryTogglePlayPauseAsync() : null;
-                if (command != null) await command.AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+                Func<Task<bool>>? command = action == _previous && controls.IsPreviousEnabled ? () => session.TrySkipPreviousAsync().AsTask()
+                    : action == _next && controls.IsNextEnabled ? () => session.TrySkipNextAsync().AsTask()
+                    : action == _toggle && controls.IsPlayPauseToggleEnabled ? () => session.TryTogglePlayPauseAsync().AsTask() : null;
+                if (command != null)
+                {
+                    // Do not enqueue or replay a rejected click; state below is
+                    // always read back from the same exact system session.
+                    await _commands.ExecuteAsync(command).WaitAsync(TimeSpan.FromSeconds(3));
+                }
                 if (generation != _generation || !_active()) return;
             }
             var media = await session.TryGetMediaPropertiesAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));

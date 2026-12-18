@@ -3,8 +3,7 @@ using OpsisNewsCrawler.Plugin.Abstractions;
 
 namespace MediaSuite.OpsisPlugin;
 
-/// <summary>Bridge between the Opsis plugin mechanism (.NET, contract 1.0.0.0) and the Electron-based Opsis Media Suite: shows a card and launches the installed app.
-/// There is no "now playing" feed: the Media Suite exposes no such information (no IPC, file or API), so none is invented here.</summary>
+/// <summary>Host page and widget for the installed Media Suite. Playback state is read from the exact installed Windows SMTC session, never another player.</summary>
 public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetProvider, IPluginUpdateSource, IPluginHostSettingsAware
 {
     public const string PluginVersion = "1.0.0";
@@ -13,6 +12,7 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
     private readonly List<WeakReference<MediaSuiteCard>> _cards = new();
     private readonly Func<string?> _locate;
     private readonly Func<string, bool> _launch;
+    private readonly SessionCommandGate _commands = new();
 
     public MediaSuitePlugin() : this(() => MediaSuiteLocator.Find(), MediaSuiteCard.StartResolved) { }
 
@@ -95,7 +95,7 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
 
     private System.Windows.Forms.Control CreateCard()
     {
-        var c = new MediaSuiteCard(_locate, TryLaunch, () => PlaybackEnabled);
+        var c = new MediaSuiteCard(_locate, TryLaunch, () => PlaybackEnabled, _commands);
         lock (_cards) { _cards.RemoveAll(w => !w.TryGetTarget(out _)); _cards.Add(new WeakReference<MediaSuiteCard>(c)); }
         return c;
     }

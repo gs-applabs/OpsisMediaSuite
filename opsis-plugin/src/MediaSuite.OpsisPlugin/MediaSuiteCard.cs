@@ -16,14 +16,16 @@ public sealed partial class MediaSuiteCard : UserControl
     private readonly Func<string?> _locate;
     private readonly Func<bool> _tryLaunch;
     private readonly Func<bool> _active;
+    private readonly SessionCommandGate _commands;
 
     public MediaSuiteCard() : this(() => MediaSuiteLocator.Find(), () => LaunchInstalled(true)) { }
 
-    internal MediaSuiteCard(Func<string?> locate, Func<bool> tryLaunch, Func<bool>? active = null)
+    internal MediaSuiteCard(Func<string?> locate, Func<bool> tryLaunch, Func<bool>? active = null, SessionCommandGate? commands = null)
     {
         _locate = locate;
         _tryLaunch = tryLaunch;
         _active = active ?? (() => true);
+        _commands = commands ?? new SessionCommandGate();
         _launch.Click += (_, _) =>
         {
             if (_tryLaunch()) return;
