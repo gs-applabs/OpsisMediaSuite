@@ -2463,7 +2463,8 @@ async function completeMusicTags(mode){
     if(result.error){await showAlertDialog('Metadata',result.error);return;}
     if(mode==='legacy'){
       const preview=Array.isArray(result.legacyPreview)?result.legacyPreview:[];
-      const message=preview.length?preview.map(row=>t('tag.'+row.field)+': '+row.original+'\n'+row.candidates.map(c=>c.encodings.join(' / ')+': '+c.text).join('\n')).join('\n\n'):t('pld.legacyNone');
+      const labels={title:t('tag.title'),artist:t('tag.artist'),album:t('tag.album')};
+      const message=preview.length?preview.map(row=>labels[row.field]+': '+row.original+'\n'+row.candidates.map(c=>c.encodings.join(' / ')+': '+c.text).join('\n')).join('\n\n'):t('pld.legacyNone');
       await showAlertDialog(t('pld.legacyPreview'),t('pld.legacyNotice')+'\n\n'+message);
       return;
     }
