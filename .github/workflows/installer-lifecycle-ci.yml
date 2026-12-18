@@ -193,7 +193,9 @@ jobs:
           try { Set-Service WinDefend -StartupType Automatic -ErrorAction SilentlyContinue; Start-Service WinDefend -ErrorAction SilentlyContinue } catch { }
           $svc = Get-Service WinDefend -ErrorAction SilentlyContinue
           "WinDefend: $($svc.Status)"
-          Update-MpSignature -ErrorAction Stop
+          ./test/defender-signature-policy.ps1
+          . ./.github/scripts/update-defender-signatures.ps1
+          Update-OpsisDefenderSignatures
           $dir = (Resolve-Path assets).Path
           $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
           if (-not (Test-Path $mp)) { $mp = (Get-ChildItem "$env:ProgramData\Microsoft\Windows Defender\Platform" -Recurse -Filter MpCmdRun.exe -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1).FullName }
