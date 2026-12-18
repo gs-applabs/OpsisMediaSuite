@@ -7,7 +7,9 @@
   const dictionary = (key) => (typeof t === 'function' ? t(key) : key);
 
   function remember(name, index) {
-    try { const k = 'waveframe.section.' + name; if (localStorage.getItem(k) !== String(index)) localStorage.setItem(k, String(index)); } catch { /* storage unavailable */ }
+    const k='waveframe.section.'+name;
+    if(typeof WaveframeBackup!=='undefined')WaveframeBackup.persist(localStorage,k,String(index));
+    else try{if(localStorage.getItem(k)!==String(index))localStorage.setItem(k,String(index));}catch{}
   }
   function recall(name, count) {
     try { const n = Number(localStorage.getItem('waveframe.section.' + name)); return Number.isInteger(n) && n >= 0 && n < count ? n : 0; } catch { return 0; }

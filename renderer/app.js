@@ -1021,7 +1021,7 @@ document.getElementById('miniBarVis').addEventListener('click', () => {
   const next = modes[(i + 1) % modes.length];
   visMode = next.key;
   window.dispatchEvent(new Event('waveframe:visual-changed'));
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
+  WaveframeBackup.persist(localStorage,'waveframe.visMode', visMode);
   syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', false);
   document.getElementById('miniBarVis').title = modeLabel(next);
@@ -1185,7 +1185,7 @@ function initFeatureGuide(){
  document.addEventListener('focusin',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
  window.addEventListener('blur',()=>close());
  document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>close()));
- group.addEventListener('change',()=>{if(WaveframeBackup.canPersist(key))OpsisFeatureGuide.setIfChanged(localStorage,key,group.value);render();});
+ group.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,key,group.value);render();});
  document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();});
  renderGroups();labels();render();
 }
@@ -1217,7 +1217,7 @@ function setPlaylistHeight(px) {
 function commitPlaylistHeight(){
   if(pendingPlaylistHeight===null)return;
   if(!WaveframeBackup.canPersist('waveframe.playlistHeight')){pendingPlaylistHeight=null;return;}
-  try{const value=String(pendingPlaylistHeight);if(localStorage.getItem('waveframe.playlistHeight')!==value)localStorage.setItem('waveframe.playlistHeight',value);}catch{}
+  WaveframeBackup.persist(localStorage,'waveframe.playlistHeight',String(pendingPlaylistHeight));
   pendingPlaylistHeight=null;
 }
 playlistResizeHandle.addEventListener('mousedown', (e) => {
@@ -2244,7 +2244,7 @@ document.getElementById('mixedSnap').addEventListener('click',()=>document.getEl
 // the video settings remember whether they were left open; on the music tab the gear opens the audio enhancer
 const videoSettings=document.getElementById('vpSettings');
 videoSettings.open=localStorage.getItem('waveframe.video.settingsOpen')==='1';
-videoSettings.addEventListener('toggle',()=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.video.settingsOpen',videoSettings.open?'1':'0');syncCommonExtras();});
+videoSettings.addEventListener('toggle',()=>{WaveframeBackup.persist(localStorage,'waveframe.video.settingsOpen',videoSettings.open?'1':'0');syncCommonExtras();});
 document.getElementById('mixedSettings').addEventListener('click',()=>{
   if(document.querySelector('.tab-btn.active')?.dataset.tab!=='video'){showTab('enhance');return;}
   videoSettings.open=!videoSettings.open;if(videoSettings.open)videoSettings.scrollIntoView({block:'nearest'});
@@ -2438,7 +2438,7 @@ const metadataProgress=document.getElementById('metadataProgress');
 const metadataCancel=document.getElementById('metadataCancel');
 const inferDisplay=document.getElementById('metadataInferDisplay');
 inferDisplay.checked=localStorage.getItem('waveframe.metadata.inferDisplay')==='true';
-inferDisplay.addEventListener('change',()=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.metadata.inferDisplay',String(inferDisplay.checked));scheduleMetadataScan();});
+inferDisplay.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,'waveframe.metadata.inferDisplay',String(inferDisplay.checked));scheduleMetadataScan();});
 metadataCancel.addEventListener('click',async()=>{metadataCancel.disabled=true;await window.waveframe.cancelMetadata();});
 window.waveframe.onMetadataProgress(p=>{if(metadataUiBusy&&Number.isInteger(p.done)&&Number.isInteger(p.total))metadataProgress.textContent=p.done+' / '+p.total;});
 async function completeMusicTags(mode){
@@ -2738,7 +2738,7 @@ function notePlay(item){
 }
 playlistHistoryClear.addEventListener('click',()=>{
  if(!WaveframeBackup.canPersist('waveframe.playHistory'))return;
- try{localStorage.removeItem('waveframe.playHistory');playHistory.clear();renderPlaylist(false);}catch{}
+ if(WaveframeBackup.remove(localStorage,'waveframe.playHistory')){playHistory.clear();renderPlaylist(false);}
 });
 function refreshMusicGroups(){
  const field=playlistGroupField.value,groups=field==='saved'?savedGroups():field==='history'?historyGroups():OpsisFeatureGuide.musicGroups(playlist,field),selected=playlistGroupValue.value;
@@ -2878,7 +2878,7 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
     select.options[2].textContent=t('enhance.dspAuto');
     bypass.textContent=t('enhance.dspBypass');
   }
-  function change(){mode=select.value;OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.fxSoundMode',mode);show();refreshDetection();}
+  function change(){mode=select.value;WaveframeBackup.persist(localStorage,'waveframe.fxSoundMode',mode);show();refreshDetection();}
   async function devices(){
     const n=++revision;const list=await navigator.mediaDevices?.enumerateDevices().catch(()=>[])||[];
     if(n!==revision)return;
@@ -3101,18 +3101,18 @@ window.waveframe?.onMaterial?.((value, restricted) => {
   renderSurfaceState();
 });
 surfaceMode.addEventListener('change', () => {
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.material',surfaceMode.value);
+  WaveframeBackup.persist(localStorage,'waveframe.material',surfaceMode.value);
   window.waveframe?.sendThemeChange?.(document.documentElement.dataset.theme || 'midnight', surfaceMode.value);
 });
 document.addEventListener('waveframe:language-changed', renderSurfaceState);
 
 function applySkin(theme) {
   document.documentElement.dataset.theme = theme;
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.skin', theme);
+  WaveframeBackup.persist(localStorage,'waveframe.skin', theme);
   [...els.skinGrid.children].forEach((b) => {const selected=b.dataset.theme===theme;b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});
   const light = isLightSkin(theme);
   btnThemeToggle.textContent = light ? '🌙' : '☀️';
-  if (!light) OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.lastDarkSkin', theme);
+  if (!light) WaveframeBackup.persist(localStorage,'waveframe.lastDarkSkin', theme);
   window.waveframe?.sendThemeChange?.(theme, surfaceMode.value);
 }
 
@@ -3169,7 +3169,7 @@ function hslToHex(h, s, l) {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 }
 let pendingAccent=null,accentTimer=0;
-function commitAccent(){clearTimeout(accentTimer);accentTimer=0;if(pendingAccent!==null){if(WaveframeBackup.canPersist('waveframe.accentColor'))OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',pendingAccent);pendingAccent=null;}}
+function commitAccent(){clearTimeout(accentTimer);accentTimer=0;if(pendingAccent!==null){if(WaveframeBackup.canPersist('waveframe.accentColor'))WaveframeBackup.persist(localStorage,'waveframe.accentColor',pendingAccent);pendingAccent=null;}}
 function applyAccentColor(hex,persist=true) {
   const foreground=OpsisFeatureGuide.onAccent(hex);if(!foreground)return;
   const [h, s, l] = hexToHsl(hex);
@@ -3177,7 +3177,7 @@ function applyAccentColor(hex,persist=true) {
   document.documentElement.style.setProperty('--on-accent',foreground);
   document.documentElement.style.setProperty('--accent-2', hslToHex(h, s, Math.max(0, l - 10)));
   document.documentElement.style.setProperty('--accent-3', hslToHex(h, s, Math.min(100, l + 12)));
-  if(persist)OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.accentColor',hex);
+  if(persist)WaveframeBackup.persist(localStorage,'waveframe.accentColor',hex);
 }
 function resetAccentColor() {
   clearTimeout(accentTimer);accentTimer=0;pendingAccent=null;
@@ -3185,7 +3185,7 @@ function resetAccentColor() {
   document.documentElement.style.removeProperty('--on-accent');
   document.documentElement.style.removeProperty('--accent-2');
   document.documentElement.style.removeProperty('--accent-3');
-  localStorage.removeItem('waveframe.accentColor');
+  WaveframeBackup.remove(localStorage,'waveframe.accentColor');
   document.getElementById('accentColorPicker').value = '#7c6cf0';
 }
 const accentPicker=document.getElementById('accentColorPicker');
@@ -3198,7 +3198,7 @@ document.getElementById('btnAccentReset').addEventListener('click', resetAccentC
 /* ---- track-change notifications ---- */
 const swTrackNotif = document.getElementById('swTrackNotif');
 wireSwitch(swTrackNotif, (on) => {
-  localStorage.setItem('waveframe.trackNotifications', on ? '1' : '0');
+  if(!WaveframeBackup.persist(localStorage,'waveframe.trackNotifications',on?'1':'0'))return;
   window.waveframe.setTrackNotifications(on);
 }, true);
 {
@@ -3214,7 +3214,7 @@ function pushFlyoutSettings(){
  const labels={audio:t('tab.player'),video:t('tab.video'),empty:t('player.noTrack'),prev:t('vp.prev'),next:t('vp.next'),play:t('vp.play'),pause:t('vp.pause'),stop:t('vp.stop'),close:t('splash.close'),seek:t('vp.seek'),volume:t('vp.volume'),mute:t('vp.mute'),unmute:t('vp.unmute')};
  window.waveframe.setFlyoutSettings({automatic:swMediaFlyout.classList.contains('active'),lang:localStorage.getItem('waveframe.lang')||'el',labels});
 }
-wireSwitch(swMediaFlyout,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.automaticFlyout',on?'1':'0');pushFlyoutSettings();},localStorage.getItem('waveframe.automaticFlyout')==='1');
+wireSwitch(swMediaFlyout,on=>{WaveframeBackup.persist(localStorage,'waveframe.automaticFlyout',on?'1':'0');pushFlyoutSettings();},localStorage.getItem('waveframe.automaticFlyout')==='1');
 btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
 document.addEventListener('waveframe:language-changed',pushFlyoutSettings);
 pushFlyoutSettings();
@@ -3234,7 +3234,7 @@ if(desktopControls&&window.waveframe.windowsDesktop){
  let timer=null;
  const clear=()=>{clearTimeout(timer);timer=null;toast.textContent='';};
  // A new scoped setting avoids silently re-enabling the legacy global hook.
- wireSwitch(toggle,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.localLockToast',on?'1':'0');if(!on)clear();},localStorage.getItem('waveframe.localLockToast')==='1');
+ wireSwitch(toggle,on=>{WaveframeBackup.persist(localStorage,'waveframe.localLockToast',on?'1':'0');if(!on)clear();},localStorage.getItem('waveframe.localLockToast')==='1');
  document.addEventListener('keyup',event=>{
    if(!toggle.classList.contains('active')||!event.isTrusted||!document.hasFocus()||document.hidden||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
    const key=({CapsLock:'ui.lockCaps',NumLock:'ui.lockNum',ScrollLock:'ui.lockScroll'})[event.key];
@@ -3247,7 +3247,7 @@ if(desktopControls&&window.waveframe.windowsDesktop){
 const swTray=document.getElementById('swMinimizeToTray');
 if(swTray){
  const pushTraySettings=()=>window.waveframe.setTraySettings({enabled:swTray.classList.contains('active'),show:t('ui.trayShow'),quit:t('ui.trayQuit')});
- wireSwitch(swTray,on=>{OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.minimizeToTray',on?'1':'0');pushTraySettings();},localStorage.getItem('waveframe.minimizeToTray')==='1');
+ wireSwitch(swTray,on=>{WaveframeBackup.persist(localStorage,'waveframe.minimizeToTray',on?'1':'0');pushTraySettings();},localStorage.getItem('waveframe.minimizeToTray')==='1');
  document.addEventListener('waveframe:language-changed',pushTraySettings);
  pushTraySettings();
 }
@@ -3262,7 +3262,7 @@ const swNotifyUpdates = document.getElementById('swNotifyUpdates');
 function pushSuiteSettings() {
   window.waveframe.setSuiteSettings({ notify: swNotifyUpdates.classList.contains('active'), lang: localStorage.getItem('waveframe.lang') || 'el' });
 }
-wireSwitch(swNotifyUpdates, (on) => { localStorage.setItem('waveframe.notifyUpdates', on ? '1' : '0'); pushSuiteSettings(); });
+wireSwitch(swNotifyUpdates, (on) => { if(WaveframeBackup.persist(localStorage,'waveframe.notifyUpdates',on?'1':'0'))pushSuiteSettings(); });
 swNotifyUpdates.classList.toggle('active', localStorage.getItem('waveframe.notifyUpdates') !== '0');
 pushSuiteSettings();
 document.addEventListener('waveframe:language-changed', pushSuiteSettings);
@@ -3300,7 +3300,7 @@ document.getElementById('crashReload').addEventListener('click', () => location.
 const layoutSeg = document.getElementById('layoutSeg');
 function applyLayout(layout) {
   document.documentElement.dataset.layout = layout;
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.layout', layout);
+  WaveframeBackup.persist(localStorage,'waveframe.layout', layout);
   [...layoutSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
 }
 layoutSeg.addEventListener('click', (e) => {
@@ -3312,7 +3312,7 @@ layoutSeg.addEventListener('click', (e) => {
 const btnStyleSeg = document.getElementById('btnStyleSeg');
 function applyBtnStyle(style) {
   document.documentElement.dataset.btnStyle = style;
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.btnStyle', style);
+  WaveframeBackup.persist(localStorage,'waveframe.btnStyle', style);
   [...btnStyleSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.btnStyle === style));
 }
 btnStyleSeg.addEventListener('click', (e) => {
@@ -3326,7 +3326,7 @@ els.bgGrid.addEventListener('click', (e) => {
   if (!btn) return;
   const mode = btn.dataset.bg;
   Backgrounds.setMode(mode);
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.bg', mode);
+  WaveframeBackup.persist(localStorage,'waveframe.bg', mode);
   [...els.bgGrid.children].forEach((b) => b.classList.toggle('active', b === btn));
 });
 document.getElementById('bgArrowLeft').addEventListener('click', () => els.bgGrid.scrollBy({ left: -220, behavior: 'smooth' }));
@@ -3342,7 +3342,7 @@ let autoHue = 0;
 
 function applyHueMode(mode) {
   hueMode = mode;
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.hueMode', mode);
+  WaveframeBackup.persist(localStorage,'waveframe.hueMode', mode);
   [...hueModeSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.hueMode === mode));
   hueSliderRow.classList.toggle('dep-hidden', mode !== 'manual');
   if (mode === 'manual') bgCanvasEl.style.filter = `hue-rotate(${hueSlider.value}deg)`;
@@ -3354,7 +3354,7 @@ hueModeSeg.addEventListener('click', (e) => {
   applyHueMode(btn.dataset.hueMode);
 });
 let huePending=false;
-function commitHue(){if(!huePending)return;if(!WaveframeBackup.canPersist('waveframe.hueValue')){huePending=false;return;}try{if(localStorage.getItem('waveframe.hueValue')!==hueSlider.value)localStorage.setItem('waveframe.hueValue',hueSlider.value);}catch{}huePending=false;}
+function commitHue(){if(!huePending)return;if(!WaveframeBackup.canPersist('waveframe.hueValue')){huePending=false;return;}WaveframeBackup.persist(localStorage,'waveframe.hueValue',hueSlider.value);huePending=false;}
 hueSlider.addEventListener('input', () => {
   huePending=true;
   if (hueMode === 'manual') bgCanvasEl.style.filter = `hue-rotate(${hueSlider.value}deg)`;
@@ -3446,7 +3446,7 @@ function openTutorial() {
 }
 function closeTutorial() {
   tutorialOverlay.classList.remove('open');
-  localStorage.setItem('waveframe.tutorialSeen', '1');
+  WaveframeBackup.persist(localStorage,'waveframe.tutorialSeen','1');
 }
 tutorialNext.addEventListener('click', () => {
   if (tutorialIndex === TUTORIAL_SLIDES.length - 1) { closeTutorial(); return; }
@@ -4007,7 +4007,7 @@ visPickerGrid.addEventListener('click', (e) => {
   visMode = card.dataset.mode;
   document.getElementById('miniBarVis').title = modeLabel(VIS_MODES.find(m => m.key === visMode));
   window.dispatchEvent(new Event('waveframe:visual-changed'));
-  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.visMode', visMode);
+  WaveframeBackup.persist(localStorage,'waveframe.visMode', visMode);
   syncVisualizerSelection();
   visualizerWrap.classList.toggle('mode-none', visMode === 'none');
 });

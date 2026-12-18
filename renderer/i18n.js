@@ -25496,7 +25496,8 @@ function t(key) {
 
 function setLanguage(lang) {
   currentLang = I18N[lang] ? lang : 'el';
-  localStorage.setItem('waveframe.lang', currentLang);
+  if(typeof WaveframeBackup!=='undefined')WaveframeBackup.persist(localStorage,'waveframe.lang',currentLang);
+  else localStorage.setItem('waveframe.lang', currentLang);
   applyI18n();
 }
 

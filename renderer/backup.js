@@ -17,6 +17,15 @@ const WaveframeBackup = (() => {
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
   const literalEnums={
+    'waveframe.lang':["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],
+    'waveframe.skin':["midnight","light","retro","sunset","mono","ocean","forest","rose","amber","ice","lavender","crimson","emerald","slate","coral","neon","sepia","graphite","mint","solar"],
+    'waveframe.lastDarkSkin':["midnight","retro","sunset","mono","ocean","forest","rose","amber","crimson","emerald","slate","neon","graphite","solar"],
+    'waveframe.layout':["default","classic"],
+    'waveframe.btnStyle':["rounded","square","outline","glossy"],
+    'waveframe.hueMode':["auto","manual"],
+    'waveframe.bg':["none","equalizer","waves","nebula","starfield","aurora","vinylspin","particledrift","mesh","grid","bokeh"],
+    'waveframe.visMode':["none","bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery","plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles"],
+    'waveframe.tutorialSeen':["0","1"],
     'waveframe.material':['none','mica','acrylic'],
     'waveframe.fxSoundMode':['native','external','auto'],
     'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
@@ -80,6 +89,8 @@ const WaveframeBackup = (() => {
     if (typeof value !== 'string' || value.length >= 5 * 1024 * 1024) return false;
     if (outputFolders.has(key) && value && (value.length > 32767 || !/^[a-z]:[\\/]/i.test(value) || /[\u0000-\u001f\u007f:]/.test(value.slice(2)))) return false;
     if(sectionKeys.includes(key)&&!/^\d{1,2}$/.test(value))return false;
+    if(key==='waveframe.accentColor'&&!/^#[0-9a-f]{6}$/i.test(value))return false;
+    if(key==='waveframe.hueValue'&&(!/^\d{1,3}$/.test(value)||Number(value)>360))return false;
     if(Object.hasOwn(literalEnums,key)&&!literalEnums[key].includes(value))return false;
     if (!Object.hasOwn(schemas, key)) return true;
     try { return schemas[key](JSON.parse(value)); } catch { return false; }
@@ -150,7 +161,11 @@ const WaveframeBackup = (() => {
     if(!allowed.has(key)||!canPersist(key)||!validStoredValue(key,value))return false;
     try{if(storage.getItem(key)!==value)storage.setItem(key,value);return true;}catch{return false;}
   }
-  return { collect, restore, restoreForReload, canPersist, persist, sanitize, validPreset, keys:Object.freeze([...keys]) };
+  function remove(storage,key){
+    if(!allowed.has(key)||!canPersist(key))return false;
+    try{if(storage.getItem(key)!==null)storage.removeItem(key);return true;}catch{return false;}
+  }
+  return { collect, restore, restoreForReload, canPersist, persist, remove, sanitize, validPreset, keys:Object.freeze([...keys]) };
 })();
 
 if (typeof module !== 'undefined') module.exports = WaveframeBackup;
