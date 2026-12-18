@@ -760,13 +760,10 @@ function createWindow() {
       if(mode==='legacy'){
         const file=localPath(picked.filePaths[0]);
         if(!file||path.extname(file).toLowerCase()!=='.mp3')return {error:'Unsupported local MP3'};
-        const before=await fs.promises.stat(file);
-        if(!before.isFile()||before.size>512*1024*1024||before.nlink!==1)return {error:'Unsupported local file'};
-        const mm=await import('music-metadata');
-        if(!fromMain(event)||metadataCancelled||win.isDestroyed()||localPath(file)!==file)return {cancelled:true};
-        const metadata=await mm.parseFile(file,{duration:false,skipCovers:true});
-        const after=await fs.promises.stat(file);
-        if(!fromMain(event)||metadataCancelled||win.isDestroyed()||localPath(file)!==file||before.ino!==after.ino||before.dev!==after.dev||before.size!==after.size||before.mtimeMs!==after.mtimeMs)return {cancelled:true};
+        const allowed=()=>fromMain(event)&&!metadataCancelled&&!win.isDestroyed();
+        const metadata=await tags.readStableTrackMetadata(file,{skipCovers:true,singleLink:true,allowed});
+        if(!allowed())return {cancelled:true};
+        if(!metadata)return {error:'Unsupported or changed local file'};
         return {legacyPreview:tags.previewLegacyGreek(metadata)};
       }
       if(mode==='cover'){
@@ -862,12 +859,9 @@ function createWindow() {
     if(lyricsBusy||!fromMain(event)||typeof filePath!=='string'||!path.isAbsolute(filePath))return {error:'busy or denied'};
     lyricsBusy=true;
     try{
-      const file=localPath(filePath);
-      if(!file||!AUDIO_FILE_EXTENSIONS.includes(path.extname(file).toLowerCase())||fs.statSync(file).size>512*1024*1024)return {error:'unsupported'};
-      const mm=await import('music-metadata');
-      if(!fromMain(event)||localPath(file)!==file)return {error:'busy or denied'};
-      const meta=await mm.parseFile(file,{duration:false,skipCovers:true});
-      return {lyrics:require('./music-tags').lyricsText(meta.common)};
+      const tags=require('./music-tags');
+      const meta=await tags.readStableTrackMetadata(filePath,{skipCovers:true,allowed:()=>fromMain(event)});
+      return meta?{lyrics:tags.lyricsText(meta.common)}:{error:'unreadable'};
     }catch{return {error:'unreadable'};}
     finally{lyricsBusy=false;}
   });
@@ -876,16 +870,12 @@ function createWindow() {
     if(metadataReadBusy)return null;
     metadataReadBusy=true;
     try {
-      // Read the canonical path validated by local-media-policy, not the
-      // caller's spelling. Recheck after the asynchronous module import.
       if (!fromMain(event) || typeof filePath !== 'string' || !path.isAbsolute(filePath) || !AUDIO_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase())) return null;
-      const file=localPath(filePath);
-      if(!file||!AUDIO_FILE_EXTENSIONS.includes(path.extname(file).toLowerCase())||fs.statSync(file).size>512*1024*1024)return null;
-      const mm = await import('music-metadata');
-      if(!fromMain(event)||localPath(file)!==file||fs.statSync(file).size>512*1024*1024)return null;
-      const meta = await mm.parseFile(file, { duration: false, skipCovers: false });
+      const tags=require('./music-tags');
+      const meta=await tags.readStableTrackMetadata(filePath,{allowed:()=>fromMain(event)});
+      if(!meta)return null;
       const { common } = meta;
-      const displayed=require('./music-tags').readTrackText(meta);
+      const displayed=tags.readTrackText(meta);
       let picture = null;
       if (common.picture && common.picture[0]) {
         const pic = common.picture[0];

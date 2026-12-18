@@ -36,6 +36,29 @@ function readTrackText(metadata){
  };
  return {title:repair(common.title),artist:repair(common.artist),album:repair(common.album)};
 }
+// Share the existing canonical local-path and media-ticket identity policies.
+// Do not deliver metadata from a replaced file or a renderer which lost admission
+// during the asynchronous parser load/read. This is read-only, not a file grant.
+async function readStableTrackMetadata(filePath,{skipCovers=false,allowed=()=>true,singleLink=false,loadParser=()=>import('music-metadata')}={}){
+ const {localPath}=require('./local-media-policy'),{mediaIdentitySync}=require('./media-stream');
+ const extensions=require('./music-library').MUSIC_EXTENSIONS;
+ try{
+  if(!allowed())return null;
+  const file=localPath(filePath);
+  if(!file||!extensions.includes(path.extname(file).toLowerCase()))return null;
+  const identity=mediaIdentitySync(file);
+  const current=()=>{
+   if(!identity||!allowed()||localPath(filePath)!==file||mediaIdentitySync(file)!==identity)return false;
+   const stat=F.statSync(file);
+   return stat.isFile()&&stat.size<=maxFile&&(!singleLink||stat.nlink===1);
+  };
+  if(!current())return null;
+  const parser=await loadParser();
+  if(!current())return null;
+  const metadata=await parser.parseFile(file,{duration:false,skipCovers});
+  return current()?metadata:null;
+ }catch{return null;}
+}
 // Read-only, explicit review of legacy Greek encodings from ID3 fields.
 // These candidates are not a detection result and must never feed automatic lookup,
 // tag writes, or the default playlist title.
@@ -332,4 +355,4 @@ function lyricsText(common){
  const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
  return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
 }
-module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

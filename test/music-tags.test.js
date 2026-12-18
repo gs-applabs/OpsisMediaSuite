@@ -222,3 +222,28 @@ test('legacy Greek ID3 preview is explicit, bounded and never changes automatic 
  const utf8=Buffer.from('Ελληνικά','utf8').toString('latin1');
  assert.deepEqual(previewLegacyGreek({common:{title:utf8},native:{ID3v23:[{value:utf8}]}}),[]);
 });
+
+
+test('shared metadata read refuses stale sender or replaced local file across both asynchronous boundaries',async(t)=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {readStableTrackMetadata}=require('../music-tags');
+ const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'opsis-stable-tags-')));
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'sample.mp3'),result={common:{title:'Fixture'}};
+ await fs.writeFile(file,'original bytes');
+ let calls=0,active=true;
+ const parser={parseFile:async(p,options)=>{calls++;assert.equal(p,file);assert.deepEqual(options,{duration:false,skipCovers:true});return result;}};
+ assert.equal(await readStableTrackMetadata(file,{skipCovers:true,loadParser:async()=>parser}),result);
+ assert.equal(calls,1);
+ assert.equal(await readStableTrackMetadata(file,{allowed:()=>false,loadParser:async()=>{throw Error('must not load');}}),null);
+ assert.equal(await readStableTrackMetadata(file,{allowed:()=>active,loadParser:async()=>{active=false;return parser;}}),null);
+ assert.equal(calls,1);
+ assert.equal(await readStableTrackMetadata(file,{loadParser:async()=>{await fs.writeFile(file,'different and longer bytes');return parser;}}),null);
+ assert.equal(calls,1);
+ assert.equal(await readStableTrackMetadata(file,{loadParser:async()=>({parseFile:async()=>{calls++;await fs.writeFile(file,'replaced during parse');return result;}})}),null);
+ assert.equal(calls,2);
+ active=true;
+ assert.equal(await readStableTrackMetadata(file,{allowed:()=>active,loadParser:async()=>({parseFile:async()=>{active=false;return result;}})}),null);
+ const wrong=path.join(dir,'sample.txt');await fs.writeFile(wrong,'not media');
+ assert.equal(await readStableTrackMetadata(wrong,{loadParser:async()=>parser}),null);
+});
