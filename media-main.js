@@ -1440,6 +1440,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const W = 64, H = 48, buf = Buffer.alloc(W * H * 4);
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; buf[i] = 40 + x * 2; buf[i + 1] = 90; buf[i + 2] = 160 - y; buf[i + 3] = 255; } // BGRA
       const png = path.join(dir, 'photo.png'); fs.writeFileSync(png, nativeImage.createFromBitmap(buf, { width: W, height: H }).toPNG());
+      let tiffDropFixture=null;
       if(ff){
         let tif=path.join(dir,'import-fixture.tiff');
         const made=await require('./conv-engine').runFfmpeg(ff,['-hide_banner','-v','error','-i',png,'-frames:v','1','-c:v','tiff','-pix_fmt','rgb24',tif],{timeoutMs:15000}).promise;
@@ -1448,6 +1449,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
           // short name (CI runners) must be expanded before the fixture compares or copies it.
           tif=require('./local-media-policy').localPath(tif)||tif;
           const original=fs.readFileSync(tif);
+          // A separate, ungranted file verifies the renderer drop never grants its path.
+          const dropPath=path.join(dir,'ungranted-drop.tiff');fs.writeFileSync(dropPath,original);
+          tiffDropFixture={path:dropPath,base64:original.toString('base64')};
           check('TIFF import denies unapproved file',await js("waveframe.photoRead("+JSON.stringify(tif)+")")===null);
           const blobCode="Uint8Array.from(atob("+JSON.stringify(original.toString('base64'))+"),c=>c.charCodeAt(0))";
           const dropped=await js("waveframe.photoDecodeTiffBlob("+blobCode+")");
@@ -1483,6 +1487,16 @@ function init({ getMainWin, resolveFfmpegPath }) {
       await js("document.querySelector('.tab-btn[data-tab=\"photo\"]').click(); loadPhoto().then(() => 1)");
       await until("!!window.WaveframePhotoUi", 8000);
       check('empty photo editor disables document-dependent actions',await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>document.getElementById(id).disabled)&&!document.getElementById('phOpen').disabled"));
+      if(tiffDropFixture){
+        const dropScript="(()=>{const dt=new DataTransfer();dt.items.add(new File([Uint8Array.from(atob("+JSON.stringify(tiffDropFixture.base64)+"),c=>c.charCodeAt(0))],'ungranted-drop.tiff',{type:'image/tiff'}));document.getElementById('phDrop').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return true;})()";
+        await js(dropScript);
+        const opened=await until("document.getElementById('phCanvas').width===64&&document.getElementById('phCanvas').height===48&&document.getElementById('phSourceInfo').textContent.startsWith('ungranted-drop.tiff')&&!document.getElementById('phOpen').disabled&&!document.getElementById('phSave').disabled",30000);
+        check('TIFF renderer drop opens real decoded pixels without disk permission',opened&&await js("waveframe.photoRead("+JSON.stringify(tiffDropFixture.path)+")")===null&&fs.readFileSync(tiffDropFixture.path).toString('base64')===tiffDropFixture.base64);
+        await js("(()=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array([1,2,3])],'invalid.tiff',{type:'image/tiff'}));document.getElementById('phDrop').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));return true;})()");
+        check('invalid TIFF drop retains existing document and re-enables actions',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phSourceInfo').textContent.startsWith('ungranted-drop.tiff')&&document.getElementById('phInfo').textContent===t('ph.cantOpen')&&!document.getElementById('phOpen').disabled&&!document.getElementById('phSave').disabled",5000));
+        await js("document.getElementById('phCloseMedia').click();1");
+        check('closing TIFF drop releases editor before ordinary photo tests',await until("document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",5000));
+      }
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);
       check('photo open enables real document controls',loaded&&await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>!document.getElementById(id).disabled)"));
