@@ -383,3 +383,27 @@ test('suite download cancellation drains the stream and removes only its own par
     assert.equal(fs.readFileSync(existing, 'utf8'), 'preserve');
   } finally { srv.closeAllConnections(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('central main catalogue aliases Media Suite and detects DLLs without launching them',()=>{
+ const env={AppData:'C:\\Users\\u\\AppData\\Roaming'};
+ const plugin=env.AppData+'\\Opsis\\plugins\\Crawler.dll';
+ const raw={schema:1,owner:'gs-applabs',apps:[
+  {id:'mediasuite',repo:'OpsisMediaSuite',name:'OPSIS Media Suite',installerAsset:'^OpsisMediaSuite-Setup-.*\\.exe$'},
+  {id:'waveframe',repo:'OpsisMediaSuite',name:'Duplicate'},
+  {id:'newscrawler',repo:'OpsisNewsCrawler',name:'Crawler',paths:['%AppData%\\Opsis\\plugins\\Crawler.dll']},
+  {id:'mediasuite',repo:'GearWin',name:'Invalid alias'}]};
+ const parsed=S.validateCatalogue(raw);assert.equal(parsed.ok,true);assert.deepEqual(parsed.apps.map(a=>a.id),['waveframe','newscrawler']);
+ const crawler=parsed.apps[1];assert.deepEqual(crawler.paths,[]);assert.equal(S.findInstalled(crawler,{env,exists:p=>p===plugin}).installed,true);
+ assert.equal(S.findInstalled(crawler,{env,exists:p=>p===plugin}).exePath,null);
+ assert.equal(S.expandInstallPath(plugin,env),null);assert.equal(S.expandInstallPath(plugin,env,true),plugin);
+ assert.equal(S.expandInstallPath('%AppData%\\file.exe:stream.exe',env),null);
+ assert.match(S.CATALOGUE_URL,/\/main\/suite\/apps\.json$/);
+});
+test('installer selectors accept bounded literal forms and reject executable regex syntax',()=>{
+ const assets=[{name:'OpsisMediaSuite-Setup-3.0.0.exe'},{name:'Waveframe.Setup.2.4.2.exe'},{name:'portable.exe'}];
+ const app=installerAsset=>({id:'waveframe',installerAsset});
+ assert.equal(S.pickInstaller({assets},app('^(OpsisMediaSuite-Setup-|Waveframe\\.Setup\\.).*\\.exe$')).name,assets[0].name);
+ assert.equal(S.pickInstaller({assets},app('^OpsisMediaSuite-Setup-.*[.]exe$')).name,assets[0].name);
+ for(const pattern of ['^(a+)+$','^.*\\.exe$','^(.+|.+)\\.exe$','^a{1,100}$','^foo(?=bar)$'])assert.equal(S.pickInstaller({assets},app(pattern)),null);
+ assert.equal(S.pickInstaller({assets:[assets[0],assets[0]]},app('^OpsisMediaSuite-Setup-.*\\.exe$')),null);
+});
