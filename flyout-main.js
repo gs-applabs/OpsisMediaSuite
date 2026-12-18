@@ -9,12 +9,14 @@ const {flyoutBounds}=require('./taskbar-policy');
 function attachFlyout(owner,getState,onClose=()=>{}){
  let win=null,ready=false,timer=null,manual=false,loading=null;
  const stopTimer=()=>{clearTimeout(timer);timer=null;};
+ const ownerLive=()=>!owner.isDestroyed()&&!owner.webContents.isDestroyed();
  const live=()=>win&&!win.isDestroyed();
- const send=()=>{if(live()&&ready)win.webContents.send('flyout:state',getState());};
+ const panelLive=()=>live()&&!win.webContents.isDestroyed();
+ const send=()=>{if(panelLive()&&ready&&ownerLive())win.webContents.send('flyout:state',getState());};
  function close(){stopTimer();if(live())win.destroy();}
- function visibility(value){if(!owner.isDestroyed()&&!owner.webContents.isDestroyed())owner.webContents.send('flyout:visible',value);}
+ function visibility(value){if(ownerLive())owner.webContents.send('flyout:visible',value);}
  function command(e,action){
-  if(!live()||!ready||!win.isVisible()||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||!isUiPage(e.senderFrame?.url,'flyout.html')||owner.isDestroyed()||owner.webContents.isDestroyed())return;
+  if(!ownerLive()||!panelLive()||!ready||!win.isVisible()||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||!isUiPage(e.senderFrame?.url,'flyout.html'))return;
   const cmd=validateCommand(action,getState());if(!cmd)return;
   if(cmd.action==='dismiss'){close();return;}
   owner.webContents.send('media-key',cmd.action,cmd.value,cmd.owner?{owner:cmd.owner,title:cmd.title,id:cmd.id}:null);
@@ -22,7 +24,8 @@ function attachFlyout(owner,getState,onClose=()=>{}){
  }
  function arm(){stopTimer();if(!manual)timer=setTimeout(close,6500);}
  function open(explicit=true){
-  if(owner.isDestroyed())return Promise.resolve(false);
+  if(!ownerLive()){close();return Promise.resolve(false);}
+  if(live()&&!panelLive())close();
   if(live()){
    manual=manual||explicit;
    if(ready){send();if(explicit)win.focus();arm();}
@@ -49,11 +52,14 @@ function attachFlyout(owner,getState,onClose=()=>{}){
   });
   loading=local.loadFile(path.join(__dirname,'renderer','flyout.html')).then(()=>{
    if(win!==local||local.isDestroyed())return false;
+   if(!ownerLive()||local.webContents.isDestroyed()){close();return false;}
    ready=true;send();if(manual)local.show();else local.showInactive();visibility(true);arm();return true;
   }).catch(()=>{if(win===local)close();return false;});
   return loading;
  }
  owner.once('closed',close);
+ owner.webContents.once('destroyed',close);
+ owner.webContents.on('render-process-gone',close);
  owner.webContents.on('did-start-navigation',(_e,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)close();});
  return {open,send,close,closeAutomatic:()=>{if(!manual)close();},window:()=>live()?win:null};
 }

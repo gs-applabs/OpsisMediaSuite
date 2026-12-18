@@ -24,7 +24,7 @@ test('flyout commands require a visible ready window and its exact main frame',a
  const ipcMain=new EventEmitter(),panels=[],messages=[];
  const root=path.join(__dirname,'..'),url=pathToFileURL(path.join(root,'renderer','flyout.html')).href;
  class Panel extends EventEmitter{
-  constructor(){super();this.visible=false;this.destroyed=false;this.webContents=new EventEmitter();this.webContents.mainFrame={url};this.webContents.send=()=>{};this.webContents.setWindowOpenHandler=()=>{};panels.push(this);}
+  constructor(){super();this.visible=false;this.destroyed=false;this.webContents=new EventEmitter();this.webContents.mainFrame={url};this.webContents.isDestroyed=()=>this.destroyed;this.webContents.send=()=>{};this.webContents.setWindowOpenHandler=()=>{};panels.push(this);}
   isDestroyed(){return this.destroyed;}
   isVisible(){return this.visible;}
   show(){this.visible=true;}
@@ -51,4 +51,11 @@ test('flyout commands require a visible ready window and its exact main frame',a
  ownerContentsDestroyed=true;emit();assert.equal(count(),0,'destroyed owner renderer');ownerContentsDestroyed=false;
  emit();assert.equal(count(),1);assert.equal(messages.find(m=>m[0]==='media-key')[1],'next');
  ctl.close();assert.equal(ipcMain.listenerCount('flyout:command'),0);emit();assert.equal(count(),1);
+ ownerContentsDestroyed=true;assert.equal(await ctl.open(),false,'cannot reopen with destroyed owner renderer');assert.equal(panels.length,1);
+ ownerContentsDestroyed=false;const pending=ctl.open();const second=panels[1];ownerContentsDestroyed=true;
+ assert.equal(await pending,false,'owner lost during load');assert.equal(second.isDestroyed(),true);assert.equal(ipcMain.listenerCount('flyout:command'),0);
+ ownerContentsDestroyed=false;assert.equal(await ctl.open(),true);const third=panels[2];
+ owner.webContents.emit('render-process-gone');assert.equal(third.isDestroyed(),true);assert.equal(ipcMain.listenerCount('flyout:command'),0);
+ assert.equal(await ctl.open(),true);const fourth=panels[3];ownerContentsDestroyed=true;owner.webContents.emit('destroyed');
+ assert.equal(fourth.isDestroyed(),true);assert.equal(ipcMain.listenerCount('flyout:command'),0);
 });
