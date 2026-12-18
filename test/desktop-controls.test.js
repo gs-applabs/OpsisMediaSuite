@@ -11,7 +11,7 @@ test('system mixer delegates only to the fixed Windows Settings URI',()=>{
 });
 test('lock indicator is opt-in, focused, trusted and cleared on blur',()=>{
  const app=read('renderer/app.js'),html=read('renderer/index.html'),backup=read('renderer/backup.js');
- assert.match(app,/waveframe.localLockToast'\)==='1'/);
+ assert.match(app,/readPreference\(localStorage,'waveframe.localLockToast','0'\)==='1'/);
  assert.match(app,/!event.isTrusted\|\|!document.hasFocus\(\)\|\|document.hidden/);
  assert.match(app,/event.getModifierState\(event.key\)/);
  assert.match(app,/window.addEventListener\('blur',clear\)/);
@@ -71,4 +71,35 @@ test('flyout commands require a visible ready window and its exact main frame',a
  assert.equal(await ctl.open(),true);const fourth=panels[3];ownerContentsDestroyed=true;owner.webContents.emit('destroyed');
  assert.equal(fourth.isDestroyed(),true);assert.equal(ipcMain.listenerCount('flyout:command'),0);
  for(const name of ['display-added','display-removed','display-metrics-changed'])assert.equal(screen.listenerCount(name),0);
+});
+
+test('local lock toast rejects denied persistence, synthetic events and unfocused windows; updates language',()=>{
+ const vm=require('node:vm'),source=read('renderer/app.js');
+ const start=source.indexOf(" const toggle=document.getElementById('swLocalLockToast')");
+ const end=source.indexOf('\n}\nconst swTray=',start);
+ assert.ok(start>=0&&end>start);
+ let active=false,stored='0',allow=false,focused=true,language='el',next=0;
+ const handlers={},windowHandlers={},timers=new Map(),toast={textContent:''};
+ const toggle={classList:{contains:()=>active,toggle:(_key,value)=>{active=value;} }};
+ const document={hidden:false,hasFocus:()=>focused,getElementById:id=>id==='swLocalLockToast'?toggle:toast,addEventListener:(key,fn)=>handlers[key]=fn};
+ let change;
+ vm.runInNewContext(source.slice(start,end),{
+   document,window:{addEventListener:(key,fn)=>windowHandlers[key]=fn},localStorage:{},
+   WaveframeBackup:{readPreference:()=>stored,persist:(_s,_k,v)=>{if(!allow)return false;stored=v;return true;}},
+   wireSwitch:(_el,fn,initial)=>{active=initial;change=fn;},
+   t:k=>language+':'+k,setTimeout:fn=>{timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)
+ });
+ const click=on=>{active=on;change(on);};
+ const key=(extra={})=>handlers.keyup({key:'CapsLock',isTrusted:true,getModifierState:()=>true,...extra});
+ click(true);assert.equal(active,false);key();assert.equal(toast.textContent,'');
+ allow=true;click(true);assert.equal(active,true);
+ key({isTrusted:false});key({repeat:true});key({ctrlKey:true});assert.equal(toast.textContent,'');
+ focused=false;key();assert.equal(toast.textContent,'');focused=true;
+ key();assert.equal(toast.textContent,'el:ui.lockCaps · el:ui.lockOn');
+ assert.equal(timers.size,1);language='en';handlers['waveframe:language-changed']();
+ assert.equal(toast.textContent,'en:ui.lockCaps · en:ui.lockOn');assert.equal(timers.size,1);
+ windowHandlers.blur();assert.equal(toast.textContent,'');assert.equal(timers.size,0);
+ key({key:'NumLock',getModifierState:()=>false});assert.equal(toast.textContent,'en:ui.lockNum · en:ui.lockOff');
+ document.hidden=true;handlers.visibilitychange();assert.equal(toast.textContent,'');assert.equal(timers.size,0);
+ document.hidden=false;key();click(false);assert.equal(toast.textContent,'');assert.equal(active,false);
 });

@@ -3231,18 +3231,25 @@ if(desktopControls&&window.waveframe.windowsDesktop){
  });
  document.addEventListener('waveframe:language-changed',()=>{if(status.textContent)status.textContent=t('ui.windowsMixerFailed');});
  const toggle=document.getElementById('swLocalLockToast'),toast=document.getElementById('localLockToast');
- let timer=null;
- const clear=()=>{clearTimeout(timer);timer=null;toast.textContent='';};
+ let timer=null,shown=null;
+ const preference=()=>WaveframeBackup.readPreference(localStorage,'waveframe.localLockToast','0')==='1';
+ const clear=()=>{clearTimeout(timer);timer=null;shown=null;toast.textContent='';};
+ const renderLock=()=>{if(shown)toast.textContent=t(shown.key)+' · '+t(shown.on?'ui.lockOn':'ui.lockOff');};
  // A new scoped setting avoids silently re-enabling the legacy global hook.
- wireSwitch(toggle,on=>{WaveframeBackup.persist(localStorage,'waveframe.localLockToast',on?'1':'0');if(!on)clear();},localStorage.getItem('waveframe.localLockToast')==='1');
+ wireSwitch(toggle,on=>{
+   if(!WaveframeBackup.persist(localStorage,'waveframe.localLockToast',on?'1':'0'))
+     toggle.classList.toggle('active',preference());
+   if(!preference())clear();
+ },preference());
  document.addEventListener('keyup',event=>{
-   if(!toggle.classList.contains('active')||!event.isTrusted||!document.hasFocus()||document.hidden||event.ctrlKey||event.altKey||event.metaKey||event.isComposing)return;
+   if(!toggle.classList.contains('active')||!preference()||!event.isTrusted||!document.hasFocus()||document.hidden||event.ctrlKey||event.altKey||event.metaKey||event.isComposing||event.repeat)return;
+   if(!['CapsLock','NumLock','ScrollLock'].includes(event.key))return;
    const key=({CapsLock:'ui.lockCaps',NumLock:'ui.lockNum',ScrollLock:'ui.lockScroll'})[event.key];
-   if(!key||!['CapsLock','NumLock','ScrollLock'].includes(event.key))return;
-   clear();toast.textContent=t(key)+' · '+t(event.getModifierState(event.key)?'ui.lockOn':'ui.lockOff');timer=setTimeout(clear,2300);
+   clear();shown={key,on:event.getModifierState(event.key)};renderLock();timer=setTimeout(clear,2300);
  });
  window.addEventListener('blur',clear);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+ document.addEventListener('waveframe:language-changed',()=>{if(document.hidden||!document.hasFocus()||!preference())clear();else renderLock();});
 }
 const swTray=document.getElementById('swMinimizeToTray');
 if(swTray){
