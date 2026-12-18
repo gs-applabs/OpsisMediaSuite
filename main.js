@@ -520,9 +520,15 @@ function createWindow() {
   const keepMiniInWorkArea = () => {
     if (!isMiniMode || win.isDestroyed()) return;
     const bounds = win.getBounds(), work = screen.getDisplayMatching(bounds).workArea;
-    if (!taskbar.insideWorkArea(bounds, work)) win.setBounds(taskbar.clampToWorkArea(bounds, work));
+    const next=taskbar.miniBounds(bounds,work);
+    if(!next)return;
+    const [minWidth,minHeight]=win.getMinimumSize();
+    if(minWidth!==next.width||minHeight!==next.height)win.setMinimumSize(next.width,next.height);
+    if(['x','y','width','height'].some(k=>bounds[k]!==next[k]))win.setBounds(next);
   };
   win.on('moved', keepMiniInWorkArea);
+  const stopMiniDisplayWatch=taskbar.watchDisplayChanges(screen,keepMiniInWorkArea);
+  win.once('closed',stopMiniDisplayWatch);
   win.on('resize', scheduleSaveState);
   win.on('move', scheduleSaveState);
   win.on('close', () => { clearTimeout(saveStateTimeout); if (!isMiniMode) saveWindowState(win); });

@@ -201,3 +201,24 @@ test('flyout follows all taskbar edges without covering the Crawler strip',()=>{
  assert.deepEqual(T.flyoutBounds({bounds:small,workArea:small}),small);
  assert.equal(T.flyoutBounds(null),null);
 });
+
+test('mini player shrinks on a tiny work area and restores its preferred size on a larger monitor',()=>{
+ const small={x:-240,y:0,width:240,height:100};
+ assert.deepEqual(T.miniBounds({x:20,y:20,width:340,height:130},small),small);
+ const large={x:-1000,y:0,width:1000,height:700};
+ const restored=T.miniBounds(small,large);
+ assert.deepEqual([restored.width,restored.height],[340,130]);
+ assert.ok(T.insideWorkArea(restored,large));
+ assert.equal(T.miniBounds(small,null),null);
+});
+test('display observer handles topology and DPI changes and releases each listener once',()=>{
+ const {EventEmitter}=require('node:events'),screen=new EventEmitter();
+ let calls=0;const stop=T.watchDisplayChanges(screen,()=>calls++);
+ for(const event of ['display-added','display-removed','display-metrics-changed'])screen.emit(event);
+ assert.equal(calls,3);
+ stop();stop();
+ for(const event of ['display-added','display-removed','display-metrics-changed']){
+  assert.equal(screen.listenerCount(event),0);screen.emit(event);
+ }
+ assert.equal(calls,3);
+});

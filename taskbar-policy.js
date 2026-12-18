@@ -107,6 +107,20 @@ function flyoutBounds(display) {
     y:edge==='top'?work.y+gapY:work.y+work.height-height-gapY,width,height};
 }
 
+// A single subscription per live surface. Display changes include DPI, docked
+// taskbars, work-area changes and monitor removal. No desktop hooks or polling.
+function watchDisplayChanges(screen, update) {
+  const events=['display-added','display-removed','display-metrics-changed'];
+  let active=true;
+  const changed=()=>{if(active)update();};
+  for(const name of events)screen.on(name,changed);
+  return ()=>{if(!active)return;active=false;for(const name of events)screen.removeListener(name,changed);};
+}
+function miniBounds(bounds,workArea){
+  if(!validRect(bounds)||!validRect(workArea))return null;
+  return clampToWorkArea({...bounds,...MINI_SIZE},workArea);
+}
+
 // The jump list tasks, with the labels of the interface language.
 function jumpListTasks(labels, execPath) {
   const text = { play: cleanLabel(labels?.play, FALLBACK_LABELS.play), pause: cleanLabel(labels?.pause, FALLBACK_LABELS.pause), next: cleanLabel(labels?.next, FALLBACK_LABELS.next), prev: cleanLabel(labels?.prev, FALLBACK_LABELS.prev) };
@@ -170,4 +184,4 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
 
 function windowsMixerUri(platform){return platform==='win32'?'ms-settings:apps-volume':null;}
 
-module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
+module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };

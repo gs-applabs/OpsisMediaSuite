@@ -5,7 +5,7 @@ const {BrowserWindow,ipcMain,screen}=require('electron');
 const path=require('node:path');
 const {isUiPage}=require('./ipc-page-policy');
 const {command:validateCommand}=require('./flyout-policy');
-const {flyoutBounds}=require('./taskbar-policy');
+const {flyoutBounds,watchDisplayChanges}=require('./taskbar-policy');
 function attachFlyout(owner,getState,onClose=()=>{}){
  let win=null,ready=false,timer=null,manual=false,loading=null;
  const stopTimer=()=>{clearTimeout(timer);timer=null;};
@@ -41,12 +41,20 @@ function attachFlyout(owner,getState,onClose=()=>{}){
    webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,preload:path.join(__dirname,'flyout-preload.js')},
   });
   win=local;ipcMain.on('flyout:command',command);
+  const stopDisplayWatch=watchDisplayChanges(screen,()=>{
+   if(win!==local||local.isDestroyed())return;
+   const next=flyoutBounds(screen.getDisplayMatching(local.getBounds()));
+   if(!next){close();return;}
+   const current=local.getBounds();
+   if(['x','y','width','height'].some(k=>current[k]!==next[k]))local.setBounds(next);
+  });
   local.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   local.webContents.on('will-navigate',e=>e.preventDefault());
   local.webContents.on('will-redirect', e => e.preventDefault());
   local.webContents.on('will-attach-webview', e => e.preventDefault());
   local.webContents.on('render-process-gone',()=>{if(win===local)close();});
   local.on('closed',()=>{
+   stopDisplayWatch();
    ipcMain.removeListener('flyout:command',command);
    if(win===local){stopTimer();win=null;ready=false;manual=false;loading=null;onClose();visibility(false);}
   });
