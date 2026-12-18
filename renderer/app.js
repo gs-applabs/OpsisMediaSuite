@@ -2461,6 +2461,12 @@ async function completeMusicTags(mode){
     if(Number.isInteger(result.undo))undoBatches=result.undo;
     if(result.cancelled)return;
     if(result.error){await showAlertDialog('Metadata',result.error);return;}
+    if(mode==='legacy'){
+      const preview=Array.isArray(result.legacyPreview)?result.legacyPreview:[];
+      const message=preview.length?preview.map(row=>t('tag.'+row.field)+': '+row.original+'\n'+row.candidates.map(c=>c.encodings.join(' / ')+': '+c.text).join('\n')).join('\n\n'):t('pld.legacyNone');
+      await showAlertDialog(t('pld.legacyPreview'),t('pld.legacyNotice')+'\n\n'+message);
+      return;
+    }
     const rows=result.rows||[];
     for(const row of rows.filter(r=>r.status==='updated'||r.status==='restored')){
       const key=OpsisFeatureGuide.musicPathKey(row.file);
@@ -2476,13 +2482,14 @@ async function completeMusicTags(mode){
 }
 const metadataUndo=document.getElementById('metadataUndo');
 let undoBatches=0;
-function metadataButtons(){return ['metadataAuto','metadataManual','metadataOnline','metadataFingerprint','metadataCover'].map(id=>document.getElementById(id));}
+function metadataButtons(){return ['metadataAuto','metadataManual','metadataOnline','metadataFingerprint','metadataCover','metadataLegacy'].map(id=>document.getElementById(id));}
 metadataUndo.addEventListener('click',()=>completeMusicTags('undo'));
 document.getElementById('metadataAuto').addEventListener('click',()=>completeMusicTags('auto'));
 document.getElementById('metadataManual').addEventListener('click',()=>completeMusicTags('manual'));
 document.getElementById('metadataOnline').addEventListener('click',()=>completeMusicTags('online'));
 document.getElementById('metadataFingerprint').addEventListener('click',()=>completeMusicTags('fingerprint'));
 document.getElementById('metadataCover').addEventListener('click',()=>completeMusicTags('cover'));
+document.getElementById('metadataLegacy').addEventListener('click',()=>completeMusicTags('legacy'));
 
 const metadataReads=new WeakMap(),musicArtCache=new Map(),noArtwork=new WeakSet();
 let metadataRenderTimer=0,metadataSaveTimer=0,metadataScanBusy=false,metadataScanRevision=0;

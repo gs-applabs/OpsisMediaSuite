@@ -203,3 +203,22 @@ test('folder and main music admission share the same immutable supported formats
  assert.deepEqual(MUSIC_EXTENSIONS,['.mp3','.wav','.flac','.ogg','.m4a','.opus','.wma']);assert.ok(Object.isFrozen(MUSIC_EXTENSIONS));
  assert.match(fs.readFileSync(path.join(__dirname,'../main.js'),'utf8'),/AUDIO_FILE_EXTENSIONS = require\('\.\/music-library'\)\.MUSIC_EXTENSIONS/);
 });
+
+
+test('legacy Greek ID3 preview is explicit, bounded and never changes automatic metadata',()=>{
+ const {previewLegacyGreek,readTrackText}=require('../music-tags');
+ // CP1253 bytes for a common Greek name, deliberately mislabelled as Latin-1.
+ const original=Buffer.from([0xca,0xe1,0xeb,0xe7,0xec,0xdd,0xf1,0xe1]).toString('latin1');
+ const meta={common:{title:original,artist:'Björk',album:'Café'},native:{ID3v23:[{value:original},{value:'Björk'},{value:'Café'}]}};
+ const snapshot=JSON.stringify(meta);
+ const rows=previewLegacyGreek(meta);
+ assert.equal(rows.length,1);assert.equal(rows[0].field,'title');assert.equal(rows[0].original,original);
+ assert.ok(rows[0].candidates.some(c=>c.text==='Καλημέρα'&&c.encodings.includes('windows-1253')));
+ assert.equal(readTrackText(meta).title,original);
+ assert.equal(JSON.stringify(meta),snapshot);
+ assert.deepEqual(previewLegacyGreek({common:{title:original},native:{vorbis:[{value:original}]}}),[]);
+ assert.deepEqual(previewLegacyGreek({common:{title:'Ελληνικά'},native:{ID3v23:[{value:'Ελληνικά'}]}}),[]);
+ assert.deepEqual(previewLegacyGreek({common:{title:original.repeat(40)},native:{ID3v23:[{value:original.repeat(40)}]}}),[]);
+ const utf8=Buffer.from('Ελληνικά','utf8').toString('latin1');
+ assert.deepEqual(previewLegacyGreek({common:{title:utf8},native:{ID3v23:[{value:utf8}]}}),[]);
+});

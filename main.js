@@ -749,14 +749,26 @@ function createWindow() {
   win.once('closed',()=>{metadataCancelled=true;});
   ipcMain.handle('metadata:cancel',e=>{if(!fromMain(e)||!metadataBusy)return false;metadataCancelled=true;return true;});
   ipcMain.handle('metadata:complete',async(event,mode,values)=>{
-    if(!fromMain(event)||metadataBusy||!['auto','manual','online','fingerprint','cover'].includes(mode))return {error:'busy or denied'};
+    if(!fromMain(event)||metadataBusy||!['auto','manual','online','fingerprint','cover','legacy'].includes(mode))return {error:'busy or denied'};
     metadataBusy=true;metadataCancelled=false;
     try{
       const tags=require('./music-tags');
-      const formats=mode==='fingerprint'?['mp3','flac']:mode==='cover'?['mp3','flac','wav','m4a','ogg','opus']:['mp3','flac','wav','m4a','ogg','opus','wma'];
+      const formats=mode==='legacy'?['mp3']:mode==='fingerprint'?['mp3','flac']:mode==='cover'?['mp3','flac','wav','m4a','ogg','opus']:['mp3','flac','wav','m4a','ogg','opus','wma'];
       const picked=await dialog.showOpenDialog(win,{title:'Select '+formats.join(' / ').toUpperCase()+' files',properties:mode==='auto'?['openFile','multiSelections']:['openFile'],filters:[{name:formats.join(' / ').toUpperCase(),extensions:formats}]});
       if(picked.canceled||metadataCancelled||win.isDestroyed())return {cancelled:true};
       if(picked.filePaths.length>50)return {error:'Maximum 50 files per batch'};
+      if(mode==='legacy'){
+        const file=localPath(picked.filePaths[0]);
+        if(!file||path.extname(file).toLowerCase()!=='.mp3')return {error:'Unsupported local MP3'};
+        const before=await fs.promises.stat(file);
+        if(!before.isFile()||before.size>512*1024*1024||before.nlink!==1)return {error:'Unsupported local file'};
+        const mm=await import('music-metadata');
+        if(!fromMain(event)||metadataCancelled||win.isDestroyed()||localPath(file)!==file)return {cancelled:true};
+        const metadata=await mm.parseFile(file,{duration:false,skipCovers:true});
+        const after=await fs.promises.stat(file);
+        if(!fromMain(event)||metadataCancelled||win.isDestroyed()||localPath(file)!==file||before.ino!==after.ino||before.dev!==after.dev||before.size!==after.size||before.mtimeMs!==after.mtimeMs)return {cancelled:true};
+        return {legacyPreview:tags.previewLegacyGreek(metadata)};
+      }
       if(mode==='cover'){
         const file=picked.filePaths[0];
         const image=await dialog.showOpenDialog(win,{title:'Select local cover (JPEG / PNG)',properties:['openFile'],filters:[{name:'JPEG / PNG',extensions:['jpg','jpeg','png']}]});

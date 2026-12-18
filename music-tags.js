@@ -36,6 +36,37 @@ function readTrackText(metadata){
  };
  return {title:repair(common.title),artist:repair(common.artist),album:repair(common.album)};
 }
+// Read-only, explicit review of legacy Greek encodings from ID3 fields.
+// These candidates are not a detection result and must never feed automatic lookup,
+// tag writes, or the default playlist title.
+function previewLegacyGreek(metadata){
+ const common=metadata?.common||{},native=metadata?.native||{},id3Values=new Set();
+ for(const [format,values] of Object.entries(native)){
+  if(!/^ID3v/i.test(format)||!Array.isArray(values))continue;
+  for(const tag of values)if(typeof tag?.value==='string'&&tag.value.length<=4096)id3Values.add(tag.value);
+ }
+ const repaired=readTrackText(metadata),latin=new TextDecoder('windows-1252');
+ const latinBytes=new Map(Array.from({length:256},(_,byte)=>[latin.decode(Uint8Array.of(byte)),byte]));
+ const result=[];
+ for(const field of ['title','artist','album']){
+  const original=common[field];
+  if(typeof original!=='string'||!original||original.length>250||!id3Values.has(original)||repaired[field]!==original||/\p{Script=Greek}|[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069\ufffd]/u.test(original))continue;
+  const bytes=[];
+  for(const c of original){const cp=c.codePointAt(0),b=cp<256?cp:latinBytes.get(c);if(b===undefined){bytes.length=0;break;}bytes.push(b);}
+  if(!bytes.length)continue;
+  const candidates=[];
+  for(const encoding of ['windows-1253','iso-8859-7']){
+   let decoded;try{decoded=new TextDecoder(encoding,{fatal:true}).decode(Uint8Array.from(bytes)).normalize('NFC');}catch{continue;}
+   if(decoded===original||/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffd]/u.test(decoded))continue;
+   const words=decoded.match(/\p{L}+/gu)||[];
+   if(!words.some(w=>/^\p{Script=Greek}{3,}$/u.test(w)&&new Set(w.toLowerCase()).size>=3)||words.some(w=>/[a-z]/i.test(w)&&/\p{Script=Greek}/u.test(w)))continue;
+   const same=candidates.find(c=>c.text===decoded);
+   if(same)same.encodings.push(encoding);else candidates.push({text:decoded,encodings:[encoding]});
+  }
+  if(candidates.length)result.push({field,original,candidates});
+ }
+ return result;
+}
 // Local cover only: bounded JPEG/PNG, no overwrite of any existing picture.
 function validateCover(cover){
  if(!cover||!Buffer.isBuffer(cover.data)||cover.data.length>2*1024*1024)return null;
@@ -301,4 +332,4 @@ function lyricsText(common){
  const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
  return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
 }
-module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

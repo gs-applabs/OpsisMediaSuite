@@ -2,6 +2,9 @@
 
 const I18N = {
   el: {
+    'pld.legacyPreview': "Προεπισκόπηση παλαιών ελληνικών ID3",
+    'pld.legacyNotice': "Πιθανές αναγνώσεις, όχι επιβεβαιωμένη κωδικοποίηση. Δεν αλλάζει κανένα αρχείο ή τίτλος λίστας.",
+    'pld.legacyNone': "Δεν βρέθηκαν πιθανές παλαιές ελληνικές ετικέτες.",
     'ui.windowsMixer': "Μίκτης ήχου των Windows",
     'ui.windowsMixerFailed': "Η ρύθμιση δεν εφαρμόστηκε.",
     'ui.lockIndicators': "Ενδείξεις πλήκτρων κλειδώματος",
@@ -1343,6 +1346,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Ενίσχυση Πρίμων', 'preset.trebleBoost.desc': 'Έμφαση στα υψηλά για λεπτομέρεια',
   },
   en: {
+    'pld.legacyPreview': "Preview legacy Greek ID3",
+    'pld.legacyNotice': "Possible readings, not a confirmed encoding. No file or playlist title is changed.",
+    'pld.legacyNone': "No possible legacy Greek tags found.",
     'ui.windowsMixer': "Windows volume mixer",
     'ui.windowsMixerFailed': "The change could not be applied.",
     'ui.lockIndicators': "Lock key indicators",
@@ -2683,6 +2689,9 @@ const I18N = {
     'preset.trebleBoost.name': 'Treble Boost', 'preset.trebleBoost.desc': 'Extra high-end detail and air',
   },
   fr: {
+    'pld.legacyPreview': "Aperçu ID3 grec ancien",
+    'pld.legacyNotice': "Lectures possibles, codage non confirmé. Aucun fichier ni titre de liste n’est modifié.",
+    'pld.legacyNone': "Aucune ancienne balise grecque possible.",
     'ui.windowsMixer': "Mélangeur de volume Windows",
     'ui.windowsMixerFailed': "La modification a échoué.",
     'ui.lockIndicators': "Indicateurs de verrouillage",
@@ -3945,6 +3954,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ce format prend en charge jusqu'à 48 kHz ; la fréquence a été réduite.",
   },
   de: {
+    'pld.legacyPreview': "Alte griechische ID3-Tags prüfen",
+    'pld.legacyNotice': "Mögliche Lesarten, keine bestätigte Kodierung. Dateien und Listentitel bleiben unverändert.",
+    'pld.legacyNone': "Keine möglichen alten griechischen Tags gefunden.",
     'ui.windowsMixer': "Windows-Lautstärkemixer",
     'ui.windowsMixerFailed': "Die Änderung konnte nicht angewendet werden.",
     'ui.lockIndicators': "Status der Feststelltasten",
@@ -5207,6 +5219,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dieses Format unterstützt bis zu 48 kHz; die Rate wurde verringert.",
   },
   es: {
+    'pld.legacyPreview': "Vista previa de ID3 griego antiguo",
+    'pld.legacyNotice': "Lecturas posibles, no codificación confirmada. No se modifica ningún archivo ni título de lista.",
+    'pld.legacyNone': "No se encontraron posibles etiquetas griegas antiguas.",
     'ui.windowsMixer': "Mezclador de volumen de Windows",
     'ui.windowsMixerFailed': "No se pudo aplicar el cambio.",
     'ui.lockIndicators': "Indicadores de teclas de bloqueo",
@@ -6469,6 +6484,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato admite hasta 48 kHz; se redujo la frecuencia.",
   },
   it: {
+    'pld.legacyPreview': "Anteprima ID3 greco legacy",
+    'pld.legacyNotice': "Letture possibili, codifica non confermata. Nessun file o titolo della playlist viene modificato.",
+    'pld.legacyNone': "Nessun possibile tag greco legacy trovato.",
     'ui.windowsMixer': "Mixer volume di Windows",
     'ui.windowsMixerFailed': "Impossibile applicare la modifica.",
     'ui.lockIndicators': "Indicatori dei tasti di blocco",
@@ -7731,6 +7749,9 @@ const I18N = {
     'conv.warn.rateClamped': "Questo formato supporta fino a 48 kHz; la frequenza è stata ridotta.",
   },
   pt: {
+    'pld.legacyPreview': "Pré-visualizar ID3 grego antigo",
+    'pld.legacyNotice': "Leituras possíveis, codificação não confirmada. Nenhum ficheiro ou título da lista é alterado.",
+    'pld.legacyNone': "Não foram encontradas possíveis etiquetas gregas antigas.",
     'ui.windowsMixer': "Misturador de volume do Windows",
     'ui.windowsMixerFailed': "Não foi possível aplicar a alteração.",
     'ui.lockIndicators': "Indicadores de teclas de bloqueio",
@@ -8993,6 +9014,9 @@ const I18N = {
     'conv.warn.rateClamped': "Este formato suporta até 48 kHz; a taxa foi reduzida.",
   },
   ru: {
+    'pld.legacyPreview': "Просмотр старых греческих ID3",
+    'pld.legacyNotice': "Возможные варианты чтения, не подтверждённая кодировка. Файлы и названия в списке не меняются.",
+    'pld.legacyNone': "Возможные старые греческие теги не найдены.",
     'ui.windowsMixer': "Микшер громкости Windows",
     'ui.windowsMixerFailed': "Не удалось применить изменение.",
     'ui.lockIndicators': "Индикаторы клавиш блокировки",
@@ -10255,6 +10279,9 @@ const I18N = {
     'conv.warn.rateClamped': "Этот формат поддерживает до 48 кГц; частота снижена.",
   },
   tr: {
+    'pld.legacyPreview': "Eski Yunanca ID3 önizlemesi",
+    'pld.legacyNotice': "Olası okumalar, doğrulanmış kodlama değil. Dosya veya liste başlığı değiştirilmez.",
+    'pld.legacyNone': "Olası eski Yunanca etiket bulunamadı.",
     'ui.windowsMixer': "Windows ses düzeyi karıştırıcısı",
     'ui.windowsMixerFailed': "Değişiklik uygulanamadı.",
     'ui.lockIndicators': "Kilit tuşu göstergeleri",
@@ -11517,6 +11544,9 @@ const I18N = {
     'conv.warn.rateClamped': "Bu biçim en fazla 48 kHz destekler; hız düşürüldü.",
   },
   pl: {
+    'pld.legacyPreview': "Podgląd starszych greckich ID3",
+    'pld.legacyNotice': "Możliwe odczyty, niepotwierdzone kodowanie. Pliki i tytuły listy nie są zmieniane.",
+    'pld.legacyNone': "Nie znaleziono możliwych starszych greckich tagów.",
     'ui.windowsMixer': "Mikser głośności Windows",
     'ui.windowsMixerFailed': "Nie udało się zastosować zmiany.",
     'ui.lockIndicators': "Wskaźniki klawiszy blokady",
@@ -12779,6 +12809,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ten format obsługuje do 48 kHz; częstotliwość obniżono.",
   },
   nl: {
+    'pld.legacyPreview': "Oude Griekse ID3 bekijken",
+    'pld.legacyNotice': "Mogelijke lezingen, geen bevestigde codering. Bestanden en lijsttitels blijven ongewijzigd.",
+    'pld.legacyNone': "Geen mogelijke oude Griekse tags gevonden.",
     'ui.windowsMixer': "Windows-volumemixer",
     'ui.windowsMixerFailed': "De wijziging kon niet worden toegepast.",
     'ui.lockIndicators': "Status van vergrendeltoetsen",
@@ -14037,6 +14070,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dit formaat ondersteunt tot 48 kHz; de frequentie is verlaagd.",
   },
   sv: {
+    'pld.legacyPreview': "Förhandsvisa äldre grekiska ID3",
+    'pld.legacyNotice': "Möjliga läsningar, inte bekräftad kodning. Inga filer eller listtitlar ändras.",
+    'pld.legacyNone': "Inga möjliga äldre grekiska taggar hittades.",
     'ui.windowsMixer': "Volymmixern i Windows",
     'ui.windowsMixerFailed': "Det gick inte att tillämpa ändringen.",
     'ui.lockIndicators': "Indikatorer för låstangenter",
@@ -15295,6 +15331,9 @@ const I18N = {
     'conv.warn.rateClamped': "Det här formatet stöder upp till 48 kHz; frekvensen sänktes.",
   },
   da: {
+    'pld.legacyPreview': "Vis ældre græske ID3-tags",
+    'pld.legacyNotice': "Mulige læsninger, ikke bekræftet kodning. Ingen filer eller listetitler ændres.",
+    'pld.legacyNone': "Ingen mulige ældre græske tags fundet.",
     'ui.windowsMixer': "Lydstyrkemixer i Windows",
     'ui.windowsMixerFailed': "Ændringen kunne ikke anvendes.",
     'ui.lockIndicators': "Indikatorer for låsetaster",
@@ -16553,6 +16592,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette format understøtter op til 48 kHz; frekvensen blev sænket.",
   },
   no: {
+    'pld.legacyPreview': "Forhåndsvis eldre greske ID3",
+    'pld.legacyNotice': "Mulige lesninger, ikke bekreftet koding. Ingen filer eller listetitler endres.",
+    'pld.legacyNone': "Ingen mulige eldre greske tagger funnet.",
     'ui.windowsMixer': "Volummikser i Windows",
     'ui.windowsMixerFailed': "Endringen kunne ikke brukes.",
     'ui.lockIndicators': "Indikatorer for låsetaster",
@@ -17811,6 +17853,9 @@ const I18N = {
     'conv.warn.rateClamped': "Dette formatet støtter opptil 48 kHz; frekvensen ble senket.",
   },
   fi: {
+    'pld.legacyPreview': "Esikatsele vanhoja kreikkalaisia ID3-tageja",
+    'pld.legacyNotice': "Mahdollisia tulkintoja, ei vahvistettu koodaus. Tiedostoja tai listan otsikoita ei muuteta.",
+    'pld.legacyNone': "Mahdollisia vanhoja kreikkalaisia tageja ei löytynyt.",
     'ui.windowsMixer': "Windowsin äänenvoimakkuuden mikseri",
     'ui.windowsMixerFailed': "Muutosta ei voitu ottaa käyttöön.",
     'ui.lockIndicators': "Lukitusnäppäinten ilmaisimet",
@@ -19069,6 +19114,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tämä muoto tukee enintään 48 kHz:ä; taajuutta laskettiin.",
   },
   cs: {
+    'pld.legacyPreview': "Náhled starých řeckých ID3",
+    'pld.legacyNotice': "Možné způsoby čtení, nikoli potvrzené kódování. Soubory ani názvy seznamu se nemění.",
+    'pld.legacyNone': "Nenalezeny možné staré řecké tagy.",
     'ui.windowsMixer': "Směšovač hlasitosti Windows",
     'ui.windowsMixerFailed': "Změnu se nepodařilo použít.",
     'ui.lockIndicators': "Indikátory kláves zámku",
@@ -20327,6 +20375,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvence byla snížena.",
   },
   sk: {
+    'pld.legacyPreview': "Náhľad starých gréckych ID3",
+    'pld.legacyNotice': "Možné čítania, nie potvrdené kódovanie. Súbory ani názvy zoznamu sa nemenia.",
+    'pld.legacyNone': "Nenašli sa možné staré grécke tagy.",
     'ui.windowsMixer': "Zmiešavač hlasitosti Windows",
     'ui.windowsMixerFailed': "Zmenu sa nepodarilo použiť.",
     'ui.lockIndicators': "Indikátory klávesov zámku",
@@ -21585,6 +21636,9 @@ const I18N = {
     'conv.warn.rateClamped': "Tento formát podporuje až 48 kHz; frekvencia bola znížená.",
   },
   hu: {
+    'pld.legacyPreview': "Régi görög ID3 előnézete",
+    'pld.legacyNotice': "Lehetséges olvasatok, nem igazolt kódolás. Fájlok és listacímek nem változnak.",
+    'pld.legacyNone': "Nem találhatók lehetséges régi görög címkék.",
     'ui.windowsMixer': "Windows hangerőkeverő",
     'ui.windowsMixerFailed': "A módosítás nem alkalmazható.",
     'ui.lockIndicators': "Zárbillentyűk állapotjelzői",
@@ -22843,6 +22897,9 @@ const I18N = {
     'conv.warn.rateClamped': "Ez a formátum legfeljebb 48 kHz-et támogat; a frekvenciát csökkentettük.",
   },
   ro: {
+    'pld.legacyPreview': "Previzualizare ID3 grecesc vechi",
+    'pld.legacyNotice': "Citiri posibile, nu codare confirmată. Fișierele și titlurile listei nu se modifică.",
+    'pld.legacyNone': "Nu s-au găsit posibile etichete grecești vechi.",
     'ui.windowsMixer': "Mixerul de volum Windows",
     'ui.windowsMixerFailed': "Modificarea nu a putut fi aplicată.",
     'ui.lockIndicators': "Indicatoare pentru tastele de blocare",
@@ -24101,6 +24158,9 @@ const I18N = {
     'conv.warn.rateClamped': "Acest format acceptă până la 48 kHz; frecvența a fost redusă.",
   },
   uk: {
+    'pld.legacyPreview': "Перегляд старих грецьких ID3",
+    'pld.legacyNotice': "Можливі варіанти читання, не підтверджене кодування. Файли й назви списку не змінюються.",
+    'pld.legacyNone': "Можливих старих грецьких тегів не знайдено.",
     'ui.windowsMixer': "Мікшер гучності Windows",
     'ui.windowsMixerFailed': "Не вдалося застосувати зміну.",
     'ui.lockIndicators': "Індикатори клавіш блокування",
