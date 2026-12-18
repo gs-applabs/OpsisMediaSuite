@@ -125,7 +125,11 @@ test('ffmpeg arguments per format (direct mode)', () => {
   assert.match(args({ format: 'alac', depth: 16 }), /-c:a alac -sample_fmt s16p -f ipod/);
   assert.match(args({ format: 'wma', bitrate: 128 }), /-c:a wmav2 -b:a 128k -f asf/);
   const t = args({ format: 'wav' }, { trimStart: 1.5, trimEnd: 4, sampleRate: 22050, channels: 1 });
-  assert.match(t, /-i in\.mp4 -ss 1\.5 -t 2\.5 -vn -map 0:a:0 -ar 22050 -ac 1 /);
+  // Audio mapping, trim and rate must be output options; -vn may follow them.
+  assert.match(t, /-i in\.mp4 -ss 1\.5 -t 2\.5 -map 0:a:0 -ar 22050 -ac 1 /);
+  assert.match(t, /(?:^| )-vn(?: |$)/);
+  assert.match(t, /-map_metadata 0(?: |$)/);
+  assert.doesNotMatch(t, /-map \S*:v/);
   assert.ok(!/-ss/.test(args({ format: 'wav' })), 'no trim flags without trim');
 });
 
