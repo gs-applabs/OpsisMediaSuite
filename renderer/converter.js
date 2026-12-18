@@ -226,6 +226,7 @@
     const chSel = select('convChannels', [[0, t('conv.auto')], [1, t('conv.mono')], [2, t('conv.stereo')]], saved.channels);
     const tStart = h('input', { id: 'convTrimStart', type: 'text', placeholder: '0:00', value: saved.trimStartText || '' });
     const tEnd = h('input', { id: 'convTrimEnd', type: 'text', placeholder: '', value: saved.trimEndText || '' });
+    const metadata = h('input', { id: 'convMetadata', type:'checkbox', checked:saved.preserveMetadata!==false });
     const norm = h('input', { id: 'convNorm', type: 'checkbox', checked: !!saved.normalize });
     const target = h('input', { id: 'convTarget', 'data-i18n-aria': 'conv.target', ariaLabel: t('conv.target'), type: 'number', min: -40, max: -5, step: 1, value: saved.targetLufs });
     const fx = h('input', { id: 'convFx', type: 'checkbox', checked: !!saved.effects });
@@ -250,6 +251,7 @@
       h('label', { class: 'conv-check' }, [norm, h('span', { 'data-i18n': 'conv.normalize', text: t('conv.normalize') }), h('span', { class: 'conv-inline' }, [h('span', { 'data-i18n': 'conv.target', text: t('conv.target') }), target])]),
       h('label', { class: 'conv-check' }, [fx, h('span', { 'data-i18n': 'conv.effects', text: t('conv.effects') })]),
       nativeRow,
+      h('label',{class:'conv-check'},[metadata,h('span',{'data-i18n':'conv.preserveMetadata',text:t('conv.preserveMetadata')})]),
       h('p', { class: 'hint', id: 'convNote', 'data-i18n': 'conv.processedNote', text: t('conv.processedNote') }),
       ]),
     );
@@ -278,7 +280,7 @@
       const bitrates = spec.bitrates || [];
       for (const o of bitrateSel.options) o.hidden = bitrates.length > 0 && !bitrates.includes(+o.value);
       if (bitrates.length && !bitrates.includes(+bitrateSel.value)) bitrateSel.value = String(bitrates.includes(192) ? 192 : bitrates[Math.floor(bitrates.length / 2)]);
-      $('convNote').classList.toggle('dep-hidden', !(norm.checked || fx.checked));
+      $('convNote').classList.toggle('dep-hidden', !metadata.checked);
       nativeFx.disabled=nativeRow.hidden||!fx.checked;if(!fx.checked)nativeFx.checked=false;
     };
     const syncOut = () => { outRow.classList.toggle('dep-hidden', outSel.value !== 'custom'); WaveframeBackup.persist(localStorage,'waveframe.destMode',outSel.value); };
@@ -288,7 +290,7 @@
       if (r && !r.canceled && WaveframeBackup.persist(localStorage,'waveframe.destFolder',r.folderPath)) outPath.textContent = r.folderPath;
     });
     btnPlaylist.addEventListener('click', () => addTracks());
-    for (const el of [formatSel, modeSel, norm, fx]) el.addEventListener('change', syncVisibility);
+    for (const el of [formatSel, modeSel, norm, fx, metadata]) el.addEventListener('change', syncVisibility);
     syncVisibility();
 
     btnAdd.addEventListener('click', async () => addPaths(await api.convPick()));
@@ -360,7 +362,7 @@
     const raw = {
       format: $('convFormat').value, depth: +$('convDepth').value, bitrate: +$('convBitrate').value, mode: $('convMode').value, vbrQuality: +$('convVbr').value,
       sampleRate: +$('convRate').value, channels: +$('convChannels').value, trimStart: ts, trimEnd: te,
-      normalize: $('convNorm').checked, targetLufs: +$('convTarget').value, effects: $('convFx').checked, suffix: $('convSuffix').value,
+      preserveMetadata:$('convMetadata').checked, normalize: $('convNorm').checked, targetLufs: +$('convTarget').value, effects: $('convFx').checked, suffix: $('convSuffix').value,
     };
     save({ ...raw, trimStartText: $('convTrimStart').value, trimEndText: $('convTrimEnd').value });
     return raw;

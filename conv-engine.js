@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const L = require('./renderer/convlib.js');
-const {localDirectory}=require('./local-media-policy');
+const {localDirectory,localPath}=require('./local-media-policy');
 const {createScratch}=require('./resource-diagnostics');
 
 const AUDIO_EXTS = ['mp3', 'wav', 'flac', 'ogg', 'oga', 'opus', 'm4a', 'aac', 'wma', 'aiff', 'aif', 'alac', 'ape', 'wv', 'mka', 'mp2', 'ac3', 'amr'];
@@ -101,11 +101,12 @@ function publishOutput(tmp,{input,ext,suffix,outDir}){
 function finalize(tmp,input,options,outDir){
   return publishOutput(tmp,{input,ext:L.FORMATS[options.format].ext,suffix:options.suffix,outDir});
 }
-async function runToTemp({ ffmpegPath, input, options, mode, source, duration, onProgress, outDir, inputBytes=null,ensureActive=()=>{} }) {
+async function runToTemp({ ffmpegPath, input, options, mode, source, duration, onProgress, outDir, inputBytes=null,original=null,ensureActive=()=>{} }) {
   ensureRunning();
   const { tmp } = planOutput(input, options, fs.existsSync, outDir);
-  const args = L.buildFfmpegArgs({ input: source, output: tmp, options, mode });
-  args.splice(args.indexOf('-i'), 0, '-protocol_whitelist','file,pipe');
+  const args = L.buildFfmpegArgs({ input: source, output: tmp, options, mode,original });
+  // Every input, including a metadata-only source, keeps the protocol restriction.
+  for(let i=args.length-1;i>=0;i--)if(args[i]==='-i'&&(i===0||args[i-1]!=='-i'))args.splice(i,0,'-protocol_whitelist','file,pipe');
   const run = runFfmpeg(ffmpegPath, args, { duration, onProgress,inputBytes });
   const promise = run.promise.then((r) => {
     if(r.code!==0||!fs.existsSync(tmp))throw Error(r.stderr.split(/\r?\n/).filter(Boolean).slice(-3).join(' ')||'ffmpeg exited with code '+r.code);
@@ -125,12 +126,14 @@ async function convertDirect({ ffmpegPath, input, options, onProgress, outDir, e
 }
 
 // The renderer already applied trim/rate/channels/effects/gain and sent a WAV: for WAV output it is written as is, otherwise ffmpeg encodes it.
-async function convertFromWav({ ffmpegPath, input, wavBytes, options, onProgress, duration, outDir,ensureActive=()=>{} }) {
+async function convertFromWav({ ffmpegPath, input, original=null, wavBytes, options, onProgress, duration, outDir,ensureActive=()=>{} }) {
   ensureRunning();
   ensureActive();
   if (wavBytes instanceof ArrayBuffer) wavBytes=Buffer.from(wavBytes);
   if (!ArrayBuffer.isView(wavBytes)) throw Object.assign(new Error('invalid WAV byte payload'),{code:'invalid-wav'});
-  if (options.format === 'wav') {
+  if(original!==null&&(original!==input||localPath(original)!==original))throw Object.assign(Error('metadata source not approved'),{code:'denied'});
+  const metadataSource=options.preserveMetadata!==false&&ffmpegPath?original:null;
+  if (options.format === 'wav'&&!metadataSource) {
     const { tmp } = planOutput(input, options, fs.existsSync, outDir);
     let created=false;
     try{
@@ -144,7 +147,7 @@ async function convertFromWav({ ffmpegPath, input, wavBytes, options, onProgress
   if (!ffmpegPath) throw Object.assign(new Error('no-ffmpeg'), { code: 'no-ffmpeg' });
   // A processed WAV already exists in memory. Feed it directly to FFmpeg.
   // The only disk write is the exclusive temporary encoded output.
-  return runToTemp({ffmpegPath,input,options,mode:'encode',source:'pipe:0',inputBytes:wavBytes,duration,onProgress,outDir,ensureActive});
+  return runToTemp({ffmpegPath,input,options,mode:'encode',source:'pipe:0',inputBytes:wavBytes,original:metadataSource,duration,onProgress,outDir,ensureActive});
 }
 
 // ffmpeg decodes anything it knows to 32-bit float WAV when the renderer's own decoder cannot (WMA, AIFF, some video containers).

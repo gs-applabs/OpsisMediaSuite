@@ -182,3 +182,20 @@ test('processed WAV goes directly through FFmpeg stdin and cancellation prevents
  let checks=0;await assert.rejects(E.convertFromWav({ffmpegPath:null,input,wavBytes:pcm,options:stop,ensureActive(){if(++checks>1)throw Object.assign(Error('cancelled'),{code:'cancelled'});}}),{code:'cancelled'});
  assert.equal(fs.existsSync(path.join(dir,'pipe-source-not-published.wav')),false);
 });
+
+test('local source tags survive direct and processed conversion; opt-out strips them, originals unchanged',opts,async()=>{
+ const input=path.join(dir,'metadata-source.mp3'),cover=path.join(dir,'metadata-cover.jpg');
+ execFileSync(FFMPEG,['-hide_banner','-loglevel','error','-f','lavfi','-i','color=c=red:s=32x32','-frames:v','1','-threads','1',cover]);
+ execFileSync(FFMPEG,['-hide_banner','-loglevel','error','-i',src,'-i',cover,'-map','0:a:0','-map','1:v:0','-c:a','libmp3lame','-c:v','copy','-disposition:v','attached_pic','-metadata','title=Metadata fixture','-metadata','artist=Opsis fixture',input]);
+ const before=sha(input),mm=await import('music-metadata');
+ const pcm=Buffer.from(C.writeWav([new Float32Array(44100)],44100,16));
+ for(const mode of ['direct','processed','off','wav']){
+  const options=C.validateOptions({format:mode==='wav'?'wav':'mp3',suffix:'-'+mode,preserveMetadata:mode!=='off'}).options;
+  const job=mode==='direct'?await E.convertDirect({ffmpegPath:FFMPEG,input,options}):await E.convertFromWav({ffmpegPath:FFMPEG,input,original:input,wavBytes:pcm,options,duration:1});
+  const {output}=await job.promise,meta=await mm.parseFile(output);
+  if(mode==='off'){assert.equal(meta.common.title,undefined);assert.equal(meta.common.picture?.length||0,0);}
+  else{assert.equal(meta.common.title,'Metadata fixture');assert.equal(meta.common.artist,'Opsis fixture');if(mode!=='wav')assert.equal(meta.common.picture?.length,1);}
+  assert.equal(sha(input),before);
+ }
+ await assert.rejects(E.convertFromWav({ffmpegPath:FFMPEG,input,original:src,wavBytes:pcm,options:C.validateOptions({format:'mp3'}).options}),{code:'denied'});
+});

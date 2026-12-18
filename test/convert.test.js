@@ -243,3 +243,12 @@ test('resume is available even when all prior attempts failed or were cancelled'
  assert.equal(C.canResumeQueue([{state:'done'},{state:'wait'}]),true);
  assert.equal(C.canResumeQueue(null),false);
 });
+
+test('metadata routing uses only approved original input and attached pictures, with explicit opt-out',()=>{
+ const make=(mode,original,preserveMetadata)=>C.buildFfmpegArgs({input:'pcm.wav',output:'out.mp3',mode,original,options:C.validateOptions({format:'mp3',preserveMetadata}).options});
+ const direct=make('direct',null,true),processed=make('encode','original.mp3',true),off=make('encode','original.mp3',false);
+ assert.ok(direct.includes('0:v:disp:attached_pic?'));assert.ok(processed.includes('1:v:disp:attached_pic?'));
+ assert.equal(processed[processed.indexOf('-map_metadata')+1],'1');assert.ok(processed.includes('0:a:0'));assert.equal(processed.filter(x=>x==='-i').length,2);
+ assert.equal(off.filter(x=>x==='-i').length,1);assert.equal(off[off.indexOf('-map_metadata')+1],'-1');assert.ok(off.includes('-vn'));assert.ok(!off.includes('original.mp3'));
+ assert.equal(C.validateOptions({}).options.preserveMetadata,true);
+});

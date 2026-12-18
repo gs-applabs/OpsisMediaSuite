@@ -162,14 +162,14 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
     if (!v.ok) return { ok: false, code: 'bad-options', error: v.errors.join(',') };
     return track(req.id,async ensureActive=>{
     if(!await approveOutput(req))throw Object.assign(Error('output not approved'),{code:'denied'});ensureActive();
-    const ff = v.options.format === 'wav' ? null : await resolveFfmpegPath();
+    const ff = v.options.format === 'wav'&&!(hasSource&&v.options.preserveMetadata) ? null : await resolveFfmpegPath();
     if (v.options.format !== 'wav' && !ff) throw Object.assign(Error('ffmpeg unavailable'),{code:'no-ffmpeg'});
     const wavBytes = req.wav instanceof ArrayBuffer ? new Uint8Array(req.wav) : req.wav;
     const outDir = resolveOutDir(req, hasSource);
     // tracks that come from the playlist have no file on disk: name them after the track inside the output folder
     const input = hasSource ? inputFile(req.path) : path.join(outDir, `${req.name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim() || 'track'}.src`);
     if(!input)throw Object.assign(Error('source unavailable'),{code:'denied'});
-    ensureActive();return E.convertFromWav({ ffmpegPath: ff, input, wavBytes, options: v.options, duration: Number(req.duration) || 0, ensureActive,onProgress: (p) => sendProgress({ id: req.id, pct: p }), outDir });
+    ensureActive();return E.convertFromWav({ ffmpegPath: ff, input, original:hasSource?input:null, wavBytes, options: v.options, duration: Number(req.duration) || 0, ensureActive,onProgress: (p) => sendProgress({ id: req.id, pct: p }), outDir });
     });
   });
 
