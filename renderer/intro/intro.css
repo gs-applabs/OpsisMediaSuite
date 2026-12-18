@@ -8,3 +8,6 @@
 #skip,#sound{min-height:36px;max-width:45%;overflow-wrap:anywhere;line-height:1.2}
 #skip{right:auto;inset-inline-end:2%}#sound{left:auto;inset-inline-start:2%}
 @media (forced-colors:active){#skip,#sound{background:ButtonFace;color:ButtonText;border-color:ButtonText}#skip:focus-visible,#sound:focus-visible{outline:2px solid Highlight;outline-offset:2px}}
+
+/* Compact keyboard-accessible audio controls, with no animation over the master. */
+#audio-controls{position:absolute;inset-inline-start:2%;top:3%;display:flex;align-items:center;gap:8px;max-width:48%;min-height:36px;border:1px solid #7996b6;background:#101b30e8;border-radius:8px;padding:3px 8px}#audio-controls[hidden]{display:none}#audio-controls #sound{position:static;max-width:none;border:0;background:transparent;padding:.25em .35em}#volume{width:clamp(44px,12cqw,116px);min-width:0;accent-color:#79ddff;cursor:pointer}#volume:focus-visible{outline:2px solid #79ddff;outline-offset:3px}#stage.still #audio-controls{display:none}@media(forced-colors:active){#audio-controls{background:ButtonFace;border-color:ButtonText}#volume:focus-visible{outline-color:Highlight}}@media(max-width:420px){#audio-controls{gap:4px;padding:2px 4px}#skip{font-size:12px}}

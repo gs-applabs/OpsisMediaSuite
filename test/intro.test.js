@@ -37,3 +37,13 @@ test('setup offers it after install only, never in silent installs, without wait
  for(const l of languages)assert.match(iss,new RegExp('^'+l+'\\.IntroTask=.+$','m'),l);
  assert.match(read('main.js'),/require\('\.\/intro-main'\)/);
 });
+
+test('installer intro exposes a native volume range, localized label and motion-safe audio group',()=>{
+ const html=read('renderer/intro/index.html'),js=read('renderer/intro/intro.js'),css=read('renderer/intro/intro.css');
+ assert.match(html,/id="volume" type="range" min="0" max="100"/);
+ assert.match(js,/volume\.setAttribute\('aria-label',volumeLabels\[lang\]\)/);
+ assert.match(js,/volume\.addEventListener\('input'/);
+ assert.match(js,/Math\.max\(0,Math\.min\(100,n\)\)/);
+ assert.match(js,/audioControls\.hidden=true/);
+ assert.match(css,/#volume:focus-visible/);assert.match(css,/#audio-controls\[hidden\]\{display:none\}/);
+});
