@@ -14,7 +14,7 @@ function attachFlyout(owner,getState,onClose=()=>{}){
  function close(){stopTimer();if(live())win.destroy();}
  function visibility(value){if(!owner.isDestroyed()&&!owner.webContents.isDestroyed())owner.webContents.send('flyout:visible',value);}
  function command(e,action){
-  if(!live()||!ready||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||!isUiPage(e.senderFrame?.url,'flyout.html')||owner.isDestroyed())return;
+  if(!live()||!ready||!win.isVisible()||e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||!isUiPage(e.senderFrame?.url,'flyout.html')||owner.isDestroyed()||owner.webContents.isDestroyed())return;
   const cmd=validateCommand(action,getState());if(!cmd)return;
   if(cmd.action==='dismiss'){close();return;}
   owner.webContents.send('media-key',cmd.action,cmd.value,cmd.owner?{owner:cmd.owner,title:cmd.title,id:cmd.id}:null);

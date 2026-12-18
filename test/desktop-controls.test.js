@@ -18,3 +18,37 @@ test('lock indicator is opt-in, focused, trusted and cleared on blur',()=>{
  assert.match(html,/id="localLockToast"[^>]+role="status"/);
  assert.match(backup,/'waveframe.localLockToast':\['0','1'\]/);
 });
+
+test('flyout commands require a visible ready window and its exact main frame',async()=>{
+ const {EventEmitter}=require('node:events'),vm=require('node:vm'),{pathToFileURL}=require('node:url');
+ const ipcMain=new EventEmitter(),panels=[],messages=[];
+ const root=path.join(__dirname,'..'),url=pathToFileURL(path.join(root,'renderer','flyout.html')).href;
+ class Panel extends EventEmitter{
+  constructor(){super();this.visible=false;this.destroyed=false;this.webContents=new EventEmitter();this.webContents.mainFrame={url};this.webContents.send=()=>{};this.webContents.setWindowOpenHandler=()=>{};panels.push(this);}
+  isDestroyed(){return this.destroyed;}
+  isVisible(){return this.visible;}
+  show(){this.visible=true;}
+  showInactive(){this.visible=true;}
+  focus(){}
+  loadFile(){return Promise.resolve();}
+  destroy(){if(this.destroyed)return;this.visible=false;this.destroyed=true;this.emit('closed');}
+ }
+ const owner=new EventEmitter();owner.webContents=new EventEmitter();owner.isDestroyed=()=>false;
+ let ownerContentsDestroyed=false;owner.webContents.isDestroyed=()=>ownerContentsDestroyed;owner.webContents.send=(...args)=>messages.push(args);
+ const state={owner:'audio',title:'Track',id:7},mod={exports:{}};
+ vm.runInNewContext(read('flyout-main.js'),{module:mod,__dirname:root,setTimeout:()=>1,clearTimeout:()=>{},
+  require(name){return name==='electron'?{BrowserWindow:Panel,ipcMain,screen:{getCursorScreenPoint:()=>({x:0,y:0}),getDisplayNearestPoint:()=>({workArea:{x:0,y:0,width:900,height:700}})}}:name.startsWith('./')?require(path.join(root,name)):require(name);}
+ });
+ const ctl=mod.exports.attachFlyout(owner,()=>state),loading=ctl.open();
+ const panel=panels[0],command={...state,action:'next'};
+ const emit=(sender=panel.webContents,frame=panel.webContents.mainFrame,data=command)=>ipcMain.emit('flyout:command',{sender,senderFrame:frame},data);
+ const count=()=>messages.filter(m=>m[0]==='media-key').length;
+ emit();assert.equal(count(),0,'not ready');
+ assert.equal(await loading,true);assert.equal(panel.isVisible(),true);
+ panel.visible=false;emit();assert.equal(count(),0,'hidden');
+ panel.visible=true;emit(owner.webContents);emit(panel.webContents,{url});emit(panel.webContents,panel.webContents.mainFrame,{...command,id:8});assert.equal(count(),0,'wrong sender/frame/target');
+ panel.webContents.mainFrame.url='https://example.invalid/';emit();assert.equal(count(),0,'wrong URL');panel.webContents.mainFrame.url=url;
+ ownerContentsDestroyed=true;emit();assert.equal(count(),0,'destroyed owner renderer');ownerContentsDestroyed=false;
+ emit();assert.equal(count(),1);assert.equal(messages.find(m=>m[0]==='media-key')[1],'next');
+ ctl.close();assert.equal(ipcMain.listenerCount('flyout:command'),0);emit();assert.equal(count(),1);
+});
