@@ -118,7 +118,9 @@ test('ffmpeg arguments per format (direct mode)', () => {
   assert.match(args({ format: 'flac', depth: 24 }), /-c:a flac -compression_level 8 -sample_fmt s32 -bits_per_raw_sample 24 -f flac/);
   assert.match(args({ format: 'aac', bitrate: 160 }), /-c:a aac -b:a 160k -f ipod/);
   assert.match(args({ format: 'ogg', bitrate: 128 }), /-c:a libvorbis -b:a 128k -f ogg/);
-  assert.match(args({ format: 'opus', bitrate: 96 }), /-ar 48000 -c:a libopus -b:a 96k -vbr on -f opus/);
+  const opusArgs=args({ format: 'opus', bitrate: 96 });
+  assert.match(opusArgs, /-ar 48000(?: |$)/);
+  assert.match(opusArgs, /-c:a libopus -b:a 96k -vbr on -f opus/);
   assert.match(args({ format: 'aiff', depth: 16 }), /-c:a pcm_s16be -f aiff/);
   assert.match(args({ format: 'alac', depth: 16 }), /-c:a alac -sample_fmt s16p -f ipod/);
   assert.match(args({ format: 'wma', bitrate: 128 }), /-c:a wmav2 -b:a 128k -f asf/);
