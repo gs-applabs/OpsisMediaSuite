@@ -215,12 +215,12 @@ function init({ getMainWin, resolveFfmpegPath }) {
   /* ---------------- video player ---------------- */
   let playerPickerBusy=false;
   ipcMain.handle('vp:pick', async (e, kind) => {
-    if (!trusted(e)||playerPickerBusy||!['files','folder'].includes(kind)) return [];
+    if (!trusted(e)||playerPickerBusy||!['files','folder','audio','video'].includes(kind)) return [];
     playerPickerBusy=true;
     try{
     const r = await dialog.showOpenDialog(getMainWin(), kind === 'folder'
       ? { properties: ['openDirectory'] }
-      : { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Media', extensions: [...VIDEO_EXTS, ...AUDIO_EXTS] }, { name: 'All files', extensions: ['*'] }] });
+      : { properties: ['openFile', 'multiSelections'], filters: [{ name: 'Media', extensions: kind === 'audio' ? [...AUDIO_EXTS] : kind === 'video' ? [...VIDEO_EXTS] : [...VIDEO_EXTS, ...AUDIO_EXTS] }, { name: 'All files', extensions: ['*'] }] });
     if (r.canceled||!trusted(e)) return [];
     if (kind === 'folder') {
       const out = [];

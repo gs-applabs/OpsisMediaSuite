@@ -121,18 +121,52 @@ function miniBounds(bounds,workArea){
   return clampToWorkArea({...bounds,...MINI_SIZE},workArea);
 }
 
-// The jump list tasks, with the labels of the interface language.
-function jumpListTasks(labels, execPath) {
-  const text = { play: cleanLabel(labels?.play, FALLBACK_LABELS.play), pause: cleanLabel(labels?.pause, FALLBACK_LABELS.pause), next: cleanLabel(labels?.next, FALLBACK_LABELS.next), prev: cleanLabel(labels?.prev, FALLBACK_LABELS.prev) };
+// The commands of the notification-area menu and of the taskbar jump list. One list, so the two stay alike.
+const MENU_LABELS = Object.freeze({
+  show: 'Show Opsis Media Suite', quit: 'Quit', audio: 'Music', video: 'Video', photo: 'Photos',
+  openAudio: 'Open music…', openVideo: 'Open video…', openPhoto: 'Open photo…', player: 'Go to music',
+  videoView: 'Go to video', photoView: 'Photo editing', collage: 'Photo collage', enhance: 'Audio enhancer',
+  converter: 'Convert', mini: 'Mini player', play: 'Play', pause: 'Pause', next: 'Next', prev: 'Previous',
+});
+// Playback commands act on what is already loaded and never bring the window forward.
+const TRANSPORT_ACTIONS = Object.freeze(['playpause', 'prev', 'next']);
+const VIEW_ACTIONS = Object.freeze(['open-audio', 'open-video', 'open-photo', 'player', 'video', 'photo', 'collage', 'enhance', 'converter', 'mini']);
+const ACTION_LABELS = Object.freeze({ 'open-audio': 'openAudio', 'open-video': 'openVideo', 'open-photo': 'openPhoto', video: 'videoView', photo: 'photoView' });
+
+function menuLabels(labels) {
+  return Object.fromEntries(Object.entries(MENU_LABELS).map(([key, fallback]) => [key, cleanLabel(labels?.[key], fallback)]));
+}
+const actionLabel = (text, action) => action === 'playpause' ? `${text.play} / ${text.pause}` : text[ACTION_LABELS[action] || action];
+
+// The entries between "Show" and "Quit" of the notification-area menu.
+function trayItems(labels, run) {
+  const text = menuLabels(labels);
+  const item = (action) => ({ label: actionLabel(text, action), click: () => run(action) });
   return [
-    { type: 'task', title: `${text.play} / ${text.pause}`, program: execPath, args: '--jumplist-action=playpause', iconPath: execPath, iconIndex: 0 },
-    { type: 'task', title: text.next, program: execPath, args: '--jumplist-action=next', iconPath: execPath, iconIndex: 0 },
-    { type: 'task', title: text.prev, program: execPath, args: '--jumplist-action=prev', iconPath: execPath, iconIndex: 0 },
+    { label: text.audio, submenu: [item('open-audio'), item('player'), { type: 'separator' }, ...TRANSPORT_ACTIONS.map(item)] },
+    { label: text.video, submenu: [item('open-video'), item('video')] },
+    { label: text.photo, submenu: [item('open-photo'), item('photo'), item('collage')] },
+    item('mini'),
   ];
 }
 
+// The taskbar button menu: everything the tray offers, flat, plus the other sections of the app.
+// Windows 11 draws only the first thirteen tasks of a jump list, so there are never more than that.
+const JUMP_GROUPS = Object.freeze([
+  Object.freeze(['open-audio', 'open-video', 'open-photo']),
+  TRANSPORT_ACTIONS,
+  Object.freeze(['player', 'video', 'photo', 'collage', 'enhance', 'converter', 'mini']),
+]);
+function jumpListTasks(labels, execPath) {
+  const text = menuLabels(labels);
+  return JUMP_GROUPS.flatMap((group, index) => [
+    ...(index ? [{ type: 'separator' }] : []),
+    ...group.map((action) => ({ type: 'task', title: actionLabel(text, action), program: execPath, args: `--jumplist-action=${action}`, iconPath: execPath, iconIndex: 0 })),
+  ]);
+}
+
 // Only these actions may arrive from a jump list task or a second launch.
-const JUMPLIST_ACTIONS = Object.freeze(['playpause', 'next', 'prev']);
+const JUMPLIST_ACTIONS = Object.freeze([...TRANSPORT_ACTIONS, ...VIEW_ACTIONS]);
 function jumpListAction(argv) {
   const arg = Array.isArray(argv) ? argv.find((a) => typeof a === 'string' && a.startsWith('--jumplist-action=')) : null;
   const action = arg ? arg.slice('--jumplist-action='.length) : '';
@@ -141,8 +175,8 @@ function jumpListAction(argv) {
 
 // The only tray owner is the existing main window. Never hide unless a usable
 // restore surface exists, and never close the player when merely minimizing.
-function createTrayLifecycle({window,createTray,menu,platform=process.platform}) {
-  let tray=null,enabled=false,labels={show:'Show Opsis Media Suite',quit:'Quit'};
+function createTrayLifecycle({window,createTray,menu,run=()=>{},platform=process.platform}) {
+  let tray=null,enabled=false,labels={show:'Show Opsis Media Suite',quit:'Quit'},entries={};
   const live=()=>!window.isDestroyed();
   const destroy=()=>{const old=tray;tray=null;if(old){try{old.destroy();}catch{}}};
   function restore(){
@@ -155,6 +189,8 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
     tray.setContextMenu(menu([
       {label:labels.show,click:restore},
       {type:'separator'},
+      ...trayItems(entries,run),
+      {type:'separator'},
       {label:labels.quit,click:()=>{if(restore())window.close();}}
     ]));
   }
@@ -163,6 +199,7 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
       !value.show.trim()||!value.quit.trim()||value.show.length>120||value.quit.length>120)return false;
     enabled=platform==='win32'&&value.enabled;
     labels={show:value.show.trim(),quit:value.quit.trim()};
+    entries=menuLabels(value.menu);
     if(!enabled&&tray)restore();
     else if(tray){try{refresh();}catch{restore();}}
     return true;
@@ -184,4 +221,4 @@ function createTrayLifecycle({window,createTray,menu,platform=process.platform})
 
 function windowsMixerUri(platform){return platform==='win32'?'ms-settings:apps-volume':null;}
 
-module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS };
+module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS, TRANSPORT_ACTIONS, MENU_LABELS, menuLabels, trayItems };

@@ -56,7 +56,8 @@ sealed class TaskbarSurface : IDisposable
         VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.SizeWE,
     };
     private readonly DispatcherTimer dragTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private readonly Action<double>? positionChanged;
+    private readonly Action<string, double>? positionChanged;
+    private TaskbarDock[] docks = [];
     private Brush? accentBrush;
     private Color? systemAccent;
     private int x, y, width, height, min, max, dragOrigin, cursorOrigin;
@@ -68,7 +69,7 @@ sealed class TaskbarSurface : IDisposable
     public bool IsAlive => !source.IsDisposed && IsWindow(source.Handle);
     public bool IsExposed => IsAlive && IsWindowVisible(source.Handle) && GetTopWindow(parent) == source.Handle;
 
-    public TaskbarSurface(IntPtr parent, bool vertical, int width, int height, Action<string> command, Action<double>? positionChanged = null)
+    public TaskbarSurface(IntPtr parent, bool vertical, int width, int height, Action<string> command, Action<string, double>? positionChanged = null)
     {
         this.parent = parent;
         Vertical = vertical;
@@ -107,11 +108,13 @@ sealed class TaskbarSurface : IDisposable
             title.Content = summary;
             title.HorizontalContentAlignment = vertical ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 
+            // Per-pixel transparency lets clicks fall through empty pixels: keep the whole widget, grip included, hittable.
+            layout.Background = HitArea;
             layout.Children.Add(card);
             layout.Children.Add(content);
-            grip.Opacity = 0;
-            layout.MouseEnter += (_, _) => { card.Opacity = 1; grip.Opacity = 0.55; };
-            layout.MouseLeave += (_, _) => { card.Opacity = 0; grip.Opacity = 0; };
+            grip.Opacity = 0.3;
+            layout.MouseEnter += (_, _) => { card.Opacity = 1; grip.Opacity = 0.7; };
+            layout.MouseLeave += (_, _) => { card.Opacity = 0; grip.Opacity = 0.3; };
             grip.MouseLeftButtonDown += (_, e) =>
             {
                 if (positionChanged is null || !GetCursorPos(out var point)) return;
@@ -189,18 +192,31 @@ sealed class TaskbarSurface : IDisposable
         if ((GetAsyncKeyState(1) & 0x8000) != 0) return;
         dragTimer.Stop();
         int final = Vertical ? y : x;
-        if (final != dragOrigin && max > min) positionChanged?.Invoke((double)(final - min) / (max - min));
+        if (final == dragOrigin) return;
+        // Released near a neighbour, the widget docks to it; elsewhere it keeps its place on the bar.
+        double reach = 16 * VisualTreeHelper.GetDpi(layout).DpiScaleX;
+        var near = docks.Where(dock => Math.Abs(dock.Offset - final) <= reach).OrderBy(dock => Math.Abs(dock.Offset - final)).ToArray();
+        string anchor = "manual";
+        if (near.Length > 0)
+        {
+            anchor = near[0].Name;
+            int nextX = Vertical ? x : near[0].Offset, nextY = Vertical ? near[0].Offset : y;
+            if (SetWindowPos(source.Handle, IntPtr.Zero, nextX, nextY, width, height, ShowAtTop)) (x, y) = (nextX, nextY);
+            final = near[0].Offset;
+        }
+        positionChanged?.Invoke(anchor, max > min ? Math.Clamp((double)(final - min) / (max - min), 0, 1) : 0);
     }
 
     private int Snap(int desired) => ranges.Length == 0 ? Math.Clamp(desired, min, max) : TaskbarRange.Snap(desired, ranges);
 
-    public void Place(int x, int y, int width, int height, int min = 0, int max = 0, TaskbarRange[]? ranges = null)
+    public void Place(int x, int y, int width, int height, int min = 0, int max = 0, TaskbarRange[]? ranges = null, TaskbarDock[]? docks = null)
     {
         if (!IsAlive || GetAncestor(source.Handle, 1) != parent || (GetWindowLong(source.Handle, WindowStyle) & Child) == 0)
             throw new InvalidOperationException("The taskbar widget lost its native parent");
         this.min = min;
         this.max = max;
         this.ranges = ranges ?? [];
+        this.docks = docks ?? [];
         if (dragTimer.IsEnabled)
         {
             if (Vertical) y = Snap(this.y);

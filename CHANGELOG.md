@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+- Notification area and taskbar button menus: open music, video or photo, playback controls and the main sections.
+- Settings: choose where the window goes when minimized (taskbar or notification area).
+- Taskbar player: drag it within the free taskbar space and dock it beside Start/Search, the app icons or the notification area; the place is remembered.
+- Fixed: the taskbar player grip ignored clicks until the pointer had passed over another part of the player.
+
 ## 3.0.0
 - Player inside the Windows taskbar (on by default, switch under Settings → System): title and previous, play/pause and next, placed in free space between Start/Search and the notification area; a click on the title brings the window forward. Ported from the unreleased 2.4.2 preview branch.
 - A video opened from Windows no longer asks for consent a second time; the Help guide shows English instead of Greek for other languages.

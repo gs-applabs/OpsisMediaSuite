@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   musicPath,
   minimize: () => ipcRenderer.send('window:minimize'),
   setTraySettings: data => ipcRenderer.send('window:tray-settings',data),
+  onDesktopCommand: (cb) => ipcRenderer.on('desktop:command', (_event, action) => cb(action)),
   maximizeToggle: () => ipcRenderer.send('window:maximize-toggle'),
   setMiniMode: (enable) => ipcRenderer.send('window:mini-mode', enable),
   setTrackNotifications: (enabled) => ipcRenderer.send('settings:track-notifications', enabled),

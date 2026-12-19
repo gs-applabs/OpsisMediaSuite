@@ -10,6 +10,7 @@ const readline = require('node:readline');
 const EXECUTABLE = 'Opsis.WindowsDesktop.exe';
 const ACTIONS = new Set(['prev', 'playpause', 'next']);
 const STATUS = /^(?:CHECKING|NO-TASKBAR|NO-BOUNDS|NO-SPACE|NOT-VISIBLE|ATTACH-FAILED|HELPER-EXIT|(?:WIN32|ATTACHED|PARTIAL)-[0-9]{1,10})?$/;
+const ANCHORS = new Set(['start', 'apps', 'left', 'end', 'manual']);
 const MAX_STARTS = 4;
 const START_WINDOW_MS = 120000;
 
@@ -18,7 +19,7 @@ function helperPath() {
   return packaged && fs.existsSync(packaged) ? packaged : path.join(__dirname, 'windows-desktop', 'out', EXECUTABLE);
 }
 
-function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), run = spawn, platform = process.platform }) {
+function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), run = spawn, platform = process.platform, loadPosition, savePosition }) {
   const available = platform === 'win32' && fs.existsSync(executable);
   let child = null;
   let closed = false;
@@ -26,13 +27,17 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
   let settings = { lang: 'el', labels: {} };
   let media = { title: '', artist: '', artwork: '', playing: false };
   const starts = [];
+  // Where the user docked or dropped the player; kept across restarts.
+  const valid = value => ANCHORS.has(value?.anchor) && Number.isFinite(value.offset) && value.offset >= 0 && value.offset <= 1;
+  let place = { anchor: 'end', offset: 0 };
+  try { const saved = loadPosition?.(); if (valid(saved)) place = { anchor: saved.anchor, offset: saved.offset }; } catch { /* first run */ }
 
   const write = message => { if (child?.stdin.writable) child.stdin.write(JSON.stringify(message) + '\n'); };
   const text = value => (typeof value === 'string' ? value.slice(0, 300) : '');
 
   function configure() {
     const { lang, labels } = settings;
-    write({ type: 'configure', widget: enabled, light: false, lang, widgetPosition: 'end',
+    write({ type: 'configure', widget: enabled, light: false, lang, widgetPosition: place.anchor, widgetOffset: place.offset, dragLabel: text(labels.drag),
       openLabel: 'Opsis Media Suite', prevLabel: text(labels.prev), playLabel: text(media.playing ? labels.pause : labels.play),
       nextLabel: text(labels.next) });
   }
@@ -65,6 +70,12 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
       try { message = JSON.parse(line); } catch { return; }
       if (message?.type === 'ready') { configure(); paint(); }
       else if (message?.type === 'widget' && (ACTIONS.has(message.action) || message.action === 'open')) onAction(message.action);
+      else if (message?.type === 'taskbar-position') {
+        const next = { anchor: message.anchor, offset: message.position };
+        if (!valid(next)) return;
+        place = next;
+        try { savePosition?.(next); } catch { /* the position still applies until exit */ }
+      }
       else if (message?.type === 'taskbar-status' && typeof message.status === 'string' && STATUS.test(message.status)) onStatus(message.status);
     });
     process.stdin.on('error', () => { /* helper ended before consuming the write */ });

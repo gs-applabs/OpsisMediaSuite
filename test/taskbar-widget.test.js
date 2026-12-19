@@ -54,6 +54,23 @@ test('switching off closes the helper input; a helper that keeps ending is not r
   assert.equal(h.children.length, 4);
 });
 
+test('the docked or dropped position is remembered and sent back to the helper', async () => {
+  const saved = [];
+  const h = harness({ loadPosition: () => ({ anchor: 'start', offset: 0.25 }), savePosition: v => saved.push(v) });
+  h.widget.setEnabled(true, { lang: 'en', labels });
+  h.say({ type: 'ready' }); await h.tick();
+  let configure = h.sent.findLast(m => m.type === 'configure');
+  assert.deepEqual([configure.widgetPosition, configure.widgetOffset], ['start', 0.25]);
+  h.say({ type: 'taskbar-position', anchor: 'manual', position: 0.5 });
+  h.say({ type: 'taskbar-position', anchor: '../x', position: 0.5 });
+  h.say({ type: 'taskbar-position', anchor: 'apps', position: 7 });
+  await h.tick();
+  h.widget.update({ title: 'x', playing: true });
+  configure = h.sent.findLast(m => m.type === 'configure');
+  assert.deepEqual(saved, [{ anchor: 'manual', offset: 0.5 }]);
+  assert.deepEqual([configure.widgetPosition, configure.widgetOffset], ['manual', 0.5]);
+});
+
 test('unavailable without the helper or outside Windows', () => {
   assert.equal(harness({ executable: __filename + '.missing' }).widget.available, false);
   assert.equal(harness({ platform: 'linux' }).widget.available, false);

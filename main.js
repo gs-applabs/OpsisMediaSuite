@@ -213,6 +213,17 @@ function updateJumpList(labels) {
   app.setJumpList([{ type: 'tasks', items: taskbar.jumpListTasks(labels, process.execPath) }]);
 }
 
+// One entry for the tray menu and the jump list. Playback commands leave the window where it is;
+// the rest bring it forward first, because they show something.
+function runDesktopCommand(action) {
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (taskbar.TRANSPORT_ACTIONS.includes(action)) { mainWin.webContents.send('media-key', action); return; }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.show();
+  mainWin.focus();
+  mainWin.webContents.send('desktop:command', action);
+}
+
 let mainWin = null;
 let suiteApi = null;
 let converterApi = null;
@@ -243,7 +254,7 @@ function createWindow() {
   });
 
   mainWin = win;
-  const trayLifecycle=taskbar.createTrayLifecycle({window:win,createTray:()=>new Tray(path.join(__dirname,'icon.ico')),menu:items=>Menu.buildFromTemplate(items)});
+  const trayLifecycle=taskbar.createTrayLifecycle({window:win,createTray:()=>new Tray(path.join(__dirname,'icon.ico')),menu:items=>Menu.buildFromTemplate(items),run:runDesktopCommand});
   win.on('minimize',()=>trayLifecycle.minimize());
   win.on('show',()=>trayLifecycle.destroy());
   win.on('restore',()=>trayLifecycle.destroy());
@@ -391,6 +402,23 @@ function createWindow() {
               flyoutCheck('opt-in tray minimizes the existing window with a live restore surface',await waitWindow(()=>trayLifecycle.active()&&!win.isVisible()));
               trayLifecycle.restore();
               flyoutCheck('tray restores the same window and actual audio playback',await waitWindow(()=>win.isVisible()&&!trayLifecycle.active())&&win.webContents.id===ownerId&&await js("currentTrackIndex===0&&!engine.activeEl.paused"));
+              // Tray and jump list commands against the real renderer.
+              win.minimize();await waitWindow(()=>trayLifecycle.active());
+              runDesktopCommand('playpause');
+              flyoutCheck('a playback command pauses without bringing the window back',await until("engine.activeEl.paused")&&!win.isVisible()&&trayLifecycle.active());
+              runDesktopCommand('playpause');
+              flyoutCheck('and resumes from the notification area',await until("!engine.activeEl.paused")&&!win.isVisible());
+              runDesktopCommand('photo');
+              flyoutCheck('a section command restores the window and opens photo editing',await waitWindow(()=>win.isVisible()&&!trayLifecycle.active())&&await until("document.querySelector('.tab-btn.active')?.dataset.tab==='photo'"));
+              for(const [command,probe] of [['collage',"document.querySelectorAll('[data-sections=photo-work] [role=tab]')[1]?.getAttribute('aria-selected')==='true'"],['video',"document.querySelector('.tab-btn.active')?.dataset.tab==='video'"],['enhance',"document.querySelector('.tab-btn.active')?.dataset.tab==='enhance'"],['converter',"document.querySelector('.tab-btn.active')?.dataset.tab==='converter'"],['mini',"document.body.classList.contains('mini-mode')"],['player',"!document.body.classList.contains('mini-mode')&&document.querySelector('.tab-btn.active')?.dataset.tab==='player'"]]){
+                runDesktopCommand(command);
+                flyoutCheck('desktop command opens '+command,await until(probe));
+              }
+              flyoutCheck('playback survives the section commands',await js("currentTrackIndex===0&&!engine.activeEl.paused"));
+              flyoutCheck('the minimize choice drives the tray setting',await js("(()=>{const s=document.getElementById('selMinimizeTo'),set=v=>{s.value=v;s.dispatchEvent(new Event('change'));return localStorage.getItem('waveframe.minimizeToTray');};return set('tray')==='1'&&set('taskbar')==='0';})()"));
+              win.minimize();
+              flyoutCheck('the taskbar choice keeps a normal taskbar minimize',await waitWindow(()=>win.isMinimized())&&!trayLifecycle.active());
+              win.restore();await waitWindow(()=>!win.isMinimized());
             }finally{
               trayLifecycle.configure({enabled:false,show:'Show',quit:'Quit'});
               trayLifecycle.restore();
@@ -613,7 +641,10 @@ function createWindow() {
   ipcMain.handle('flyout:open',event=>fromMain(event)?openFlyout(true):false);
   // The player inside the Windows taskbar: same actions as the thumbnail toolbar and the media keys.
   let taskbarPlayerStatus='';
+  const taskbarPositionFile=path.join(app.getPath('userData'),'taskbar-player-position.json');
   const taskbarPlayer=require('./taskbar-widget').createTaskbarWidget({
+    loadPosition:()=>JSON.parse(fs.readFileSync(taskbarPositionFile,'utf8')),
+    savePosition:value=>fs.writeFileSync(taskbarPositionFile,JSON.stringify(value)),
     onAction:action=>{
       if(win.isDestroyed())return;
       if(action!=='open'){sendMediaKey(action);return;}
@@ -622,7 +653,8 @@ function createWindow() {
     },
     onStatus:status=>{taskbarPlayerStatus=status;if(!win.isDestroyed())win.webContents.send('taskbar-player:status',status);},
   });
-  const taskbarPlayerSettings=()=>({lang:flyoutLang,labels:flyoutLabels});
+  let taskbarDragLabel='';
+  const taskbarPlayerSettings=()=>({lang:flyoutLang,labels:{...flyoutLabels,drag:taskbarDragLabel}});
   let taskbarPlayerOn=false;
   ipcMain.handle('taskbar-player:set',(event,on)=>{
     if(!fromMain(event)||typeof on!=='boolean')return null;
@@ -641,7 +673,7 @@ function createWindow() {
     if(!fromMain(event)||!data||typeof data.automatic!=='boolean'||typeof data.lang!=='string'||!/^[a-z]{2}$/.test(data.lang))return;
     if(!data.labels||!Object.keys(flyoutLabels).every(k=>typeof data.labels[k]==='string'&&data.labels[k].length<=120))return;
     flyoutAuto=data.automatic;flyoutLang=data.lang;flyoutLabels=Object.fromEntries(Object.keys(flyoutLabels).map(k=>[k,data.labels[k]]));
-    updateThumbbar();updateJumpList(flyoutLabels);
+    updateThumbbar();
     if(!flyoutAuto)flyout?.closeAutomatic();
     flyout?.send();
     if(taskbarPlayerOn)taskbarPlayer.setEnabled(true,taskbarPlayerSettings());
@@ -727,7 +759,14 @@ function createWindow() {
     }
   });
 
-  ipcMain.on('window:tray-settings',(e,data)=>{if(fromMain(e))trayLifecycle.configure(data);});
+  ipcMain.on('window:tray-settings',(e,data)=>{
+    if(!fromMain(e)||!trayLifecycle.configure(data))return;
+    if(data.menu&&typeof data.menu==='object'){
+      updateJumpList(taskbar.menuLabels(data.menu));
+      taskbarDragLabel=typeof data.menu.drag==='string'?data.menu.drag.slice(0,120):'';
+      if(taskbarPlayerOn)taskbarPlayer.setEnabled(true,taskbarPlayerSettings());
+    }
+  });
   ipcMain.on('window:minimize', (e) => { if (fromMain(e)) win.minimize(); });
   ipcMain.on('window:maximize-toggle', (e) => {
     if (!fromMain(e)) return;
@@ -1013,7 +1052,7 @@ function createWindow() {
 
 function forwardJumpListAction(argv) {
   const action = taskbar.jumpListAction(argv);
-  if (action && mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('media-key', action);
+  if (action) runDesktopCommand(action);
 }
 
 // Setup may start the exe just to play the introduction: nothing else of the app is initialised then.
@@ -1026,10 +1065,11 @@ if (introLanguage) {
 } else {
   app.on('second-instance', (event, argv) => {
     if (mainWin) {
+      const action = taskbar.jumpListAction(argv);
+      if (action) { forwardJumpListAction(argv); return; }
       if (mainWin.isMinimized()) mainWin.restore();
       if (!mainWin.isVisible()) mainWin.show();
       mainWin.focus();
-      forwardJumpListAction(argv);
       forwardOpenFile(argv);
     }
   });
@@ -1053,8 +1093,11 @@ if (introLanguage) {
     });
     mediaApi = media.init({ getMainWin: () => mainWin, resolveFfmpegPath });
     createWindow();
-    forwardJumpListAction(process.argv);
-    mainWin.webContents.once('did-finish-load', () => forwardOpenFile(process.argv));
+    mainWin.webContents.once('did-finish-load', () => {
+      // A jump list entry used while the app was closed: show its section; there is nothing to play yet.
+      if (!taskbar.TRANSPORT_ACTIONS.includes(taskbar.jumpListAction(process.argv))) forwardJumpListAction(process.argv);
+      forwardOpenFile(process.argv);
+    });
     if (process.env.WAVEFRAME_SELFTEST !== '1' && process.env.WAVEFRAME_NO_SPLASH !== '1') mainWin.webContents.once('did-finish-load', () => suiteApi.onMainLoaded());
 
     app.on('activate', () => {
