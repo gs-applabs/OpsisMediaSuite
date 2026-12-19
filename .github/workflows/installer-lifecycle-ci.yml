@@ -1,7 +1,7 @@
 name: Installer lifecycle CI (test only)
 on:
   pull_request:
-    paths: ['.github/workflows/installer-lifecycle-ci.yml','test/build-installer-ci.js','test/installer-lifecycle.ps1','docs/PHYSICAL-AUDIO-ACCEPTANCE-EL.md','native-host.js','test/trace-scan.js','test/trace-approvals.json','package.json','package-lock.json','renderer/**','main.js','preload.js','native-player/**','conv-*.js','media-main.js','installer/**','music-tags.js','music-library.js','m3u.js','decode-text.js','photo-metadata.js','local-media-policy.js','atomic-write.js','.github/scripts/ensure-ffmpeg.ps1']
+    paths: ['.github/workflows/installer-lifecycle-ci.yml','test/build-installer-ci.js','test/installer-lifecycle.ps1','docs/PHYSICAL-AUDIO-ACCEPTANCE-EL.md','native-host.js','test/trace-scan.js','test/trace-approvals.json','package.json','package-lock.json','renderer/**','main.js','preload.js','native-player/**','windows-desktop/**','taskbar-widget.js','conv-*.js','media-main.js','installer/**','music-tags.js','music-library.js','m3u.js','decode-text.js','photo-metadata.js','local-media-policy.js','atomic-write.js','.github/scripts/ensure-ffmpeg.ps1']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,6 +26,12 @@ jobs:
           dotnet-quality: 'preview'
       - run: npm ci
       - run: dotnet publish native-player/Opsis.NativePlayer.csproj -c Release -r win-x64 --self-contained true -o native-player/publish
+      - run: npm run build:windows-desktop
+      - name: Taskbar player placement and rendering checks
+        timeout-minutes: 5
+        run: |
+          windows-desktop/out/Opsis.WindowsDesktop.exe --test-taskbar-placement
+          if($LASTEXITCODE){throw 'taskbar placement check failed'}
       - name: Install pinned Inno Setup 7 compiler
         shell: pwsh
         run: |

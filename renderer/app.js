@@ -3218,6 +3218,25 @@ wireSwitch(swMediaFlyout,on=>{WaveframeBackup.persist(localStorage,'waveframe.au
 btnMediaFlyout.addEventListener('click',()=>window.waveframe.openFlyout().catch(()=>{}));
 document.addEventListener('waveframe:language-changed',pushFlyoutSettings);
 pushFlyoutSettings();
+/* ---- player inside the Windows taskbar (on unless the user turns it off) ---- */
+const swTaskbarPlayer=document.getElementById('swTaskbarPlayer'),taskbarPlayerStatus=document.getElementById('taskbarPlayerStatus');
+let taskbarPlayerState='';
+function showTaskbarPlayerState(){
+ const key=taskbarPlayerState==='NO-SPACE'?'ui.taskbarPlayerNoSpace':/^(|CHECKING|ATTACHED-\d+|PARTIAL-\d+)$/.test(taskbarPlayerState)?'':'ui.taskbarPlayerFailed';
+ taskbarPlayerStatus.textContent=key&&swTaskbarPlayer.classList.contains('active')?t(key):'';
+}
+function pushTaskbarPlayer(on){
+ window.waveframe.setTaskbarPlayer(on).then(result=>{
+  document.getElementById('taskbarPlayerRow').classList.toggle('dep-hidden',!result?.available);
+  if(result)taskbarPlayerState=result.status;
+  showTaskbarPlayerState();
+ }).catch(()=>{});
+}
+window.waveframe.onTaskbarPlayerStatus(status=>{taskbarPlayerState=status;showTaskbarPlayerState();});
+document.addEventListener('waveframe:language-changed',showTaskbarPlayerState);
+const taskbarPlayerSaved=localStorage.getItem('waveframe.taskbarPlayer')!=='0';
+wireSwitch(swTaskbarPlayer,on=>{WaveframeBackup.persist(localStorage,'waveframe.taskbarPlayer',on?'1':'0');pushTaskbarPlayer(on);},taskbarPlayerSaved);
+pushTaskbarPlayer(taskbarPlayerSaved);
 const desktopControls=document.getElementById('windowsDesktopControls');
 if(desktopControls&&window.waveframe.windowsDesktop){
  desktopControls.classList.remove('dep-hidden');

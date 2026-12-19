@@ -611,6 +611,26 @@ function createWindow() {
     return flyout.open(manual);
   }
   ipcMain.handle('flyout:open',event=>fromMain(event)?openFlyout(true):false);
+  // The player inside the Windows taskbar: same actions as the thumbnail toolbar and the media keys.
+  let taskbarPlayerStatus='';
+  const taskbarPlayer=require('./taskbar-widget').createTaskbarWidget({
+    onAction:action=>{
+      if(win.isDestroyed())return;
+      if(action!=='open'){sendMediaKey(action);return;}
+      if(win.isMinimized())win.restore();
+      win.show();win.focus();
+    },
+    onStatus:status=>{taskbarPlayerStatus=status;if(!win.isDestroyed())win.webContents.send('taskbar-player:status',status);},
+  });
+  const taskbarPlayerSettings=()=>({lang:flyoutLang,labels:flyoutLabels});
+  let taskbarPlayerOn=false;
+  ipcMain.handle('taskbar-player:set',(event,on)=>{
+    if(!fromMain(event)||typeof on!=='boolean')return null;
+    taskbarPlayerOn=on;taskbarPlayer.setEnabled(on,taskbarPlayerSettings());
+    return {available:taskbarPlayer.available,status:taskbarPlayerStatus};
+  });
+  win.on('closed',()=>taskbarPlayer.close());
+  app.once('will-quit',()=>taskbarPlayer.close());
   ipcMain.handle('desktop:windows-mixer',async event=>{
     if(!fromMain(event)||!win.isFocused()||!win.isVisible())return false;
     const uri=taskbar.windowsMixerUri(process.platform);
@@ -624,6 +644,7 @@ function createWindow() {
     updateThumbbar();updateJumpList(flyoutLabels);
     if(!flyoutAuto)flyout?.closeAutomatic();
     flyout?.send();
+    if(taskbarPlayerOn)taskbarPlayer.setEnabled(true,taskbarPlayerSettings());
   });
   ipcMain.on('flyout:progress',(event,data)=>{
     if(!fromMain(event)||!flyout?.window())return;
@@ -669,6 +690,7 @@ function createWindow() {
     isPlaying = playing;
     win.setTitle(title ? `${title} — Opsis Media Suite` : 'Opsis Media Suite');
     updateThumbbar();
+    taskbarPlayer.update({title,playing});
     if (playing && title && title !== lastNotifiedTitle && trackNotificationsEnabled && Notification.isSupported()) {
       lastNotifiedTitle = title;
       new Notification({ title: 'Opsis Media Suite', body: title, silent: true }).show();

@@ -30,6 +30,7 @@ const WaveframeBackup = (() => {
     'waveframe.fxSoundMode':['native','external','auto'],
     'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
     'waveframe.automaticFlyout':['0','1'],
+    'waveframe.taskbarPlayer':['0','1'],
     'waveframe.minimizeToTray':['0','1'],
     'waveframe.localLockToast':['0','1'],
     'waveframe.metadata.inferDisplay':['true','false'],

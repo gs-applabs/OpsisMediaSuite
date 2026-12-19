@@ -202,7 +202,7 @@ npm run dist        # produces a portable build + NSIS installer (Windows x64) i
 
 - **FFmpeg** (LGPL-2.1+/3, build της BtbN «win64-lgpl», χωρίς libx264/libx265 — H.264 λογισμικού: OpenH264 BSD): το Opsis Media Suite **δεν** το συμπεριλαμβάνει στον installer. Χρησιμοποιεί ffmpeg που υπάρχει ήδη στο PATH, αλλιώς το κατεβάζει μία φορά **μετά από επιβεβαίωσή σου** από https://github.com/BtbN/FFmpeg-Builds (έλεγχος SHA-256 από το release). Πηγαίος κώδικας: https://ffmpeg.org και το αποθετήριο της BtbN. Αν έχεις δικό σου ffmpeg στο PATH (π.χ. GPL build), ισχύει η άδειά του.
 - **FFmpeg** (LGPL build by BtbN): **not** bundled in the installer. Opsis Media Suite uses an ffmpeg already on PATH, otherwise downloads the LGPL build once **after you confirm** from https://github.com/BtbN/FFmpeg-Builds (SHA-256 checked against the release). Source: https://ffmpeg.org and the BtbN repository. If you put your own ffmpeg on PATH (e.g. a GPL build) its own licence applies.
-- Electron (MIT), music-metadata (MIT), adm-zip (MIT).
+- Electron (MIT), music-metadata (MIT), adm-zip (MIT), NAudio (MIT, player στη γραμμή εργασιών).
 
 ## Άδεια / License
 

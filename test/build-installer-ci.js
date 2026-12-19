@@ -9,11 +9,13 @@ if(!['2.4.2','3.0.0'].includes(version)&&!(version===pkg.version&&/^3\.0\.0-rc\.
 const binaryVersion=version.includes('-rc.')?'3.0.0.'+version.split('.').pop():version+(version==='3.0.0'?'.100':'.0');
 const from=path.resolve('native-player/publish');
 if(!fs.existsSync(path.join(from,'Opsis.NativePlayer.exe')))throw Error('missing native publish');
+const desktop=path.resolve('windows-desktop/out');
+if(!fs.existsSync(path.join(desktop,'Opsis.WindowsDesktop.exe')))throw Error('missing taskbar player publish (npm run build:windows-desktop)');
 if(!process.env.OPSIS_ISCC)throw Error('Inno Setup 7 compiler required');
 (async()=>{
  await build({targets:Platform.WINDOWS.createTarget('dir',Arch.x64),publish:'never',
  config:{...pkg.build,extraMetadata:{version},directories:{...pkg.build.directories,output:'release'},
- extraResources:[{from,to:'native-player',filter:['**/*']}]}});
+ extraResources:[{from,to:'native-player',filter:['**/*']},{from:desktop,to:'windows-desktop',filter:['**/*']}]}});
  // The executable must keep our icon and product name (nothing is signed: no certificate is configured).
  const output=path.resolve('release-installer-ci',version);fs.mkdirSync(output,{recursive:true});
  const args=['/Qp','/DMyAppVersion='+version,'/DMyBinaryVersion='+binaryVersion];
