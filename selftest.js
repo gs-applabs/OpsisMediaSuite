@@ -15,7 +15,8 @@ const packaged=process.env.OPSIS_PACKAGED_SELFTEST_EXE;
 const ELECTRON_BIN=packaged?path.resolve(packaged):path.join(__dirname,'node_modules','.bin',process.platform==='win32'?'electron.cmd':'electron');
 if (!fs.existsSync(ELECTRON_BIN)) { console.error('FAIL: Electron not installed (run npm install)'); process.exit(1); }
 
-const child = spawn(ELECTRON_BIN, packaged?[]:['.'], {
+// A test window covered by other windows is reported hidden and stops painting, which fails the run at random.
+const child = spawn(ELECTRON_BIN, [...(packaged?[]:['.']),'--disable-features=CalculateNativeWinOcclusion'], {
   cwd: __dirname,
   env: { ...process.env, WAVEFRAME_SELFTEST: '1', WAVEFRAME_USER_DATA: USER_DATA, ELECTRON_ENABLE_LOGGING: '0' },
   shell: !packaged&&process.platform==='win32',
