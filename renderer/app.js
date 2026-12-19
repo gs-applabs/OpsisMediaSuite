@@ -1544,11 +1544,12 @@ function syncFlyoutProgress(){
  lastFlyoutProgress=sig;window.waveframe.updateFlyoutProgress(data);
 }
 window.waveframe.onFlyoutVisible(visible=>{flyoutVisible=visible===true;lastFlyoutProgress='';if(flyoutVisible)syncFlyoutProgress();});
-let lastNowPlaying='';
+let lastNowPlaying='',lastNowPicture='';
 function syncOsNowPlaying() {
-  const {title,playing,owner,id}=currentOsMedia();
-  const state=JSON.stringify([title,playing,owner,id]);
-  if(state!==lastNowPlaying){lastNowPlaying=state;window.waveframe?.updateNowPlaying?.({title,playing,owner,id});}
+  const {title,playing,owner,id,artist='',picture=''}=currentOsMedia();
+  const state=JSON.stringify([title,playing,owner,id,artist]);
+  // The cover is compared on its own so a large data URL is not serialized on every transport update.
+  if(state!==lastNowPlaying||picture!==lastNowPicture){lastNowPlaying=state;lastNowPicture=picture;window.waveframe?.updateNowPlaying?.({title,playing,owner,id,artist,picture});}
   syncFlyoutProgress();
 }
 function audioVisualActive(){return !!(engine.testOsc||engine.micStream||engine.slots.some(s=>!s.el.paused&&!s.el.ended));}

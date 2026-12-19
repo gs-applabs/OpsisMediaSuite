@@ -35,6 +35,7 @@ sealed class TaskbarWidget : IDisposable
     private readonly TaskbarSpectrum taskbarSpectrum = new();
     private UISettings? uiSettings;
     private Color? accent;
+    private bool accentTaskbar;
     private string drag = "";
     private double offset;
     private readonly double[] smoothed = new double[8];
@@ -133,7 +134,7 @@ sealed class TaskbarWidget : IDisposable
         {
             surface.SetLanguage(locale);
             surface.UpdateView(title, artist, cover, open, previous, playback, next, playing, canPlay, canPrev, canNext, light, coverBackground, smoothed);
-            surface.SetSystemAccent(accent);
+            surface.SetSystemAccent(accent, accentTaskbar);
             surface.SetDragLabel(drag);
         }
     }
@@ -167,6 +168,8 @@ sealed class TaskbarWidget : IDisposable
         {
             using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
             light = key?.GetValue("SystemUsesLightTheme") is int value ? value != 0 : fallbackLight;
+            // Windows offers an accent-coloured taskbar in dark mode only.
+            accentTaskbar = !light && key?.GetValue("ColorPrevalence") is int prevalence && prevalence != 0;
         }
         catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
@@ -395,7 +398,7 @@ sealed class TaskbarWidget : IDisposable
 
         double scale = (dpi == 0 ? 96 : dpi) / 96.0;
         int gap = Math.Clamp((int)Math.Round(5 * scale), 2, span / 4);
-        int extent = Math.Min(span - 2 * gap, (int)Math.Round((vertical ? 156 : 205) * scale));
+        int extent = Math.Min(span - 2 * gap, (int)Math.Round((vertical ? 156 : 260) * scale));
         int thickness = Math.Min(cross - 4, (int)Math.Round((cross / scale < 40 ? 30 : 42) * scale));
         bool IsOnBar(Rect rect) => AxisEnd(rect, vertical) > start && AxisStart(rect, vertical) < end &&
             (vertical ? rect.Right > near && rect.Left < far : rect.Bottom > near && rect.Top < far) &&
@@ -456,10 +459,10 @@ sealed class TaskbarWidget : IDisposable
             [start, search], [tray], [pinned, pinnedRight], 96, edge, fraction);
         var busyLeft = new Rect { Left = 790, Top = 1000, Right = 1525, Bottom = 1048 };
         var compact = CalculatePlacement(parent, bounds, origin, null, [start, search], [tray], [busyLeft], 96, Edge.End);
-        if (compact?.X != 1530 || compact?.Width != 155 || Place(Edge.End)?.X != 1480 || Place(Edge.Start)?.X != 835 ||
-            Place(Edge.Manual, 0)?.X != 835 || Place(Edge.Manual, 1)?.X != 1480 ||
-            Place(Edge.Center) is not { } center || center.X != 857 ||
-            TaskbarRange.Snap(1000, center.Ranges) != 900 ||
+        if (compact?.X != 1530 || compact?.Width != 155 || Place(Edge.End)?.X != 1425 || Place(Edge.Start)?.X != 835 ||
+            Place(Edge.Manual, 0)?.X != 835 || Place(Edge.Manual, 1)?.X != 1425 ||
+            Place(Edge.Center) is not { } center || center.X != 835 ||
+            TaskbarRange.Snap(1000, center.Ranges) != 845 ||
             TaskbarRange.Snap(1105, center.Ranges) != 1155 ||
             CalculatePlacement(parent, bounds, origin, null, [start, search], [tray], [busy], 96, Edge.End) is not null)
             throw new InvalidOperationException("Taskbar placement must stay between Start/Search and the tray and avoid pinned icons");

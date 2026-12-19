@@ -62,7 +62,7 @@ static class Program
                             Number(input, "widgetOffset"), String(input, "dragLabel"));
                         break;
                     case "widget":
-                        widget.Update(String(input, "title"), String(input, "artist"), "",
+                        widget.Update(String(input, "title"), String(input, "artist"), String(input, "artwork", 12000),
                             Bool(input, "playing"), Bool(input, "canPlay"), Bool(input, "canPrev"), Bool(input, "canNext"), []);
                         break;
                     case "stop":

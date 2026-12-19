@@ -24,7 +24,7 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
   let closed = false;
   let enabled = false;
   let settings = { lang: 'el', labels: {} };
-  let media = { title: '', playing: false };
+  let media = { title: '', artist: '', artwork: '', playing: false };
   const starts = [];
 
   const write = message => { if (child?.stdin.writable) child.stdin.write(JSON.stringify(message) + '\n'); };
@@ -38,7 +38,8 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
   }
   function paint() {
     const loaded = !!media.title;
-    write({ type: 'widget', title: text(media.title), artist: '', playing: media.playing === true,
+    const artwork = typeof media.artwork === 'string' && media.artwork.length <= 12000 ? media.artwork : '';
+    write({ type: 'widget', title: text(media.title), artist: text(media.artist), artwork, playing: media.playing === true,
       canPlay: loaded, canPrev: loaded, canNext: loaded });
   }
 
@@ -92,7 +93,7 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
     },
     update(next) {
       const playingChanged = media.playing !== next.playing;
-      media = { title: next.title, playing: next.playing };
+      media = { title: next.title, artist: next.artist, artwork: next.artwork, playing: next.playing };
       // A new title is also the moment to retry a helper that ended.
       if (!child) { start(); return; }
       if (playingChanged) configure();

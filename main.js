@@ -675,6 +675,22 @@ function createWindow() {
     if (!fromMain(event) || typeof enabled !== 'boolean') return;
     app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath });
   });
+  // The widget takes a small JPEG; convert once per cover, not on every play/pause.
+  let coverSource='',coverSmall='';
+  function taskbarCover(picture){
+    if(picture===coverSource)return coverSmall;
+    coverSource=picture;coverSmall='';
+    if(typeof picture!=='string'||picture.length>2000000||!/^data:image\/(?:png|jpeg);base64,/.test(picture))return coverSmall;
+    try{
+      const image=nativeImage.createFromDataURL(picture);
+      if(!image.isEmpty()){
+        const {width,height}=image.getSize();
+        const encoded=image.resize({...(width>=height?{width:80}:{height:80}),quality:'good'}).toJPEG(78).toString('base64');
+        if(encoded.length<=12000)coverSmall=encoded;
+      }
+    }catch{/* a damaged cover keeps the music icon */}
+    return coverSmall;
+  }
   ipcMain.on('now-playing:update', (event, payload) => {
     if (!fromMain(event) || !payload || typeof payload !== 'object') return;
     const playing = payload.playing === true;
@@ -690,7 +706,8 @@ function createWindow() {
     isPlaying = playing;
     win.setTitle(title ? `${title} — Opsis Media Suite` : 'Opsis Media Suite');
     updateThumbbar();
-    taskbarPlayer.update({title,playing});
+    const artist=typeof payload.artist==='string'?payload.artist.slice(0,300):'';
+    taskbarPlayer.update({title,artist,artwork:taskbarCover(payload.picture),playing});
     if (playing && title && title !== lastNotifiedTitle && trackNotificationsEnabled && Notification.isSupported()) {
       lastNotifiedTitle = title;
       new Notification({ title: 'Opsis Media Suite', body: title, silent: true }).show();

@@ -273,7 +273,7 @@ test('a command or progress for an earlier item with the same title never reache
  for(const id of [undefined,'2',-1,1.5])assert.equal(P.command({...b,id,action:'mute'},{...b,id}),null);
  // every hop of the route carries the identity
  const app=read('renderer/app.js');
- assert.match(app,/updateNowPlaying\?\.\(\{title,playing,owner,id\}\)/);assert.match(app,/target\.id!==media\.id/);
+ assert.match(app,/updateNowPlaying\?\.\(\{title,playing,owner,id,artist,picture\}\)/);assert.match(app,/target\.id!==media\.id/);
  assert.match(read('flyout-main.js'),/title:cmd\.title,id:cmd\.id/);assert.match(read('renderer/flyout.js'),/owner:state\.owner,id:state\.id/);
  assert.match(read('main.js'),/flyoutState\.id===id/);assert.match(read('renderer/videoplayer.js'),/source:current\(\)/);
 });

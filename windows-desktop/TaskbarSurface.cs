@@ -33,12 +33,17 @@ sealed class TaskbarSurface : IDisposable
     private readonly TextBlock track = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontWeight = FontWeights.SemiBold };
     private readonly TextBlock artist = new() { TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 10, Opacity = 0.68 };
     private readonly Image artwork = new() { Stretch = Stretch.UniformToFill };
-    private readonly TextBlock musicIcon = new() { Text = "♫", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border cover = new() { CornerRadius = new CornerRadius(4), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+    private const string IconFont = "Segoe Fluent Icons, Segoe MDL2 Assets";
+    private const string PreviousGlyph = "\uE892", PlayGlyph = "\uE768", PauseGlyph = "\uE769", NextGlyph = "\uE893", MusicGlyph = "\uE8D6";
+    private readonly TextBlock musicIcon = new() { Text = MusicGlyph, FontFamily = new System.Windows.Media.FontFamily(IconFont), FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    // The rounded hover surface Windows 11 puts behind its own taskbar entries.
+    private readonly Border card = new() { CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Opacity = 0, IsHitTestVisible = false };
+    private bool onAccent;
+    private readonly Border cover = new() { CornerRadius = new CornerRadius(6), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Button title = CreateButton();
-    private readonly Button previous = CreateButton("⏮");
-    private readonly Button playback = CreateButton();
-    private readonly Button next = CreateButton("⏭");
+    private readonly Button previous = CreateButton(PreviousGlyph, IconFont);
+    private readonly Button playback = CreateButton(PlayGlyph, IconFont);
+    private readonly Button next = CreateButton(NextGlyph, IconFont);
     private readonly Border[] meterBars = new Border[8];
     private static readonly ControlTemplate ButtonTemplate = CreateButtonTemplate();
     private static readonly Brush HitArea = BrushFrom(255, 255, 255, 1);
@@ -91,7 +96,7 @@ sealed class TaskbarSurface : IDisposable
             coverContent.Children.Add(musicIcon);
             cover.Child = coverContent;
             cover.SizeChanged += (_, _) =>
-                coverContent.Clip = new RectangleGeometry(new Rect(0, 0, cover.ActualWidth, cover.ActualHeight), 4, 4);
+                coverContent.Clip = new RectangleGeometry(new Rect(0, 0, cover.ActualWidth, cover.ActualHeight), 6, 6);
             var metadata = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 3, 0) };
             metadata.Children.Add(track);
             metadata.Children.Add(artist);
@@ -102,7 +107,11 @@ sealed class TaskbarSurface : IDisposable
             title.Content = summary;
             title.HorizontalContentAlignment = vertical ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
 
+            layout.Children.Add(card);
             layout.Children.Add(content);
+            grip.Opacity = 0;
+            layout.MouseEnter += (_, _) => { card.Opacity = 1; grip.Opacity = 0.55; };
+            layout.MouseLeave += (_, _) => { card.Opacity = 0; grip.Opacity = 0; };
             grip.MouseLeftButtonDown += (_, e) =>
             {
                 if (positionChanged is null || !GetCursorPos(out var point)) return;
@@ -114,7 +123,7 @@ sealed class TaskbarSurface : IDisposable
             var meter = new UniformGrid { Rows = 1, VerticalAlignment = VerticalAlignment.Center, Height = 16, IsHitTestVisible = false };
             for (int i = 0; i < meterBars.Length; i++)
             {
-                meterBars[i] = new Border { Height = 2, Margin = new Thickness(0.5, 0, 0.5, 0), VerticalAlignment = VerticalAlignment.Center };
+                meterBars[i] = new Border { Height = 2, CornerRadius = new CornerRadius(1), Margin = new Thickness(0.5, 0, 0.5, 0), VerticalAlignment = VerticalAlignment.Center };
                 meter.Children.Add(meterBars[i]);
             }
             foreach (var (button, action) in new[] { (title, "open"), (previous, "prev"), (playback, "playpause"), (next, "next") })
@@ -129,7 +138,7 @@ sealed class TaskbarSurface : IDisposable
                 }
                 else
                 {
-                    content.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(i == 0 ? 11 : i == 2 ? 20 : 25) });
+                    content.ColumnDefinitions.Add(new ColumnDefinition { Width = i == 1 ? new GridLength(1, GridUnitType.Star) : new GridLength(i == 0 ? 11 : i == 2 ? 22 : 28) });
                     Grid.SetColumn(elements[i], i);
                 }
                 content.Children.Add(elements[i]);
@@ -156,9 +165,10 @@ sealed class TaskbarSurface : IDisposable
         grip.ToolTip = label;
     }
 
-    public void SetSystemAccent(Color? color)
+    public void SetSystemAccent(Color? color, bool accentTaskbar = false)
     {
-        if (color == systemAccent) return;
+        if (color == systemAccent && accentTaskbar == onAccent) return;
+        onAccent = accentTaskbar;
         systemAccent = color;
         accentBrush = color is { } rgb ? BrushFrom(rgb.R, rgb.G, rgb.B) : null;
         RefreshPalette();
@@ -206,9 +216,9 @@ sealed class TaskbarSurface : IDisposable
         if (!Vertical)
         {
             cover.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
-            content.ColumnDefinitions[2].Width = new GridLength(narrow ? 12 : 20);
+            content.ColumnDefinitions[2].Width = new GridLength(narrow ? 12 : 22);
             for (int i = 3; i < content.ColumnDefinitions.Count; i++)
-                content.ColumnDefinitions[i].Width = new GridLength(narrow ? 18 : 25);
+                content.ColumnDefinitions[i].Width = new GridLength(narrow ? 20 : 28);
         }
         double coverSize = compact || Vertical ? 23 : 32;
         cover.Height = cover.Width = Math.Min((Vertical ? width : height) / scale - 2, coverSize);
@@ -297,16 +307,18 @@ sealed class TaskbarSurface : IDisposable
         }
     }
 
-    private static Button CreateButton(string text = "") => new()
+    private static Button CreateButton(string text = "", string font = "Segoe UI Variable Text, Segoe UI, Arial") => new()
     {
-        Content = text, Template = ButtonTemplate, Background = HitArea, VerticalContentAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(0),
+        Content = text, Template = ButtonTemplate, Background = HitArea, VerticalContentAlignment = VerticalAlignment.Center,
+        HorizontalContentAlignment = HorizontalAlignment.Center, BorderThickness = new Thickness(0), Margin = new Thickness(1, 1, 1, 1),
         Padding = new Thickness(0), Focusable = false, FontSize = 12, MinWidth = 0,
-        FontFamily = new System.Windows.Media.FontFamily("Segoe UI, Arial"),
+        FontFamily = new System.Windows.Media.FontFamily(font),
     };
 
     private static ControlTemplate CreateButtonTemplate()
     {
-        var border = new FrameworkElementFactory(typeof(Border));
+        var border = new FrameworkElementFactory(typeof(Border), "surface");
+        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
         border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(FrameworkElement.HorizontalAlignmentProperty, new TemplateBindingExtension(Control.HorizontalContentAlignmentProperty));
@@ -316,6 +328,12 @@ sealed class TaskbarSurface : IDisposable
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.40));
         template.Triggers.Add(disabled);
+        foreach (var (property, resource) in new[] { (UIElement.IsMouseOverProperty, "HoverFill"), (System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, "PressedFill") })
+        {
+            var trigger = new Trigger { Property = property, Value = true };
+            trigger.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension(resource), "surface"));
+            template.Triggers.Add(trigger);
+        }
         return template;
     }
 
@@ -329,13 +347,22 @@ sealed class TaskbarSurface : IDisposable
     private void RefreshPalette()
     {
         bool highContrast = SystemParameters.HighContrast;
-        Brush foreground = highContrast ? SystemColors.WindowTextBrush : light ? LightText : Brushes.WhiteSmoke;
+        // With "accent colour on the taskbar" the background is the accent itself: take black or white by its brightness.
+        bool brightAccent = onAccent && systemAccent is { } a && 0.299 * a.R + 0.587 * a.G + 0.114 * a.B > 150;
+        Brush foreground = highContrast ? SystemColors.WindowTextBrush : onAccent ? (brightAccent ? LightText : Brushes.White) : light ? LightText : Brushes.WhiteSmoke;
+        bool darkSurface = !highContrast && (onAccent ? !brightAccent : !light);
+        layout.Resources["HoverFill"] = highContrast ? SystemColors.ControlBrush : darkSurface ? BrushFrom(255, 255, 255, 30) : BrushFrom(255, 255, 255, 170);
+        layout.Resources["PressedFill"] = highContrast ? SystemColors.ControlBrush : darkSurface ? BrushFrom(255, 255, 255, 18) : BrushFrom(255, 255, 255, 110);
+        card.Background = highContrast ? Brushes.Transparent : darkSurface ? BrushFrom(255, 255, 255, 14) : BrushFrom(255, 255, 255, 110);
+        card.BorderBrush = highContrast ? SystemColors.WindowTextBrush : darkSurface ? BrushFrom(255, 255, 255, 22) : BrushFrom(0, 0, 0, 16);
         layout.Background = Brushes.Transparent;
         backdrop.Visibility = !highContrast && coverBackground && currentCover is not null ? Visibility.Visible : Visibility.Collapsed;
-        cover.Background = highContrast ? SystemColors.WindowBrush : light ? LightHover : DarkHover;
-        musicIcon.Foreground = foreground;
+        // Without cover art: an accent tile like the ones Windows uses, or a quiet one on an accent-coloured taskbar.
+        bool tile = !highContrast && !onAccent && systemAccent is not null;
+        cover.Background = highContrast ? SystemColors.WindowBrush : tile ? accentBrush : darkSurface ? DarkHover : LightHover;
+        musicIcon.Foreground = tile ? (systemAccent is { } t && 0.299 * t.R + 0.587 * t.G + 0.114 * t.B > 150 ? LightText : Brushes.White) : foreground;
         foreach (var button in new[] { title, previous, playback, next }) button.Foreground = foreground;
-        Brush accent = highContrast ? foreground : accentBrush ?? foreground;
+        Brush accent = highContrast || onAccent ? foreground : accentBrush ?? foreground;
         grip.Foreground = foreground;
         foreach (var bar in meterBars) bar.Background = accent;
     }
@@ -355,7 +382,8 @@ sealed class TaskbarSurface : IDisposable
         artist.Text = performer;
         hasArtist = !string.IsNullOrEmpty(performer);
         artist.Visibility = !Vertical && !compact && hasArtist ? Visibility.Visible : Visibility.Collapsed;
-        playback.Content = playing ? "⏸" : "▶";
+        playback.Content = playing ? PauseGlyph : PlayGlyph;
+        foreach (var bar in meterBars) bar.Opacity = playing ? 1 : 0;
         previous.IsEnabled = canPrev;
         playback.IsEnabled = canPlay;
         next.IsEnabled = canNext;
