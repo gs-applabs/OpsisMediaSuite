@@ -51,7 +51,7 @@ function play(electron,language){
  app.on('window-all-closed',()=>app.quit());
  app.on('quit',()=>{try{fs.rmSync(profile,{recursive:true,force:true});}catch{}});
  app.whenReady().then(()=>{
-  if(!fs.existsSync(path.join(folder,'intro.webm'))){app.quit();return;}
+  if(!fs.existsSync(path.join(folder,'intro-r7.mp4'))||!fs.existsSync(path.join(folder,'poster-r7.png'))){app.quit();return;}
   createIntroWindow(electron,language);
  }).catch(()=>app.quit());
 }
