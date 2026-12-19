@@ -257,7 +257,8 @@ function createWindow() {
   const trayLifecycle=taskbar.createTrayLifecycle({window:win,createTray:()=>new Tray(path.join(__dirname,'icon.ico')),menu:items=>Menu.buildFromTemplate(items),run:runDesktopCommand});
   win.on('minimize',()=>trayLifecycle.minimize());
   win.on('show',()=>trayLifecycle.destroy());
-  win.on('restore',()=>trayLifecycle.destroy());
+  // Restoring a window that was hidden while minimized leaves the page "hidden" (frozen picture) until show() is called.
+  win.on('restore',()=>{win.show();trayLifecycle.destroy();});
   win.once('closed',()=>trayLifecycle.destroy());
   // Hardening + stability: the app only ever shows its own local pages.
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -419,6 +420,18 @@ function createWindow() {
               win.minimize();
               flyoutCheck('the taskbar choice keeps a normal taskbar minimize',await waitWindow(()=>win.isMinimized())&&!trayLifecycle.active());
               win.restore();await waitWindow(()=>!win.isMinimized());
+              // A second launch must not leave a tray-hidden window showing a frozen page.
+              trayLifecycle.configure({enabled:true,show:'Show',quit:'Quit'});
+              win.minimize();await waitWindow(()=>trayLifecycle.active());
+              app.emit('second-instance',{},['opsis']);
+              flyoutCheck('a second launch brings the tray window back with a live page',await waitWindow(()=>win.isVisible()&&!win.isMinimized())&&await until("document.visibilityState==='visible'"));
+              trayLifecycle.configure({enabled:false,show:'Show',quit:'Quit'});
+              win.maximize();await waitWindow(()=>win.isMaximized());
+              await js("enterMiniMode();true");
+              flyoutCheck('mini player from a maximized window takes the mini size',await waitWindow(()=>!win.isMaximized()&&win.getBounds().width<=taskbar.MINI_SIZE.width+20));
+              await js("leaveMiniMode();true");
+              flyoutCheck('leaving it returns to the maximized window',await waitWindow(()=>win.isMaximized()));
+              win.unmaximize();await waitWindow(()=>!win.isMaximized());
             }finally{
               trayLifecycle.configure({enabled:false,show:'Show',quit:'Quit'});
               trayLifecycle.restore();
@@ -770,14 +783,18 @@ function createWindow() {
   ipcMain.on('window:minimize', (e) => { if (fromMain(e)) win.minimize(); });
   ipcMain.on('window:maximize-toggle', (e) => {
     if (!fromMain(e)) return;
+    if (isMiniMode) return;
     if (win.isMaximized()) win.unmaximize(); else win.maximize();
   });
 
-  let normalBounds = null;
+  let normalBounds = null, miniFromMaximized = false;
   ipcMain.on('window:mini-mode', (event, enable) => {
-    if (!fromMain(event) || typeof enable !== 'boolean') return;
+    if (!fromMain(event) || typeof enable !== 'boolean' || enable === isMiniMode) return;
     isMiniMode = enable;
     if (enable) {
+      // A maximized window ignores the mini size and would come back with screen-sized normal bounds.
+      miniFromMaximized = win.isMaximized();
+      if (miniFromMaximized) win.unmaximize();
       normalBounds = win.getBounds();
       win.setAlwaysOnTop(true);
       win.setResizable(false);
@@ -791,6 +808,7 @@ function createWindow() {
       if (normalBounds) win.setBounds(normalBounds);
       else win.setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
       normalBounds = null;
+      if (miniFromMaximized) win.maximize();
     }
   });
   win.on('maximize', () => win.webContents.send('window:maximized-state', true));
@@ -1068,7 +1086,7 @@ if (introLanguage) {
       const action = taskbar.jumpListAction(argv);
       if (action) { forwardJumpListAction(argv); return; }
       if (mainWin.isMinimized()) mainWin.restore();
-      if (!mainWin.isVisible()) mainWin.show();
+      mainWin.show();
       mainWin.focus();
       forwardOpenFile(argv);
     }

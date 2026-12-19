@@ -996,7 +996,9 @@ function syncMiniBar() {
 }
 // In mini mode the live visualization replaces the animated page background: the SAME canvas is moved into the mini bar
 // (so there is only ever one drawing loop) and the page background is switched off while it is compact.
-function enterMiniMode() {
+async function enterMiniMode() {
+  // A full-screen page would otherwise keep the window at the mini size after leaving it.
+  if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
   document.body.classList.add('mini-mode');
   window.waveframe.setMiniMode(true);
   document.getElementById('miniVis').appendChild(canvas);
@@ -2217,7 +2219,15 @@ for(const [copy,source] of [['mixedSubs','vpSubTrack'],['mixedSpeed','vpSpeed']]
   mine.addEventListener('pointerdown',()=>syncCommonExtras());mine.addEventListener('focus',()=>syncCommonExtras());
 }
 document.getElementById('mixedSleep').addEventListener('click',()=>{document.getElementById('btnSleep').click();syncCommonExtras();});
-document.getElementById('mixedFull').addEventListener('click',()=>document.getElementById('vpFull').click());
+// One full-screen action for both kinds of media: the video stage, or the music visualization.
+function toggleStageFullscreen(){
+  if(commonStage.dataset.mode==='video'){document.getElementById('vpFull').click();return;}
+  if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+  else void document.getElementById('visualizerWrap').requestFullscreen().catch(()=>{});
+}
+for(const id of ['mixedFull','visFull','vpFrameFull'])document.getElementById(id).addEventListener('click',toggleStageFullscreen);
+document.getElementById('visualizerWrap').addEventListener('dblclick',e=>{if(!e.target.closest('button'))toggleStageFullscreen();});
+document.addEventListener('fullscreenchange',()=>requestAnimationFrame(resizeCanvas));
 document.getElementById('mixedSnap').addEventListener('click',()=>document.getElementById('vpSnap').click());
 // Large groups of settings are shown one category at a time.
 {
@@ -3286,6 +3296,7 @@ if(selMinimizeTo){
 // Commands of the tray menu and of the taskbar button menu that show something.
 async function runDesktopCommand(command){
   if(command==='mini'){if(!document.body.classList.contains('mini-mode'))enterMiniMode();return;}
+  if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
   if(document.body.classList.contains('mini-mode'))leaveMiniMode();
   if(command==='open-audio'){showTab('player');await pickCommonMedia('audio');}
   else if(command==='open-video'){showTab('video');await pickCommonMedia('video');}

@@ -85,6 +85,7 @@
         <div class="vis-picker-grid dep-hidden" id="visPickerGrid"></div>
         <div class="visualizer-wrap" id="visualizerWrap">
           <canvas id="visualizer" width="900" height="200"></canvas>
+          <button type="button" class="stage-full" id="visFull" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" title="Πλήρης οθόνη">⛶</button>
           <div class="vis-album-art" id="visAlbumArt"><img id="visAlbumArtImg" alt="" /><span id="visAlbumArtFallback">🎵</span></div>
         </div>
 
@@ -93,6 +94,7 @@
             <div class="panel vp-stage" id="vpStage">
               <div class="vp-frame" id="vpFrame">
                 <video id="vpVideo" class="vp-video" preload="metadata"></video>
+                <button type="button" class="stage-full" id="vpFrameFull" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" title="Πλήρης οθόνη">⛶</button>
                 <p class="vp-empty" id="vpEmpty" data-i18n="vp.empty">Άνοιξε ή σύρε εδώ ένα βίντεο</p>
               </div>
               <div class="time-row vp-timerow">
@@ -132,7 +134,7 @@
           <select id="mixedSpeed" class="mixed-video-only" data-i18n-aria="vp.speed" data-i18n-title="vp.speed" aria-label="Ταχύτητα" hidden></select>
           <button type="button" id="mixedSleep" class="toggle-icon" hidden>⏾</button>
           <button type="button" id="mixedSnap" class="mixed-video-only" data-i18n-aria="vp.snapshot" data-i18n-title="vp.snapshot" aria-label="Στιγμιότυπο" hidden>📷</button>
-          <button type="button" id="mixedFull" class="mixed-video-only" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" hidden>⛶</button>
+          <button type="button" id="mixedFull" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη">⛶</button>
           <button type="button" id="mixedSettings" data-i18n-aria="tab.settings" data-i18n-title="tab.settings" aria-label="Ρυθμίσεις" aria-controls="vpSettings">⚙</button>
           <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
         </div>

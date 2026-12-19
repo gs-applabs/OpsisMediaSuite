@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Full screen is available from both players: a button on the picture and one in the shared transport, for video and for the music visualization. The video picture leaves room for the controls at the default window size.
+- Fixed: reopening the app while it sat in the notification area could leave a frozen picture.
+- Fixed: the mini player entered from a maximized or full-screen window kept the wrong size.
 - Notification area and taskbar button menus: open music, video or photo, playback controls and the main sections.
 - Settings: choose where the window goes when minimized (taskbar or notification area).
 - Taskbar player: drag it within the free taskbar space and dock it beside Start/Search, the app icons or the notification area; the place is remembered.
