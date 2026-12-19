@@ -1,5 +1,16 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — Claude closure pass (19/12/2026), base d9dbaae
+
+Local commits on top of d9dbaae; not pushed, so no CI evidence exists for them and no criterion changes state. Historical baseline stays 15/24 verified, 17/24 implemented or verified.
+
+- M-01: d9dbaae already contains integration (0ccefcd) and PR #3 (360ac64). Unmerged refs are three November branches (codex/opsis-media-flyout, codex/flyout-test-download, build/opsis-2.4.2-review-installer); left preserved, disposition per the 18/12 review below.
+- M-02: lifecycle runs 50294856128 and 50297869070 hit the 60-minute job limit in the install/upgrade/removal step. Added a 40-minute step limit plus process/log evidence. Cause NOT identified.
+- M-05: 1180x760, 96 DPI, this Windows 11 PC, throwaway profile. Main tabs probed in 20 languages, 20 skins captured; flyout, mini player, Help, welcome and family probed in 20 languages: no clipped or off-screen controls found. Fixed two video-page controls drawn over the visualizer and bright scrollbars in welcome/family. Open: Help guide shows Greek paragraphs in other languages; family app descriptions are English in German. Not covered: 125-200% DPI, narrow screens, contrast, reduced motion outside the intro, update splash, print window.
+- M-06: R7 (H.264/AAC 1920x1080 30 fps 15 s) plays in the isolated intro player: ends by itself, Skip and Esc close it, reduced motion shows the still frame. Audio was muted during the test; audible check and playback from a real installation NOT done.
+- M-04: no real OPSIS host run. M-07 physical audio/print NOT_TESTED.
+- Local: npm test 617 pass, 0 fail, 2 skipped.
+
 ## R4.1 — branch reconciliation / CI repair (17/12/2026)
 
 - Exact 9bc89a3 CI 50216116085 job 154872126059: 609/610 passed, zero skipped; real tag/cover/opt-out fixture passed. The sole failure was a positional assertion assuming `-ar 48000` immediately preceded the Opus encoder args; new metadata flags intervene. Assert the rate and full encoder sequence independently, without changing production code. Exact new head CI remains required.
