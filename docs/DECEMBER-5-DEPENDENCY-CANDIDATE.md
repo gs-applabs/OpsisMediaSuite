@@ -1,0 +1,2 @@
+## December 5 security candidate applied
+Exact registry-generated manifest and lock reconstructed from Windows job 145631817402 logs; both SHA-256 digests matched byte-for-byte. Candidate audit high PASS (11 moderate findings remain), production graph unchanged, reproducible install without scripts PASS, photo suite 66/66 PASS. Electron-builder 26.18.1, cross-spawn 7.1.2. Full same-head CI/package/installer still required. No gate changed.

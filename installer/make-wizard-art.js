@@ -18,16 +18,17 @@ const DRAW = `((W, H, kind) => {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   const icon = (cx, cy, size) => {
-    const x = cx - size / 2, y = cy - size / 2, gr = g.createLinearGradient(x, y, x + size, y + size); gr.addColorStop(0, '#6366f1'); gr.addColorStop(1, '#7c3aed');
-    g.save(); g.shadowColor = 'rgba(99,102,241,0.55)'; g.shadowBlur = size * 0.25; g.shadowOffsetY = size * 0.06; rr(x, y, size, size, size * 0.3); g.fillStyle = gr; g.fill(); g.restore();
-    const bars = [[2, 10, 13], [6, 6, 17], [10, 3, 21], [14, 8, 15], [18, 5, 18], [22, 10, 13]];
-    g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = size * 0.07;
-    const s = size * 0.58 / 24, ox = cx - 12 * s, oy = cy - 12 * s;
-    for (const [bx, y1, y2] of bars) { g.beginPath(); g.moveTo(ox + bx * s, oy + y1 * s); g.lineTo(ox + bx * s, oy + y2 * s); g.stroke(); }
+    const x = cx - size / 2, y = cy - size / 2, gr = g.createLinearGradient(x, y, x + size, y + size); gr.addColorStop(0, '#12b5d8'); gr.addColorStop(1, '#12377f');
+    g.save(); g.shadowColor = 'rgba(18,181,216,0.45)'; g.shadowBlur = size * 0.25; g.shadowOffsetY = size * 0.06; rr(x, y, size, size, size * 0.3); g.fillStyle = gr; g.fill(); g.restore();
+    // the same mark as icon.svg: play with two sound arcs (512 grid)
+    const u = size / 512;
+    g.save(); g.translate(x, y); g.scale(u, u); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineWidth = 30; g.beginPath(); g.moveTo(118, 146); g.lineTo(118, 366); g.lineTo(290, 256); g.closePath(); g.fill(); g.stroke();
+    g.lineWidth = 32; g.stroke(new Path2D('M327 199 A76 76 0 0 1 327 313')); g.globalAlpha = 0.7; g.stroke(new Path2D('M370 148 A142 142 0 0 1 370 364')); g.restore();
   };
   if (kind === 'large' || kind === 'large-dark') {
     const bg = g.createLinearGradient(0, 0, 0, H);
-    if (kind === 'large-dark') { bg.addColorStop(0, '#15123a'); bg.addColorStop(1, '#07060f'); } else { bg.addColorStop(0, '#3b2f9e'); bg.addColorStop(1, '#14112e'); }
+    if (kind === 'large-dark') { bg.addColorStop(0, '#0b1f3f'); bg.addColorStop(1, '#050a14'); } else { bg.addColorStop(0, '#14508f'); bg.addColorStop(1, '#0c1c3c'); }
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(255,255,255,0.07)'; const n = 9, bw = W / n;
     for (let i = 0; i < n; i++) { const hh = H * (0.12 + 0.1 * Math.abs(Math.sin(i * 1.3 + 0.7))); rr(i * bw + bw * 0.18, H - hh, bw * 0.64, hh + 8, 6); g.fill(); }

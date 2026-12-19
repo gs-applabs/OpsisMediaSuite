@@ -118,12 +118,18 @@ test('ffmpeg arguments per format (direct mode)', () => {
   assert.match(args({ format: 'flac', depth: 24 }), /-c:a flac -compression_level 8 -sample_fmt s32 -bits_per_raw_sample 24 -f flac/);
   assert.match(args({ format: 'aac', bitrate: 160 }), /-c:a aac -b:a 160k -f ipod/);
   assert.match(args({ format: 'ogg', bitrate: 128 }), /-c:a libvorbis -b:a 128k -f ogg/);
-  assert.match(args({ format: 'opus', bitrate: 96 }), /-ar 48000 -c:a libopus -b:a 96k -vbr on -f opus/);
+  const opusArgs=args({ format: 'opus', bitrate: 96 });
+  assert.match(opusArgs, /-ar 48000(?: |$)/);
+  assert.match(opusArgs, /-c:a libopus -b:a 96k -vbr on -f opus/);
   assert.match(args({ format: 'aiff', depth: 16 }), /-c:a pcm_s16be -f aiff/);
   assert.match(args({ format: 'alac', depth: 16 }), /-c:a alac -sample_fmt s16p -f ipod/);
   assert.match(args({ format: 'wma', bitrate: 128 }), /-c:a wmav2 -b:a 128k -f asf/);
   const t = args({ format: 'wav' }, { trimStart: 1.5, trimEnd: 4, sampleRate: 22050, channels: 1 });
-  assert.match(t, /-i in\.mp4 -ss 1\.5 -t 2\.5 -vn -map 0:a:0 -ar 22050 -ac 1 /);
+  // Audio mapping, trim and rate must be output options; -vn may follow them.
+  assert.match(t, /-i in\.mp4 -ss 1\.5 -t 2\.5 -map 0:a:0 -ar 22050 -ac 1 /);
+  assert.match(t, /(?:^| )-vn(?: |$)/);
+  assert.match(t, /-map_metadata 0(?: |$)/);
+  assert.doesNotMatch(t, /-map \S*:v/);
   assert.ok(!/-ss/.test(args({ format: 'wav' })), 'no trim flags without trim');
 });
 
@@ -177,4 +183,78 @@ test('mapChannels: mono average, stereo duplication, multichannel front pair, un
   assert.deepEqual(C.mapChannels([a, b, c], 2), [a, b]);
   assert.equal(C.mapChannels([a, b], 0).length, 2);
   assert.equal(C.mapChannels([a, b], 2).length, 2);
+});
+
+
+test('normalization gain is applied once to shared mono-to-stereo buffers',()=>{
+ const mono=new Float32Array([.1,-.2]),stereo=C.mapChannels([mono],2);
+ C.applyGainDb(stereo,20*Math.log10(2));
+ assert.ok(Math.abs(stereo[0][0]-.2)<1e-7);
+ assert.ok(Math.abs(stereo[1][1]+.4)<1e-7);
+});
+
+
+test('exclusive publication preserves a concurrently created output and cleans completed staging file',()=>{
+ const fs=require('node:fs'),os=require('node:os');
+ const {publishOutput}=require('../conv-engine');
+ const dir=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'opsis-publish-')));
+ const src=path.join(dir,'source.wav'),tmp=path.join(dir,'.temp.wav'),first=path.join(dir,'source-out.wav');
+ try{
+  fs.writeFileSync(src,'source');fs.writeFileSync(tmp,'complete');
+  const real=fs.linkSync;let raced=false;
+  fs.linkSync=(from,to)=>{if(!raced){raced=true;assert.equal(fs.realpathSync.native(path.dirname(to)),fs.realpathSync.native(path.dirname(first)));assert.equal(path.basename(to),path.basename(first));fs.writeFileSync(to,'competing file',{flag:'wx'});}return real(from,to);};
+  let final;try{final=publishOutput(tmp,{input:src,ext:'wav',suffix:'-out',outDir:dir});}finally{fs.linkSync=real;}
+  assert.equal(path.basename(final),'source-out (1).wav');
+  assert.equal(fs.readFileSync(first,'utf8'),'competing file');assert.equal(fs.readFileSync(final,'utf8'),'complete');
+  assert.equal(fs.readFileSync(src,'utf8'),'source');assert.equal(fs.existsSync(tmp),false);
+  fs.writeFileSync(tmp,'new');fs.linkSync=()=>{throw Object.assign(Error('unsupported'),{code:'ENOTSUP'});};
+  try{assert.throws(()=>publishOutput(tmp,{input:src,ext:'wav',suffix:'-out',outDir:dir}),{code:'publish-failed'});}finally{fs.linkSync=real;}
+  assert.equal(fs.readFileSync(tmp,'utf8'),'new');assert.equal(fs.existsSync(path.join(dir,'source-out (2).wav')),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('queue owns a stable item snapshot, ignores invalid/backward progress and refuses a second start',async()=>{
+ const items=['a','b'],seen=[],progress=[];
+ const q=C.createQueue(items,async(item,ctx)=>{seen.push(item);ctx.report(.8);ctx.report(.2);ctx.report(NaN);return item;},p=>progress.push(p.overall));
+ items.push('c');const results=await q.start();
+ assert.deepEqual(seen,['a','b']);assert.equal(results.length,2);
+ assert.ok(progress.every((x,j)=>Number.isFinite(x)&&(j===0||x>=progress[j-1])));
+ await assert.rejects(q.start(),/queue-already-started/);
+});
+
+test('owned scratch cleanup is idempotent and preserves neighboring files',()=>{const fs=require('node:fs'),os=require('node:os'),{createScratch}=require('../resource-diagnostics');const root=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-test-'));try{const sibling=path.join(root,'keep.txt');fs.writeFileSync(sibling,'keep');const s=createScratch('opsis-conv-',root);fs.writeFileSync(path.join(s.dir,'source.wav'),'temporary');assert.equal(s.release(),true);assert.equal(s.release(),true);assert.equal(fs.existsSync(s.dir),false);assert.equal(fs.readFileSync(sibling,'utf8'),'keep');assert.throws(()=>createScratch('../unsafe-',root));}finally{fs.rmSync(root,{recursive:true,force:true});}});
+test('bounded crash log rotates without exceeding the limit, even with repeated writes',()=>{const fs=require('node:fs'),os=require('node:os'),{appendBoundedLog}=require('../resource-diagnostics');const dir=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-logtest-'));try{const file=path.join(dir,'crash.log');for(let i=0;i<100;i++){appendBoundedLog(file,'1234567890\\n',64);assert.ok(fs.statSync(file).size<=64);}assert.ok(fs.existsSync(file+'.old'));assert.equal(appendBoundedLog(file,'x'.repeat(65),64),false);}finally{fs.rmSync(dir,{recursive:true,force:true});}});
+
+test('progress throttle bounds message frequency and releases job keys',()=>{const {createProgressGate}=require('../resource-diagnostics');let now=0;const g=createProgressGate(100,()=>now);assert.equal(g.allow('one',0),true);for(let i=0;i<10000;i++)assert.equal(g.allow('one',.1),false);now=100;assert.equal(g.allow('one',.2),true);assert.equal(g.allow('one',1),true);g.release('one');assert.equal(g.size(),0);assert.equal(g.allow('one',0),true);g.release('one');assert.equal(g.size(),0);});
+
+
+test('converter ignores late progress and non-finite updates from completed and cancelled items',async()=>{
+ let first,second,release;const seen=[];
+ const q=C.createQueue(['a','b'],async(item,ctx)=>{if(item==='a'){first=ctx;ctx.report(Infinity);ctx.report(.4);return item;}second=ctx;await new Promise(r=>release=r);return item;},p=>seen.push([p.index,p.itemPct]));
+ const done=q.start();while(!release)await Promise.resolve();
+ const before=seen.length;first.report(1);second.report(-Infinity);assert.equal(seen.length,before);assert.equal(first.cancelled(),true);
+ q.cancel();second.report(.5);assert.equal(seen.length,before);release();await done;
+ assert.equal(seen.at(-1)[1],1);assert.equal(second.cancelled(),true);
+});
+
+
+test('resume selects only waiting, failed and cancelled jobs without mutating completed output',()=>{
+ const rows=[{state:'done',out:'keep.wav'},{state:'failed'},{state:'cancelled'},{state:'wait'},{state:'work'}];
+ assert.deepEqual(C.queueSelection(rows,true),rows.slice(1,4));assert.deepEqual(C.queueSelection(rows),rows);assert.equal(rows[0].out,'keep.wav');assert.deepEqual(C.queueSelection(null,true),[]);
+});
+
+test('resume is available even when all prior attempts failed or were cancelled',()=>{
+ assert.equal(C.canResumeQueue([{state:'wait'}]),false);
+ assert.equal(C.canResumeQueue([{state:'done'}]),false);
+ assert.equal(C.canResumeQueue([{state:'failed'},{state:'cancelled'}]),true);
+ assert.equal(C.canResumeQueue([{state:'done'},{state:'wait'}]),true);
+ assert.equal(C.canResumeQueue(null),false);
+});
+
+test('metadata routing uses only approved original input and attached pictures, with explicit opt-out',()=>{
+ const make=(mode,original,preserveMetadata)=>C.buildFfmpegArgs({input:'pcm.wav',output:'out.mp3',mode,original,options:C.validateOptions({format:'mp3',preserveMetadata}).options});
+ const direct=make('direct',null,true),processed=make('encode','original.mp3',true),off=make('encode','original.mp3',false);
+ assert.ok(direct.includes('0:v:disp:attached_pic?'));assert.ok(processed.includes('1:v:disp:attached_pic?'));
+ assert.equal(processed[processed.indexOf('-map_metadata')+1],'1');assert.ok(processed.includes('0:a:0'));assert.equal(processed.filter(x=>x==='-i').length,2);
+ assert.equal(off.filter(x=>x==='-i').length,1);assert.equal(off[off.indexOf('-map_metadata')+1],'-1');assert.ok(off.includes('-vn'));assert.ok(!off.includes('original.mp3'));
+ assert.equal(C.validateOptions({}).options.preserveMetadata,true);
 });

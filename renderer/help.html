@@ -9,8 +9,8 @@
 </head>
 <body>
   <header class="help-header">
-    <h1>Opsis Media Suite <span id="helpVersion">v2.3.0</span></h1>
-    <div class="help-tabs">
+    <h1>Opsis Media Suite <span id="helpVersion">v3.0.0</span></h1>
+    <div class="help-tabs" role="tablist">
       <button class="help-tab active" data-tab="guide">Οδηγίες χρήσης</button>
       <button class="help-tab" data-tab="changelog">Ιστορικό εκδόσεων</button>
       <button class="help-tab" data-tab="faq">Βοήθεια</button>
@@ -24,6 +24,13 @@
       <p class="help-actions"><button class="help-btn" id="helpWelcome">▶ Οδηγός καλωσορίσματος</button> <button class="help-btn" id="helpFamily">Η οικογένεια Opsis</button></p>
       <p>Ένας επαγγελματικός ενισχυτής ήχου με πραγματικό Web Audio engine. Ο οδηγός αυτός καλύπτει όλες τις καρτέλες της εφαρμογής· τον ίδιο σύντομο, εικονογραφημένο οδηγό μπορείς να τον ξαναδείς όποτε θες από Ρυθμίσεις → Σχετικά → «Προβολή οδηγού».</p>
 
+      <h2 data-i18n="collage.name">Κολάζ φωτογραφιών</h2>
+      <p data-i18n="collage.hint">2–12 φωτογραφίες από το Gallery.</p><p data-i18n="collage.orderHint">Σύρετε τις θέσεις για ανταλλαγή ή χρησιμοποιήστε τα κουμπιά.</p><p data-i18n="collage.projectHint">Επιλέξτε ξανά τις αρχικές φωτογραφίες πριν το άνοιγμα του έργου.</p><p data-i18n="collage.gestureHint">Σύρετε για μετακίνηση, Shift για μέγεθος, Alt για περιστροφή.</p><p data-i18n="collage.keyboardHint">Βέλη: μετακίνηση · Shift: μέγεθος · Alt: περιστροφή · Ctrl+Z: αναίρεση.</p><p data-i18n="collage.loadFonts">Εγκατεστημένες γραμματοσειρές</p><p data-i18n="collage.printPreview">Προεπισκόπηση εκτύπωσης</p>
+      <h2 id="featureHelpTitle">Κατάλογος δυνατοτήτων / Feature guide</h2>
+      <p id="featureHelpIntro"></p>
+      <label id="featureHelpSearchLabel" for="featureHelpSearch">Αναζήτηση / Search</label>
+      <input id="featureHelpSearch" type="search" />
+      <p id="featureHelpStatus" role="status"></p><div id="featureHelpList"></div>
       <h2>Αναπαραγωγή</h2>
       <p>Η καρτέλα Αναπαραγωγή είναι το κύριο σημείο εκκίνησης. Φόρτωσε αρχείο (📁), URL, μικρόφωνο ή δοκιμαστικό τόνο, και χρησιμοποίησε τα κουμπιά αναπαραγωγής/προηγούμενο/επόμενο — τα ίδια κουμπιά είναι διαθέσιμα και από τα πλήκτρα πολυμέσων του πληκτρολογίου σου και από την προεπισκόπηση στη γραμμή εργασιών των Windows, όπου φαίνεται και το κομμάτι που παίζει. Πάτησε «Λίστα αναπαραγωγής» πάνω δεξιά στο visualizer για να ανοίξεις/κλείσεις τη λίστα κομματιών· η εικόνα άλμπουμ και τα μεταδεδομένα (καλλιτέχνης/άλμπουμ) εμφανίζονται αυτόματα όταν υπάρχουν. Η ομαλή μετάβαση (crossfade) ρυθμίζει το πέρασμα μεταξύ κομματιών.</p>
 
@@ -52,6 +59,11 @@
     </section>
 
     <section id="help-changelog" class="help-pane">
+      <div class="changelog-entry"><div class="changelog-version">3.0</div><ul id="featureHistory"></ul></div>
+      <div class="changelog-entry">
+        <div class="changelog-version">v3.0.0</div>
+        <ul id="changelogV300"></ul>
+      </div>
       <div class="changelog-entry">
         <div class="changelog-version">v2.4.2</div>
         <ul id="changelogV242"></ul>
@@ -239,6 +251,8 @@
       <details class="lic"><summary>Electron — MIT (περιλαμβάνει το Chromium· οι άδειες του Chromium υπάρχουν στο αρχείο LICENSES.chromium.html του φακέλου εγκατάστασης)</summary><pre id="lic-electron"></pre></details>
       <details class="lic"><summary>music-metadata — MIT</summary><pre id="lic-musicMetadata"></pre></details>
       <details class="lic"><summary>adm-zip — MIT</summary><pre id="lic-admZip"></pre></details>
+
+      <details class="lic"><summary>NAudio — MIT</summary><pre id="lic-naudio"></pre></details>
       <details class="lic"><summary>FFmpeg — GNU LGPL v3 (build της BtbN, δεν περιλαμβάνεται στον installer· κατεβαίνει μόνο μετά από επιβεβαίωσή σου ή χρησιμοποιείται αυτό που έχεις στο PATH)</summary>
         <p class="hint">Πηγαίος κώδικας και πληροφορίες: https://ffmpeg.org και https://github.com/BtbN/FFmpeg-Builds. Η LGPL v3 ενσωματώνει με παραπομπή την GPL v3, της οποίας το κείμενο ακολουθεί.</p>
         <pre id="lic-lgpl3"></pre>
@@ -249,6 +263,8 @@
 
   <script src="i18n.js"></script>
   <script src="licenses.js"></script>
+  <script src="path-identity.js"></script>
+<script src="feature-guide.js"></script>
   <script src="help.js"></script>
 </body>
 </html>

@@ -22,7 +22,7 @@
     wma: { ext: 'wma', muxer: 'asf', bitrates: [64, 96, 128, 160, 192, 256, 320], maxRate: 48000 },
   };
 
-  const DEFAULTS = { format: 'mp3', bitrate: 192, mode: 'cbr', vbrQuality: 2, depth: 16, sampleRate: 0, channels: 0, trimStart: 0, trimEnd: 0, normalize: false, targetLufs: -16, effects: false, suffix: '-converted' };
+  const DEFAULTS = { format: 'mp3', bitrate: 192, mode: 'cbr', vbrQuality: 2, depth: 16, sampleRate: 0, channels: 0, trimStart: 0, trimEnd: 0, normalize: false, preserveMetadata: true, targetLufs: -16, effects: false, suffix: '-converted' };
 
   function sanitizeSuffix(s) {
     return String(s == null ? '' : s).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/[. ]+$/, '').slice(0, 40);
@@ -37,7 +37,7 @@
     const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
     o.sampleRate = num(o.sampleRate); o.channels = num(o.channels); o.bitrate = num(o.bitrate); o.depth = num(o.depth);
     o.vbrQuality = num(o.vbrQuality); o.trimStart = num(o.trimStart); o.trimEnd = num(o.trimEnd); o.targetLufs = num(o.targetLufs);
-    o.normalize = o.normalize === true; o.effects = o.effects === true;
+    o.normalize = o.normalize === true; o.effects = o.effects === true; o.preserveMetadata = o.preserveMetadata !== false;
 
     if (!RATES.includes(o.sampleRate)) errors.push('sampleRate');
     else if (spec.fixedRates && !spec.fixedRates.includes(o.sampleRate)) { o.sampleRate = 48000; warnings.push('rate-forced'); }
@@ -146,6 +146,13 @@
     return chs.length === 1 ? [chs[0], chs[0]] : [chs[0], chs[1]];
   }
 
+  // Mono duplication intentionally shares one array; apply a gain only once
+  // per channel array. Converter-produced arrays are either identical or disjoint.
+  function applyGainDb(chs, db) {
+    const gain=Math.pow(10,db/20);
+    for(const ch of new Set(chs))for(let i=0;i<ch.length;i++)ch[i]*=gain;
+  }
+
   /* ---------- ffmpeg arguments ---------- */
 
   function codecArgs(o) {
@@ -163,19 +170,38 @@
     }
   }
 
+  // Derive the capability check from the actual encoding arguments, not an
+  // independently maintained list that could drift from the converter.
+  function audioEncoder(options){
+    return codecArgs(options)[1];
+  }
+
   // mode 'direct': ffmpeg decodes the original (any audio, or the first audio track of a video) and applies trim / rate / channels.
   // mode 'encode': the input is the already processed WAV from the renderer (trim, rate, channels, effects, gain are done), only the codec runs.
-  function buildFfmpegArgs({ input, output, options, mode }) {
+  function buildFfmpegArgs({ input, output, options, mode, original = null }) {
     const o = options, spec = FORMATS[o.format];
     const a = ['-hide_banner', '-nostdin', '-y', '-i', input];
+    const keep=o.preserveMetadata!==false;
+    const tagInput=keep?(mode==='direct'?0:original?1:-1):-1;
+    if(tagInput===1)a.push('-i',original);
     if (mode === 'direct') {
       if (o.trimStart > 0) a.push('-ss', String(o.trimStart));
       if (o.trimEnd > 0) a.push('-t', String(o.trimEnd - o.trimStart));
-      a.push('-vn', '-map', '0:a:0');
+      a.push('-map', '0:a:0');
       const rate = o.format === 'opus' && !o.sampleRate ? 48000 : o.sampleRate;
       if (rate > 0) a.push('-ar', String(rate));
       if (o.channels > 0) a.push('-ac', String(o.channels));
-    } else if (o.format === 'opus') a.push('-ar', '48000');
+    } else {
+      a.push('-map','0:a:0');
+      if(o.format==='opus')a.push('-ar','48000');
+    }
+    // Only attached pictures, never ordinary video streams. The output audio
+    // always comes from input zero (the processed PCM in encode mode).
+    if(tagInput>=0&&['mp3','flac','alac'].includes(o.format)){
+      a.push('-map',`${tagInput}:v:disp:attached_pic?`,'-c:v','copy','-disposition:v','attached_pic');
+    }else a.push('-vn');
+    a.push('-map_metadata',String(tagInput));
+    if(tagInput<0)a.push('-map_metadata:s','-1','-map_chapters','-1');
     a.push(...codecArgs(o), '-f', spec.muxer, output);
     return a;
   }
@@ -199,21 +225,37 @@
   /* ---------- batch queue: sequential, overall progress, cancel ---------- */
 
   // run(item, { report(pct 0..1), cancelled() }) -> Promise<any>. Resolves to [{ item, status: done|error|cancelled, result?, error? }].
+  // Resume never rewrites completed outputs; retry uses the current validated options.
+  function queueSelection(items, unfinishedOnly=false) {
+    return Array.isArray(items)?items.filter(item=>item&&(!unfinishedOnly||['wait','failed','cancelled'].includes(item.state))):[];
+  }
+  function canResumeQueue(items){
+    return Array.isArray(items)&&items.some(item=>item&&['done','failed','cancelled'].includes(item.state))&&queueSelection(items,true).length>0;
+  }
   function createQueue(items, run, onProgress) {
-    let cancelled = false;
-    const results = [];
-    const notify = (i, pct) => { if (onProgress) onProgress({ index: i, itemPct: pct, overall: items.length ? (i + pct) / items.length : 1 }); };
+    items=Array.from(items);
+    let cancelled=false,started=false,highest=0;
+    const results=[];
+    const notify=(i,pct)=>{
+      if(!Number.isFinite(pct))return;
+      const overall=items.length?(i+pct)/items.length:1;
+      if(overall<highest)return;
+      highest=overall;
+      if(onProgress)onProgress({index:i,itemPct:pct,overall});
+    };
     return {
       cancel() { cancelled = true; },
       get isCancelled() { return cancelled; },
       async start() {
+        if(started)throw Error('queue-already-started');started=true;
         for (let i = 0; i < items.length; i++) {
-          if (cancelled) { results.push({ item: items[i], status: 'cancelled' }); continue; }
+          if (cancelled) { results.push({ item: items[i], status: 'cancelled' });notify(i,1);continue; }
           notify(i, 0);
+          let active=true;
           try {
-            const result = await run(items[i], { report: (p) => notify(i, Math.max(0, Math.min(1, p))), cancelled: () => cancelled });
+            const result = await run(items[i], { report: (p) => { if(active&&!cancelled&&Number.isFinite(p))notify(i, Math.max(0, Math.min(1, p))); }, cancelled: () => cancelled || !active });
             results.push(cancelled ? { item: items[i], status: 'cancelled' } : { item: items[i], status: 'done', result });
-          } catch (e) { results.push({ item: items[i], status: cancelled ? 'cancelled' : 'error', error: e && e.message || String(e) }); }
+          } catch (e) { results.push({ item: items[i], status: cancelled ? 'cancelled' : 'error', error: e && e.message || String(e) }); } finally { active=false; }
           notify(i, 1);
         }
         return results;
@@ -221,5 +263,5 @@
     };
   }
 
-  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, writeWav, readWav, buildFfmpegArgs, parseFfmpegTime, parseProbe, createQueue };
+  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });

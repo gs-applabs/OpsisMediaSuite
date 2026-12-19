@@ -3,14 +3,35 @@ using OpsisNewsCrawler.Plugin.Abstractions;
 
 namespace MediaSuite.OpsisPlugin;
 
-/// <summary>Bridge between the Opsis plugin mechanism (.NET, contract 1.0.0.0) and the Electron-based Opsis Media Suite: shows a card and launches the installed app.
-/// There is no "now playing" feed: the Media Suite exposes no such information (no IPC, file or API), so none is invented here.</summary>
+/// <summary>Host page and widget for the installed Media Suite. Playback state is read from the exact installed Windows SMTC session, never another player.</summary>
 public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetProvider, IPluginUpdateSource, IPluginHostSettingsAware
 {
     public const string PluginVersion = "1.0.0";
     private static volatile string _lang = "el";
     private static (Color bg, Color fg, Color muted, Color accent) _colors = (Color.FromArgb(32, 32, 36), Color.White, Color.FromArgb(180, 180, 190), Color.FromArgb(0, 120, 212));
     private readonly List<WeakReference<MediaSuiteCard>> _cards = new();
+    private readonly Func<string?> _locate;
+    private readonly Func<string, bool> _launch;
+    private readonly SessionCommandGate _commands = new();
+
+    public MediaSuitePlugin() : this(() => MediaSuiteLocator.Find(), MediaSuiteCard.StartResolved) { }
+
+    // One resolver/launcher pair for every host entry point; no cached executable.
+    public MediaSuitePlugin(Func<string?> locate, Func<string, bool> launch)
+    {
+        _locate = locate ?? throw new ArgumentNullException(nameof(locate));
+        _launch = launch ?? throw new ArgumentNullException(nameof(launch));
+    }
+
+    private bool Available() => _locate() != null;
+    public bool TryLaunch()
+    {
+        var path = _locate();
+        if (path == null) { RefreshCards(); return false; }
+        var started = _launch(path);
+        if (!started) RefreshCards();
+        return started;
+    }
 
     public static bool IsGreek => _lang.StartsWith("el", StringComparison.OrdinalIgnoreCase);
     public static (Color bg, Color fg, Color muted, Color accent) Colors => _colors;
@@ -19,10 +40,13 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
     public string Name => "Opsis Media Suite";
     public string Version => PluginVersion;
 
-    public void Start() { }
-    public void Stop() { }
-    public void Pause() { }
-    public void Resume() { }
+    private volatile bool _running = true;
+    private volatile bool _paused;
+    internal bool PlaybackEnabled => _running && !_paused;
+    public void Start() { _paused = false; _running = true; RefreshCards(); }
+    public void Stop() { _running = false; RefreshCards(); }
+    public void Pause() { _paused = true; RefreshCards(); }
+    public void Resume() { _paused = false; RefreshCards(); }
     public void Refresh() => RefreshCards();
     public void SetMode(string mode) { }
     public void SetPosition(string position) { }
@@ -50,17 +74,17 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
         "gs-applabs", "MIT", Array.Empty<PluginAboutSection>());
 
     // The three offers below appear only when the Media Suite is installed (same rule as Opsis' own detector, which keeps enabling the native "Audio management" tab by itself).
-    public IReadOnlyList<PluginMenuItem> GetTrayMenuItems() => !MediaSuiteLocator.IsInstalled() ? new List<PluginMenuItem>() : new List<PluginMenuItem>
+    public IReadOnlyList<PluginMenuItem> GetTrayMenuItems() => !Available() ? new List<PluginMenuItem>() : new List<PluginMenuItem>
     {
-        new("mediasuite.launch", "Άνοιγμα Opsis Media Suite", "Open Opsis Media Suite", () => MediaSuiteCard.LaunchInstalled()),
+        new("mediasuite.launch", "Άνοιγμα Opsis Media Suite", "Open Opsis Media Suite", () => TryLaunch()),
     };
 
-    public IReadOnlyList<PluginNavigationItem> GetNavigationItems() => !MediaSuiteLocator.IsInstalled() ? new List<PluginNavigationItem>() : new List<PluginNavigationItem>
+    public IReadOnlyList<PluginNavigationItem> GetNavigationItems() => !Available() ? new List<PluginNavigationItem>() : new List<PluginNavigationItem>
     {
         new("mediasuite", "Media Suite", "Media Suite", CreateCard, 200),
     };
 
-    public IReadOnlyList<PluginWidget> GetWidgets() => !MediaSuiteLocator.IsInstalled() ? new List<PluginWidget>() : new List<PluginWidget>
+    public IReadOnlyList<PluginWidget> GetWidgets() => !Available() ? new List<PluginWidget>() : new List<PluginWidget>
     {
         new("mediasuite", "Opsis Media Suite", "Opsis Media Suite", CreateCard),
     };
@@ -71,7 +95,7 @@ public sealed class MediaSuitePlugin : IOpsisNewsCrawlerPlugin, IPluginWidgetPro
 
     private System.Windows.Forms.Control CreateCard()
     {
-        var c = new MediaSuiteCard();
+        var c = new MediaSuiteCard(_locate, TryLaunch, () => PlaybackEnabled, _commands);
         lock (_cards) { _cards.RemoveAll(w => !w.TryGetTarget(out _)); _cards.Add(new WeakReference<MediaSuiteCard>(c)); }
         return c;
     }

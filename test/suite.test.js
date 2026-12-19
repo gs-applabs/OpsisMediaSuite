@@ -330,3 +330,80 @@ test('repository rename: waveframe and OpsisMediaSuite are the same repository f
   assert.ok(tr, 'a release whose URLs carry the new repository name is accepted when asked for by the old name');
   assert.equal(S.pickInstaller(tr, S.validateCatalogue(embedded).apps.find((a) => a.id === 'waveframe')).name, 'OpsisMediaSuite-Setup-2.3.1.exe', 'the portable exe is never picked');
 });
+
+test('shared state writer preserves previous bytes and cleans only owned scratch on failure',()=>{
+ const {atomicWrite}=require('../atomic-write'),dir=tmp(),file=path.join(dir,'state.json');
+ try{
+  fs.writeFileSync(file,'old');fs.writeFileSync(file+'.tmp','unrelated');
+  const io=Object.create(fs);io.renameSync=()=>{throw Error('simulated publish failure');};
+  assert.throws(()=>atomicWrite(file,'new',{io}),/publish failure/);
+  assert.equal(fs.readFileSync(file,'utf8'),'old');
+  assert.deepEqual(fs.readdirSync(dir).sort(),['state.json','state.json.tmp']);
+  atomicWrite(file,'new');assert.equal(fs.readFileSync(file,'utf8'),'new');
+  const link=path.join(dir,'linked.json');fs.linkSync(file,link);
+  assert.throws(()=>atomicWrite(file,'bad'),/unsafe-state-destination/);
+  assert.equal(fs.readFileSync(link,'utf8'),'new');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('exact self-update asset and checksum identity rejects duplicate or mismatched release', () => {
+  const tag = 'v9.1.2';
+  const asset = {name: 'OpsisMediaSuite-Setup-9.1.2.exe', url: 'https://github.com/'+S.OWNER+'/OpsisMediaSuite/releases/download/'+tag+'/OpsisMediaSuite-Setup-9.1.2.exe'};
+  assert.equal(S.isExactReleaseAsset(asset, tag, 'OpsisMediaSuite'), true);
+  assert.equal(S.isExactReleaseAsset({...asset,url:asset.url+'?x=1'},tag,'OpsisMediaSuite'),false);
+  assert.equal(S.isExactReleaseAsset(asset,'v9.1.3','OpsisMediaSuite'),false);
+  assert.equal(S.isExactReleaseAsset({...asset,name:'other.exe'},tag,'OpsisMediaSuite'),false);
+  const app = {id:'waveframe',installerAsset:'^OpsisMediaSuite-Setup-.*[.]exe$'};
+  assert.equal(S.pickInstaller({assets:[asset,asset]},app),null);
+  const ck = {name:asset.name+'.sha256'};
+  assert.equal(S.findChecksumAsset({assets:[ck,ck]},asset.name),null);
+});
+
+
+test('suite download cancellation drains the stream and removes only its own partial file', async () => {
+  const payload = Buffer.alloc(32768, 7);
+  const { srv, base } = await server((req, res) => {
+    res.writeHead(200, { 'content-length': payload.length * 2 });
+    res.write(payload);
+    const timer = setTimeout(() => res.end(payload), 2000);
+    res.on('close', () => clearTimeout(timer));
+  });
+  const dir = tmp(), dest = path.join(dir, 'cancel.exe'), existing = path.join(dir, 'existing.exe');
+  const hostOk = u => u.startsWith(base), ctl = new AbortController();
+  const opts = { expectedSha256: sha(Buffer.concat([payload,payload])), expectedSize: payload.length * 2, lib: http, hostOk };
+  try {
+    fs.writeFileSync(existing, 'preserve');
+    await assert.rejects(S.downloadVerified(base + '/a', existing, opts), { code: 'destination-exists' });
+    assert.equal(fs.readFileSync(existing, 'utf8'), 'preserve');
+    await assert.rejects(S.downloadVerified(base + '/a', dest, { ...opts, signal: ctl.signal, onProgress: () => ctl.abort() }), { code: 'cancelled' });
+    assert.equal(fs.existsSync(dest), false);
+    await assert.rejects(S.httpGet(base + '/a', { lib: http, hostOk, signal: ctl.signal }), { code: 'cancelled' });
+    await assert.rejects(S.downloadVerified(base + '/a', existing, { ...opts, signal: ctl.signal }), { code: 'cancelled' });
+    assert.equal(fs.readFileSync(existing, 'utf8'), 'preserve');
+  } finally { srv.closeAllConnections(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('central main catalogue aliases Media Suite and detects DLLs without launching them',()=>{
+ const env={AppData:'C:\\Users\\u\\AppData\\Roaming'};
+ const plugin=env.AppData+'\\Opsis\\plugins\\Crawler.dll';
+ const raw={schema:1,owner:'gs-applabs',apps:[
+  {id:'mediasuite',repo:'OpsisMediaSuite',name:'OPSIS Media Suite',installerAsset:'^OpsisMediaSuite-Setup-.*\\.exe$'},
+  {id:'waveframe',repo:'OpsisMediaSuite',name:'Duplicate'},
+  {id:'newscrawler',repo:'OpsisNewsCrawler',name:'Crawler',paths:['%AppData%\\Opsis\\plugins\\Crawler.dll']},
+  {id:'mediasuite',repo:'GearWin',name:'Invalid alias'}]};
+ const parsed=S.validateCatalogue(raw);assert.equal(parsed.ok,true);assert.deepEqual(parsed.apps.map(a=>a.id),['waveframe','newscrawler']);
+ const crawler=parsed.apps[1];assert.deepEqual(crawler.paths,[]);assert.equal(S.findInstalled(crawler,{env,exists:p=>p===plugin}).installed,true);
+ assert.equal(S.findInstalled(crawler,{env,exists:p=>p===plugin}).exePath,null);
+ assert.equal(S.expandInstallPath(plugin,env),null);assert.equal(S.expandInstallPath(plugin,env,true),plugin);
+ assert.equal(S.expandInstallPath('%AppData%\\file.exe:stream.exe',env),null);
+ assert.match(S.CATALOGUE_URL,/\/main\/suite\/apps\.json$/);
+});
+test('installer selectors accept bounded literal forms and reject executable regex syntax',()=>{
+ const assets=[{name:'OpsisMediaSuite-Setup-3.0.0.exe'},{name:'Waveframe.Setup.2.4.2.exe'},{name:'portable.exe'}];
+ const app=installerAsset=>({id:'waveframe',installerAsset});
+ assert.equal(S.pickInstaller({assets},app('^(OpsisMediaSuite-Setup-|Waveframe\\.Setup\\.).*\\.exe$')).name,assets[0].name);
+ assert.equal(S.pickInstaller({assets},app('^OpsisMediaSuite-Setup-.*[.]exe$')).name,assets[0].name);
+ for(const pattern of ['^(a+)+$','^.*\\.exe$','^(.+|.+)\\.exe$','^a{1,100}$','^foo(?=bar)$'])assert.equal(S.pickInstaller({assets},app(pattern)),null);
+ assert.equal(S.pickInstaller({assets:[assets[0],assets[0]]},app('^OpsisMediaSuite-Setup-.*\\.exe$')),null);
+});

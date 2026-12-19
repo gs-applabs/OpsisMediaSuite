@@ -7,3 +7,6 @@ installer/output/
 opsis-plugin/**/bin/
 opsis-plugin/**/obj/
 opsis-plugin/dist/
+windows-desktop/bin/
+windows-desktop/obj/
+windows-desktop/out/

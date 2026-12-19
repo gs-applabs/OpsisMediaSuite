@@ -29,6 +29,10 @@
 
 <sub>Actual UI previews from development commit `65170072f69e`; may differ from the latest published installer. / Πραγματικές εικόνες συγκεκριμένου build ανάπτυξης, ενδέχεται να διαφέρουν από τη δημοσιευμένη έκδοση.</sub>
 
+## Development candidate / Έκδοση υπό ανάπτυξη
+
+Collage Studio Advanced is included in the unified development candidate, not the published 2.4.2 release: free canvas, 15 masks, 6 editable templates, typography, image effects, editable projects, 4096 px image/PDF export and native printer dialog. / Το Collage Studio Advanced περιλαμβάνεται στον ενιαίο υποψήφιο κώδικα ανάπτυξης, όχι στη δημοσιευμένη έκδοση 2.4.2. [Development and acceptance roadmap / Πρόγραμμα ανάπτυξης και πιστοποίησης](docs/COLLAGE-STUDIO-5-PASSES.md).
+
 ## At a glance / Με μια ματιά
 
 | | What you can do / Τι μπορείς να κάνεις |
@@ -80,6 +84,7 @@ See the [published release](https://github.com/gs-applabs/OpsisMediaSuite/releas
 - [English](#english)
 - [Άδεια / License](#άδεια--license)
 
+- [Master Roadmap 3.0 / OPSIS Audio Engine](docs/MEDIA-SUITE-3.0-MASTER-ROADMAP-EL.md) · [Handoff](docs/START-HERE-HANDOFF-EL.md)
 ## Ελληνικά
 
 ### Λειτουργίες
@@ -197,7 +202,7 @@ npm run dist        # produces a portable build + NSIS installer (Windows x64) i
 
 - **FFmpeg** (LGPL-2.1+/3, build της BtbN «win64-lgpl», χωρίς libx264/libx265 — H.264 λογισμικού: OpenH264 BSD): το Opsis Media Suite **δεν** το συμπεριλαμβάνει στον installer. Χρησιμοποιεί ffmpeg που υπάρχει ήδη στο PATH, αλλιώς το κατεβάζει μία φορά **μετά από επιβεβαίωσή σου** από https://github.com/BtbN/FFmpeg-Builds (έλεγχος SHA-256 από το release). Πηγαίος κώδικας: https://ffmpeg.org και το αποθετήριο της BtbN. Αν έχεις δικό σου ffmpeg στο PATH (π.χ. GPL build), ισχύει η άδειά του.
 - **FFmpeg** (LGPL build by BtbN): **not** bundled in the installer. Opsis Media Suite uses an ffmpeg already on PATH, otherwise downloads the LGPL build once **after you confirm** from https://github.com/BtbN/FFmpeg-Builds (SHA-256 checked against the release). Source: https://ffmpeg.org and the BtbN repository. If you put your own ffmpeg on PATH (e.g. a GPL build) its own licence applies.
-- Electron (MIT), music-metadata (MIT), adm-zip (MIT).
+- Electron (MIT), music-metadata (MIT), adm-zip (MIT), NAudio (MIT, player στη γραμμή εργασιών).
 
 ## Άδεια / License
 
