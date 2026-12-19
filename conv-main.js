@@ -136,7 +136,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
       if (closing||cancelledEarly.has(id)) job.cancel();
       const r = await job.promise;
       const output=localPath(r.output);if(output)boundedAdd(outputGrants,output);
-      return { ok: true, output: r.output, encoder: r.encoder, fellBackFrom: r.fellBackFrom,outputCount:r.outputCount,coverStatus:r.coverStatus,keyframeCut:r.keyframeCut===true };
+      return { ok: true, output: r.output, encoder: r.encoder, fellBackFrom: r.fellBackFrom,outputCount:r.outputCount,inspection:r.inspection,coverStatus:r.coverStatus,keyframeCut:r.keyframeCut===true };
     } catch (err) { return errorOf(err); } finally { jobs.delete(id); cancelledEarly.delete(id); pending.delete(id);progressGate.release(id); }
   }
 
