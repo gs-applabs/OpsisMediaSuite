@@ -107,6 +107,30 @@
       "pattern": 6,
       "sha256": "68d68e5aad37470310f2b723afeda6447cf53746ad8e3ffabf44cda8cdcda6bd",
       "provenance": "Byte-identical to runtimes/win-x64/native of NuGet microsoft.netcore.app.runtime.win-x64 10.0.15. The match is the Microsoft .NET build path (D:\\a\\_work\\1\\s), not a path of this repository."
+    },
+    {
+      "file": "resources/windows-desktop/NAudio.Core.dll",
+      "pattern": 0,
+      "sha256": "fcf493fc47a2f478a65303886b975fbdbf714cbb1f2d79f7fce97e4bb16b01a8",
+      "provenance": "Byte-identical to lib/netstandard2.0 of NuGet naudio.core 2.2.1. The match is the library author's own PDB path, not a path of this repository."
+    },
+    {
+      "file": "resources/windows-desktop/NAudio.Wasapi.dll",
+      "pattern": 0,
+      "sha256": "618ef0e49d64e7a66dfe64bbf6ae81705b9d9683d8a9f321e5c3024d666bdf82",
+      "provenance": "Byte-identical to lib/netstandard2.0 of NuGet naudio.wasapi 2.2.1. The match is the library author's own PDB path, not a path of this repository."
+    },
+    {
+      "file": "resources/windows-desktop/PresentationNative_cor3.dll",
+      "pattern": 6,
+      "sha256": "60df3d225eb314900ed5f8b2f34672b695f5dc78bc6a7e84aaea4f7838233b8e",
+      "provenance": "Byte-identical to runtimes/win-x64/native of NuGet microsoft.windowsdesktop.app.runtime.win-x64 11.0.1. The match is the Microsoft .NET build path (D:\\a\\_work\\1\\s), not a path of this repository."
+    },
+    {
+      "file": "resources/windows-desktop/vcruntime140_cor3.dll",
+      "pattern": 6,
+      "sha256": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+      "provenance": "Byte-identical to runtimes/win-x64/native of NuGet microsoft.windowsdesktop.app.runtime.win-x64 11.0.1. The match is the Microsoft .NET build path (D:\\a\\_work\\1\\s), not a path of this repository."
     }
   ]
 }
