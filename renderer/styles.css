@@ -1430,3 +1430,7 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 /* Focused-only lock-key status; no desktop hook, popup or focus grab. */
 .local-lock-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:1000;max-width:calc(100% - 32px);pointer-events:none;background:var(--bg);color:var(--text);border:1px solid var(--accent);border-radius:12px;padding:12px 18px;font-weight:600;box-shadow:0 6px 24px #0005;text-align:center;overflow-wrap:anywhere;}
 .local-lock-toast:empty{padding:0;border:0;box-shadow:none;background:transparent;}
+
+/* R4.1 visual QA: these two video-page controls sat directly on the animated visualizer. */
+.vp-source-panel .vp-open { width:fit-content; margin-left:auto; align-items:center; padding:6px 10px; border:1px solid var(--panel-border); border-radius:10px; background:var(--panel-solid); }
+.vp-settings > summary { background:var(--panel-solid); }
