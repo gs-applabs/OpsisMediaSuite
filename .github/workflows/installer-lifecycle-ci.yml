@@ -87,9 +87,28 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
       - name: Test installation, upgrade and removal
+        # A hang here used to run into the job timeout and be reported as "cancelled" with no evidence.
+        # The step limit fails it instead, so the diagnostic step below can still run.
+        timeout-minutes: 40
         shell: pwsh
         run: |
           ./test/installer-lifecycle.ps1
+      - name: Record what was still running when the installer test failed
+        if: failure()
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force installer-hang | Out-Null
+          $all=Get-CimInstance Win32_Process
+          $seed=$all | Where-Object { $_.Name -match 'Opsis|electron|unins|_iu14|OpsisMediaSuite-CI|^is-|ffmpeg|node' -or $_.CommandLine -like '*opsis-installer-fixture*' }
+          $seed | Select-Object ProcessId,ParentProcessId,Name,CreationDate,CommandLine | Format-List | Out-String -Width 400 | Tee-Object installer-hang/processes.txt
+          Get-ChildItem -File -Filter 'installer-*.log' | ForEach-Object { Copy-Item $_.FullName installer-hang; "--- $($_.Name)"; Get-Content $_.FullName -Tail 40 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: installer-hang-evidence
+          path: installer-hang/
+          if-no-files-found: warn
+          retention-days: 14
       # Smaller user-facing download; emitted only after the actual installer
       # lifecycle tests succeed. The independent rc-security gate still applies.
       - name: Stage standalone installer download with provenance
