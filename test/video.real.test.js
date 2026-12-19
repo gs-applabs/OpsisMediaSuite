@@ -213,3 +213,26 @@ test('audio extraction can add a local cover before publication without source o
   assert.deepEqual(fs.readdirSync(dir).sort(),outputs.sort());
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('real quality check reports the black, frozen and silent part and the decoding peak', { skip }, async () => {
+  const faulty = path.join(dir, 'faulty.mkv');
+  // 3 s of moving picture with tone, then 3 s of black with silence.
+  ff(['-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=3', '-f', 'lavfi', '-i', 'color=black:size=320x180:rate=25:duration=3',
+    '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono', '-filter_complex',
+    '[0:v][1:v]concat=n=2:v=1:a=0[v];[3:a]atrim=duration=3[q];[2:a][q]concat=n=2:v=0:a=1[a]', '-map', '[v]', '-map', '[a]', '-c:v', 'mpeg4', '-c:a', 'flac', faulty]);
+  const r = await encode({ operation: 'inspect' }, AVAIL, faulty);
+  assert.match(r.output, /\.csv$/);
+  assert.equal(r.inspection.black, 1); assert.equal(r.inspection.frozen, 1); assert.equal(r.inspection.silence, 1); assert.equal(r.inspection.errors, 0);
+  assert.ok(Number.isFinite(r.inspection.peak));
+  const csv = fs.readFileSync(r.output, 'utf8');
+  assert.match(csv, /"black";"00:00:03\.0/); assert.match(csv, /"silence";"00:00:03\.0/);
+});
+
+test('real noise reduction lowers the noise of a noisy recording', { skip }, async () => {
+  const noisy = path.join(dir, 'noisy.wav');
+  ff(['-f', 'lavfi', '-i', 'anoisesrc=color=white:amplitude=0.05:duration=6:sample_rate=44100', noisy]);
+  const rms = (file) => Number(/mean_volume: (-?[\d.]+) dB/.exec(require('node:child_process').spawnSync(FFMPEG, ['-hide_banner', '-ss', '2', '-i', file, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1]);
+  const plain = await encode({ audioOnly: true, audioOnlyFormat: 'flac' }, AVAIL, noisy);
+  const clean = await encode({ audioOnly: true, audioOnlyFormat: 'flac', denoise: true, suffix: '-clean' }, AVAIL, noisy);
+  assert.ok(rms(clean.output) < rms(plain.output) - 6, rms(clean.output) + ' vs ' + rms(plain.output));
+});
