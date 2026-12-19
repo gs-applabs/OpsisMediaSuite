@@ -96,7 +96,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!selectedIdentity||mediaConsentBusy||closing)return false;
     mediaConsentBusy=true;
     try{
-      const r=await dialog.showMessageBox(getMainWin(),{type:'question',buttons:['Cancel / Ακύρωση','Open / Άνοιγμα'],defaultId:0,cancelId:0,message:'Allow this local media file? / Να επιτραπεί η πρόσβαση στο αρχείο;',detail:p});
+      const r=await dialog.showMessageBox(getMainWin(),{type:'question',title:'Opsis Media Suite',buttons:['Cancel / Ακύρωση','Open / Άνοιγμα'],defaultId:0,cancelId:0,message:'Allow this local media file? / Να επιτραπεί η πρόσβαση στο αρχείο;',detail:p});
       if(closing||r.response!==1||allowedFile(p,PLAY_EXTS)!==p)return false;
       return approved.remember(p,selectedIdentity);
     }finally{mediaConsentBusy=false;}
@@ -2083,7 +2083,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     return r.filePaths.slice(0,20).map(p=>allowedFile(p,new Set(['m3u','m3u8']))).filter(Boolean).map(M3U.readM3uFile).filter(Boolean);
   });
 
-  return { selfTest,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||playerProbeBusy||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||imagePickBusy||thumbnailBusy||audioInventoryBusy||mediaConsentBusy||playlistExportBusy||!!batchState?.running };
+  return { selfTest,remember,shutdownBusy:()=>nativeHost.busy()||dspBridge.busy()||playerProbeBusy||autoSyncBusy||embeddedBusy||providerBusy||imageReadBusy||imageSaveBusy||imagePickBusy||thumbnailBusy||audioInventoryBusy||mediaConsentBusy||playlistExportBusy||!!batchState?.running };
 }
 
 module.exports = { init, registerScheme, decodeText, siblingSubtitles, VIDEO_EXTS, AUDIO_EXTS, SUB_EXTS, IMG_EXTS };

@@ -201,7 +201,11 @@ function forwardOpenFile(argv) {
   const p=argv.find(a=>!VP.isUrl(a)&&VP.kindOf(a)&&fs.existsSync(a));
   if(!p)return;
   const safe=require('./local-media-policy').allowedFile(p,new Set([...VP.VIDEO,...VP.AUDIO]));
-  if(safe)mainWin.webContents.send(VP.kindOf(safe)==='audio'?'open-file':'open-video',safe);
+  if(!safe)return;
+  // This path comes from the Windows launch command line (Explorer, "Open with"), not from the renderer:
+  // the user already chose the file, so the video gate must not ask a second time.
+  mediaApi?.remember(safe);
+  mainWin.webContents.send(VP.kindOf(safe)==='audio'?'open-file':'open-video',safe);
 }
 
 function updateJumpList(labels) {

@@ -439,3 +439,13 @@ test('native endpoint absence is explicitly untested, not fabricated audio succe
  assert.match(src,/if \(\$p.ExitCode -ne 0\) \{ throw "native real output control failed:/);
  assert.doesNotMatch(src,/continue-on-error:\s*true/);
 });
+
+test('a file given by Windows at launch is granted by main; renderer paths still need consent', () => {
+  const read = (f) => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+  const main = read('main.js'), media = read('media-main.js');
+  const body = main.slice(main.indexOf('function forwardOpenFile'), main.indexOf('function updateJumpList'));
+  assert.ok(body.indexOf('mediaApi?.remember(safe)') > body.indexOf('allowedFile('), 'granted only after the path check');
+  assert.equal(main.split('mediaApi?.remember(').length, 2, 'no other grant from main');
+  assert.ok(!/ipcMain\.(handle|on)\([^\n]*remember/.test(media), 'no IPC channel can grant a path');
+  assert.ok(media.includes('if(!await authorize(p)||!trusted(e))return null;'));
+});
