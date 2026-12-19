@@ -4,6 +4,32 @@ if($env:GITHUB_ACTIONS -ne 'true'){throw 'CI only'}
 $root=Join-Path $env:RUNNER_TEMP 'opsis-installer-fixture'
 if(Test-Path $root){throw 'unexpected existing fixture directory'}
 $exe=Join-Path $root 'Opsis Media Suite.exe'
+# Start-Process -Wait also waits for every descendant, and a pipe waits for every process that holds it:
+# one leftover process hung the whole job until it was cancelled without any evidence. Each step now waits
+# only for its own process, for a bounded time, and says what is still alive when the time runs out.
+function Show-Leftovers([string]$why){
+  Write-Host "--- processes ($why) $(Get-Date -Format HH:mm:ss)"
+  Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Opsis|electron|unins|_iu|is-|ffmpeg|node|cmd|WerFault' -or $_.ExecutablePath -like "$root*" } |
+    ForEach-Object { Write-Host "$($_.ProcessId) <$($_.ParentProcessId)> $($_.Name) $($_.CommandLine)" }
+}
+function Start-Bounded([string]$file,[string[]]$arguments,[string]$what,[int]$minutes){
+  Write-Host "STEP $(Get-Date -Format HH:mm:ss) $what"
+  $p=Start-Process -FilePath $file -ArgumentList $arguments -PassThru -NoNewWindow
+  $null=$p.Handle # keeps ExitCode readable after the process ends
+  if(!$p.WaitForExit($minutes*60000)){ Show-Leftovers "timeout: $what"; throw "$what did not finish within $minutes minutes" }
+  if(@(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$root*" }).Count){ Show-Leftovers "still running after: $what" }
+  return $p
+}
+function Invoke-Selftest([string]$log){
+  $err="$log.err"
+  Write-Host "STEP $(Get-Date -Format HH:mm:ss) selftest -> $log"
+  $p=Start-Process -FilePath $env:ComSpec -ArgumentList @('/d','/c',"npm run selftest > $log 2> $err") -PassThru -NoNewWindow
+  $null=$p.Handle
+  $done=$p.WaitForExit(10*60000)
+  Get-Content -LiteralPath $log,$err -ErrorAction SilentlyContinue | Write-Host
+  if(!$done){ Show-Leftovers "timeout: selftest $log"; throw "selftest did not finish within 10 minutes ($log)" }
+  return $p.ExitCode
+}
 function Run-Setup([string]$version){
   $setup=(Resolve-Path "release-installer-ci/$version/OpsisMediaSuite-CI-$version.exe").Path
   # Retain the Codex unsigned-artifact and unchanged-byte gate in the canonical lifecycle.
@@ -16,7 +42,7 @@ function Run-Setup([string]$version){
   if(Test-Path -LiteralPath $published){
     if((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne $expectedHash -or (Get-Item -LiteralPath $published).Length -ne $expectedLength){throw 'published candidate differs from lifecycle fixture'}
   }
-  $p=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english') -PassThru -Wait
+  $p=Start-Bounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english') "installer step: setup" 8
   if($p.ExitCode -ne 0){throw "setup exited $($p.ExitCode)"}
   foreach($file in @('Opsis Media Suite.exe','resources/app.asar','resources/native-player/Opsis.NativePlayer.exe','resources/app.asar.unpacked/subtitle-sync-worker.js')){
     if(!(Test-Path (Join-Path $root $file))){throw "missing installed resource: $file"}
@@ -35,8 +61,7 @@ try{
   Run-Setup '2.4.2'
   $baseAsarHash=(Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash
   $env:OPSIS_PACKAGED_SELFTEST_EXE=$exe
-  npm run selftest 2>&1 | Tee-Object installer-first.log
-  if($LASTEXITCODE){throw 'initial installation selftest failed'}
+  if((Invoke-Selftest 'installer-first.log') -ne 0){throw 'initial installation selftest failed'}
   $marker=Join-Path $env:APPDATA 'waveframe/opsis-ci-preserve.txt'
   if(Test-Path $marker){throw 'unexpected existing profile marker'}
   New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
@@ -54,7 +79,7 @@ try{
     New-ItemProperty -Path $legacyKey -Name DisplayName -Value 'Waveframe fixture' -PropertyType String | Out-Null
     New-ItemProperty -Path $legacyKey -Name UninstallString -Value $legacyCommand -PropertyType String | Out-Null
     $legacySetup=(Resolve-Path "release-installer-ci/$candidate/OpsisMediaSuite-CI-$candidate.exe").Path
-  $legacy=Start-Process -FilePath $legacySetup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$legacyLog`"") -PassThru -Wait
+  $legacy=Start-Bounded $legacySetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$legacyLog`"") "installer step: legacySetup" 8
     if($legacy.ExitCode -eq 0){throw 'legacy record did not block elevated setup'}
     if(!(Select-String -Path $legacyLog -SimpleMatch 'OPSIS_LEGACY_MANUAL_MIGRATION_REQUIRED' -Quiet)){throw 'explicit legacy gate not reached'}
     if((Get-ItemProperty -Path $legacyKey).UninstallString -ne $legacyCommand){throw 'legacy record changed'}
@@ -66,25 +91,23 @@ try{
   # The failure must be the injected fault, not a random setup failure. No production installer has this flag.
   $fault=(Resolve-Path 'release-installer-ci/fault/OpsisMediaSuite-CI-fault.exe').Path
   $faultLog=Join-Path (Get-Location) 'installer-transaction-fault.log'
-  $f=Start-Process -FilePath $fault -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$faultLog`"") -PassThru -Wait
+  $f=Start-Bounded $fault @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$faultLog`"") "installer step: fault" 8
   if($f.ExitCode -notin @(4,5)){throw "unexpected injected setup exit $($f.ExitCode)"}
   if(!(Select-String -Path $faultLog -SimpleMatch 'opsis-ci-intentional-missing-payload-7f6a0d.txt' -Quiet)){throw 'injected failure not reached'}
   $baseAsar=Join-Path $root 'resources/app.asar'
   if(!(Test-Path $baseAsar) -or (Get-FileHash $baseAsar -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'transactional rollback did not restore base ASAR; recovery rollback is not equivalent'}
   if(!(Test-Path $exe) -or (Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'transactional rollback removed executable or profile'}
-  npm run selftest 2>&1 | Tee-Object installer-transaction-rollback.log
-  if($LASTEXITCODE){throw 'transactional rollback base selftest failed'}
+  if((Invoke-Selftest 'installer-transaction-rollback.log') -ne 0){throw 'transactional rollback base selftest failed'}
   Write-Host 'PASS injected mid-install fault restores exact synthetic base and profile'
   Run-Setup $candidate
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'upgrade removed profile marker'}
-  npm run selftest 2>&1 | Tee-Object installer-upgrade.log
-  if($LASTEXITCODE){throw 'upgrade selftest failed'}
+  if((Invoke-Selftest 'installer-upgrade.log') -ne 0){throw 'upgrade selftest failed'}
   # what the installer actually unpacked, uninstaller included
   node test/trace-scan.js $root installed-trace-findings.txt
   if($LASTEXITCODE){throw 'trace scan of the installed files failed'}
   $u=Get-ChildItem $root -File -Filter 'unins*.exe'
   if(@($u).Count -ne 1){throw 'expected one uninstaller'}
-  $p=Start-Process -FilePath $u.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+  $p=Start-Bounded $u.FullName @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') "installer step: u.FullName" 8
   if($p.ExitCode -ne 0){throw "uninstall exited $($p.ExitCode)"}
   for($i=0;$i -lt 30 -and (Test-Path $exe);$i++){Start-Sleep -Seconds 1}
   if((Test-Path $exe) -or (Test-Path (Join-Path $root 'resources/app.asar'))){throw 'uninstall left application executable/resources'}
@@ -94,8 +117,7 @@ try{
   Run-Setup '2.4.2'
   if((Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'rollback base payload mismatch'}
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'rollback removed profile marker'}
-  npm run selftest 2>&1 | Tee-Object installer-rollback.log
-  if($LASTEXITCODE){throw 'rollback base selftest failed'}
+  if((Invoke-Selftest 'installer-rollback.log') -ne 0){throw 'rollback base selftest failed'}
   Write-Host 'PASS explicit recovery rollback to exact synthetic base payload and profile preservation'
   Run-Setup $candidate
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'reinstall removed profile marker'}
@@ -103,7 +125,7 @@ try{
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'repair removed profile marker'}
   $u=Get-ChildItem $root -File -Filter 'unins*.exe'
   if(@($u).Count -ne 1){throw 'expected one uninstaller after repair'}
-  $p=Start-Process -FilePath $u.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+  $p=Start-Bounded $u.FullName @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') "installer step: u.FullName" 8
   if($p.ExitCode -ne 0){throw 'reinstall uninstall failed'}
   for($i=0;$i -lt 30 -and (Test-Path $exe);$i++){Start-Sleep -Seconds 1}
   if(Test-Path $exe){throw 'reinstall uninstall left executable'}
