@@ -42,7 +42,9 @@ child.stdout.on('data',d=>{const s=d.toString();const lines=(tail+s).split(/\r?\
 child.stderr.on('data', () => { /* Chromium noise */ });
 
 const cycles=Math.max(20,Math.min(1200,Number.parseInt(process.env.OPSIS_SOAK_CYCLES,10)||20));
-const timeoutMs=process.env.OPSIS_RESOURCE_SOAK==='1'?240000+cycles*6000:240000;
+// Slow virtual machines (Windows Sandbox) may ask for more time; the default stays 240 s.
+const baseMs=Math.min(1800000,Math.max(240000,Number.parseInt(process.env.OPSIS_SELFTEST_TIMEOUT_MS,10)||240000));
+const timeoutMs=process.env.OPSIS_RESOURCE_SOAK==='1'?baseMs+cycles*6000:baseMs;
 const timeout = setTimeout(() => {
   stopProfile();
   console.error('FAIL: self-test timed out after '+timeoutMs/1000+' s');

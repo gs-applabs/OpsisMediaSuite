@@ -25,9 +25,9 @@ function Invoke-Selftest([string]$log){
   Write-Host "STEP $(Get-Date -Format HH:mm:ss) selftest -> $log"
   $p=Start-Process -FilePath $env:ComSpec -ArgumentList @('/d','/c',"npm run selftest > $log 2> $err") -PassThru -NoNewWindow
   $null=$p.Handle
-  $done=$p.WaitForExit(10*60000)
+  $done=$p.WaitForExit([Math]::Max(600000,[int]$env:OPSIS_SELFTEST_TIMEOUT_MS+60000))
   Get-Content -LiteralPath $log,$err -ErrorAction SilentlyContinue | Write-Host
-  if(!$done){ Show-Leftovers "timeout: selftest $log"; throw "selftest did not finish within 10 minutes ($log)" }
+  if(!$done){ Show-Leftovers "timeout: selftest $log"; throw "selftest did not finish in time ($log)" }
   return $p.ExitCode
 }
 function Run-Setup([string]$version){
