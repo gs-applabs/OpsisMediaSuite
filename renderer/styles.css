@@ -197,7 +197,7 @@ body { display: flex; flex-direction: column; }
 }
 .pill-btn:hover { color: var(--text); border-color: var(--accent); }
 /* the custom sleep timer sits beside the music list button, both at the right end of the row */
-#btnSleepCustom { margin-left: auto; background-color: var(--panel-solid); }
+#btnSleepCustom { margin-left: auto; background-color: var(--panel-solid); display: inline-flex; align-items: center; justify-content: center; }
 #btnTogglePlaylist { margin-left: 0; }
 
 .vis-picker-grid {
