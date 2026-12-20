@@ -73,7 +73,6 @@ try{
   New-Item -ItemType Directory -Force (Split-Path $marker) | Out-Null
   Set-Content $marker 'preserve settings'
   $candidate=(Get-Content package.json -Raw | ConvertFrom-Json).version
-  if($candidate -notmatch '^3\.0\.0-rc\.[1-9][0-9]{0,3}$'){$candidate='3.0.0'}
   # A registry-controlled legacy record must block before modifying installed
   # bytes or the existing user profile. This is a disposable runner fixture.
   $legacyKey='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.example.waveframe'
