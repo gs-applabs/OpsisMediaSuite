@@ -56,6 +56,7 @@ test('history uses actual played ranges rather than seek position and counts uni
  assert.equal(H.playedSeconds(ranges([[0,4],[100,106]]),300),10);
  assert.equal(H.listened(H.playedSeconds(ranges([[0,4],[100,106]]),300),300),true);
  assert.equal(H.playedSeconds(ranges([[0,4],[2,5],[5,7]]),6),6);
+ assert.equal(H.playedSeconds(ranges([[100,106],[0,4],[101,103]]),300),10);
  assert.equal(H.playedSeconds(ranges([[3,4]]),3),0);
  for(const bad of [null,ranges([[NaN,5]]),ranges([[5,2]]),ranges([[-1,3]]),{length:1,start(){throw Error('invalid');}}])assert.equal(H.playedSeconds(bad,300),0);
  assert.equal(H.playedSeconds({length:100000,start:i=>i*2,end:i=>i*2+1},Infinity),4096);
