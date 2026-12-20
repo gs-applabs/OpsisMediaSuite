@@ -1321,3 +1321,12 @@ test('fractional FPS conversion uses the same precision as serialized cue bounda
   assert.deepEqual(parsed.entries, [{start:.502, end:1, text:'visible', settings:''}]);
   assert.deepEqual(V.srtToVtt(parsed.vtt, 0).entries, parsed.entries);
 });
+
+test('asynchronous media work stays bound to occurrence, generation and playback owner',()=>{
+ const owner={},element={},scope={source:'same.mp4',generation:7,occurrence:'1',owner,element};
+ assert.equal(V.samePlaybackScope(scope,{...scope}),true);
+ for(const changed of [{generation:8},{occurrence:'2'},{owner:{}},{element:{}},{source:'other.mp4'}])
+   assert.equal(V.samePlaybackScope(scope,{...scope,...changed}),false);
+ assert.equal(V.samePlaybackScope({...scope,source:null},{...scope,source:null}),false);
+ assert.equal(V.samePlaybackScope(scope,null),false);
+});

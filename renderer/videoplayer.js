@@ -767,11 +767,14 @@
     else if (ab.stage === 'loop') say(fmt(t('vp.abB'), { a: VP.clock(ab.a * 1000), b: VP.clock(ab.b * 1000) }));
     else say(t('vp.abOff'));
   }
+  const captureScope=()=>({source:current(),generation,occurrence:mixedVideoIds[idx],owner:handoff,element:video});
+  const scopeCurrent=scope=>VP.samePlaybackScope(scope,captureScope());
   let snapshotBusy=false;
   async function snapshot(toClipboard=false) {
     if(snapshotBusy||!current())return;
+    const scope=captureScope();
     if(handoff){
-      const marker=handoff,source=current(),g=generation;
+      const marker=handoff,source=scope.source;
       if(marker.engine!=='libvlc'||!marker.session)return;
       if(marker.dispatching||marker.viewportInFlight||marker.commands.length){say(t('vpm.playerBusy'));return;}
       snapshotBusy=true;marker.snapshotInFlight=true;
@@ -780,32 +783,34 @@
         // The native capture is complete; do not hold playback commands
         // while a user considers the save dialog or writes to the clipboard.
         marker.snapshotInFlight=false;if(handoff===marker)drainNativeCommands(marker);
-        if(handoff!==marker||generation!==g||source!==current())return;
+        if(!scopeCurrent(scope))return;
         if(!r?.ok){say(fmt(t('vpm.snapshotFailed'),{x:r?.code||t('vpm.unavailable')}));return;}
-        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));}
-        else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(handoff===marker)say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
-      }catch{if(handoff===marker)say(t('ph.saveFailed'));}
+        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(scopeCurrent(scope))say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));}
+        else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(scopeCurrent(scope))say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
+      }catch{if(scopeCurrent(scope))say(t('ph.saveFailed'));}
       finally{marker.snapshotInFlight=false;snapshotBusy=false;if(handoff===marker)drainNativeCommands(marker);}
       return;
     }
     if(!video.videoWidth||!video.videoHeight)return;
     if(video.videoWidth*video.videoHeight>(toClipboard===true?16000000:80000000)){say(t('vpm.frameTooLarge'));return;}
-    snapshotBusy=true;const source=current(),g=generation;let c;
+    snapshotBusy=true;const source=scope.source;let c;
     try {
       c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
       c.getContext('2d').drawImage(video, 0, 0);
       const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
-      if(!blob||generation!==g||source!==current())return;
-      const bytes=await blob.arrayBuffer();if(generation!==g||source!==current())return;
-      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));return;}
+      if(!blob||!scopeCurrent(scope))return;
+      const bytes=await blob.arrayBuffer();if(!scopeCurrent(scope))return;
+      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);if(scopeCurrent(scope))say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));return;}
       const r = await api.photoSave({ format: 'png', name: VP.titleOf(source), bytes });
-      say(r && r.ok ? t('vp.snapSaved') : r && r.canceled ? '' : t('ph.saveFailed'));
-    } catch (_) { say(t('ph.saveFailed')); }finally{if(c){c.width=0;c.height=0;}snapshotBusy=false;}
+      if(scopeCurrent(scope))say(r && r.ok ? t('vp.snapSaved') : r && r.canceled ? '' : t('ph.saveFailed'));
+    } catch (_) { if(scopeCurrent(scope))say(t('ph.saveFailed')); }finally{if(c){c.width=0;c.height=0;}snapshotBusy=false;}
   }
+  let fileInfoRevision=0;
   async function fileInfo() {
-    const it = current(); if (!it) return;
-    const p = VP.isUrl(it) ? null : await api.vpProbe(it).catch(() => null);
-    if (it !== current()) return;
+    const scope=captureScope(),request=++fileInfoRevision;
+    const it=scope.source; if(!it)return;
+    const p=VP.isUrl(it)?null:await api.vpProbe(it).catch(()=>null);
+    if(request!==fileInfoRevision||!scopeCurrent(scope))return;
     const lines = [VP.titleOf(it), fmt(t('vpm.playbackEngine'),{x:playbackEngine || '—'})];
     if (video.videoWidth) lines.push(`${video.videoWidth}×${video.videoHeight} · ${VP.clock(video.duration * 1000)}`);
     if (p) {
