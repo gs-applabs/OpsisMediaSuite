@@ -41,15 +41,20 @@ function playedSeconds(ranges,duration){
  const count=ranges?.length;
  if(!Number.isSafeInteger(count)||count<=0)return 0;
  const limit=Number.isFinite(duration)&&duration>0?duration:Infinity;
- let total=0,end=0;
+ const clipped=[];
  try{
   for(let i=0;i<Math.min(count,4096);i++){
    const a=ranges.start(i),b=ranges.end(i);
    if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<a)return 0;
-   const start=Math.min(limit,Math.max(a,end)),stop=Math.min(limit,b);
-   if(stop>start){total+=stop-start;end=stop;}
+   const start=Math.min(limit,a),stop=Math.min(limit,b);
+   if(stop>start)clipped.push([start,stop]);
   }
  }catch{return 0;}
+ // Native TimeRanges are ordered. Preserve union semantics for restored
+ // or injected range providers too, without counting overlapping time twice.
+ clipped.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ let total=0,end=0;
+ for(const [a,b] of clipped){const start=Math.max(a,end);if(b>start){total+=b-start;end=b;}}
  return total;
 }
 // Items without a local path key cannot be tracked, so they belong to no collection.

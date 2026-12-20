@@ -90,13 +90,20 @@
   }
   function releaseTicket() { if (activeTicket) { api.vpReleaseSource(activeTicket).catch(() => {}); activeTicket = null; } }
   function disposeSession(){const previous=session;session=null;if(previous)previous.stop().catch(()=>{});}
-  let retryTimer=0,retryCount=0;
+  let retryTimer=0,retryCount=0,pendingStart=0;
   function cancelStreamRetry(reset=true){clearTimeout(retryTimer);retryTimer=0;if(reset)retryCount=0;}
   function scheduleStreamRetry(){
     const path=current(),epoch=generation,delay=VP.streamRetryDelay(retryCount);
     if(!path||!VP.clipboardUrl(path)||parked||handoff||retryTimer||!$('vpReconnect').checked||delay===null)return;
     retryCount++;say(fmt(t('vpm.reconnect'),{n:retryCount}));
     retryTimer=setTimeout(()=>{retryTimer=0;if(epoch===generation&&current()===path&&!parked&&$('vpReconnect').checked)void playAt(idx,true);},delay);
+  }
+  // Covers ticket acquisition, decoder open and asynchronous FX activation.
+  // Stop/Pause must not allow an older activation to start playing later.
+  function cancelPendingStart(){
+    if(!pendingStart||pendingStart!==generation)return false;
+    pendingStart=0;++generation;releaseTicket();disposeSession();
+    playbackEngine=null;resumePath=null;replaceVideo();return true;
   }
   let videoSleep=0;
   function cancelVideoSleep(){clearTimeout(videoSleep);videoSleep=0;$('vpSleepVideo')?.setAttribute('aria-pressed','false');}
@@ -429,7 +436,9 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
     if(initialAudio&&Number.isFinite(initialAudio.volume)){video.volume=Math.max(0,Math.min(100,initialAudio.volume))/100;video.muted=initialAudio.muted===true||video.volume===0;if(video.volume>0)lastAudibleVolume=video.volume;$('vpVolume').value=String(video.muted?0:Math.round(video.volume*100));}
-    const g = ++generation;autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
+    const g = ++generation;pendingStart=g;
+    try {
+    autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
     disposeSession(); playbackEngine=null;
     resumePath = null; ab = { stage: 'off', a: 0, b: 0 }; seeking = false;
     idx = i; const p = list[i],resumeParked=VP.parkedOccurrence(parked,p,mixedVideoIdentity(list.length)[idx])?parked:null;
@@ -466,6 +475,7 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
+    } finally {if(pendingStart===g)pendingStart=0;}
   }
   const next=d=>navigateCommonQueue('video',idx,d);
 
@@ -767,11 +777,14 @@
     else if (ab.stage === 'loop') say(fmt(t('vp.abB'), { a: VP.clock(ab.a * 1000), b: VP.clock(ab.b * 1000) }));
     else say(t('vp.abOff'));
   }
+  const captureScope=()=>({source:current(),generation,occurrence:mixedVideoIds[idx],owner:handoff,element:video});
+  const scopeCurrent=scope=>VP.samePlaybackScope(scope,captureScope());
   let snapshotBusy=false;
   async function snapshot(toClipboard=false) {
     if(snapshotBusy||!current())return;
+    const scope=captureScope();
     if(handoff){
-      const marker=handoff,source=current(),g=generation;
+      const marker=handoff,source=scope.source;
       if(marker.engine!=='libvlc'||!marker.session)return;
       if(marker.dispatching||marker.viewportInFlight||marker.commands.length){say(t('vpm.playerBusy'));return;}
       snapshotBusy=true;marker.snapshotInFlight=true;
@@ -780,32 +793,34 @@
         // The native capture is complete; do not hold playback commands
         // while a user considers the save dialog or writes to the clipboard.
         marker.snapshotInFlight=false;if(handoff===marker)drainNativeCommands(marker);
-        if(handoff!==marker||generation!==g||source!==current())return;
+        if(!scopeCurrent(scope))return;
         if(!r?.ok){say(fmt(t('vpm.snapshotFailed'),{x:r?.code||t('vpm.unavailable')}));return;}
-        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(handoff===marker)say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));}
-        else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(handoff===marker)say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
-      }catch{if(handoff===marker)say(t('ph.saveFailed'));}
+        if(toClipboard===true){const ok=await api.vpCopyFrame(r.bytes);if(scopeCurrent(scope))say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));}
+        else {const saved=await api.photoSave({format:'png',name:VP.titleOf(source),bytes:r.bytes});if(scopeCurrent(scope))say(saved?.ok?t('vp.snapSaved'):saved?.canceled?'':t('ph.saveFailed'));}
+      }catch{if(scopeCurrent(scope))say(t('ph.saveFailed'));}
       finally{marker.snapshotInFlight=false;snapshotBusy=false;if(handoff===marker)drainNativeCommands(marker);}
       return;
     }
     if(!video.videoWidth||!video.videoHeight)return;
     if(video.videoWidth*video.videoHeight>(toClipboard===true?16000000:80000000)){say(t('vpm.frameTooLarge'));return;}
-    snapshotBusy=true;const source=current(),g=generation;let c;
+    snapshotBusy=true;const source=scope.source;let c;
     try {
       c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
       c.getContext('2d').drawImage(video, 0, 0);
       const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
-      if(!blob||generation!==g||source!==current())return;
-      const bytes=await blob.arrayBuffer();if(generation!==g||source!==current())return;
-      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));return;}
+      if(!blob||!scopeCurrent(scope))return;
+      const bytes=await blob.arrayBuffer();if(!scopeCurrent(scope))return;
+      if(toClipboard===true){const ok=await api.vpCopyFrame(bytes);if(scopeCurrent(scope))say(ok?t('vpm.frameCopied'):t('vpm.clipboardUnavailable'));return;}
       const r = await api.photoSave({ format: 'png', name: VP.titleOf(source), bytes });
-      say(r && r.ok ? t('vp.snapSaved') : r && r.canceled ? '' : t('ph.saveFailed'));
-    } catch (_) { say(t('ph.saveFailed')); }finally{if(c){c.width=0;c.height=0;}snapshotBusy=false;}
+      if(scopeCurrent(scope))say(r && r.ok ? t('vp.snapSaved') : r && r.canceled ? '' : t('ph.saveFailed'));
+    } catch (_) { if(scopeCurrent(scope))say(t('ph.saveFailed')); }finally{if(c){c.width=0;c.height=0;}snapshotBusy=false;}
   }
+  let fileInfoRevision=0;
   async function fileInfo() {
-    const it = current(); if (!it) return;
-    const p = VP.isUrl(it) ? null : await api.vpProbe(it).catch(() => null);
-    if (it !== current()) return;
+    const scope=captureScope(),request=++fileInfoRevision;
+    const it=scope.source; if(!it)return;
+    const p=VP.isUrl(it)?null:await api.vpProbe(it).catch(()=>null);
+    if(request!==fileInfoRevision||!scopeCurrent(scope))return;
     const lines = [VP.titleOf(it), fmt(t('vpm.playbackEngine'),{x:playbackEngine || '—'})];
     if (video.videoWidth) lines.push(`${video.videoWidth}×${video.videoHeight} · ${VP.clock(video.duration * 1000)}`);
     if (p) {
@@ -1090,7 +1105,7 @@
     $('vpPrev').addEventListener('click', () => next(-1));
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
-    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){parkNative(handoff,true);return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
+    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){parkNative(handoff,true);return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} if(cancelPendingStart())return; video.pause(); seekTo(0); syncTime(); syncTransport(); });
     $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('audio-toggle',Math.max(1,Math.round(lastAudibleVolume*100)));return;} toggleVideoMute(); });
     const volumeSlider=$('vpVolume');
     volumeSlider.addEventListener('pointerdown',()=>{volumeGesture=true;});
@@ -1610,7 +1625,8 @@
     pause() {
       cancelStreamRetry();if(!built)return;
       if(handoff){parkNative(handoff,false);return;}
-      // Cancel an unresolved video open as well as an already-playing element.
+      // Cancel an unresolved video open or FX activation as well as playback.
+      if(cancelPendingStart())return;
       if(current()&&!playbackEngine){++generation;releaseTicket();disposeSession();video.pause();return;}
       if(video&&!video.paused)video.pause();
     },

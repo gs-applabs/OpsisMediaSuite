@@ -291,3 +291,14 @@ test('DSP preset startup and import share control limits and accept legacy EQ-on
     assert.equal(restore(bad), null);
   }
 });
+
+test('invalid peak data cannot authorize positive normalization gain',()=>{
+ for(const bad of [null,[],[[]],[[0,NaN]],[[0,Infinity]],[[.1],[.1,.2]],[[0,'0']]]){
+  const peak=lib.truePeakDb(bad);
+  assert.ok(Number.isNaN(peak));
+  const plan=lib.normalizationPlan(-30,peak);
+  assert.equal(plan.gainDb,0);assert.equal(plan.peakVerified,false);
+ }
+ assert.equal(lib.truePeakDb([new Float32Array(10)]),-Infinity);
+ assert.ok(Number.isFinite(lib.truePeakDb([new Float32Array([0,.5,0])])));
+});
