@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+- Collage: photo toolbar with thumbnails under the preview; add or replace photos from disk without losing the work.
+- Collage: resize and rotate with handles, drag the lines between photos, mouse-wheel zoom, move-inside-frame and swap modes.
+- Collage: automatic arrangement by creation date (default), least cropping, colour, similarity or lightness.
+- Collage: shuffle, scattered layout, stickers, background blur, three more effects and five more aspect ratios.
+- Taskbar button menu: entries are grouped under Music, Video and Photos headings (a plain list when Windows recent items are turned off).
+- Video conversion: a quality check task writes a CSV report of black and frozen passages, silences, levels and decoding errors, without changing the file.
+- Optional audio noise reduction when audio is re-encoded in the video converter.
+- Full screen is available from both players: a button on the picture and one in the shared transport, for video and for the music visualization. The video picture leaves room for the controls at the default window size.
+- Fixed: reopening the app while it sat in the notification area could leave a frozen picture.
+- Fixed: the mini player entered from a maximized or full-screen window kept the wrong size.
+- Notification area and taskbar button menus: open music, video or photo, playback controls and the main sections.
+- Settings: choose where the window goes when minimized (taskbar or notification area).
+- Taskbar player: drag it within the free taskbar space and dock it beside Start/Search, the app icons or the notification area; the place is remembered.
+- Fixed: the taskbar player grip ignored clicks until the pointer had passed over another part of the player.
+
 ## 3.0.0
 - Player inside the Windows taskbar (on by default, switch under Settings → System): title and previous, play/pause and next, placed in free space between Start/Search and the notification area; a click on the title brings the window forward. Ported from the unreleased 2.4.2 preview branch.
 - A video opened from Windows no longer asks for consent a second time; the Help guide shows English instead of Greek for other languages.

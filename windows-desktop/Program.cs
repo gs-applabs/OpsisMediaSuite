@@ -43,7 +43,7 @@ static class Program
     {
         using var widget = new TaskbarWidget(action => Send(new { type = "widget", action }),
             status => Send(new { type = "taskbar-status", status }),
-            position => Send(new { type = "taskbar-position", position }));
+            (anchor, position) => Send(new { type = "taskbar-position", anchor, position }));
         Send(new { type = "ready" });
         // Console.In uses a synchronized reader. Keep its potentially blocking read off the window message loop.
         while (await Task.Run(Console.ReadLine) is { } line)

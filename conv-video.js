@@ -84,7 +84,7 @@ const lastLines = (text) => String(text).split(/\r?\n/).filter(Boolean).slice(-3
 async function encodeVideo({ ffmpegPath, input, options, outputCover=null, available, onProgress, outDir, ensureActive=()=>{} }) {
   if(outputCover&&(!V.supportsOutputCover(options)||!Buffer.isBuffer(outputCover.data)||outputCover.data.length>V.outputCoverLimit(options.audioOnlyFormat)))throw Object.assign(Error('Unsupported cover output format'),{code:'invalid-cover'});
   ensureRunning();ensureActive();const info = await probeVideo(ffmpegPath, input);ensureRunning();ensureActive();
-  if (!info.video && !options.audioOnly&&options.operation!=='remux') throw Object.assign(new Error('no-video'), { code: 'no-video' });
+  if (!info.video && !options.audioOnly&&options.operation!=='remux'&&!(options.operation==='inspect'&&info.audio.length)) throw Object.assign(new Error('no-video'), { code: 'no-video' });
   if (options.audioOnly && !info.audio.length) throw Object.assign(new Error('no-audio'), { code: 'no-audio' });
   const needsEncoder = V.needsVideoEncoder(options);
   const order = needsEncoder ? V.encoderOrder(options.codec, available,{policy:options.encoderPolicy,passes:options.passes}) : [null];
@@ -101,11 +101,11 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
   const finalPath = () => L.buildOutputPath({ inputPath: input, ext, suffix: options.suffix, pathApi: path, exists: fs.existsSync, dir: outDir });
   let current = null, cancelled = false, tmp = null, passLog = null, passScratch=null,sequenceDir=null;
   const cleanup = () => { if(sequenceDir){try{if(require('./local-media-policy').localDirectory(sequenceDir)===sequenceDir){for(const n of fs.readdirSync(sequenceDir))if(/^frame-\d{4}\.png$/.test(n))fs.unlinkSync(path.join(sequenceDir,n));fs.rmdirSync(sequenceDir);}}catch{}sequenceDir=null;} if (tmp) { try { fs.unlinkSync(tmp); } catch (_) { /* none */ } } if(passScratch)passScratch.release();passScratch=null;tmp=null;passLog=null; };
-  const run = (args, scale, offset) => {
+  const run = (args, scale, offset, onLine) => {
     ensureRunning();ensureActive();
     if(cancelled)throw Object.assign(Error('cancelled'),{code:'cancelled'});
     args.splice(args.indexOf('-i'),0,'-protocol_whitelist','file,pipe');
-    current = runFfmpeg(ffmpegPath, args, { duration, onProgress: (p) => { if (onProgress) onProgress(offset + p * scale); } });
+    current = runFfmpeg(ffmpegPath, args, { duration, onLine, onProgress: (p) => { if (onProgress) onProgress(offset + p * scale); } });
     return current.promise;
   };
   const promise = (async () => {
@@ -125,6 +125,15 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
           const names=fs.readdirSync(sequenceDir).sort();if(r.code!==0||!names.length||names.length>options.frameCount||names.some(n=>!/^frame-\d{4}\.png$/.test(n)))throw Error(lastLines(r.stderr)||'frame sequence failed');
           const first=path.join(sequenceDir,names[0]);if(names.some(n=>{const s=fs.lstatSync(path.join(sequenceDir,n));return !s.isFile()||s.isSymbolicLink()||s.size<=0||s.size>2*1024*1024;}))throw Error('invalid frame output');
           const count=names.length;sequenceDir=null;if(onProgress)onProgress(1);return {output:first,outputCount:count,encoder:null,fellBackFrom:null};
+        }
+        if(options.operation==='inspect'){
+          const inspector=V.createInspector({start:options.trimStart,span:duration});
+          const r=await run(V.buildArgs({input,output:null,options,encoder:null,info}),1,0,line=>inspector.line(line));
+          if(cancelled)throw Object.assign(Error('cancelled'),{code:'cancelled'});ensureRunning();ensureActive();
+          if(r.code!==0)throw new Error(lastLines(r.stderr)||'inspection failed');
+          const result=inspector.finish();fs.writeFileSync(tmp,V.inspectionCsv(result),{flag:'wx'});
+          const out=publishOutput(tmp,{input,ext,suffix:options.suffix,outDir});try{fs.unlinkSync(tmp);}catch{}tmp=null;
+          if(onProgress)onProgress(1);return {output:out,encoder:null,fellBackFrom:null,inspection:result.summary};
         }
         passScratch=twoPass?require('./resource-diagnostics').createScratch('opsis-pass-'):null;
         passLog=passScratch?path.join(passScratch.dir,'ffmpeg-pass'):null;

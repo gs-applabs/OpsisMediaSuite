@@ -18,12 +18,12 @@ function beginShutdown(){shuttingDown=true;cancelActiveRuns();}
 function ensureRunning(){if(shuttingDown)throw Object.assign(Error('cancelled'),{code:'cancelled'});}
 function cancelActiveRuns(){for(const run of activeRuns)run.cancel();}
 function activeRunCount(){return activeRuns.size;}
-function runFfmpeg(ffmpegPath, args, { duration = 0, onProgress, timeoutMs = 6 * 60 * 60 * 1000, inputBytes = null } = {}) {
+function runFfmpeg(ffmpegPath, args, { duration = 0, onProgress, onLine, timeoutMs = 6 * 60 * 60 * 1000, inputBytes = null } = {}) {
   ensureRunning();
   let child = null, cancelled = false, timedOut = false, inputError = null;
   if(inputBytes!==null&&!ArrayBuffer.isView(inputBytes))throw Error('invalid ffmpeg input bytes');
   const promise = new Promise((resolve, reject) => {
-    let tail = '';
+    let tail = '', pending = '';
     try { child = spawn(ffmpegPath, ['-nostdin', ...args], { windowsHide: true, shell: false,stdio:[inputBytes===null?'ignore':'pipe','pipe','pipe'] }); } catch (e) { return reject(e); }
     if(inputBytes!==null){
       // Writable backpressure is handled by Node; subarray views avoid copies.
@@ -39,12 +39,14 @@ function runFfmpeg(ffmpegPath, args, { duration = 0, onProgress, timeoutMs = 6 *
     child.stderr.on('data', (c) => {
       const s = c.toString();
       tail = (tail + s).slice(-6000);
+      if (onLine) { const parts = (pending + s).split(/[\r\n]+/); pending = parts.pop().slice(-4000); for (const line of parts) onLine(line); }
       const t = L.parseFfmpegTime(s);
       if (t != null && duration > 0 && onProgress) onProgress(Math.min(0.99, t / duration));
     });
     child.on('error', e => { clearTimeout(timer); reject(e); });
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (onLine && pending) onLine(pending);
       if (timedOut) return reject(Object.assign(new Error('ffmpeg-timeout'), {code:'timeout'}));
       if (cancelled) return reject(Object.assign(new Error('cancelled'), { code: 'cancelled' }));
       if(code===0&&inputError)return reject(Object.assign(Error('ffmpeg input pipe failed'),{code:'input-pipe-failed'}));

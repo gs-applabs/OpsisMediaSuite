@@ -25,12 +25,15 @@ readonly record struct TaskbarRange(int Start, int End)
     }
 }
 
+// A place the widget can be docked to: it follows that neighbour when icons come and go.
+readonly record struct TaskbarDock(int Offset, string Name);
+
 sealed class TaskbarWidget : IDisposable
 {
     private readonly Action<string> command;
     private readonly Forms.Timer timer;
     private readonly Action<string> status;
-    private readonly Action<double>? positionChanged;
+    private readonly Action<string, double>? positionChanged;
     private readonly Forms.Timer meterTimer;
     private readonly TaskbarSpectrum taskbarSpectrum = new();
     private UISettings? uiSettings;
@@ -51,9 +54,9 @@ sealed class TaskbarWidget : IDisposable
     private double[] spectrum = [];
     private Edge position = Edge.End;
     private bool legacyBounds;
-    private enum Edge { Start, Center, End, Manual }
+    private enum Edge { Start, Center, End, Manual, Apps, Left }
 
-    public TaskbarWidget(Action<string> command, Action<string> status, Action<double>? positionChanged = null)
+    public TaskbarWidget(Action<string> command, Action<string> status, Action<string, double>? positionChanged = null)
     {
         this.command = command;
         this.status = status;
@@ -76,7 +79,10 @@ sealed class TaskbarWidget : IDisposable
         previous = prevLabel;
         playback = playLabel;
         next = nextLabel;
-        var edge = placement switch { "start" => Edge.Start, "center" => Edge.Center, "manual" => Edge.Manual, _ => Edge.End };
+        var edge = placement switch
+        {
+            "start" => Edge.Start, "center" => Edge.Center, "manual" => Edge.Manual, "apps" => Edge.Apps, "left" => Edge.Left, _ => Edge.End,
+        };
         bool changed = show != enabled || edge != position || legacy != legacyBounds || (edge == Edge.Manual && offset != manualOffset);
         enabled = show;
         position = edge;
@@ -154,12 +160,12 @@ sealed class TaskbarWidget : IDisposable
         if (!active && smoothed.All(value => value == 0)) meterTimer.Stop();
     }
 
-    private void SavePosition(double value)
+    private void SavePosition(string anchor, double value)
     {
-        position = Edge.Manual;
+        position = anchor switch { "start" => Edge.Start, "apps" => Edge.Apps, "left" => Edge.Left, "end" => Edge.End, _ => Edge.Manual };
         offset = value;
         generation++;
-        positionChanged?.Invoke(value);
+        positionChanged?.Invoke(anchor, value);
     }
 
     private void ReadTaskbarTheme()
@@ -262,7 +268,7 @@ sealed class TaskbarWidget : IDisposable
                         surface = new TaskbarSurface(bar, p.Vertical, p.Width, p.Height, command, SavePosition);
                         surfaces.Add(bar, surface);
                     }
-                    surface.Place(p.X, p.Y, p.Width, p.Height, p.Min, p.Max, p.Ranges);
+                    surface.Place(p.X, p.Y, p.Width, p.Height, p.Min, p.Max, p.Ranges, p.Docks);
                     if (surface.IsExposed) attached++;
                     else failure = "NOT-VISIBLE";
                 }
@@ -288,7 +294,7 @@ sealed class TaskbarWidget : IDisposable
         finally { locating = false; }
     }
 
-    private readonly record struct Placement(IntPtr Parent, int X, int Y, int Width, int Height, bool Vertical, int Min, int Max, TaskbarRange[] Ranges);
+    private readonly record struct Placement(IntPtr Parent, int X, int Y, int Width, int Height, bool Vertical, int Min, int Max, TaskbarRange[] Ranges, TaskbarDock[] Docks);
     private readonly record struct Anchors(bool Available, Rect? Frame, Rect[] Leading, Rect[] Tray, Rect[] Occupied);
 
     private async Task<Placement?> FindPlacement(IntPtr bar, int queryTimeoutMs = 2000)
@@ -404,14 +410,16 @@ sealed class TaskbarWidget : IDisposable
             (vertical ? rect.Right > near && rect.Left < far : rect.Bottom > near && rect.Top < far) &&
             AxisEnd(rect, vertical) - AxisStart(rect, vertical) < span;
 
-        int minimum = leading.Where(IsOnBar).Select(rect => AxisEnd(rect, vertical)).DefaultIfEmpty(start).Max() + gap;
+        // Every taskbar control is an obstacle. The free space on both sides of Start/Search is usable.
+        int minimum = start + gap;
         int lastEdge = tray.Where(IsOnBar).Select(rect => AxisStart(rect, vertical)).DefaultIfEmpty(end).Min() - gap;
         if (lastEdge <= minimum) return null;
 
         int axisOrigin = vertical ? origin.Y : origin.X;
         var gaps = new List<TaskbarRange>();
         int freeStart = minimum;
-        foreach (var rect in occupied.Where(IsOnBar).OrderBy(rect => AxisStart(rect, vertical)))
+        var obstacles = leading.Concat(occupied).Where(IsOnBar).ToArray();
+        foreach (var rect in obstacles.OrderBy(rect => AxisStart(rect, vertical)))
         {
             int freeEnd = Math.Min(lastEdge, AxisStart(rect, vertical) - gap);
             if (freeEnd > freeStart) gaps.Add(new TaskbarRange(freeStart, freeEnd));
@@ -421,24 +429,60 @@ sealed class TaskbarWidget : IDisposable
         if (freeStart < lastEdge) gaps.Add(new TaskbarRange(freeStart, lastEdge));
         if (gaps.Count == 0) return null;
 
+        int smallest = (int)Math.Round((vertical ? 110 : 104) * scale);
         extent = Math.Min(extent, gaps.Max(range => range.End - range.Start));
-        if (extent < Math.Round((vertical ? 110 : 104) * scale)) return null;
+        if (extent < smallest) return null;
+
+        var lead = leading.Where(IsOnBar).ToArray();
+        int beforeStart = lead.Length == 0 ? minimum : lead.Min(rect => AxisStart(rect, vertical)) - gap;
+        int afterStart = lead.Length == 0 ? minimum : lead.Max(rect => AxisEnd(rect, vertical)) + gap;
+        int afterApps = obstacles.Where(rect => AxisStart(rect, vertical) < lastEdge)
+            .Select(rect => AxisEnd(rect, vertical) + gap).DefaultIfEmpty(minimum).Max();
+        int RoomEndingAt(int point) => gaps.Where(range => range.End == point).Select(range => range.End - range.Start).FirstOrDefault();
+        int RoomStartingAt(int point) => gaps.Where(range => range.Start == point).Select(range => range.End - range.Start).FirstOrDefault();
+
+        // A docked widget becomes narrower before it gives up its neighbour.
+        int adjacent = edge switch
+        {
+            Edge.Start => RoomEndingAt(beforeStart) >= smallest ? RoomEndingAt(beforeStart) : RoomStartingAt(afterStart),
+            Edge.Apps => RoomStartingAt(afterApps),
+            Edge.Left => RoomStartingAt(minimum),
+            Edge.End => RoomEndingAt(lastEdge),
+            _ => 0,
+        };
+        if (adjacent >= smallest) extent = Math.Min(extent, adjacent);
         int maximum = lastEdge - extent;
         var available = gaps.Where(range => range.End - range.Start >= extent)
             .Select(range => new TaskbarRange(range.Start - axisOrigin, range.End - extent - axisOrigin)).ToArray();
 
         int desired = edge switch
         {
-            Edge.Start => minimum,
+            Edge.Start => RoomEndingAt(beforeStart) >= extent ? beforeStart - extent : afterStart,
+            Edge.Apps => afterApps,
+            Edge.Left => minimum,
             Edge.Center => start + (span - extent) / 2,
             Edge.Manual => minimum + (int)Math.Round((maximum - minimum) * fraction),
             _ => maximum,
         };
         int offset = TaskbarRange.Snap(desired - axisOrigin, available);
+        var docks = new List<TaskbarDock>();
+        void Dock(int point, string name)
+        {
+            int local = point - axisOrigin;
+            if (available.Any(range => local >= range.Start && local <= range.End)) docks.Add(new TaskbarDock(local, name));
+        }
+        if (lead.Length > 0)
+        {
+            Dock(beforeStart - extent, "start");
+            if (RoomEndingAt(beforeStart) < extent) Dock(afterStart, "start");
+        }
+        Dock(maximum, "end");
+        Dock(afterApps, "apps");
+        Dock(minimum, "left");
         int center = near + (cross - thickness) / 2;
         return vertical
-            ? new Placement(bar, center - origin.X, offset, thickness, extent, true, minimum - axisOrigin, maximum - axisOrigin, available)
-            : new Placement(bar, offset, center - origin.Y, extent, thickness, false, minimum - axisOrigin, maximum - axisOrigin, available);
+            ? new Placement(bar, center - origin.X, offset, thickness, extent, true, minimum - axisOrigin, maximum - axisOrigin, available, docks.ToArray())
+            : new Placement(bar, offset, center - origin.Y, extent, thickness, false, minimum - axisOrigin, maximum - axisOrigin, available, docks.ToArray());
     }
 
     private static int AxisStart(Rect rect, bool vertical) => vertical ? rect.Top : rect.Left;
@@ -459,13 +503,19 @@ sealed class TaskbarWidget : IDisposable
             [start, search], [tray], [pinned, pinnedRight], 96, edge, fraction);
         var busyLeft = new Rect { Left = 790, Top = 1000, Right = 1525, Bottom = 1048 };
         var compact = CalculatePlacement(parent, bounds, origin, null, [start, search], [tray], [busyLeft], 96, Edge.End);
-        if (compact?.X != 1530 || compact?.Width != 155 || Place(Edge.End)?.X != 1425 || Place(Edge.Start)?.X != 835 ||
-            Place(Edge.Manual, 0)?.X != 835 || Place(Edge.Manual, 1)?.X != 1425 ||
+        var leftFull = new Rect { Left = 0, Top = 1000, Right = 595, Bottom = 1048 };
+        // Left-aligned Windows: nothing fits before Start, so it docks right after Search.
+        var aligned = CalculatePlacement(parent, bounds, origin, null,
+            [new Rect { Left = 0, Top = 1000, Right = 180, Bottom = 1048 }], [tray], [pinnedRight], 96, Edge.Start);
+        if (compact?.X != 1530 || compact?.Width != 155 || Place(Edge.End)?.X != 1425 || Place(Edge.Start)?.X != 335 ||
+            Place(Edge.Apps)?.X != 1155 || Place(Edge.Left)?.X != 5 || aligned?.X != 185 ||
+            Place(Edge.Start)?.Docks.Any(dock => dock.Name == "start" && dock.Offset == 335) != true ||
+            Place(Edge.Manual, 0)?.X != 5 || Place(Edge.Manual, 1)?.X != 1425 ||
             Place(Edge.Center) is not { } center || center.X != 835 ||
             TaskbarRange.Snap(1000, center.Ranges) != 845 ||
             TaskbarRange.Snap(1105, center.Ranges) != 1155 ||
-            CalculatePlacement(parent, bounds, origin, null, [start, search], [tray], [busy], 96, Edge.End) is not null)
-            throw new InvalidOperationException("Taskbar placement must stay between Start/Search and the tray and avoid pinned icons");
+            CalculatePlacement(parent, bounds, origin, null, [start, search], [tray], [leftFull, busy], 96, Edge.End) is not null)
+            throw new InvalidOperationException("Taskbar placement must use only free taskbar space and dock beside its neighbours");
 
         using var host = new Forms.Form();
         host.Show();

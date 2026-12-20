@@ -19,11 +19,11 @@
   const MUXERS = { mp4: 'mp4', mkv: 'matroska', webm: 'webm' };
   const LIMITS = { maxHeight: 4320, maxFps: 240, minBitrate: 100, maxBitrate: 200000, maxFiles: 200, maxTrack: 31 };
 
-  const OPERATIONS=['encode','remux','poster','contact','sequence'];
+  const OPERATIONS=['encode','remux','poster','contact','sequence','inspect'];
   const DEFAULTS = {
     operation:'encode',frameInterval:5,frameCount:30,sourceMetadata:true,
     preset: 'youtube1080', codec: 'h264', container: 'mp4', height: 1080, fps: 0, rateMode: 'crf', crf: 21, bitrate: 8000, passes: 1, speed: 'medium',encoderPolicy:'auto',gamma:1,sharpen:0,deinterlace:false,
-    audioCodec: 'aac', audioBitrate: 192, audioTrack: 0, removeAudio: false, subtitle: 'none', subtitleFile: '', subtitleTrack: 0,
+    audioCodec: 'aac', audioBitrate: 192, audioTrack: 0, removeAudio: false, denoise: false, subtitle: 'none', subtitleFile: '', subtitleTrack: 0,
     trimStart: 0, trimEnd: 0, audioOnly: false, audioOnlyFormat: 'm4a', gif: false, suffix: '-video',
   };
 
@@ -100,7 +100,7 @@
     if (!(o.subtitleTrack >= 0 && o.subtitleTrack <= LIMITS.maxTrack)) errors.push('subtitleTrack');
     if (o.subtitleFile && !validSubtitlePath(o.subtitleFile)) errors.push('subtitleFile');
     if (!(o.trimStart >= 0) || !(o.trimEnd >= 0) || (o.trimEnd > 0 && o.trimEnd <= o.trimStart) || o.trimStart > 360000 || o.trimEnd > 360000) errors.push('trim');
-    o.removeAudio = o.removeAudio === true; o.audioOnly = o.audioOnly === true; o.gif = o.gif === true;
+    o.denoise = o.denoise === true; o.removeAudio = o.removeAudio === true; o.audioOnly = o.audioOnly === true; o.gif = o.gif === true;
     if (!AUDIO_ONLY[o.audioOnlyFormat]) errors.push('audioOnlyFormat');
     o.suffix = sanitizeSuffix(o.suffix) || DEFAULTS.suffix;
     // two passes only make sense for a target bitrate and for encoders that support -pass (libx264, VP9, libaom)
@@ -190,11 +190,14 @@
     return a;
   }
 
+  // Broadband noise reduction (FFmpeg FFT denoiser), 12 dB; measured: noise drops about 12 dB, a test tone is unchanged. It needs re-encoding, so never with copy.
+  const DENOISE = 'afftdn=nr=12:nf=-30';
   function audioArgs(o) {
     if (o.removeAudio) return ['-an'];
     const a = ['-map', `0:a:${o.audioTrack}?`];
     if (o.audioCodec === 'copy') return [...a, '-c:a', 'copy'];
     const codec = { aac: 'aac', opus: 'libopus', mp3: 'libmp3lame', flac: 'flac' }[o.audioCodec];
+    if (o.denoise) a.push('-af', DENOISE);
     return [...a, '-c:a', codec, ...(o.audioCodec === 'flac' ? [] : ['-b:a', `${o.audioBitrate}k`])];
   }
 
@@ -245,6 +248,13 @@
     const duration=Number(info?.duration),start=o.trimStart,end=o.trimEnd>0?Math.min(o.trimEnd,duration):duration;
     if(!Number.isFinite(duration)||duration<=0||start>=duration||end<=start)throw Object.assign(Error('Invalid media range'),{code:'bad-range'});
     const span=end-start,a=['-hide_banner','-nostdin','-y'];
+    if(o.operation==='inspect'){
+      // Read-only analysis: nothing is written by FFmpeg, the findings come from its log.
+      a.push('-v','level+info');if(start>0)a.push('-ss',String(start));a.push('-t',String(span),'-i',input,'-sn','-dn');
+      if(info.video)a.push('-map','0:V:0','-vf','blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2');
+      if(info.audio?.length)a.push('-map','0:a:0','-af','silencedetect=noise=-50dB:d=2,volumedetect');
+      return a.concat(['-f','null','-']);
+    }
     if(start>0)a.push('-ss',String(start));
     if(o.operation!=='remux')a.push('-t',String(o.operation==='poster'?Math.min(span,2):o.operation==='sequence'?Math.min(span,o.frameInterval*o.frameCount):span));
     a.push('-i',input);
@@ -271,7 +281,7 @@
     if (o.trimEnd > 0) a.push('-t', String(o.trimEnd - o.trimStart));
     if (o.audioOnly) {
       const f = AUDIO_ONLY[o.audioOnlyFormat];
-      a.push('-vn', '-map', `0:a:${o.audioTrack}?`, '-c:a', f.codec, ...(o.audioOnlyFormat === 'flac' ? [] : ['-b:a', `${o.audioBitrate}k`]), ...(o.sourceMetadata===false?metadataArgs(o):[]), ...outputTagArgs(o.outputTags), '-f', f.muxer, output);
+      a.push('-vn', '-map', `0:a:${o.audioTrack}?`, '-c:a', f.codec, ...(o.audioOnlyFormat === 'flac' ? [] : ['-b:a', `${o.audioBitrate}k`]), ...(o.denoise?['-af',DENOISE]:[]), ...(o.sourceMetadata===false?metadataArgs(o):[]), ...outputTagArgs(o.outputTags), '-f', f.muxer, output);
       return a;
     }
     if (o.gif) {
@@ -296,7 +306,7 @@
     return a;
   }
 
-  function outputExt(o) { if(o.operation==='remux')return 'mkv';if(['poster','contact','sequence'].includes(o.operation))return 'png';return o.audioOnly ? AUDIO_ONLY[o.audioOnlyFormat].ext : o.gif ? 'gif' : o.container; }
+  function outputExt(o) { if(o.operation==='remux')return 'mkv';if(o.operation==='inspect')return 'csv';if(['poster','contact','sequence'].includes(o.operation))return 'png';return o.audioOnly ? AUDIO_ONLY[o.audioOnlyFormat].ext : o.gif ? 'gif' : o.container; }
 
   // Two passes are only used when the chosen encoder supports -pass (software H.264 / VP9 / AV1-aom).
   function canTwoPass(enc) { return enc === 'libx264' || enc === 'libvpx-vp9' || enc === 'libaom-av1'; }
@@ -390,5 +400,40 @@
     if(paths.length>capacity)return {ok:false,code:'queue-full'};
     return {ok:true,paths};
   }
-  return { supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, requiredAudioEncoder, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
+  /* ---------- quality inspection ---------- */
+  // Collects what the detectors logged, one line at a time, so memory does not grow with the length of the file.
+  function createInspector({ start = 0, span = 0, limit = 2000 } = {}) {
+    const rows = [], open = {}, counts = { black: 0, frozen: 0, silence: 0, errors: 0 };
+    let peak = null, mean = null;
+    const end = start + span;
+    const add = (type, from, to, value = '') => { if (rows.length < limit) rows.push({ type, from, to, value }); };
+    const range = (type, from, to) => { counts[type]++; add(type, start + from, Math.min(end || Infinity, start + to)); };
+    return {
+      line(text) {
+        let m;
+        if ((m = /black_start:\s*([\d.]+)\s+black_end:\s*([\d.]+)/.exec(text))) range('black', +m[1], +m[2]);
+        else if ((m = /freeze_start:\s*([\d.]+)/.exec(text))) open.frozen = +m[1];
+        else if ((m = /freeze_end:\s*([\d.]+)/.exec(text))) { if (open.frozen !== undefined) range('frozen', open.frozen, +m[1]); delete open.frozen; }
+        else if ((m = /silence_start:\s*(-?[\d.]+)/.exec(text))) open.silence = Math.max(0, +m[1]);
+        else if ((m = /silence_end:\s*([\d.]+)/.exec(text))) { if (open.silence !== undefined) range('silence', open.silence, +m[1]); delete open.silence; }
+        else if ((m = /max_volume:\s*(-?[\d.]+) dB/.exec(text))) peak = +m[1];
+        else if ((m = /mean_volume:\s*(-?[\d.]+) dB/.exec(text))) mean = +m[1];
+        else if (/\[(error|fatal|panic)\]/.test(text)) { counts.errors++; add('decode_error', null, null, text.replace(/[\x00-\x1f]/g, ' ').replace(/^\s*(\[[^\]]*\]\s*)+/, '').slice(0, 200)); }
+      },
+      finish() {
+        for (const type of ['frozen', 'silence']) if (open[type] !== undefined) range(type, open[type], span);
+        if (peak !== null) add('peak_dbfs', null, null, String(peak));
+        if (mean !== null) add('mean_dbfs', null, null, String(mean));
+        return { summary: { ...counts, peak, mean }, rows };
+      },
+    };
+  }
+  const clock = (s) => { if (s === null) return ''; const ms = Math.round(s * 1000), p = (n, w = 2) => String(n).padStart(w, '0'); return p(Math.floor(ms / 3600000)) + ':' + p(Math.floor(ms / 60000) % 60) + ':' + p(Math.floor(ms / 1000) % 60) + '.' + p(ms % 1000, 3); };
+  // Semicolon-separated, quoted: opens directly in a spreadsheet; a leading = + - @ in a message is neutralised.
+  function inspectionCsv(result) {
+    const cell = (v) => { let t = String(v); if (/^[=+@\t]|^-(?![\d.]+$)/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    return '\ufeff' + [['type', 'from', 'to', 'value'], ...result.rows.map((r) => [r.type, clock(r.from), clock(r.to), r.value])].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
+  }
+
+  return { createInspector, inspectionCsv, supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, requiredAudioEncoder, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
 });

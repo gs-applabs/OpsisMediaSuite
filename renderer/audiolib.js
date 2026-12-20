@@ -48,8 +48,16 @@
     return Math.sin(Math.PI * x) / (Math.PI * x) * (0.5 + 0.5 * Math.cos(Math.PI * x / TP_TAPS));
   }));
   function truePeakDb(channels) {
+    // Invalid decoded data is an unknown peak, not measured silence.
+    // The existing normalization plan refuses positive gain in that case.
+    if(!Array.isArray(channels)||channels.length<1||channels.length>32)return NaN;
+    const length=channels[0]?.length;
+    if(!Number.isSafeInteger(length)||length<=0||channels.some(ch=>!ch||ch.length!==length))return NaN;
     let peak = 0;
-    for (const data of channels) for (let i = 0; i < data.length; i++) { const v = Math.abs(data[i]); if (v > peak) peak = v; }
+    for (const data of channels) for (let i = 0; i < data.length; i++) {
+      const sample=data[i];if(!Number.isFinite(sample))return NaN;
+      const v = Math.abs(sample); if (v > peak) peak = v;
+    }
     if (!peak) return -Infinity;
     const threshold = peak * 0.7; // overshoot between two quieter samples cannot realistically exceed the sample peak
     for (const data of channels) {

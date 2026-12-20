@@ -996,7 +996,9 @@ function syncMiniBar() {
 }
 // In mini mode the live visualization replaces the animated page background: the SAME canvas is moved into the mini bar
 // (so there is only ever one drawing loop) and the page background is switched off while it is compact.
-function enterMiniMode() {
+async function enterMiniMode() {
+  // A full-screen page would otherwise keep the window at the mini size after leaving it.
+  if (document.fullscreenElement) await document.exitFullscreen().catch(()=>{});
   document.body.classList.add('mini-mode');
   window.waveframe.setMiniMode(true);
   document.getElementById('miniVis').appendChild(canvas);
@@ -2217,7 +2219,15 @@ for(const [copy,source] of [['mixedSubs','vpSubTrack'],['mixedSpeed','vpSpeed']]
   mine.addEventListener('pointerdown',()=>syncCommonExtras());mine.addEventListener('focus',()=>syncCommonExtras());
 }
 document.getElementById('mixedSleep').addEventListener('click',()=>{document.getElementById('btnSleep').click();syncCommonExtras();});
-document.getElementById('mixedFull').addEventListener('click',()=>document.getElementById('vpFull').click());
+// One full-screen action for both kinds of media: the video stage, or the music visualization.
+function toggleStageFullscreen(){
+  if(commonStage.dataset.mode==='video'){document.getElementById('vpFull').click();return;}
+  if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
+  else void document.getElementById('visualizerWrap').requestFullscreen().catch(()=>{});
+}
+for(const id of ['mixedFull','visFull','vpFrameFull'])document.getElementById(id).addEventListener('click',toggleStageFullscreen);
+document.getElementById('visualizerWrap').addEventListener('dblclick',e=>{if(!e.target.closest('button'))toggleStageFullscreen();});
+document.addEventListener('fullscreenchange',()=>requestAnimationFrame(resizeCanvas));
 document.getElementById('mixedSnap').addEventListener('click',()=>document.getElementById('vpSnap').click());
 // Large groups of settings are shown one category at a time.
 {
@@ -2342,7 +2352,7 @@ async function pickCommonMedia(kind){
       return;
     }
     const paths=await window.waveframe.vpPick(kind);
-    if(epoch===mediaOpenEpoch&&selectionEpoch===mixedEpoch)await openSelectedMedia(paths,{probe:kind==='files'&&paths.length<=8});
+    if(epoch===mediaOpenEpoch&&selectionEpoch===mixedEpoch)await openSelectedMedia(paths,{probe:kind!=='folder'&&paths.length<=8});
   }catch{await showAlertDialog(t('player.loadErrorTitle'),t('player.loadErrorMsg'));}
   finally{mediaPickerBusy=false;buttons.forEach(b=>b.disabled=false);}
 }
@@ -3271,13 +3281,34 @@ if(desktopControls&&window.waveframe.windowsDesktop){
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
  document.addEventListener('waveframe:language-changed',()=>{if(document.hidden||!document.hasFocus()||!preference())clear();else renderLock();});
 }
-const swTray=document.getElementById('swMinimizeToTray');
-if(swTray){
- const pushTraySettings=()=>window.waveframe.setTraySettings({enabled:swTray.classList.contains('active'),show:t('ui.trayShow'),quit:t('ui.trayQuit')});
- wireSwitch(swTray,on=>{WaveframeBackup.persist(localStorage,'waveframe.minimizeToTray',on?'1':'0');pushTraySettings();},localStorage.getItem('waveframe.minimizeToTray')==='1');
+const selMinimizeTo=document.getElementById('selMinimizeTo');
+if(selMinimizeTo){
+ // The notification-area menu and the taskbar button menu carry the same words as the interface.
+ const desktopLabels=()=>({show:t('ui.trayShow'),quit:t('ui.trayQuit'),audio:t('player.musicMode'),video:t('tab.video'),photo:t('tab.photo'),openAudio:t('ui.menuOpenAudio'),openVideo:t('ui.menuOpenVideo'),openPhoto:t('ui.menuOpenPhoto'),player:t('player.musicMode'),videoView:t('tab.video'),photoView:t('tab.photo'),collage:t('collage.name'),enhance:t('tab.enhance'),converter:t('tab.converter'),mini:t('win.mini'),play:t('vp.play'),pause:t('vp.pause'),next:t('vp.next'),prev:t('vp.prev'),drag:t('ui.taskbarPlayerDrag')});
+ const pushTraySettings=()=>window.waveframe.setTraySettings({enabled:selMinimizeTo.value==='tray',show:t('ui.trayShow'),quit:t('ui.trayQuit'),menu:desktopLabels()});
+ // Same stored preference as the earlier on/off switch: '1' is the notification area.
+ selMinimizeTo.value=localStorage.getItem('waveframe.minimizeToTray')==='1'?'tray':'taskbar';
+ selMinimizeTo.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,'waveframe.minimizeToTray',selMinimizeTo.value==='tray'?'1':'0');pushTraySettings();});
  document.addEventListener('waveframe:language-changed',pushTraySettings);
  pushTraySettings();
 }
+
+// Commands of the tray menu and of the taskbar button menu that show something.
+async function runDesktopCommand(command){
+  if(command==='mini'){if(!document.body.classList.contains('mini-mode'))enterMiniMode();return;}
+  if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{});
+  if(document.body.classList.contains('mini-mode'))leaveMiniMode();
+  if(command==='open-audio'){showTab('player');await pickCommonMedia('audio');}
+  else if(command==='open-video'){showTab('video');await pickCommonMedia('video');}
+  else if(command==='open-photo'||command==='photo'||command==='collage'){
+    showTab('photo');
+    await loadPhoto();
+    document.querySelectorAll('[data-sections="photo-work"] [role="tab"]')[command==='collage'?1:0]?.click();
+    if(command==='open-photo')document.getElementById('phOpen').click();
+  }
+  else if(['player','video','enhance','converter'].includes(command))showTab(command);
+}
+window.waveframe.onDesktopCommand(command=>{runDesktopCommand(command).catch(error=>console.error('desktop command '+command,error));});
 
 /* ---- auto-launch on login ---- */
 const swAutostart = document.getElementById('swAutostart');

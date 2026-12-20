@@ -82,6 +82,15 @@ english.LegacyMigrationRequired=An old Waveframe or preview installation was det
 french.LegacyMigrationRequired=Une ancienne installation Waveframe ou une version de test a été détectée. Sauvegardez vos paramètres, désinstallez cette version depuis les paramètres Windows sans supprimer les données utilisateur, puis relancez le programme d'installation.
 german.LegacyMigrationRequired=Eine alte Waveframe- oder Vorschauinstallation wurde erkannt. Sichern Sie Ihre Einstellungen, deinstallieren Sie die alte Version über die Windows-Einstellungen ohne Benutzerdaten zu löschen und starten Sie das Setup erneut.
 
+greek.RepairMismatch=Η επιδιόρθωση απαιτεί την ίδια καταχωρισμένη έκδοση και τον ίδιο φάκελο εγκατάστασης.
+greek.RepairReady=Επιδιόρθωση της ίδιας έκδοσης. Τα δεδομένα χρήστη διατηρούνται.
+english.RepairMismatch=Repair requires the same registered version and installation directory.
+english.RepairReady=Repair of the same version. User data is preserved.
+french.RepairMismatch=La réparation exige la même version enregistrée et le même dossier d’installation.
+french.RepairReady=Réparation de la même version. Les données utilisateur sont conservées.
+german.RepairMismatch=Die Reparatur erfordert dieselbe registrierte Version und dasselbe Installationsverzeichnis.
+german.RepairReady=Reparatur derselben Version. Benutzerdaten bleiben erhalten.
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 Name: "assoc"; Description: "{cm:AssocTask}"; Flags: unchecked
@@ -173,6 +182,32 @@ begin
   end;
 end;
 
+function RepairRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:REPAIR|0}') = '1';
+end;
+
+function MatchesRepairRegistration(const Dir: String): Boolean;
+var
+  Key, Version, Location: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#OldAppId}_is1';
+  Result := not RegKeyExists(HKCU, Key) and not RegKeyExists(HKLM32, Key) and
+    RegQueryStringValue(HKLM64, Key, 'DisplayVersion', Version) and
+    RegQueryStringValue(HKLM64, Key, 'InstallLocation', Location);
+  if not Result then Exit;
+  Result := (Version = '{#MyAppVersion}') and (Location <> '') and
+    (CompareText(RemoveBackslashUnlessRoot(ExpandFileName(Location)),
+      RemoveBackslashUnlessRoot(ExpandFileName(Dir))) = 0);
+end;
+
+function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo, MemoGroupInfo, MemoTasksInfo: String): String;
+begin
+  Result := MemoDirInfo + NewLine + NewLine + MemoGroupInfo + NewLine + MemoTasksInfo;
+  if MatchesRepairRegistration(WizardDirValue) then
+    Result := Result + NewLine + NewLine + CustomMessage('RepairReady');
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   if LegacyInstallPresent then
@@ -181,6 +216,13 @@ begin
     Result := CustomMessage('LegacyMigrationRequired');
     Exit;
   end;
+  if RepairRequested and not MatchesRepairRegistration(WizardDirValue) then
+  begin
+    Log('OPSIS_REPAIR_REGISTRATION_MISMATCH');
+    Result := CustomMessage('RepairMismatch');
+    Exit;
+  end;
+  if RepairRequested then Log('OPSIS_REPAIR_MATCHED_REGISTRATION');
   MigrateLegacyAutostart;
   Result := '';
 end;

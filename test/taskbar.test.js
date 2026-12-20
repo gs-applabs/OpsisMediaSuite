@@ -125,14 +125,14 @@ test('mini-player width test', () => {
   assert.equal(T.isMiniWidth(340), true); assert.equal(T.isMiniWidth(699), true); assert.equal(T.isMiniWidth(700), false); assert.equal(T.isMiniWidth(1180), false); assert.equal(T.isMiniWidth(NaN), false);
 });
 
-test('jump list: three tasks with interface-language labels and only allowed actions', () => {
-  const tasks = T.jumpListTasks({ prev: 'Zurück', next: 'Weiter', play: 'Wiedergabe', pause: 'Pause' }, 'C:\\App\\app.exe');
-  assert.deepEqual(tasks.map((t) => t.title), ['Wiedergabe / Pause', 'Weiter', 'Zurück']);
-  assert.deepEqual(tasks.map((t) => t.args), ['--jumplist-action=playpause', '--jumplist-action=next', '--jumplist-action=prev']);
-  assert.ok(tasks.every((t) => t.program === 'C:\\App\\app.exe' && t.type === 'task'));
-  assert.equal(T.jumpListTasks({}, 'x')[0].title, 'Play / Pause');
+test('jump list: interface-language labels and only allowed actions', () => {
+  const tasks = T.jumpListTasks({ prev: 'Zurück', next: 'Weiter', play: 'Wiedergabe', pause: 'Pause' }, 'C:\\App\\app.exe').filter((t) => t.type === 'task');
+  const titles = tasks.map((t) => t.title);
+  for (const title of ['Wiedergabe / Pause', 'Weiter', 'Zurück']) assert.ok(titles.includes(title), title);
+  assert.ok(tasks.every((t) => t.program === 'C:\\App\\app.exe'));
+  assert.equal(new Set(tasks.map((t) => t.args)).size, T.JUMPLIST_ACTIONS.length);
   for (const t of tasks) assert.equal(T.jumpListAction(['app.exe', t.args]), t.args.split('=')[1]);
-  for (const bad of [['--jumplist-action=stop'], ['--jumplist-action=../x'], ['--jumplist-action='], ['x'], null, [5]]) assert.equal(T.jumpListAction(bad), null);
+  for (const bad of [['--jumplist-action=quit'], ['--jumplist-action=../x'], ['--jumplist-action='], ['x'], null, [5]]) assert.equal(T.jumpListAction(bad), null);
 });
 
 test('only the main window has a taskbar button: every other window is a child or has none', () => {
@@ -172,7 +172,7 @@ test('tray is opt-in, keeps the same window and restores before ordinary close',
  assert.equal(lifecycle.configure({enabled:true,show:'Εμφάνιση',quit:'Έξοδος'}),true);
  assert.equal(lifecycle.minimize(),true);assert.equal(lifecycle.minimize(),true);assert.equal(created,1);assert.equal(hidden,true);
  click();assert.equal(hidden,false);assert.equal(destroyed,1);assert.equal(closed,0);
- lifecycle.minimize();items[2].click();assert.equal(hidden,false);assert.equal(closed,1);assert.equal(destroyed,2);
+ lifecycle.minimize();items.at(-1).click();assert.equal(hidden,false);assert.equal(closed,1);assert.equal(destroyed,2);
  lifecycle.minimize();lifecycle.configure({enabled:false,show:'Show',quit:'Quit'});assert.equal(hidden,false);assert.equal(lifecycle.active(),false);
 });
 test('failed tray initialization never hides the only recoverable window',()=>{
@@ -221,4 +221,30 @@ test('display observer handles topology and DPI changes and releases each listen
   assert.equal(screen.listenerCount(event),0);screen.emit(event);
  }
  assert.equal(calls,3);
+});
+
+test('tray menu and jump list offer music, video and photo from one command list', () => {
+  const ran = [];
+  const tray = T.trayItems({ audio: 'Μουσική', openPhoto: 'Άνοιγμα φωτογραφίας…' }, (action) => ran.push(action));
+  assert.deepEqual(tray.filter((i) => i.submenu).map((i) => i.label), ['Μουσική', 'Video', 'Photos']);
+  const clicks = tray.flatMap((i) => i.submenu || [i]).filter((i) => i.click);
+  for (const item of clicks) item.click();
+  assert.ok(['open-audio', 'open-video', 'open-photo'].every((a) => ran.includes(a)));
+  const tasks = T.jumpListTasks({}, 'C:\\App\\app.exe').filter((t) => t.type === 'task');
+  const listed = tasks.map((t) => T.jumpListAction(['app.exe', t.args]));
+  // the taskbar menu is the richer one: everything the tray offers, and more
+  assert.ok(ran.every((action) => listed.includes(action)));
+  assert.ok(listed.length > ran.length);
+  // Windows 11 cuts a jump list after thirteen tasks
+  assert.ok(tasks.length <= 13, String(tasks.length));
+});
+
+test('the taskbar menu is grouped under music, video and photo headings', () => {
+  const groups = T.jumpListCategories({ audio: 'Μουσική', video: 'Βίντεο', photo: 'Φωτογραφίες' }, 'C:\\App\\app.exe');
+  assert.deepEqual(groups.map((g) => g.name || g.type), ['Μουσική', 'Βίντεο', 'Φωτογραφίες', 'tasks']);
+  const actions = groups.map((g) => g.items.map((i) => T.jumpListAction(['app.exe', i.args])));
+  assert.deepEqual(actions, [['open-audio', 'player', 'playpause', 'prev', 'next'], ['open-video', 'video'], ['open-photo', 'photo', 'collage'], ['enhance', 'converter', 'mini']]);
+  // headed groups refuse separators, and the plain fallback keeps the same order
+  assert.ok(groups.every((g) => g.items.every((i) => i.type === 'task')));
+  assert.deepEqual(T.jumpListTasks({}, 'x').filter((t) => t.type === 'task').map((t) => T.jumpListAction(['x', t.args])), actions.flat());
 });

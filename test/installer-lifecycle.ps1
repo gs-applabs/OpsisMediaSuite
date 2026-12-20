@@ -30,7 +30,7 @@ function Invoke-Selftest([string]$log){
   if(!$done){ Show-Leftovers "timeout: selftest $log"; throw "selftest did not finish in time ($log)" }
   return $p.ExitCode
 }
-function Run-Setup([string]$version){
+function Run-Setup([string]$version,[switch]$Repair){
   $setup=(Resolve-Path "release-installer-ci/$version/OpsisMediaSuite-CI-$version.exe").Path
   # Retain the Codex unsigned-artifact and unchanged-byte gate in the canonical lifecycle.
   if((Get-AuthenticodeSignature -LiteralPath $setup).Status -ne 'NotSigned'){throw 'expected unsigned test installer'}
@@ -42,7 +42,13 @@ function Run-Setup([string]$version){
   if(Test-Path -LiteralPath $published){
     if((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne $expectedHash -or (Get-Item -LiteralPath $published).Length -ne $expectedLength){throw 'published candidate differs from lifecycle fixture'}
   }
-  $p=Start-Bounded $setup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english') "installer step: setup" 8
+  $argsList=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=`"$root`"",'/TASKS=','/LANG=english')
+  if($Repair){
+    $repairLog=Join-Path (Get-Location) 'installer-repair.log'
+    $argsList+=@('/REPAIR=1',"/LOG=`"$repairLog`"")
+  }
+  $p=Start-Bounded $setup $argsList "installer step: setup" 8
+  if($Repair -and !(Select-String -Path $repairLog -SimpleMatch 'OPSIS_REPAIR_MATCHED_REGISTRATION' -Quiet)){throw 'explicit repair gate not reached'}
   if($p.ExitCode -ne 0){throw "setup exited $($p.ExitCode)"}
   foreach($file in @('Opsis Media Suite.exe','resources/app.asar','resources/native-player/Opsis.NativePlayer.exe','resources/app.asar.unpacked/subtitle-sync-worker.js')){
     if(!(Test-Path (Join-Path $root $file))){throw "missing installed resource: $file"}
@@ -87,6 +93,13 @@ try{
     if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'legacy refusal changed profile'}
     Write-Host 'PASS legacy migration refuses registry-driven execution and preserves installed bytes'
   }finally{if(Test-Path $legacyKey){Remove-Item $legacyKey -Recurse -Force}}
+  # A repair request must not silently perform a version-changing upgrade.
+  $repairSetup=(Resolve-Path "release-installer-ci/$candidate/OpsisMediaSuite-CI-$candidate.exe").Path
+  $repairRefusalLog=Join-Path (Get-Location) 'installer-repair-refusal.log'
+  $r=Start-Bounded $repairSetup @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/REPAIR=1',"/DIR=`"$root`"",'/TASKS=','/LANG=english',"/LOG=`"$repairRefusalLog`"") "installer step: refuse version-changing repair" 8
+  if($r.ExitCode -eq 0 -or !(Select-String -Path $repairRefusalLog -SimpleMatch 'OPSIS_REPAIR_REGISTRATION_MISMATCH' -Quiet)){throw 'repair version mismatch not refused'}
+  if((Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash -ne $baseAsarHash){throw 'refused repair changed payload'}
+  if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'refused repair changed profile'}
   # Before the ordinary upgrade, intentionally fail a CI-only setup after the candidate payload is copied.
   # The failure must be the injected fault, not a random setup failure. No production installer has this flag.
   $fault=(Resolve-Path 'release-installer-ci/fault/OpsisMediaSuite-CI-fault.exe').Path
@@ -121,7 +134,11 @@ try{
   Write-Host 'PASS explicit recovery rollback to exact synthetic base payload and profile preservation'
   Run-Setup $candidate
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'reinstall removed profile marker'}
-  Run-Setup $candidate
+  $candidateAsarHash=(Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash
+  [IO.File]::WriteAllText((Join-Path $root 'resources/app.asar'),'damaged CI payload')
+  Run-Setup $candidate -Repair
+  if((Get-FileHash (Join-Path $root 'resources/app.asar') -Algorithm SHA256).Hash -ne $candidateAsarHash){throw 'repair did not restore exact candidate ASAR'}
+  Run-Setup $candidate -Repair
   if((Get-Content $marker -Raw).Trim() -ne 'preserve settings'){throw 'repair removed profile marker'}
   $u=Get-ChildItem $root -File -Filter 'unins*.exe'
   if(@($u).Count -ne 1){throw 'expected one uninstaller after repair'}

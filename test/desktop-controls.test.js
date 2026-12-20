@@ -76,7 +76,7 @@ test('flyout commands require a visible ready window and its exact main frame',a
 test('local lock toast rejects denied persistence, synthetic events and unfocused windows; updates language',()=>{
  const vm=require('node:vm'),source=read('renderer/app.js').replace(/\r\n/g,'\n');
  const start=source.indexOf(" const toggle=document.getElementById('swLocalLockToast')");
- const end=source.indexOf('\n}\nconst swTray=',start);
+ const end=source.indexOf('\n}\nconst selMinimizeTo=',start);
  assert.ok(start>=0&&end>start);
  let active=false,stored='0',allow=false,focused=true,language='el',next=0;
  const handlers={},windowHandlers={},timers=new Map(),toast={textContent:''};

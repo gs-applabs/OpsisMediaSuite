@@ -125,7 +125,7 @@
     const heights = [[0, t('vid.keep')], [2160, '2160p (4K)'], [1440, '1440p'], [1080, '1080p'], [720, '720p'], [480, '480p'], [360, '360p']];
     const fpsOpts = [[0, t('vid.keep')], [24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']];
     const audioCodecs = V.PRESETS && ['copy', 'aac', 'opus', 'mp3', 'flac'].map((k) => [k, t(`vid.audio.${k}`)]);
-    encode.append(h('div',{class:'conv-field'},[h('label',{class:'field-label',htmlFor:'vidOperation',text:t('vid.task')}),(()=>{const e=h('select',{id:'vidOperation'});for(const [value,text] of [['encode',t('vid.op.encode')],['remux',t('vid.op.remux')],['poster',t('vid.op.poster')],['contact',t('vid.op.contact')],['sequence',t('vid.op.sequence')]])e.append(h('option',{value,text}));e.value=V.OPERATIONS.includes(s.operation)?s.operation:'encode';return e;})()]));
+    encode.append(h('div',{class:'conv-field'},[h('label',{class:'field-label',htmlFor:'vidOperation',text:t('vid.task')}),(()=>{const e=h('select',{id:'vidOperation'});for(const [value,text] of [['encode',t('vid.op.encode')],['remux',t('vid.op.remux')],['poster',t('vid.op.poster')],['contact',t('vid.op.contact')],['sequence',t('vid.op.sequence')],['inspect',t('vid.op.inspect')]])e.append(h('option',{value,text}));e.value=V.OPERATIONS.includes(s.operation)?s.operation:'encode';return e;})()]));
     encode.append(h('div', { class: 'conv-grid', id: 'vidGrid' }, [
       h('div',{class:'conv-field',id:'vidFrameIntervalField'},[h('label',{class:'field-label',htmlFor:'vidFrameInterval',text:t('vid.frameInterval')}),h('input',{id:'vidFrameInterval',type:'number',min:1,max:60,step:1,value:s.frameInterval})]),
       h('div',{class:'conv-field',id:'vidFrameCountField'},[h('label',{class:'field-label',htmlFor:'vidFrameCount',text:t('vid.frameCount')}),h('input',{id:'vidFrameCount',type:'number',min:1,max:60,step:1,value:s.frameCount})]),
@@ -157,6 +157,7 @@
     local.append(extras, output);
     extras.append(
       h('label', { class: 'conv-check' }, [h('input', { id: 'vidRemoveAudio', type: 'checkbox', checked: !!s.removeAudio }), h('span', { text: t('vid.removeAudio') })]),
+      h('label', { class: 'conv-check' }, [h('input', { id: 'vidDenoise', type: 'checkbox', checked: !!s.denoise }), h('span', { text: t('vid.denoise') })]),
       h('label',{class:'conv-check'},[h('input',{id:'vidSourceMetadata',type:'checkbox',checked:s.sourceMetadata!==false}),h('span',{text:t('vid.keepTags')})]),
       h('label',{class:'conv-check'},[h('input',{id:'vidUseOnlineTags',type:'checkbox',checked:false}),h('span',{text:t('vid.useOnlineTags')})]),
       h('div',{class:'conv-check vid-sub-row dep-hidden',id:'vidCoverRow'},[h('button',{class:'small-btn',id:'vidCoverPick',text:t('vid.coverBatch')}),h('button',{class:'small-btn',id:'vidCoverClear',text:t('vid.coverClear')}),h('span',{class:'dest-path',id:'vidCoverName',text:outputCover?outputCover.split(/[\\/]/).pop():t('vid.coverNone')})]),
@@ -197,7 +198,7 @@
       codec: $('vidCodec').value, container: $('vidContainer').value, height: +$('vidHeight').value, fps: +$('vidFps').value,
       rateMode: $('vidRateMode').value, crf: +$('vidCrf').value, bitrate: +$('vidBitrate').value, passes: +$('vidPasses').value, speed: $('vidSpeed').value,encoderPolicy:$('vidEncoderPolicy').value,gamma:+$('vidGamma').value,sharpen:+$('vidSharpen').value,deinterlace:$('vidDeinterlace').checked,
       audioCodec: $('vidAudioCodec').value, audioBitrate: +$('vidAudioBitrate').value, audioTrack: +$('vidAudioTrack').value,
-      removeAudio: $('vidRemoveAudio').checked, subtitle: $('vidSubtitle').value, subtitleTrack: +$('vidSubtitleTrack').value, subtitleFile: subFile,
+      removeAudio: $('vidRemoveAudio').checked, denoise: $('vidDenoise').checked, subtitle: $('vidSubtitle').value, subtitleTrack: +$('vidSubtitleTrack').value, subtitleFile: subFile,
       trimStart: ts, trimEnd: te, audioOnly: mode === 'audio', audioOnlyFormat: $('vidAudioOnlyFormat').value, gif: mode === 'gif', suffix: $('vidSuffix').value,
     };
     save({ ...raw, trimStartText: $('vidTrimStart').value, trimEndText: $('vidTrimEnd').value });
@@ -211,7 +212,7 @@
     $('vidCodec').value = o.codec; $('vidContainer').value = o.container; $('vidHeight').value = String(o.height); $('vidFps').value = String(o.fps);
     $('vidRateMode').value = o.rateMode; $('vidCrf').value = o.crf; $('vidSpeed').value = o.speed; $('vidAudioCodec').value = o.audioCodec;
     $('vidGamma').value=o.gamma;$('vidSharpen').value=o.sharpen;$('vidDeinterlace').checked=o.deinterlace;
-    $('vidAudioBitrate').value = o.audioBitrate; $('vidRemoveAudio').checked = !!o.removeAudio; $('vidAudioOnlyFormat').value = o.audioOnlyFormat;
+    $('vidAudioBitrate').value = o.audioBitrate; $('vidRemoveAudio').checked = !!o.removeAudio; $('vidDenoise').checked = !!o.denoise; $('vidAudioOnlyFormat').value = o.audioOnlyFormat;
     for (const b of document.querySelectorAll('#vidPresets button')) b.setAttribute('aria-pressed', String(b.dataset.preset === key));
     sync();
   }
@@ -242,6 +243,8 @@
     show('vidAudioTrack', vid || aud); show('vidAudioOnlyFormat', aud);
     show('vidSubtitleTrack', vid && $('vidSubtitle').value !== 'none' && !subFile);
     $('vidRemoveAudio').closest('label').classList.toggle('dep-hidden', !vid);
+    // Filtering needs re-encoding, so it is not offered for a copied stream.
+    $('vidDenoise').closest('label').classList.toggle('dep-hidden', !(aud || (vid && !$('vidRemoveAudio').checked && $('vidAudioCodec').value !== 'copy')));
     $('vidSourceMetadata').closest('label').classList.toggle('dep-hidden', !(vid||aud||operation==='remux'));
     $('vidUseOnlineTags').closest('label').classList.toggle('dep-hidden', !aud);
     const coverEnabled=V.supportsOutputCover({operation,audioOnly:aud,audioOnlyFormat:$('vidAudioOnlyFormat').value});
@@ -257,7 +260,7 @@
     const el = $('vidEstimate');
     const o = V.validateOptions(collect());
     if (!o.ok) { el.textContent = ''; return; }
-    if(o.options.operation!=='encode'){el.textContent=({remux:t('vid.info.remux'),poster:t('vid.info.poster'),contact:t('vid.info.contact'),sequence:t('vid.info.sequence')})[o.options.operation];return;}
+    if(o.options.operation!=='encode'){el.textContent=({remux:t('vid.info.remux'),poster:t('vid.info.poster'),contact:t('vid.info.contact'),sequence:t('vid.info.sequence'),inspect:t('vid.info.inspect')})[o.options.operation];return;}
     let total = 0;
     for (const it of items) if (it.info && it.info.duration) total += V.predictBytes({ duration: it.info.duration, width: it.info.video && it.info.video.width, height: it.info.video && it.info.video.height, fps: it.info.video && it.info.video.fps }, o.options);
     el.textContent = total > 0 ? fmt(t('vid.estimate'), { size: sizeText(total) }) : '';
@@ -450,7 +453,7 @@
         const r = await api.vidEncode({ id: item.id, path: item.path, options: v.options, outMode, outDir, outputTags:applyOnlineTags?item.onlineTags:undefined,outputCover:coverEnabled?V.coverForItem(item,coverForBatch):undefined });
         if (!r.ok) throw Object.assign(new Error(r.error || r.code), { code: r.code });
         item.state = 'done'; item.out = r.output;
-        if(r.outputCount)item.note=r.outputCount+' PNG frames';else if(r.keyframeCut)item.note=t('vid.note.keyframe');
+        if(r.inspection){const i=r.inspection;item.note=fmt(t('vid.note.inspect'),{black:i.black,frozen:i.frozen,silence:i.silence,errors:i.errors,peak:i.peak===null?'—':i.peak+' dB'});}else if(r.outputCount)item.note=r.outputCount+' PNG frames';else if(r.keyframeCut)item.note=t('vid.note.keyframe');
         else if (r.fellBackFrom && r.encoder) item.note = fmt(t('vid.hwFallback'), { from: r.fellBackFrom, to: r.encoder });
         else if (r.encoder && V.isHardware(r.encoder)) item.note = fmt(t('vid.hwUsed'), { enc: r.encoder });
         if(r.coverStatus)item.note=[item.note,r.coverStatus==='added'?t('vid.note.coverAdded'):t('vid.note.coverKept')].filter(Boolean).join(' · ');
@@ -561,7 +564,7 @@
     $('vidDrop').addEventListener('drop', async (e) => { e.preventDefault(); $('vidDrop').classList.remove('over'); addPaths(await api.convApproveDrop([...e.dataTransfer.files].map(f=>api.pathForFile(f)).filter(Boolean)).catch(()=>[])); });
     $('vidClear').addEventListener('click', () => { if (!running&&!starting) { clearPreviews();items = []; renderList(); fillTracks(); estimate(); } });
     $('vidPresets').addEventListener('click', (e) => { const b = e.target.closest('button[data-preset]'); if (b) applyPreset(b.dataset.preset); });
-    for (const id of ['vidOperation','vidFrameInterval','vidFrameCount','vidSourceMetadata','vidCodec','vidEncoderPolicy','vidGamma','vidSharpen','vidDeinterlace', 'vidContainer', 'vidHeight', 'vidFps', 'vidRateMode', 'vidCrf', 'vidBitrate', 'vidPasses', 'vidSpeed', 'vidAudioCodec', 'vidAudioBitrate', 'vidAudioTrack', 'vidAudioOnlyFormat', 'vidSubtitle', 'vidSubtitleTrack', 'vidTrimStart', 'vidTrimEnd', 'vidRemoveAudio']) {
+    for (const id of ['vidOperation','vidFrameInterval','vidFrameCount','vidSourceMetadata','vidCodec','vidEncoderPolicy','vidGamma','vidSharpen','vidDeinterlace', 'vidContainer', 'vidHeight', 'vidFps', 'vidRateMode', 'vidCrf', 'vidBitrate', 'vidPasses', 'vidSpeed', 'vidAudioCodec', 'vidAudioBitrate', 'vidAudioTrack', 'vidAudioOnlyFormat', 'vidSubtitle', 'vidSubtitleTrack', 'vidTrimStart', 'vidTrimEnd', 'vidRemoveAudio', 'vidDenoise']) {
       $(id).addEventListener('change', sync);
       if ($(id).tagName === 'INPUT') $(id).addEventListener('input', estimate);
     }
