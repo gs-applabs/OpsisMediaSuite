@@ -238,3 +238,13 @@ test('tray menu and jump list offer music, video and photo from one command list
   // Windows 11 cuts a jump list after thirteen tasks
   assert.ok(tasks.length <= 13, String(tasks.length));
 });
+
+test('the taskbar menu is grouped under music, video and photo headings', () => {
+  const groups = T.jumpListCategories({ audio: 'Μουσική', video: 'Βίντεο', photo: 'Φωτογραφίες' }, 'C:\\App\\app.exe');
+  assert.deepEqual(groups.map((g) => g.name || g.type), ['Μουσική', 'Βίντεο', 'Φωτογραφίες', 'tasks']);
+  const actions = groups.map((g) => g.items.map((i) => T.jumpListAction(['app.exe', i.args])));
+  assert.deepEqual(actions, [['open-audio', 'player', 'playpause', 'prev', 'next'], ['open-video', 'video'], ['open-photo', 'photo', 'collage'], ['enhance', 'converter', 'mini']]);
+  // headed groups refuse separators, and the plain fallback keeps the same order
+  assert.ok(groups.every((g) => g.items.every((i) => i.type === 'task')));
+  assert.deepEqual(T.jumpListTasks({}, 'x').filter((t) => t.type === 'task').map((t) => T.jumpListAction(['x', t.args])), actions.flat());
+});

@@ -150,19 +150,28 @@ function trayItems(labels, run) {
   ];
 }
 
-// The taskbar button menu: everything the tray offers, flat, plus the other sections of the app.
+// The taskbar button menu: everything the tray offers, grouped the same way, plus the other sections of the app.
 // Windows 11 draws only the first thirteen tasks of a jump list, so there are never more than that.
 const JUMP_GROUPS = Object.freeze([
-  Object.freeze(['open-audio', 'open-video', 'open-photo']),
-  TRANSPORT_ACTIONS,
-  Object.freeze(['player', 'video', 'photo', 'collage', 'enhance', 'converter', 'mini']),
+  Object.freeze(['open-audio', 'player', ...TRANSPORT_ACTIONS]),
+  Object.freeze(['open-video', 'video']),
+  Object.freeze(['open-photo', 'photo', 'collage']),
+  Object.freeze(['enhance', 'converter', 'mini']),
 ]);
+const jumpTask = (text, execPath) => (action) => ({ type: 'task', title: actionLabel(text, action), program: execPath, args: `--jumplist-action=${action}`, iconPath: execPath, iconIndex: 0 });
 function jumpListTasks(labels, execPath) {
-  const text = menuLabels(labels);
-  return JUMP_GROUPS.flatMap((group, index) => [
-    ...(index ? [{ type: 'separator' }] : []),
-    ...group.map((action) => ({ type: 'task', title: actionLabel(text, action), program: execPath, args: `--jumplist-action=${action}`, iconPath: execPath, iconIndex: 0 })),
-  ]);
+  const task = jumpTask(menuLabels(labels), execPath);
+  return JUMP_GROUPS.flatMap((group, index) => [...(index ? [{ type: 'separator' }] : []), ...group.map(task)]);
+}
+// The same commands under headings for music, video and photo; the rest stay under the Windows "Tasks" heading.
+// Windows refuses headed groups when the user has turned recent items off: the caller then falls back to the plain list.
+function jumpListCategories(labels, execPath) {
+  const text = menuLabels(labels), task = jumpTask(text, execPath);
+  const [music, video, photo, rest] = JUMP_GROUPS;
+  return [
+    ...[[text.audio, music], [text.video, video], [text.photo, photo]].map(([name, group]) => ({ type: 'custom', name, items: group.map(task) })),
+    { type: 'tasks', items: rest.map(task) },
+  ];
 }
 
 // Only these actions may arrive from a jump list task or a second launch.
@@ -221,4 +230,4 @@ function createTrayLifecycle({window,createTray,menu,run=()=>{},platform=process
 
 function windowsMixerUri(platform){return platform==='win32'?'ms-settings:apps-volume':null;}
 
-module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListAction, JUMPLIST_ACTIONS, TRANSPORT_ACTIONS, MENU_LABELS, menuLabels, trayItems };
+module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListCategories, jumpListAction, JUMPLIST_ACTIONS, TRANSPORT_ACTIONS, MENU_LABELS, menuLabels, trayItems };

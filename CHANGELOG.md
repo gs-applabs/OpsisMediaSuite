@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Taskbar button menu: entries are grouped under Music, Video and Photos headings (a plain list when Windows recent items are turned off).
 - Video conversion: a quality check task writes a CSV report of black and frozen passages, silences, levels and decoding errors, without changing the file.
 - Optional audio noise reduction when audio is re-encoded in the video converter.
 - Full screen is available from both players: a button on the picture and one in the shared transport, for video and for the music visualization. The video picture leaves room for the controls at the default window size.

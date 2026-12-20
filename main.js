@@ -210,7 +210,9 @@ function forwardOpenFile(argv) {
 
 function updateJumpList(labels) {
   if (process.platform !== 'win32') return;
-  app.setJumpList([{ type: 'tasks', items: taskbar.jumpListTasks(labels, process.execPath) }]);
+  let result;
+  try { result = app.setJumpList(taskbar.jumpListCategories(labels, process.execPath)); } catch { result = 'error'; }
+  if (result !== 'ok') app.setJumpList([{ type: 'tasks', items: taskbar.jumpListTasks(labels, process.execPath) }]);
 }
 
 // One entry for the tray menu and the jump list. Playback commands leave the window where it is;
