@@ -840,3 +840,8 @@ test('batch copy preview validates the full filtered order before opening a dest
     assert.equal(P.batchCopyPlan('X',rows),null);
   assert.equal(P.batchCopyPlan('X',Array(96).fill(row('x.png'))).at(-1),'X-096.png');
 });
+
+test('momentary before-preview requires an active unlocked single-image document',()=>{
+ for(const a of [false,true])for(const b of [false,true])for(const c of [false,true])for(const d of [false,true])
+  assert.equal(P.canHoldComparison(a,b,c,d),a&&!b&&!c&&d);
+});
