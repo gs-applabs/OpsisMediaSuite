@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- Fixed: updating from inside the app failed with a checksum message, because the download limit was smaller than the installer.
+- The custom sleep timer button sits next to Music list and tags instead of alone below it.
+
 ## 3.1.0
 - Setup: explicit repair of the same version, including a damaged program package.
 - Photos: before/after preview by holding the button, with keyboard support.
