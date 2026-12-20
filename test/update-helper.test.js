@@ -59,3 +59,20 @@ test('powershellEnv drops an inherited PSModulePath (PowerShell 7 modules break 
   const out = S.powershellEnv({ Path: 'x', PSModulePath: 'C:\pwsh7\Modules', psmodulepath: 'y', TEMP: 't' });
   assert.deepEqual(Object.keys(out).sort(), ['Path', 'TEMP']);
 });
+
+// The app quits right after starting the helper. With `detached: true` the script never ran, so no update was ever installed.
+test('update helper: the launched script runs even though the process that started it has already ended', opts, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wf launch ')); // the space is deliberate
+  try {
+    const mark = path.join(dir, 'ran.txt');
+    const parent = path.join(dir, 'parent.js');
+    fs.writeFileSync(parent, `const S=require(${JSON.stringify(require.resolve('../suite.js'))});
+S.launchDetachedPowerShell("try { Wait-Process -Id " + process.pid + " -Timeout 30 -ErrorAction SilentlyContinue } catch { }; Set-Content -LiteralPath '" + ${JSON.stringify(mark)} + "' 'ran'").then(()=>process.exit(0),()=>process.exit(1));`);
+    const r = spawnSync(process.execPath, [parent], { windowsHide: true, timeout: 30000 });
+    assert.equal(r.status, 0, String(r.stderr || ''));
+    const signal = new Int32Array(new SharedArrayBuffer(4));
+    const deadline = Date.now() + 20000;
+    while (!fs.existsSync(mark) && Date.now() < deadline) Atomics.wait(signal, 0, 0, 100);
+    assert.equal(fs.existsSync(mark), true);
+  } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+});

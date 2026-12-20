@@ -176,15 +176,13 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
-        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024, signal: shutdown.signal,
+        expectedSha256: sha, expectedSize: asset.size, signal: shutdown.signal,
         onProgress: (p) => { const n = Math.floor(p * 100); if (!closing && n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
       });
       if (closing) return { status: 'cancelled' };
       const script = S.buildUpdateScript({ pid: process.pid, setupPath: file, sha256: sha, exePaths: [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Opsis Media Suite', 'Opsis Media Suite.exe'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Waveframe', 'Waveframe.exe'), process.execPath] });
-      const helper = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true, env: S.powershellEnv(process.env) });
-      // A failed helper spawn must never close the running application.
-      await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
-      helper.unref();
+      // A failed helper start must never close the running application.
+      await S.launchDetachedPowerShell(script, process.env);
       handedOff = true;
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };

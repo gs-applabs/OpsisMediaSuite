@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.1
+- Fixed: updating from inside the app never worked. The download limit was smaller than the installer (reported as a checksum error), and the step that runs the installer after the app closes did not start.
+- The custom sleep timer button sits next to Music list and tags instead of alone below it.
+
 ## 3.1.0
 - Setup: explicit repair of the same version, including a damaged program package.
 - Photos: before/after preview by holding the button, with keyboard support.
