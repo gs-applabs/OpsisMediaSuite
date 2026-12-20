@@ -90,13 +90,20 @@
   }
   function releaseTicket() { if (activeTicket) { api.vpReleaseSource(activeTicket).catch(() => {}); activeTicket = null; } }
   function disposeSession(){const previous=session;session=null;if(previous)previous.stop().catch(()=>{});}
-  let retryTimer=0,retryCount=0;
+  let retryTimer=0,retryCount=0,pendingStart=0;
   function cancelStreamRetry(reset=true){clearTimeout(retryTimer);retryTimer=0;if(reset)retryCount=0;}
   function scheduleStreamRetry(){
     const path=current(),epoch=generation,delay=VP.streamRetryDelay(retryCount);
     if(!path||!VP.clipboardUrl(path)||parked||handoff||retryTimer||!$('vpReconnect').checked||delay===null)return;
     retryCount++;say(fmt(t('vpm.reconnect'),{n:retryCount}));
     retryTimer=setTimeout(()=>{retryTimer=0;if(epoch===generation&&current()===path&&!parked&&$('vpReconnect').checked)void playAt(idx,true);},delay);
+  }
+  // Covers ticket acquisition, decoder open and asynchronous FX activation.
+  // Stop/Pause must not allow an older activation to start playing later.
+  function cancelPendingStart(){
+    if(!pendingStart||pendingStart!==generation)return false;
+    pendingStart=0;++generation;releaseTicket();disposeSession();
+    playbackEngine=null;resumePath=null;replaceVideo();return true;
   }
   let videoSleep=0;
   function cancelVideoSleep(){clearTimeout(videoSleep);videoSleep=0;$('vpSleepVideo')?.setAttribute('aria-pressed','false');}
@@ -429,7 +436,9 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-intent'));
     const stopped=stopNative();saveResume(); releaseTicket();
     if(initialAudio&&Number.isFinite(initialAudio.volume)){video.volume=Math.max(0,Math.min(100,initialAudio.volume))/100;video.muted=initialAudio.muted===true||video.volume===0;if(video.volume>0)lastAudibleVolume=video.volume;$('vpVolume').value=String(video.muted?0:Math.round(video.volume*100));}
-    const g = ++generation;autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
+    const g = ++generation;pendingStart=g;
+    try {
+    autoNativeSuppressedEpoch=suppressNative?g:-1;clearChapters();
     disposeSession(); playbackEngine=null;
     resumePath = null; ab = { stage: 'off', a: 0, b: 0 }; seeking = false;
     idx = i; const p = list[i],resumeParked=VP.parkedOccurrence(parked,p,mixedVideoIdentity(list.length)[idx])?parked:null;
@@ -466,6 +475,7 @@
     window.dispatchEvent(new CustomEvent('waveframe:video-playing'));
     openingSession.play().catch(err => { if (g === generation && session===openingSession&&!handoff&&err.name !== 'AbortError') say(t('vp.cantPlay') + ' (' + err.name + ')'); });
     refreshFx();
+    } finally {if(pendingStart===g)pendingStart=0;}
   }
   const next=d=>navigateCommonQueue('video',idx,d);
 
@@ -1095,7 +1105,7 @@
     $('vpPrev').addEventListener('click', () => next(-1));
     $('vpNext').addEventListener('click', () => next(1));
     $('vpPlay').addEventListener('click', () => { if(handoff){nativeCommand('toggle');return;} if (!current() && list.length) playAt(0); else if (session && playbackEngine) { if(video.paused)void resumeChromium();else session.pause().catch(()=>{}); } else if(current())playAt(idx); });
-    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){parkNative(handoff,true);return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} video.pause(); seekTo(0); syncTime(); syncTransport(); });
+    $('vpStop').addEventListener('click', () => { cancelStreamRetry(); if(handoff){parkNative(handoff,true);return;} if(parked){parked.seconds=0;syncTime();syncTransport();return;} if(cancelPendingStart())return; video.pause(); seekTo(0); syncTime(); syncTransport(); });
     $('vpMute').addEventListener('click', () => { if(handoff){nativeCommand('audio-toggle',Math.max(1,Math.round(lastAudibleVolume*100)));return;} toggleVideoMute(); });
     const volumeSlider=$('vpVolume');
     volumeSlider.addEventListener('pointerdown',()=>{volumeGesture=true;});
@@ -1615,7 +1625,8 @@
     pause() {
       cancelStreamRetry();if(!built)return;
       if(handoff){parkNative(handoff,false);return;}
-      // Cancel an unresolved video open as well as an already-playing element.
+      // Cancel an unresolved video open or FX activation as well as playback.
+      if(cancelPendingStart())return;
       if(current()&&!playbackEngine){++generation;releaseTicket();disposeSession();video.pause();return;}
       if(video&&!video.paused)video.pause();
     },

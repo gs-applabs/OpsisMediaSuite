@@ -1330,3 +1330,23 @@ test('asynchronous media work stays bound to occurrence, generation and playback
  assert.equal(V.samePlaybackScope({...scope,source:null},{...scope,source:null}),false);
  assert.equal(V.samePlaybackScope(scope,null),false);
 });
+
+test('actual renderer cancellation invalidates only the pending video generation',()=>{
+  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+  const src=fs.readFileSync(path.join(__dirname,'../renderer/videoplayer.js'),'utf8');
+  const start=src.indexOf('  function cancelPendingStart(){'),end=src.indexOf('  let videoSleep=0;',start);
+  assert.ok(start>=0&&end>start);
+  const calls=[];
+  const ctx=vm.createContext({pendingStart:7,generation:7,playbackEngine:'chromium',resumePath:'clip',
+    releaseTicket:()=>calls.push('ticket'),disposeSession:()=>calls.push('session'),replaceVideo:()=>calls.push('element')});
+  vm.runInContext(src.slice(start,end),ctx);
+  assert.equal(vm.runInContext('cancelPendingStart()',ctx),true);
+  assert.equal(ctx.generation,8);assert.equal(ctx.pendingStart,0);
+  assert.equal(ctx.playbackEngine,null);assert.equal(ctx.resumePath,null);
+  assert.deepEqual(calls,['ticket','session','element']);
+  assert.equal(vm.runInContext('cancelPendingStart()',ctx),false);
+  ctx.pendingStart=7;assert.equal(vm.runInContext('cancelPendingStart()',ctx),false);
+  assert.equal(ctx.generation,8);assert.equal(calls.length,3);
+  assert.ok(src.includes('pendingStart=g;')&&src.includes('finally {if(pendingStart===g)pendingStart=0;}'));
+  assert.ok(src.includes('if(cancelPendingStart())return; video.pause(); seekTo(0);'));
+});
