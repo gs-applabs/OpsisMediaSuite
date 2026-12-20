@@ -279,7 +279,7 @@ test('a command or progress for an earlier item with the same title never reache
 });
 
 
-test('official blue icon stays exact; in-app mark uses identical geometry with legacy purple palette',()=>{
+test('official blue icon stays exact across the application, splash and installer',()=>{
  const crypto=require('node:crypto');
  const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname,'..',p))).digest('hex');
  assert.equal(digest('icon.svg'),'74ec593360d1dc1ad82303481bf80d887605ce1ccc4f6face4d953ca50ff1dbb');
@@ -288,7 +288,7 @@ test('official blue icon stays exact; in-app mark uses identical geometry with l
  assert.equal(digest('docs/img/icon.png'),digest('icon.png'));
  assert.ok(JSON.parse(read('package.json')).build.files.includes('icon.svg'));
  for(const f of ['renderer/index.html','renderer/splash.html','renderer/splash.js']){assert.ok(read(f).includes('app-icon.svg'));assert.ok(!read(f).includes('M2 10v3'));}
- assert.equal(read('renderer/app-icon.svg'),read('icon.svg').replace('#12b5d8','#6366f1').replace('#12377f','#7c3aed'));
+ assert.equal(digest('renderer/app-icon.svg'),digest('icon.svg'));
  assert.ok(JSON.parse(read('package.json')).build.files.includes('renderer/**/*'));
  assert.ok(read('installer/make-wizard-art.js').includes('#12b5d8'));
  assert.ok(read('installer/OpsisMediaSuite.iss').includes('SetupIconFile=..\\icon.ico'));
