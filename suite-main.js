@@ -181,10 +181,8 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       });
       if (closing) return { status: 'cancelled' };
       const script = S.buildUpdateScript({ pid: process.pid, setupPath: file, sha256: sha, exePaths: [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Opsis Media Suite', 'Opsis Media Suite.exe'), path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Waveframe', 'Waveframe.exe'), process.execPath] });
-      const helper = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', script], { detached: true, stdio: 'ignore', windowsHide: true, env: S.powershellEnv(process.env) });
-      // A failed helper spawn must never close the running application.
-      await new Promise((resolve, reject) => { helper.once('spawn', resolve); helper.once('error', reject); });
-      helper.unref();
+      // A failed helper start must never close the running application.
+      await S.launchDetachedPowerShell(script, process.env);
       handedOff = true;
       setTimeout(() => app.quit(), 600);
       return { status: 'installing' };

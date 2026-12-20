@@ -330,6 +330,19 @@ function powershellEnv(env) {
   return out;
 }
 
+// Starts the helper so that it outlives the app. A `detached` powershell.exe has no console and ends without running its script, and an
+// attached child is killed together with the app, so it goes through `cmd /c start`: that grandchild belongs to neither.
+// Resolves when the hand-over succeeded. The script travels base64 encoded, so no quoting is involved.
+function launchDetachedPowerShell(script, env = process.env) {
+  const system = path.join(env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows', 'System32');
+  const args = ['/d', '/c', 'start', '""', '/min', path.join(system, 'WindowsPowerShell', 'v1.0', 'powershell.exe'), '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+  return new Promise((resolve, reject) => {
+    const child = require('child_process').spawn(path.join(system, 'cmd.exe'), args, { stdio: 'ignore', windowsHide: true, windowsVerbatimArguments: true, env: powershellEnv(env) });
+    child.once('error', reject);
+    child.once('exit', (code) => (code === 0 ? resolve() : reject(new Error('helper start failed (' + code + ')'))));
+  });
+}
+
 function buildUpdateScript({ pid, setupPath, sha256, exePaths }) {
   if (!/^\d+$/.test(String(pid)) || !/^[0-9a-f]{64}$/i.test(sha256)) throw new Error('bad update parameters');
   return [
@@ -449,7 +462,7 @@ async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 
 }
 
 module.exports = {
-  powershellEnv,
+  powershellEnv, launchDetachedPowerShell,
   OWNER, OWNERS, SELF_REPO, repoKey, CATALOGUE_URL, CATALOGUE_MAX_BYTES, API_HOSTS, DOWNLOAD_OPTS,
   parseVersion, compareVersions, isNewer, majorMinor,
   STATE_DEFAULTS, sanitizeState, createStore, shouldShowWelcome, shouldNotify,
