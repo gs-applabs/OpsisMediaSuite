@@ -845,3 +845,62 @@ test('momentary before-preview requires an active unlocked single-image document
  for(const a of [false,true])for(const b of [false,true])for(const c of [false,true])for(const d of [false,true])
   assert.equal(P.canHoldComparison(a,b,c,d),a&&!b&&!c&&d);
 });
+
+test('collage dividers resize neighbouring places, within limits, and reset when the photos change', () => {
+  const C = require('../renderer/collage');
+  const cells = ['a', 'b', 'c', 'd'].map(C.newCell), slots = C.tiles(4, 1600, 1600, 'grid', 12, 12);
+  const line = slots[0].x + slots[0].w + 6;
+  const divider = C.findDivider(slots, 12, { x: line, y: 100 }, 4);
+  assert.deepEqual([divider.axis, divider.before, divider.after], ['x', [0, 2], [1, 3]]);
+  assert.equal(C.findDivider(slots, 12, { x: 300, y: 300 }, 4), null);
+  const moved = C.moveDivider(cells, slots, divider, 100);
+  const after = slots.map((d, i) => C.applyEdges(d, moved[i]));
+  assert.equal(after[0].w, slots[0].w + 100);
+  assert.equal(after[1].w, slots[1].w - 100);
+  assert.equal(after[1].x - (after[0].x + after[0].w), 12, 'the gap stays');
+  // a place never shrinks below 80 pixels, however far the drag goes
+  const far = C.moveDivider(cells, slots, divider, 9999);
+  assert.equal(C.applyEdges(slots[1], far[1]).w, 80);
+  // swapping photos keeps the places; adding one starts a new grid
+  const swapped = C.editCells(moved, { type: 'swap', index: 0, target: 1 }, ['a', 'b', 'c', 'd']);
+  assert.deepEqual([swapped[0].path, swapped[0].edgeR, swapped[1].path, swapped[1].edgeL], ['b', 100, 'a', 100]);
+  const added = C.editCells(moved, { type: 'add', index: 0, paths: ['e'] }, ['a', 'b', 'c', 'd', 'e']);
+  assert.equal(added.length, 5);
+  assert.ok(added.every((c) => !c.edgeL && !c.edgeR));
+  assert.equal(C.editCells(moved, { type: 'add', index: 0, paths: ['x'] }, ['a']), null);
+  const shuffled = C.editCells(moved, { type: 'shuffle', index: 0, order: [3, 2, 1, 0] }, ['a', 'b', 'c', 'd']);
+  assert.deepEqual(shuffled.map((c) => c.path), ['d', 'c', 'b', 'a']);
+  assert.equal(C.editCells(moved, { type: 'shuffle', index: 0, order: [0, 0, 1, 2] }, []), null);
+  const reset = C.editCells(moved, { type: 'resetSizes', index: 0 }, []);
+  assert.ok(reset.every((c) => !c.edgeL && !c.edgeR && c.scale === 100));
+  assert.equal(C.appearance({ edgeL: 5000 }), null);
+  assert.equal(C.appearance({ effect: 'noir' }).effect, 'noir');
+});
+
+test('collage arranges itself by date or by what the pictures look like', () => {
+  const C = require('../renderer/collage');
+  const fact = (date, width, height, hue, saturation, light) => ({ date, width, height, hue, saturation, light });
+  const facts = new Map([
+    ['a', fact('2024:05:02 10:00:00', 1000, 2000, 240, .8, .3)],
+    ['b', fact('2023:01:01 09:00:00', 2000, 1000, 10, .9, .6)],
+    ['c', fact('2025:07:09 18:00:00', 1000, 1000, 120, .7, .5)],
+    ['d', fact('', 1000, 1000, 15, .9, .62)],
+  ]);
+  const paths = ['a', 'b', 'c', 'd'], square = C.tiles(4, 1600, 1600, 'grid', 12, 12);
+  const named = (mode, slots = square) => C.arrange(mode, paths, facts, slots).map((i) => paths[i]).join('');
+  assert.equal(named('dateOld'), 'bacd');
+  assert.equal(named('dateNew'), 'cabd');
+  assert.equal(named('light'), 'dbca');
+  assert.equal(named('color'), 'bdca');
+  assert.equal(named('similar'), 'dbca');
+  // the portrait photo goes to the tall place, the landscape one to the wide place
+  const uneven = [{ w: 500, h: 500 }, { w: 500, h: 500 }, { w: 400, h: 800 }, { w: 800, h: 400 }];
+  const fit = named('fit', uneven);
+  assert.equal(fit[2], 'a');
+  assert.equal(fit[3], 'b');
+  assert.equal(C.arrange('dateOld', ['a', 'x'], facts, square.slice(0, 2)), null, 'nothing is guessed for an unread photo');
+  assert.equal(C.arrange('random', paths, facts, square), null);
+  assert.equal(C.stamp('2020:01:01 00:00:00', 5), '2020:01:01 00:00:00');
+  assert.match(C.stamp(null, Date.UTC(2022, 5, 15, 12)), /^2022:06:15 /);
+  assert.deepEqual(C.colourFacts([255, 0, 0, 255]), { hue: 0, saturation: 1, light: .299 });
+});

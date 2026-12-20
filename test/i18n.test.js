@@ -94,10 +94,10 @@ test('video player status messages come from the dictionary in all 20 languages'
 });
 
 
-test('collage has 109 localized keys, no inline styling and guide entry in every language',()=>{
+test('collage has 132 localized keys, no inline styling and guide entry in every language',()=>{
  const guide=require('../renderer/feature-guide'),html=fs.readFileSync(path.join(root,'index.html'),'utf8'),section=html.slice(html.indexOf('<details id="phCollage">'),html.indexOf('</details>',html.indexOf('<details id="phCollage">')));
  assert.equal(/\sstyle=/.test(section),false);
- const keys=Object.keys(I18N.el).filter(k=>k.startsWith('collage.'));assert.equal(keys.length,109);
+ const keys=Object.keys(I18N.el).filter(k=>k.startsWith('collage.'));assert.equal(keys.length,132);
  for(const key of ['collage.frameAll','collage.resetFrameAll'])assert.ok(keys.includes(key),key);
  for(const lang of LANGS){
    for(const key of ['ph.galleryBatchRating','ph.galleryBatchRatingApply','ph.galleryBatchRatingConfirm'])assert.ok(I18N[lang][key],lang+':'+key);

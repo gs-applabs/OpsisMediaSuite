@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Collage: photo toolbar with thumbnails under the preview; add or replace photos from disk without losing the work.
+- Collage: resize and rotate with handles, drag the lines between photos, mouse-wheel zoom, move-inside-frame and swap modes.
+- Collage: automatic arrangement by creation date (default), least cropping, colour, similarity or lightness.
+- Collage: shuffle, scattered layout, stickers, background blur, three more effects and five more aspect ratios.
 - Taskbar button menu: entries are grouped under Music, Video and Photos headings (a plain list when Windows recent items are turned off).
 - Video conversion: a quality check task writes a CSV report of black and frozen passages, silences, levels and decoding errors, without changing the file.
 - Optional audio noise reduction when audio is re-encoded in the video converter.

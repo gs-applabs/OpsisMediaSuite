@@ -1441,3 +1441,22 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 /* R4.1 visual QA: these two video-page controls sat directly on the animated visualizer. */
 .vp-source-panel .vp-open { width:fit-content; margin-left:auto; align-items:center; padding:6px 10px; border:1px solid var(--panel-border); border-radius:10px; background:var(--panel-solid); }
 .vp-settings > summary { background:var(--panel-solid); }
+
+/* Collage: photo toolbar and thumbnails right under the preview */
+#phCollage .ph-collage-phototools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 4px 0 8px; }
+#phCollage .ph-tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#phCollageCancel:disabled { display: none; }
+#phCollage .ph-collage-phototools button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+#phCollage .ph-tool-primary { border-color: var(--accent); font-weight: 600; }
+#phCollage .ph-tool-danger:not(:disabled):hover { border-color: #e5484d; color: #e5484d; }
+#phCollage .ph-tool-size { gap: 8px; }
+#phCollage .ph-tool-size input[type=range] { width: 160px; }
+#phCollageOrder button { display: inline-flex; flex-direction: column; align-items: center; gap: 4px; width: 92px; padding: 4px; }
+#phCollageOrder button canvas { width: 72px; height: 72px; border-radius: 4px; pointer-events: none; }
+#phCollageOrder button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; pointer-events: none; }
+#phCollage .ph-collage-stickers { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+#phCollage .ph-collage-stickers button { font-size: 20px; line-height: 1; min-width: 38px; min-height: 38px; padding: 4px; }
+@media (min-width: 1301px) { #phCollageCanvas { max-height: min(50vh, 600px); } .ph-collage-grid .ph-collage-top { max-height: calc(100vh - 140px); overflow-y: auto; } }
+#phCollage .ph-tool-arrange { gap: 8px; }
+#phCollage .ph-tool-arrange select { width: auto; max-width: min(100%, 300px); }
+#phCollageArrangeNote { font-size: 12px; color: var(--text); }

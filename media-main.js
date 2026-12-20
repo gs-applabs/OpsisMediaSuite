@@ -510,7 +510,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }finally{imagePickBusy=false;}
   });
   // Multi-select is an explicit OS grant; do not enumerate neighboring files.
-  function approveGallery(paths){
+  function approveGallery(paths,keep=false){
     const P=require('./renderer/photolib'),rows=[],seen=new Set();
     if(!Array.isArray(paths))return [];
     for(const candidate of paths.slice(0,P.GALLERY_LIMIT)){
@@ -522,8 +522,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
       }catch{}
       seen.add(f.toLowerCase());rows.push({path:approveImage(f),name:path.basename(f),ratingKey});
     }
-    photoBatch=null;galleryGrants.clear();for(const row of rows)galleryGrants.add(row.path);
-    return rows;
+    photoBatch=null;if(!keep)galleryGrants.clear();
+    // added photos join the ones already approved, within the same limit
+    return rows.filter(row=>{if(!galleryGrants.has(row.path)&&galleryGrants.size>=P.GALLERY_LIMIT)return false;galleryGrants.add(row.path);return true;});
   }
   // Scan only the explicitly selected folder's direct children. A bounded
   // directory iterator avoids loading an arbitrarily large listing into RAM.
@@ -550,7 +551,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
     }catch{return null;}
   }
   ipcMain.handle('photo:gallery-pick',async(e,mode='files')=>{
-    if(!trusted(e)||imagePickBusy||!['files','folder'].includes(mode))return null;
+    if(!trusted(e)||imagePickBusy||!['files','folder','add'].includes(mode))return null;
     imagePickBusy=true;
     try{
       const r=await dialog.showOpenDialog(getMainWin(),mode==='folder'?{properties:['openDirectory']}:{properties:['openFile','multiSelections'],filters:[{name:'Images',extensions:IMG_EXTS}]});
@@ -559,7 +560,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const result=await scanGalleryFolder(r.filePaths[0]);if(!result||!trusted(e))return null;
         return {rows:approveGallery(result.paths),limited:result.limited,folder:true};
       }
-      return {rows:approveGallery(r.filePaths),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT,folder:false};
+      return {rows:approveGallery(r.filePaths,mode==='add'),limited:r.filePaths.length>require('./renderer/photolib').GALLERY_LIMIT,folder:false};
     }finally{imagePickBusy=false;}
   });
   ipcMain.handle('photo:gallery-clear',e=>{if(!trusted(e))return false;photoBatch=null;galleryGrants.clear();return true;});
@@ -671,7 +672,7 @@ function init({ getMainWin, resolveFfmpegPath }) {
         }
         return {name:path.basename(f),bytes}; // no editor capture-date token eviction
       }
-      return {name:path.basename(f),bytes,...issueCaptureDate(Buffer.from(bytes))};
+      return {name:path.basename(f),bytes,created:Math.min(st.birthtimeMs||st.mtimeMs,st.mtimeMs),...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
   }
   ipcMain.handle('photo:read',(e,p,token=null)=>trusted(e)?readPhoto(e,p,token):null);

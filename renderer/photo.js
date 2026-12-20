@@ -212,6 +212,13 @@
     $('phGalleryQuery').value='';$('phGallerySort').value=folder?'nameAsc':'selection';
     renderGallery();return true;
   }
+  // Append newly picked photos; the collage keeps its work, unlike a fresh selection.
+  function addGalleryRows(rows){
+    const clean=P.galleryRows([...gallery,...rows]);if(!clean)return null;
+    const added=clean.slice(0,P.GALLERY_LIMIT),known=new Set(added.map(r=>r.path.toLowerCase()));
+    gallery=added;loadRatings();$('phGalleryQuery').value='';renderGallery();
+    return rows.filter(r=>known.has(r.path.toLowerCase())).map(r=>added.find(a=>a.path.toLowerCase()===r.path.toLowerCase()).path);
+  }
   function selectedRecipe(){return recipeLibrary.find(row=>row.name===$('phRecipeSelect').value);}
   function syncRecipeLibrary(){
     const locked=opening||picking||busy||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
@@ -360,7 +367,7 @@
       try{const r=await api.photoGalleryPick(mode);if(r)setGallery(r.rows,r.limited,r.folder);}catch{info(t('ph.cantOpen'));}
       finally{picking=false;syncActions();}
     };
-    collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,allRows:()=>gallery,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
+    collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,allRows:()=>gallery,addRows:addGalleryRows,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
     $('phGalleryPick').addEventListener('click',()=>pickGallery('files'));
     $('phGalleryFolder').addEventListener('click',()=>pickGallery('folder'));
     for(const [id,event] of [['phGalleryQuery','input'],['phGallerySort','change']])$(id).addEventListener(event,()=>{galleryIndex=0;renderGallery();});
