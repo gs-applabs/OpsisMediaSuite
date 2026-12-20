@@ -176,7 +176,7 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       const file = path.join(dir, path.basename(asset.name).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_'));
       let last = -1;
       await S.downloadVerified(asset.url, file, {
-        expectedSha256: sha, expectedSize: asset.size, maxBytes: 200 * 1024 * 1024, signal: shutdown.signal,
+        expectedSha256: sha, expectedSize: asset.size, signal: shutdown.signal,
         onProgress: (p) => { const n = Math.floor(p * 100); if (!closing && n !== last && splash && !splash.isDestroyed()) { last = n; splash.webContents.send('update:progress', { pct: n }); } },
       });
       if (closing) return { status: 'cancelled' };

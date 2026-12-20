@@ -407,3 +407,11 @@ test('installer selectors accept bounded literal forms and reject executable reg
  for(const pattern of ['^(a+)+$','^.*\\.exe$','^(.+|.+)\\.exe$','^a{1,100}$','^foo(?=bar)$'])assert.equal(S.pickInstaller({assets},app(pattern)),null);
  assert.equal(S.pickInstaller({assets:[assets[0],assets[0]]},app('^OpsisMediaSuite-Setup-.*\\.exe$')),null);
 });
+
+// 3.0.0 capped the self-update at 200 MiB while its own installer is 290 MiB, so no update could ever be installed.
+test('the installer download limit is the shared one and leaves room above the real installer size', () => {
+  const main = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'suite-main.js'), 'utf8');
+  for (const call of main.split('S.downloadVerified(').slice(1)) assert.doesNotMatch(call.slice(0, 300), /maxBytes/);
+  const lifecycle = require('node:fs').readFileSync(require('node:path').join(__dirname, 'installer-lifecycle.ps1'), 'utf8');
+  assert.match(lifecycle, /INSTALLER_MAX_BYTES/);
+});

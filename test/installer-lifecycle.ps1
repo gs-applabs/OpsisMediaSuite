@@ -38,6 +38,9 @@ function Run-Setup([string]$version,[switch]$Repair){
   $expectedLength=(Get-Item -LiteralPath $setup).Length
   Write-Host "Installer SHA256: $expectedHash; bytes: $expectedLength"
   if($expectedLength -le 0){throw 'empty installer'}
+  # the installed app must be able to download this file as an update
+  $limit=[int64](node -p "require('./suite.js').INSTALLER_MAX_BYTES")
+  if($expectedLength -gt $limit*0.8){throw "installer of $expectedLength bytes is too close to the self-update limit $limit"}
   $published=Join-Path 'rc-artifacts' "OpsisMediaSuite-Setup-$version.exe"
   if(Test-Path -LiteralPath $published){
     if((Get-FileHash -LiteralPath $published -Algorithm SHA256).Hash -ne $expectedHash -or (Get-Item -LiteralPath $published).Length -ne $expectedLength){throw 'published candidate differs from lifecycle fixture'}

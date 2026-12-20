@@ -457,5 +457,5 @@ module.exports = {
   expandInstallPath, parseUninstallOutput, findInstalled,
   trimRelease, pickInstaller, digestSha256, parseChecksumText, sha256Matches, isTrustedReleaseDownload, isExactReleaseAsset, findChecksumAsset,
   isBusyNotificationState, FULLSCREEN_PS, psQuote, buildUpdateScript,
-  httpGet, downloadVerified,
+  httpGet, downloadVerified, INSTALLER_MAX_BYTES,
 };
