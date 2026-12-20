@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
+- Setup: explicit repair of the same version, including a damaged program package.
+- Photos: before/after preview by holding the button, with keyboard support.
+- Video: Stop and Pause cancel a playback that is still starting; snapshots belong to the video that is playing.
+- The window title and welcome screen use the blue application icon.
 - Collage: photo toolbar with thumbnails under the preview; add or replace photos from disk without losing the work.
 - Collage: resize and rotate with handles, drag the lines between photos, mouse-wheel zoom, move-inside-frame and swap modes.
 - Collage: automatic arrangement by creation date (default), least cropping, colour, similarity or lightness.

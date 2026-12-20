@@ -50,7 +50,7 @@ function createProvider({fetchImpl=globalThis.fetch,decode=b=>new TextDecoder('u
   return boundedBody(res,limit);
  }
  async function json(endpoint,method='GET',body){
-  const headers={'Api-Key':key,'User-Agent':'OpsisMediaSuite v3.0.0','Accept':'application/json','Content-Type':'application/json'};
+  const headers={'Api-Key':key,'User-Agent':'OpsisMediaSuite v3.1.0','Accept':'application/json','Content-Type':'application/json'};
   if(token)headers.Authorization='Bearer '+token;
   return JSON.parse((await request(API+endpoint,{method,headers,...(body?{body:JSON.stringify(body)}:{})},1024*1024)).toString('utf8'));
  }
@@ -102,7 +102,7 @@ function createProvider({fetchImpl=globalThis.fetch,decode=b=>new TextDecoder('u
    const reply=await json('download','POST',{file_id:id,sub_format:'srt'});
    const url=downloadUrl(reply.link);if(!url)throw Error('bad-link');
    // Temporary signed link only. Do not send API key or bearer to download host.
-   const bytes=await request(url,{headers:{'Accept':'text/plain, application/octet-stream','User-Agent':'OpsisMediaSuite v3.0.0'}});
+   const bytes=await request(url,{headers:{'Accept':'text/plain, application/octet-stream','User-Agent':'OpsisMediaSuite v3.1.0'}});
    const text=decode(bytes);
    if(text.includes('\0')||!VP.subtitleToVtt(text,'srt',0).cues)throw Error('bad-subtitle');
    return {ok:true,language:row.language,subtitle:{name:row.name.replace(/\.[^.]+$/,'')+'.srt',ext:'srt',text},remaining:Number.isSafeInteger(reply.remaining)?reply.remaining:null};
