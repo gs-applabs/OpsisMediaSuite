@@ -1617,3 +1617,15 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 #tab-enhance[data-enhancer-view="basic"] .enhance-col{min-width:0;}
 #enhancerViewMode button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
 @media(forced-colors:active){#enhancerViewMode button[aria-pressed="true"]{border-color:Highlight;box-shadow:none;}}
+
+/* R5 UX-04: video tools stay beside transport; originals own every command. */
+.video-quick-tools[hidden],.video-quick-controls>[hidden]{display:none;}
+.video-quick-tools{padding:10px 12px;margin-block:8px;min-width:0;}
+.video-quick-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.video-quick-heading h3{margin:0;font-size:1rem;}
+.video-quick-controls{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;}
+.video-quick-controls>label{display:flex;flex-direction:column;gap:4px;flex:1 1 124px;min-width:0;max-width:100%;font-size:.8rem;color:var(--text-dim);}
+.video-quick-controls select,.video-quick-controls button{min-height:34px;max-width:100%;min-width:0;}
+.video-quick-controls button{white-space:normal;overflow-wrap:anywhere;}
+.video-quick-controls select:focus-visible,.video-quick-controls button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(max-width:620px){.video-quick-controls>button{flex:1 1 110px;}}

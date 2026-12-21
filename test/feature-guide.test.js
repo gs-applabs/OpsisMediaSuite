@@ -409,3 +409,23 @@ test('enhancer overview uses existing panels, retains category and prepares adva
  assert.ok(sections.includes('group.containsOverviewTarget(target)'));
  for(const id of ['presetGrid','eqRack','btnResetFx','fxPresence','swMasterEnable'])assert.equal(html.split('id="'+id+'"').length,2);
 });
+
+test('video tool selections reject stale generation, changed options and unsupported choices',()=>{
+ const options=[{value:'a',textContent:'A'},{value:'b',textContent:'B',disabled:true},{value:'c',textContent:'C',hidden:true}];
+ const signature=guide.videoControlSignature(options),capture={epoch:1,signature,ready:true};
+ assert.equal(guide.validVideoControlChange(capture,capture,'a',options),true);
+ assert.equal(guide.validVideoControlChange(capture,{...capture,epoch:2},'a',options),false);
+ assert.equal(guide.validVideoControlChange(capture,{...capture,signature:'changed'},'a',options),false);
+ assert.equal(guide.validVideoControlChange(capture,{...capture,ready:false},'a',options),false);
+ for(const value of ['b','c','unknown'])assert.equal(guide.validVideoControlChange(capture,capture,value,options),false);
+ assert.notEqual(guide.videoControlSignature(options),guide.videoControlSignature(options.map(o=>({...o,hidden:true}))));
+});
+test('video toolbar localization and canonical ownership are retained',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=name=>fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8');
+ const html=read('index.html'),app=read('app.js'),vid=read('videoplayer.js');
+ for(const id of ['vpChapters','vpChapterSelect','vpNativeAudioTrack','vpNativeSubtitleTrack','vpViewMode','vpPip','vpVideo'])assert.equal(html.split('id="'+id+'"').length,2);
+ assert.ok(app.includes('source.dispatchEvent(new Event(\'change\',{bubbles:true}))'));
+ assert.ok(vid.includes('quickControlState:()=>({epoch:generation'));
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.videoToolsUi(lang)).every(s=>typeof s==='string'&&s.length));
+});

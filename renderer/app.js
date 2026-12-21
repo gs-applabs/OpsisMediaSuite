@@ -1126,7 +1126,7 @@ function reportTabLoad(tab,error){
   if(document.querySelector('.tab-btn.active')?.dataset.tab!==tab)return;
   void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).loadFailed);
 }
-function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']); }
+function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']).then(()=>{syncVideoQuickTools();}); }
 function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
 function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['collage.js', 'photo.js'])); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
@@ -2242,7 +2242,7 @@ function syncCommonTransport(){
   const panel=document.getElementById('mixedTransport'),visible=['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab);
   if(panel.hidden===visible)panel.hidden=!visible;
   if(document.body.classList.contains('mixed-session')!==visible)document.body.classList.toggle('mixed-session',visible);
-  if(!visible)return;
+  if(!visible){syncVideoQuickTools();return;}
   const m=currentOsMedia(),p=m.owner==='video'?window.WaveframeVideoPlayer?.mediaProgress():{
     duration:engine.slots[engine.activeSlot].item===playlist[currentTrackIndex]?engine.activeEl.duration:0,position:engine.activeEl.currentTime,volume:engine.state.volume*100,muted:engine.state.muted};
   const seek=document.getElementById('mixedSeek'),vol=document.getElementById('mixedVolume'),play=document.getElementById('mixedQueuePlay'),mute=document.getElementById('mixedMute');
@@ -2272,6 +2272,71 @@ function mirrorSelect(from,to){
   if(source&&document.activeElement!==copy)copy.value=source.value;
   copy.disabled=!source||source.disabled||!copy.options.length;
 }
+const quickVideoSelects=[
+ ['videoQuickChapter','vpChapterSelect','videoQuickChapterGroup'],
+ ['videoQuickAudio','vpNativeAudioTrack','videoQuickAudioGroup'],
+ ['videoQuickSub','vpNativeSubtitleTrack','videoQuickSubGroup'],
+ ['videoQuickView','vpViewMode',null]
+];
+const quickVideoGestures=new Map();
+let quickVideoChanged=false;
+function videoQuickLabels(){return OpsisFeatureGuide.videoToolsUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+function videoQuickContext(source){
+ const state=window.WaveframeVideoPlayer?.quickControlState();
+ return state?{epoch:state.epoch,ready:state.ready,signature:OpsisFeatureGuide.videoControlSignature(source.options)}:null;
+}
+function syncVideoQuickTools(){
+ const panel=document.getElementById('videoQuickTools'),tab=document.querySelector('.tab-btn.active')?.dataset.tab;
+ panel.hidden=tab!=='video';
+ if(panel.hidden){quickVideoGestures.clear();quickVideoChanged=false;return;}
+ const state=window.WaveframeVideoPlayer?.quickControlState(),labels=videoQuickLabels(),ready=state?.ready===true;
+ for(const [id,key] of [['videoQuickTitle','title'],['videoQuickChapterLabel','chapter'],['videoQuickAudioLabel','audio'],['videoQuickSubLabel','subtitle']]){
+  const el=document.getElementById(id);if(el.textContent!==labels[key])el.textContent=labels[key];
+ }
+ const status=document.getElementById('videoQuickState'),text=quickVideoChanged?labels.changed:!ready?labels.inactive:'';
+ if(status.textContent!==text)status.textContent=text;
+ for(const [copyId,sourceId,groupId] of quickVideoSelects){
+  const copy=document.getElementById(copyId),source=document.getElementById(sourceId);
+  const hidden=!!groupId&&(!ready||!!source.closest('[hidden]'));
+  if(groupId)document.getElementById(groupId).hidden=hidden;
+  const signature=OpsisFeatureGuide.videoControlSignature(source.options);
+  if(copy.dataset.signature!==signature){
+   copy.dataset.signature=signature;
+   copy.replaceChildren(...[...source.options].map(o=>{const n=new Option(o.textContent,o.value);n.disabled=o.disabled;n.hidden=o.hidden;return n;}));
+  }
+  copy.disabled=!ready||hidden||source.disabled||!copy.options.length;
+  copy.title=source.title||'';
+  if(document.activeElement!==copy||copy.disabled)copy.value=source.value;
+ }
+ for(const [copy,source,available] of [['videoQuickChapters','vpChapters',ready&&state.local],['videoQuickPip','vpPip',ready],['videoQuickStats','vpPlaybackStats',ready]]){
+  const btn=document.getElementById(copy),original=document.getElementById(source);
+  btn.disabled=!available||original.disabled;btn.title=original.title||'';
+ }
+}
+for(const [copyId,sourceId] of quickVideoSelects){
+ const copy=document.getElementById(copyId),source=document.getElementById(sourceId);
+ const capture=()=>{quickVideoChanged=false;syncVideoQuickTools();quickVideoGestures.set(copyId,videoQuickContext(source));};
+ copy.addEventListener('focus',capture);copy.addEventListener('pointerdown',capture);
+ copy.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','Home','End',' ','Enter'].includes(e.key)&&!quickVideoGestures.has(copyId))capture();});
+ copy.addEventListener('blur',()=>quickVideoGestures.delete(copyId));
+ copy.addEventListener('change',()=>{
+  const captured=quickVideoGestures.get(copyId),current=videoQuickContext(source);
+  if(copy.disabled||source.disabled||!OpsisFeatureGuide.validVideoControlChange(captured,current,copy.value,source.options)){
+   quickVideoChanged=true;copy.value=source.value;quickVideoGestures.delete(copyId);syncVideoQuickTools();return;
+  }
+  source.value=copy.value;source.dispatchEvent(new Event('change',{bubbles:true}));
+  quickVideoGestures.set(copyId,videoQuickContext(source));syncVideoQuickTools();
+ });
+}
+for(const [copyId,sourceId] of [['videoQuickChapters','vpChapters'],['videoQuickPip','vpPip'],['videoQuickStats','vpPlaybackStats']]){
+ document.getElementById(copyId).addEventListener('click',()=>{
+  syncVideoQuickTools();const copy=document.getElementById(copyId),source=document.getElementById(sourceId);
+  if(!copy.disabled&&!source.disabled)source.click();
+  syncVideoQuickTools();
+ });
+}
+window.addEventListener('waveframe:video-controls-changed',syncVideoQuickTools);
+document.addEventListener('waveframe:language-changed',syncVideoQuickTools);
 function syncCommonExtras(){
   const video=document.querySelector('.tab-btn.active')?.dataset.tab==='video';
   for(const el of document.querySelectorAll('.mixed-video-only'))el.hidden=!video;
@@ -2279,6 +2344,7 @@ function syncCommonExtras(){
   sleep.hidden=video;sleep.textContent=original.textContent;sleep.title=original.title;sleep.setAttribute('aria-label',original.title);sleep.classList.toggle('active',original.classList.contains('active'));
   document.getElementById('mixedSettings').setAttribute('aria-expanded',String(video&&document.getElementById('vpSettings').open));
   if(video){mirrorSelect('vpSubTrack','mixedSubs');mirrorSelect('vpSpeed','mixedSpeed');document.getElementById('mixedSnap').disabled=document.getElementById('vpSnap').disabled;}
+  syncVideoQuickTools();
 }
 async function playMixedRow(row,explicit=false){
   if(!mixedRowMatches(row))return false;const epoch=++mixedEpoch,prior=mixedAudioState();

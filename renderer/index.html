@@ -148,6 +148,18 @@
           <label class="vp-inline"><span data-i18n="vp.repeat">Επανάληψη</span><select id="mixedQueueMode"><option value="off" data-i18n="vp.repeatOff">Καμία</option><option value="list" data-i18n="vp.repeatList">Λίστα</option><option value="file" data-i18n="vp.repeatFile">Αρχείο</option><option value="shuffle" data-i18n="vp.repeatShuffle">Τυχαία σειρά</option></select></label>
         </div>
       </section>
+      <section id="videoQuickTools" class="panel video-quick-tools" aria-labelledby="videoQuickTitle" hidden>
+        <div class="video-quick-heading"><h3 id="videoQuickTitle">Εργαλεία βίντεο</h3><span id="videoQuickState" class="hint" role="status"></span></div>
+        <div class="video-quick-controls">
+          <button type="button" class="small-btn" id="videoQuickChapters" data-i18n="vpl.chapters" disabled>Κεφάλαια</button>
+          <label id="videoQuickChapterGroup" hidden><span id="videoQuickChapterLabel">Επιλογή κεφαλαίου</span><select id="videoQuickChapter" disabled></select></label>
+          <label id="videoQuickAudioGroup" hidden><span id="videoQuickAudioLabel">Ηχητική ροή</span><select id="videoQuickAudio" disabled></select></label>
+          <label id="videoQuickSubGroup" hidden><span id="videoQuickSubLabel">Ροή υποτίτλων</span><select id="videoQuickSub" disabled></select></label>
+          <label><span data-i18n="vpl.view">Προβολή</span><select id="videoQuickView" disabled></select></label>
+          <button type="button" class="small-btn" id="videoQuickPip" data-i18n="vp.pip" disabled>Εικόνα σε εικόνα</button>
+          <button type="button" class="small-btn" id="videoQuickStats" data-i18n="vpl.stats" disabled>Στατιστικά αναπαραγωγής</button>
+        </div>
+      </section>
       <details id="mixedQueuePanel" class="mixed-queue-panel">
         <summary><span data-i18n="player.playlist">Λίστα αναπαραγωγής</span> <span id="mixedQueueCount"></span></summary>
         <div class="vp-bar"><label class="vp-inline"><span data-i18n="vp.mixedFilter">Εμφάνιση</span><select id="mixedQueueFilter"><option value="all" data-i18n="vp.mixedAll">Όλα</option><option value="audio" data-i18n="tab.player">Μουσική</option><option value="video" data-i18n="tab.video">Βίντεο</option></select></label><button type="button" class="small-btn" id="mixedQueueSort" data-i18n="vp.mixedSort">Ταξινόμηση A–Z</button><button type="button" class="small-btn" id="mixedQueueImport" data-i18n="vp.importM3u">Εισαγωγή M3U</button><button type="button" class="small-btn" id="mixedQueueExport" data-i18n="vp.mixedExport">Εξαγωγή M3U</button></div>
