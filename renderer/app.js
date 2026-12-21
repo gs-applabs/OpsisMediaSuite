@@ -954,6 +954,7 @@ const els = {
 let playlist = [];
 let currentTrackIndex = -1;
 let mixedKinds=[],mixedReady=false,mixedBatch=false,mixedEpoch=0,mixedMode='off';
+let homeQueueCounts={audio:0,video:0};
 let selectedForExport = new Set();
 let exportSelectionInitialized = false;
 let selectedFormat = 'wav';
@@ -1199,7 +1200,7 @@ function initFeatureGuide(){
   const titleKey=tab==='player'?'player.musicMode':'tab.'+tab;
   // The title is updated explicitly, so a language change cannot overwrite it
   // with the initial Music label while another workspace is selected.
-  if(tab==='subtitles'){delete contextTitle.dataset.i18n;contextTitle.textContent=OpsisFeatureGuide.subtitleCenterUi(lang()).title;}
+  if(tab==='home'||tab==='subtitles'){delete contextTitle.dataset.i18n;contextTitle.textContent=tab==='home'?OpsisFeatureGuide.homeUi(lang()).title:OpsisFeatureGuide.subtitleCenterUi(lang()).title;}
   else{contextTitle.dataset.i18n=titleKey;contextTitle.textContent=t(titleKey);}
   const links=OpsisFeatureGuide.workspaceLinks(tab,lang(),dictionary());
   const focused=contextLinks.contains(document.activeElement)?document.activeElement.dataset.workspaceTarget:null;
@@ -2201,6 +2202,7 @@ async function removeMixedOccurrence(row,revision){
 function syncMixedQueue(renderOnly=false){
   if(!mixedReady||mixedBatch)return;
   const rows=currentMixedRows();
+  homeQueueCounts={audio:rows.filter(r=>r.kind==='audio').length,video:rows.filter(r=>r.kind==='video').length};
   if(renderOnly!==true){mixedKinds=rows.map(r=>r.kind);persistMixedQueue(rows);}
   const panel=document.getElementById('mixedQueuePanel'),ul=document.getElementById('mixedQueueRows');
   const filter=document.getElementById('mixedQueueFilter').value;
@@ -2252,9 +2254,43 @@ function mixedAudioState(){
   const p=media.owner==='video'?window.WaveframeVideoPlayer?.mediaProgress():{volume:engine.state.volume*100,muted:engine.state.muted};
   return p&&Number.isFinite(p.volume)?{owner:media.owner,volume:Math.max(0,Math.min(100,Math.round(p.volume))),muted:p.muted===true}:null;
 }
+function homeLabels(){return OpsisFeatureGuide.homeUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+function syncHomeLabels(){
+ const labels=homeLabels(),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el');
+ for(const [id,key] of [['homeRailLabel','title'],['homeNowTitle','now'],['homeQueueTitle','queue'],['homeOpenPlayback','open'],['homeWorkspacesTitle','workspaces']])document.getElementById(id).textContent=labels[key];
+ document.getElementById('homeSubtitleLabel').textContent=OpsisFeatureGuide.subtitleCenterUi(lang).title;
+}
+function syncHomeDashboard(){
+ if(!mixedReady||document.hidden||!document.getElementById('tab-home').classList.contains('active'))return;
+ const media=currentOsMedia(),el=engine.activeEl,progress=media.owner==='video'?window.WaveframeVideoPlayer?.mediaProgress():{
+  duration:engine.slots[engine.activeSlot].item===playlist[currentTrackIndex]?el.duration:0,position:el.currentTime
+ };
+ const view=OpsisFeatureGuide.homeMediaModel(media,progress),labels=homeLabels();
+ const write=(id,value)=>{const node=document.getElementById(id);if(node.textContent!==value)node.textContent=value;};
+ write('homeMediaTitle',view.title||(view.live?labels.live:labels.empty));write('homeMediaMeta',[view.artist,view.album].filter(Boolean).join(' · '));
+ write('homeMediaState',view.live?labels.live:view.title?(view.playing?labels.playing:labels.paused):'');
+ write('homeMediaTime',WaveframeVp.displayTime(view.position,view.duration,false));
+ const bar=document.getElementById('homeMediaProgress');if(bar.value!==view.percent)bar.value=view.percent;
+ const art=document.getElementById('homeArtImage'),symbol=document.getElementById('homeArtSymbol');
+ if(view.picture){if(art.getAttribute('src')!==view.picture)art.src=view.picture;}
+ else if(art.hasAttribute('src'))art.removeAttribute('src');
+ art.hidden=!view.picture;symbol.hidden=!!view.picture;const icon=view.owner==='video'?'▶':'♫';if(symbol.textContent!==icon)symbol.textContent=icon;
+ const play=document.getElementById('homePlayPause');play.disabled=!view.title||view.live;play.textContent=view.playing?'⏸':'▶';play.setAttribute('aria-label',t(view.playing?'vp.pause':'vp.play'));
+ write('homeAudioCount',String(homeQueueCounts.audio));write('homeVideoCount',String(homeQueueCounts.video));
+}
+for(const button of document.querySelectorAll('[data-home-tab]'))button.addEventListener('click',()=>showTab(button.dataset.homeTab));
+document.getElementById('homeOpenPlayback').addEventListener('click',()=>{
+ const media=currentOsMedia();showTab(media.title?(media.owner==='video'?'video':'player'):lastMediaMode);
+});
+document.getElementById('homePlayPause').addEventListener('click',()=>{
+ const media=currentOsMedia();if(media.title&&!media.active)routeMediaCommand('playpause',undefined,{owner:media.owner,id:media.id,title:media.title.slice(0,300)});
+});
+document.addEventListener('waveframe:language-changed',()=>{syncHomeLabels();syncHomeDashboard();});
+document.addEventListener('visibilitychange',syncHomeDashboard);
+syncHomeLabels();
 function syncCommonTransport(){
   if(!mixedReady)return;
-  syncCommonStage();
+  syncCommonStage();syncHomeDashboard();
   const panel=document.getElementById('mixedTransport'),visible=['player','video'].includes(document.querySelector('.tab-btn.active')?.dataset.tab);
   if(panel.hidden===visible)panel.hidden=!visible;
   if(document.body.classList.contains('mixed-session')!==visible)document.body.classList.toggle('mixed-session',visible);
@@ -5235,13 +5271,14 @@ window.__selfTest = async function () {
     // Real renderer: one top-level playback destination, two transitional views.
     showTab('player');
     const modes=document.getElementById('mediaModeNav'),nav=document.getElementById('mediaNav');
-    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===6&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
+    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===7&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
     showTab('video');await loadVideoPlayer();
     check('video mode uses existing player without autoplay',!modes.hidden&&document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing&&modes.querySelector('[data-tab="video"]').getAttribute('aria-pressed')==='true');
     showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
     check('workspace restores non-media selection and retains video return mode',readWorkspace().tab==='settings'&&readWorkspace().media==='video');
     check('settings rail announces its selected state',document.querySelector('.tab-rail [data-tab="settings"]').getAttribute('aria-pressed')==='true');
     check('context links point to three original settings destinations',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='skinGrid,layoutSeg,langTrack');
+    showTab('home');check('home preserves last video mode without opening media',readWorkspace().tab==='home'&&readWorkspace().media==='video'&&!window.WaveframeVideoPlayer.playing&&document.getElementById('homePlayPause').disabled);
     nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
     check('video context exposes chapter, view and PiP',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='vpChapters,vpViewMode,vpPip');
     showTab('subtitles');await loadVideoPlayer();

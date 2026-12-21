@@ -288,6 +288,7 @@ function finderUi(lang){
 
 
 const workspaceTargets=Object.freeze({
+ home:Object.freeze(['btnTogglePlaylist','vpChapters','convStart']),
  player:Object.freeze(['playlistGroupField','playlistSearch','btnVisPicker']),
  video:Object.freeze(['vpChapters','vpViewMode','vpPip']),
  subtitles:Object.freeze(['vpSubTrack','vpSubAutoSync','vpSubEditor']),
@@ -310,7 +311,7 @@ function selectWorkspace(value,tab){
 }
 function workspaceLinks(tab,lang,dictionary={}){
  const ids=Object.hasOwn(workspaceTargets,tab)?workspaceTargets[tab]:[];
- const rows=new Map(list(lang,'',dictionary).filter(r=>r.tab===tab).map(r=>[r.target,r]));
+ const rows=new Map(list(lang,'',dictionary).filter(r=>tab==='home'||r.tab===tab).map(r=>[r.target,r]));
  return ids.map(id=>rows.get(id)).filter(Boolean);
 }
 
@@ -423,5 +424,20 @@ function visualTreatmentState(preference,environment={}){
  if(preference!=='signatureglass')return 'standard';
  return environment.backdrop===true&&environment.transparency===true&&environment.restricted!==true&&environment.forcedColors!==true?'glass':'solid';
 }
-const api={glassUi,visualTreatmentState,layoutUi,validLayout,layoutHeightKey,layoutContextKey,validLayoutHeight,defaultLayoutHeight,conversionCenterUi,photoGalleryUi,subtitleCenterUi,videoToolsUi,videoControlSignature,validVideoControlChange,enhancerViewUi,enhancerUi,captureEffects,sampleMeter,albumUi,albumIdentity,albumCards,libraryUi,musicFolder,defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+const homeStrings={"el":["Αρχική","Τρέχουσα αναπαραγωγή","Δεν έχει επιλεγεί πολυμέσο","Ζωντανή πηγή ήχου","Χώροι εργασίας","Ουρά πολυμέσων","Άνοιγμα αναπαραγωγής","Σε παύση","Σε αναπαραγωγή"],"en":["Home","Now playing","No media selected","Live audio source","Workspaces","Media queue","Open playback","Paused","Playing"],"fr":["Accueil","Lecture en cours","Aucun média sélectionné","Source audio en direct","Espaces de travail","File multimédia","Ouvrir la lecture","En pause","En lecture"],"de":["Startseite","Aktuelle Wiedergabe","Kein Medium ausgewählt","Live-Audioquelle","Arbeitsbereiche","Medienwarteschlange","Wiedergabe öffnen","Pausiert","Wiedergabe läuft"],"es":["Inicio","Reproduciendo","Sin medios seleccionados","Fuente de audio en directo","Espacios de trabajo","Cola multimedia","Abrir reproducción","En pausa","Reproduciendo"],"it":["Home","In riproduzione","Nessun contenuto selezionato","Sorgente audio dal vivo","Spazi di lavoro","Coda multimediale","Apri riproduzione","In pausa","In riproduzione"],"pt":["Início","A reproduzir","Nenhum conteúdo selecionado","Fonte de áudio em direto","Espaços de trabalho","Fila multimédia","Abrir reprodução","Em pausa","A reproduzir"],"ru":["Главная","Сейчас играет","Медиа не выбрано","Источник звука в реальном времени","Рабочие пространства","Очередь медиа","Открыть проигрыватель","Пауза","Воспроизведение"],"tr":["Ana sayfa","Şimdi oynatılıyor","Medya seçilmedi","Canlı ses kaynağı","Çalışma alanları","Medya kuyruğu","Oynatmayı aç","Duraklatıldı","Oynatılıyor"],"pl":["Strona główna","Teraz odtwarzane","Nie wybrano multimediów","Źródło dźwięku na żywo","Obszary robocze","Kolejka multimediów","Otwórz odtwarzanie","Wstrzymano","Odtwarzanie"],"nl":["Start","Nu aan het afspelen","Geen media geselecteerd","Live audiobron","Werkruimten","Mediawachtrij","Afspelen openen","Gepauzeerd","Speelt"],"sv":["Hem","Spelas nu","Inga medier valda","Ljudkälla i realtid","Arbetsytor","Mediekö","Öppna uppspelning","Pausad","Spelar"],"da":["Hjem","Afspilles nu","Ingen medier valgt","Live lydkilde","Arbejdsområder","Mediekø","Åbn afspilning","På pause","Afspiller"],"no":["Hjem","Spilles nå","Ingen medier valgt","Direkte lydkilde","Arbeidsområder","Mediekø","Åpne avspilling","På pause","Spiller"],"fi":["Koti","Nyt toistetaan","Ei valittua mediaa","Reaaliaikainen äänilähde","Työtilat","Mediajono","Avaa toisto","Tauolla","Toistetaan"],"cs":["Domů","Právě se přehrává","Není vybráno médium","Živý zdroj zvuku","Pracovní prostory","Fronta médií","Otevřít přehrávání","Pozastaveno","Přehrává se"],"sk":["Domov","Práve sa prehráva","Nie je vybrané médium","Živý zdroj zvuku","Pracovné priestory","Front médií","Otvoriť prehrávanie","Pozastavené","Prehráva sa"],"hu":["Kezdőlap","Most játszott","Nincs kiválasztott média","Élő hangforrás","Munkaterületek","Médiasor","Lejátszás megnyitása","Szünetel","Lejátszás"],"ro":["Acasă","În redare","Niciun fișier media selectat","Sursă audio live","Spații de lucru","Coadă media","Deschide redarea","În pauză","În redare"],"uk":["Головна","Зараз відтворюється","Медіа не вибрано","Джерело звуку наживо","Робочі простори","Черга медіа","Відкрити відтворення","Призупинено","Відтворюється"]};
+function homeUi(lang){
+ const [title,now,empty,live,workspaces,queue,open,paused,playing]=homeStrings[lang]||homeStrings.en;
+ return {title,now,empty,live,workspaces,queue,open,paused,playing};
+}
+function homeMediaModel(media,progress){
+ const title=typeof media?.title==='string'?media.title.slice(0,512):'';
+ const live=media?.active===true;
+ const owner=media?.owner==='video'?'video':'audio';
+ const duration=title&&Number.isFinite(progress?.duration)&&progress.duration>0?progress.duration:0;
+ const position=duration&&Number.isFinite(progress?.position)?Math.max(0,Math.min(duration,progress.position)):0;
+ const picture=title&&owner==='audio'&&typeof media.picture==='string'&&/^data:image\/(?:png|jpeg|webp|gif);base64,/.test(media.picture)?media.picture:'';
+ return {title,owner,live,playing:media?.playing===true,duration,position,percent:duration?Math.round(position/duration*1000):0,
+  artist:owner==='audio'&&typeof media?.artist==='string'?media.artist.slice(0,512):'',album:owner==='audio'&&typeof media?.album==='string'?media.album.slice(0,512):'',picture};
+}
+const api={homeUi,homeMediaModel,glassUi,visualTreatmentState,layoutUi,validLayout,layoutHeightKey,layoutContextKey,validLayoutHeight,defaultLayoutHeight,conversionCenterUi,photoGalleryUi,subtitleCenterUi,videoToolsUi,videoControlSignature,validVideoControlChange,enhancerViewUi,enhancerUi,captureEffects,sampleMeter,albumUi,albumIdentity,albumCards,libraryUi,musicFolder,defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

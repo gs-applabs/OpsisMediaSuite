@@ -126,7 +126,7 @@ test('single global finder lives in the titlebar, settings scope stays in settin
 test('one top-level playback entry preserves unique music and video internal destinations',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
  const rail=html.match(/<nav class="tab-rail">[\s\S]*?<\/nav>/)[0],modes=html.match(/<nav id="mediaModeNav"[\s\S]*?<\/nav>/)[0];
- assert.equal((rail.match(/<button\b/g)||[]).length,6);
+ assert.equal((rail.match(/<button\b/g)||[]).length,7);
  assert.ok(rail.includes('id="mediaNav"')&&!rail.includes('data-tab="player"')&&!rail.includes('data-tab="video"'));
  for(const mode of ['player','video']){assert.ok(modes.includes('data-tab="'+mode+'"'));assert.equal(html.split('data-tab="'+mode+'"').length,2);}
  assert.equal(html.split('id="visualizer"').length,2);
@@ -526,4 +526,18 @@ test('conversion queue actions are grouped instead of occupying overlapping grid
   assert.ok(source.includes('if(actions.children.length)row.append(actions);'));
   assert.ok(source.includes("'data-queue-action':key"));
  }
+});
+
+test('Home restores a workspace without changing last media selection or finder identities',()=>{
+ assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'home'),{tab:'home',media:'video'});
+ assert.ok(guide.validWorkspace({tab:'home',media:'player'}));
+ assert.deepEqual(guide.workspaceLinks('home','en').map(r=>r.target),['btnTogglePlaylist','vpChapters','convStart']);
+ assert.equal(new Set(guide.list('en').map(guide.finderId)).size,144);
+});
+test('Home media projection bounds progress and never exposes non-image URL artwork',()=>{
+ const m=guide.homeMediaModel({title:'Song',owner:'audio',playing:true,artist:'Artist',picture:'data:image/png;base64,abc'},{duration:60,position:30});
+ assert.equal(m.percent,500);assert.equal(m.picture,'data:image/png;base64,abc');assert.equal(m.artist,'Artist');
+ assert.equal(guide.homeMediaModel({title:'Video',owner:'video',picture:'data:image/png;base64,abc'},{duration:10,position:100}).percent,1000);
+ assert.equal(guide.homeMediaModel({title:'Song',picture:'https://example.test/a.jpg'},{duration:0,position:12}).picture,'');
+ assert.equal(guide.homeMediaModel({}, {duration:60,position:30}).percent,0);
 });

@@ -45,6 +45,9 @@
 
   <div class="app-shell">
     <nav class="tab-rail">
+      <button class="tab-btn" data-tab="home" type="button" aria-pressed="false" aria-controls="tab-home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z"/></svg><span id="homeRailLabel">Αρχική</span>
+      </button>
       <button class="media-nav-btn active" id="mediaNav" type="button" aria-pressed="true" aria-controls="mediaModeNav">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
         <span data-i18n="tab.player">Αναπαραγωγή</span>
@@ -181,6 +184,36 @@
         <p id="mixedQueueSaveStatus" class="hint" role="status" aria-live="polite"></p>
       </details>
 
+      <!-- HOME WORKSPACE: current media projection, no second playback owner -->
+      <section id="tab-home" class="tab-pane">
+        <div class="panel home-now" aria-labelledby="homeNowTitle">
+          <h2 id="homeNowTitle">Τρέχουσα αναπαραγωγή</h2>
+          <div class="home-now-content">
+            <div class="home-art" id="homeArtwork"><span id="homeArtSymbol" aria-hidden="true">♫</span><img id="homeArtImage" alt="" hidden /></div>
+            <div class="home-now-info">
+              <h3 id="homeMediaTitle">Δεν έχει επιλεγεί πολυμέσο</h3><p class="hint" id="homeMediaMeta"></p>
+              <p id="homeMediaState" class="hint" role="status"></p>
+              <div class="home-progress"><progress id="homeMediaProgress" max="1000" value="0" aria-label="Playback position" data-i18n-aria="vp.seek"></progress><output id="homeMediaTime">0:00 / 0:00</output></div>
+              <div class="home-now-actions"><button type="button" id="homePlayPause" class="small-btn" disabled>▶</button><button type="button" id="homeOpenPlayback" class="small-btn">Άνοιγμα αναπαραγωγής</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel home-queue" aria-labelledby="homeQueueTitle"><h2 id="homeQueueTitle">Ουρά πολυμέσων</h2>
+          <dl class="home-queue-counts"><div><dt data-i18n="player.musicMode">Μουσική</dt><dd id="homeAudioCount">0</dd></div><div><dt data-i18n="tab.video">Βίντεο</dt><dd id="homeVideoCount">0</dd></div></dl>
+        </div>
+        <div class="panel home-workspaces" aria-labelledby="homeWorkspacesTitle">
+          <h2 id="homeWorkspacesTitle">Χώροι εργασίας</h2>
+          <div class="home-workspace-grid">
+            <button type="button" class="small-btn" data-home-tab="player"><span aria-hidden="true">♫</span><strong data-i18n="player.musicMode">Μουσική</strong></button>
+            <button type="button" class="small-btn" data-home-tab="video"><span aria-hidden="true">▶</span><strong data-i18n="tab.video">Βίντεο</strong></button>
+            <button type="button" class="small-btn" data-home-tab="enhance"><span aria-hidden="true">≋</span><strong data-i18n="tab.enhance">Ενισχυτής Ήχου</strong></button>
+            <button type="button" class="small-btn" data-home-tab="subtitles"><span aria-hidden="true">▤</span><strong id="homeSubtitleLabel">Κέντρο υποτίτλων</strong></button>
+            <button type="button" class="small-btn" data-home-tab="photo"><span aria-hidden="true">▧</span><strong data-i18n="tab.photo">Φωτογραφίες</strong></button>
+            <button type="button" class="small-btn" data-home-tab="converter"><span aria-hidden="true">⇄</span><strong data-i18n="tab.converter">Μετατροπή</strong></button>
+            <button type="button" class="small-btn" data-home-tab="settings"><span aria-hidden="true">⚙</span><strong data-i18n="tab.settings">Ρυθμίσεις</strong></button>
+          </div>
+        </div>
+      </section>
       <!-- PLAYER TAB -->
       <section id="tab-player" class="tab-pane active">
         <div class="visualizer-tabs">
