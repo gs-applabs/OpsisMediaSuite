@@ -330,3 +330,26 @@ test('workspace preference is validated and local to the device',()=>{
  assert.deepEqual(B.sanitize({[key]:JSON.stringify(guide.defaultWorkspace())}),{});
  assert.deepEqual(JSON.parse(B.readPreference(storage,key)),p);
 });
+
+test('folder collections respect Windows and POSIX path identity, and exclude streams',()=>{
+ const rows=[{path:'C:/Music/Album/a.wav'},{path:'c:/music/album/b.wav'},{path:'/Music/Album/c.wav'},{path:'/music/album/d.wav'},{url:'https://example.test/a.mp3'}];
+ assert.deepEqual(guide.musicGroups(rows,'folder').map(x=>x.count).sort(),[1,1,1,2]);
+ assert.equal(guide.musicGroupKey(rows[0],'folder'),guide.musicGroupKey(rows[1],'folder'));
+ assert.notEqual(guide.musicGroupKey(rows[2],'folder'),guide.musicGroupKey(rows[3],'folder'));
+ assert.equal(guide.musicFolder({path:'C:/a.wav'}),'C:/');assert.equal(guide.musicFolder({path:'/a.wav'}),'/');
+ assert.equal(guide.musicFolder({path:'https://example.test/a.mp3'}),'');assert.equal(guide.musicFolder({path:'relative/a.wav'}),'');
+ assert.equal(guide.musicFolder({path:'/'.padEnd(515,'a')+'/song.wav'}),'');
+ const view={name:'Local album',query:'',field:'folder',group:guide.musicGroupKey(rows[0],'folder'),duplicates:false};
+ assert.ok(guide.validMusicViews([view]));
+ assert.deepEqual(rows.filter(row=>guide.musicViewMatches(view,row,null,null,0)),rows.slice(0,2));
+});
+test('music library view is a validated device-local preference with localized controls',()=>{
+ const B=require('../renderer/backup'),key='waveframe.musicLibraryView',map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ assert.equal(B.readPreference(storage,key,'list'),'list');assert.ok(B.persist(storage,key,'grid'));
+ assert.equal(B.readPreference(storage,key),'grid');assert.equal(B.persist(storage,key,'unknown'),false);
+ assert.equal(Object.hasOwn(B.collect(storage),key),false);assert.deepEqual(B.sanitize({[key]:'list'}),{});
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
+  assert.equal(Object.keys(guide.libraryUi(lang)).length,6);
+  assert.ok(Object.values(guide.libraryUi(lang)).every(s=>typeof s==='string'&&s.length));
+ }
+});

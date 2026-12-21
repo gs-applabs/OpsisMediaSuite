@@ -12,7 +12,7 @@ const WaveframeBackup = (() => {
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
   keys.push(...sectionKeys);
-  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace']);
+  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView']);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
@@ -21,6 +21,7 @@ const WaveframeBackup = (() => {
     'waveframe.skin':["midnight","light","retro","sunset","mono","ocean","forest","rose","amber","ice","lavender","crimson","emerald","slate","coral","neon","sepia","graphite","mint","solar"],
     'waveframe.lastDarkSkin':["midnight","retro","sunset","mono","ocean","forest","rose","amber","crimson","emerald","slate","neon","graphite","solar"],
     'waveframe.layout':["default","classic"],
+    'waveframe.musicLibraryView':['list','grid'],
     'waveframe.btnStyle':["rounded","square","outline","glossy"],
     'waveframe.hueMode':["auto","manual"],
     'waveframe.bg':["none","equalizer","waves","nebula","starfield","aurora","vinylspin","particledrift","mesh","grid","bokeh"],

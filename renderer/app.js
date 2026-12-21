@@ -2789,6 +2789,23 @@ els.btnTestTone.addEventListener('click', () => {
 });
 
 const playlistSearch=document.getElementById('playlistSearch');
+const libraryViewKey='waveframe.musicLibraryView',libraryViewGroup=document.getElementById('playlistLibraryView');
+function syncLibraryView(){
+ const mode=WaveframeBackup.readPreference(localStorage,libraryViewKey,'list');
+ const labels=OpsisFeatureGuide.libraryUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ els.playlist.dataset.libraryView=mode;libraryViewGroup.setAttribute('aria-label',labels.view);
+ for(const button of libraryViewGroup.querySelectorAll('[data-library-view]')){
+  button.textContent=labels[button.dataset.libraryView];
+  button.setAttribute('aria-pressed',String(button.dataset.libraryView===mode));
+ }
+ return labels;
+}
+for(const button of libraryViewGroup.querySelectorAll('[data-library-view]'))button.addEventListener('click',()=>{
+ WaveframeBackup.persist(localStorage,libraryViewKey,button.dataset.libraryView);
+ // Same DOM and play/remove owners, no track or queue mutation.
+ syncLibraryView();
+});
+const renderedMusicRows=new WeakMap();
 const playlistFolder=document.getElementById('playlistFolder'),playlistFolderCancel=document.getElementById('playlistFolderCancel');
 playlistFolderCancel.addEventListener('click',async()=>{
  playlistFolderCancel.disabled=true;
@@ -2921,7 +2938,10 @@ function removeMusicOccurrence(idx){
   return true;
 }
 function renderPlaylist(persist=true) {
-  els.playlist.innerHTML = '';
+  const focused=document.activeElement,priorRow=els.playlist.contains(focused)?focused.closest('li'):null;
+  const prior=priorRow&&renderedMusicRows.get(priorRow),priorRemove=focused?.classList.contains('remove-track');
+  const scroll=els.playlist.scrollTop,labels=syncLibraryView();
+  els.playlist.replaceChildren();
   refreshMusicGroups();
   const query=playlistSearch.value,groupField=playlistGroupField.value,groupKey=playlistGroupValue.value;let visible=0;
   const savedView=groupField==='saved'?musicViews.find(v=>v.name===groupKey):null,now=Date.now();
@@ -2934,16 +2954,23 @@ function renderPlaylist(persist=true) {
     visible++;
     const li = document.createElement('li');
     li.className = idx === currentTrackIndex ? 'active' : '';
+    renderedMusicRows.set(li,{item,idx});
     // built with the DOM, not innerHTML: file names, tags and restored/imported playlists must never be interpreted as markup
-    const info = document.createElement('div'); info.className = 'playlist-track-info';
-    if (item.picture && /^data:image\//.test(item.picture)) { const im = document.createElement('img'); im.className = 'playlist-thumb'; im.alt = ''; im.src = item.picture; info.appendChild(im); }
+    const info = document.createElement('button'); info.type='button';info.className = 'playlist-track-info';
+    info.setAttribute('aria-label',labels.play+': '+item.name);
+    if(idx===currentTrackIndex)info.setAttribute('aria-current','true');
+    if (item.picture && /^data:image\//.test(item.picture)) { const im = document.createElement('img'); im.className = 'playlist-thumb'; im.alt = ''; im.loading='lazy';im.decoding='async'; im.src = item.picture; info.appendChild(im); }
     else { const fb = document.createElement('span'); fb.className = 'playlist-thumb-fallback'; fb.textContent = '🎵'; info.appendChild(fb); }
     const nm = document.createElement('span'); nm.className = 'playlist-track-name'; nm.textContent = item.name;
-    info.appendChild(nm); li.appendChild(info);
+    const detail=document.createElement('span');detail.className='playlist-track-detail';
+    detail.append(nm);nm.title=item.name;
+    const sub=[item.artist,item.album].filter(Boolean).join(' · ');
+    if(sub){const meta=document.createElement('span');meta.className='playlist-track-meta';meta.textContent=sub;meta.title=sub;detail.append(meta);}
+    info.appendChild(detail); li.appendChild(info);
     li.addEventListener('click', () => playTrackAt(idx));
     const rm = document.createElement('button');
-    rm.className = 'remove-track';
-    rm.textContent = '✕';
+    rm.className = 'remove-track';rm.type='button';
+    rm.textContent = '✕';rm.title=labels.remove+': '+item.name;rm.setAttribute('aria-label',rm.title);
     rm.addEventListener('click', (e) => {
       e.stopPropagation();
       removeMusicOccurrence(idx);
@@ -2952,6 +2979,18 @@ function renderPlaylist(persist=true) {
     els.playlist.appendChild(li);
   });
   document.getElementById('playlistSearchCount').textContent=query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
+  const empty=document.getElementById('playlistNoMatch');empty.textContent=labels.empty;empty.hidden=!playlist.length||visible!==0;
+  document.getElementById('playlistLibraryTotal').textContent=visible+' / '+playlist.length;
+  els.playlist.scrollTop=scroll;
+  if(prior){
+   const rows=[...els.playlist.children];
+   // Restore focus to the same occurrence when metadata refreshes; after
+   // removal prefer the next visible occurrence, then the search field.
+   const row=rows.find(node=>{const r=renderedMusicRows.get(node);return r.item===prior.item&&r.idx===prior.idx;})||
+    rows.find(node=>renderedMusicRows.get(node).item===prior.item)||
+    rows.find(node=>renderedMusicRows.get(node).idx>=prior.idx)||rows.at(-1);
+   (row?.querySelector(priorRemove?'.remove-track':'.playlist-track-info')||playlistSearch).focus({preventScroll:true});
+  }
   if(persist)syncMixedQueue();
 }
 

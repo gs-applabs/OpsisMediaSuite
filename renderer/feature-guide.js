@@ -154,15 +154,29 @@ function createSerialQueue(work,maxPending=64){
 function setIfChanged(storage,key,value){try{const next=String(value);if(storage.getItem(key)===next)return false;storage.setItem(key,next);return true;}catch{return false;}}
 function trackMatches(item,query){const norm=v=>String(v??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'');const words=norm(query).trim().split(/\s+/).filter(Boolean);if(!words.length)return true;const filename=typeof item?.path==='string'?item.path.split(/[\\/]/).pop():'';const value=norm([item?.name,item?.artist,item?.album,item?.genre,filename].join(' '));return words.every(w=>value.includes(w));}
 const musicPathKey=(typeof module!=='undefined'&&module.exports?require('./path-identity'):root.OpsisPathIdentity).key;
+const musicFields=['artist','album','genre','folder'];
+function musicFolder(item){
+ const path=item?.path;
+ // Local, absolute paths only; never infer a folder from a streaming URL.
+ if(typeof path!=='string'||/[\x00-\x1f\x7f]/.test(path)||!(/^[a-z]:[\\/]/i.test(path)||path.startsWith('/'))||/^[\\/]{2}/.test(path))return '';
+ const windows=/^[a-z]:[\\/]/i.test(path),value=windows?path.replace(/\\/g,'/'):path;
+ const end=value.lastIndexOf('/');
+ if(end<0||end===value.length-1)return '';
+ const parent=value.slice(0,end+1);
+ // Retain root slash; don't truncate long paths into ambiguous identities.
+ const folder=parent.length===1||windows&&parent.length===3?parent:parent.slice(0,-1);
+ return folder.length<=512?folder:'';
+}
 function musicGroupKey(item,field){
- if(!['artist','album','genre'].includes(field))return '';
+ if(!musicFields.includes(field))return '';
+ if(field==='folder'){const folder=musicFolder(item);return folder?'g:'+musicPathKey(folder):'unknown';}
  const value=typeof item?.[field]==='string'?item[field].trim().slice(0,512):'';
  return value?'g:'+value.toLocaleLowerCase().normalize('NFC'):'unknown';
 }
 function musicGroups(items,field){
- if(!['artist','album','genre'].includes(field))return [];
+ if(!musicFields.includes(field))return [];
  const groups=new Map();
- for(const item of items){const key=musicGroupKey(item,field);if(groups.has(key)){groups.get(key).count++;continue;}if(groups.size>=1000)continue;groups.set(key,{key,label:key==='unknown'?'':item[field].trim().slice(0,512),count:1});}
+ for(const item of items){const key=musicGroupKey(item,field);if(groups.has(key)){groups.get(key).count++;continue;}if(groups.size>=1000)continue;groups.set(key,{key,label:key==='unknown'?'':field==='folder'?musicFolder(item):item[field].trim().slice(0,512),count:1});}
  return [...groups.values()].sort((a,b)=>a.key==='unknown'?1:b.key==='unknown'?-1:a.label.localeCompare(b.label));
 }
 // Saved views contain only bounded filter rules, never tracks or filesystem grants.
@@ -173,7 +187,7 @@ function validMusicViews(rows){
  return rows.every(row=>{
   if(!row||typeof row!=='object'||Array.isArray(row)||Object.keys(row).length!==5)return false;
   const {name,query,field,group,duplicates}=row;
-  if(typeof name!=='string'||!name.trim()||name!==name.trim()||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||typeof query!=='string'||query.length>160||/[\u0000-\u001f\u007f]/.test(query)||!['','artist','album','genre','history'].includes(field)||typeof group!=='string'||typeof duplicates!=='boolean')return false;
+  if(typeof name!=='string'||!name.trim()||name!==name.trim()||name.length>80||/[\u0000-\u001f\u007f]/.test(name)||typeof query!=='string'||query.length>160||/[\u0000-\u001f\u007f]/.test(query)||!['','artist','album','genre','folder','history'].includes(field)||typeof group!=='string'||typeof duplicates!=='boolean')return false;
   if(field==='history'?group&&!['recent','most','never'].includes(group):field?group&&group!=='unknown'&&(!group.startsWith('g:')||group.length>514||group.length<3):group!=='')return false;
   if(!query.trim()&&!group&&!duplicates)return false;
   const key=name.toLocaleLowerCase().normalize('NFC');if(seen.has(key))return false;seen.add(key);return true;
@@ -297,5 +311,10 @@ function workspaceLinks(tab,lang,dictionary={}){
  return ids.map(id=>rows.get(id)).filter(Boolean);
 }
 
-const api={defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+const libraryStrings={"el":["Λίστα","Εξώφυλλα","Αναπαραγωγή","Αφαίρεση από τη λίστα","Δεν βρέθηκαν τραγούδια","Προβολή βιβλιοθήκης"],"en":["List","Cover grid","Play","Remove from playlist","No matching tracks","Library view"],"fr":["Liste","Grille de pochettes","Lire","Retirer de la liste","Aucun titre correspondant","Affichage de la bibliothèque"],"de":["Liste","Cover-Raster","Abspielen","Aus Wiedergabeliste entfernen","Keine passenden Titel","Bibliotheksansicht"],"es":["Lista","Cuadrícula de portadas","Reproducir","Quitar de la lista","No hay pistas coincidentes","Vista de biblioteca"],"it":["Elenco","Griglia copertine","Riproduci","Rimuovi dalla playlist","Nessun brano corrispondente","Vista libreria"],"pt":["Lista","Grelha de capas","Reproduzir","Remover da lista","Sem faixas correspondentes","Vista da biblioteca"],"ru":["Список","Сетка обложек","Воспроизвести","Удалить из списка","Нет подходящих треков","Вид библиотеки"],"tr":["Liste","Kapak ızgarası","Oynat","Çalma listesinden kaldır","Eşleşen parça yok","Kitaplık görünümü"],"pl":["Lista","Siatka okładek","Odtwórz","Usuń z playlisty","Brak pasujących utworów","Widok biblioteki"],"nl":["Lijst","Coverraster","Afspelen","Uit afspeellijst verwijderen","Geen overeenkomende nummers","Bibliotheekweergave"],"sv":["Lista","Omslagsrutnät","Spela upp","Ta bort från spellistan","Inga matchande spår","Biblioteksvy"],"da":["Liste","Omslagsgitter","Afspil","Fjern fra afspilningslisten","Ingen matchende numre","Biblioteksvisning"],"no":["Liste","Omslagsrutenett","Spill av","Fjern fra spillelisten","Ingen samsvarende spor","Bibliotekvisning"],"fi":["Luettelo","Kansiruudukko","Toista","Poista soittolistalta","Ei vastaavia kappaleita","Kirjastonäkymä"],"cs":["Seznam","Mřížka obalů","Přehrát","Odebrat ze seznamu","Žádné odpovídající skladby","Zobrazení knihovny"],"sk":["Zoznam","Mriežka obalov","Prehrať","Odstrániť zo zoznamu","Žiadne zodpovedajúce skladby","Zobrazenie knižnice"],"hu":["Lista","Borítórács","Lejátszás","Eltávolítás a lejátszási listáról","Nincs találat","Könyvtárnézet"],"ro":["Listă","Grilă de coperte","Redă","Elimină din lista de redare","Nicio piesă potrivită","Vizualizare bibliotecă"],"uk":["Список","Сітка обкладинок","Відтворити","Видалити зі списку","Немає відповідних композицій","Вигляд бібліотеки"]};
+function libraryUi(lang){
+ const [list,grid,play,remove,empty,view]=libraryStrings[lang]||libraryStrings.en;
+ return {list,grid,play,remove,empty,view};
+}
+const api={libraryUi,musicFolder,defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);
