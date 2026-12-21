@@ -1591,6 +1591,7 @@ function applyUserPreset(p) {
   if (typeof p.exciter === 'boolean') setSwitchState(els.swExciter, p.exciter, (on) => engine.setExciter(on));
   activePresetKey = null;
   highlightActivePreset();
+  if(!eqCurveCanvas.classList.contains('dep-hidden'))drawEqCurve();
 }
 
 els.btnSavePreset.addEventListener('click', async () => {
@@ -3103,6 +3104,37 @@ els.btnResetFx.addEventListener('click', () => {
   activePresetKey = null;
 });
 wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.masterEnabled);
+// Two explicit, immutable session snapshots. Reuse the established preset
+// application path; no parallel audio graph, no change to the routing policy.
+const enhancerAB={A:null,B:null};
+let lastABAction=null;
+function enhancerLabels(){return OpsisFeatureGuide.enhancerUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+function syncEnhancerAB(){
+ const labels=enhancerLabels();
+ document.getElementById('enhancerABTitle').textContent=labels.ab;
+ document.getElementById('enhancerABNotice').textContent=labels.notice;
+ document.getElementById('enhancerABStatus').textContent=lastABAction?lastABAction.slot+' — '+labels[lastABAction.kind]:'';
+ for(const slot of ['A','B']){
+  const card=document.querySelector('[data-ab-slot="'+slot+'"]'),capture=card.querySelector('[data-ab-capture]'),apply=card.querySelector('[data-ab-apply]');
+  card.querySelector('[data-ab-state]').textContent=enhancerAB[slot]?labels.captured:labels.empty;
+  capture.textContent=labels.capture;capture.setAttribute('aria-label',slot+' — '+labels.capture);
+  apply.textContent=labels.apply;apply.setAttribute('aria-label',slot+' — '+labels.apply);apply.disabled=!enhancerAB[slot];
+ }
+}
+for(const slot of ['A','B']){
+ document.querySelector('[data-ab-capture="'+slot+'"]').addEventListener('click',()=>{
+  const snapshot=OpsisFeatureGuide.captureEffects(engine.state);
+  if(!snapshot||!WaveframeBackup.validPreset(snapshot))return;
+  enhancerAB[slot]=snapshot;lastABAction={slot,kind:'captured'};syncEnhancerAB();
+ });
+ document.querySelector('[data-ab-apply="'+slot+'"]').addEventListener('click',()=>{
+  const snapshot=enhancerAB[slot];
+  if(!snapshot||!WaveframeBackup.validPreset(snapshot))return;
+  applyUserPreset(snapshot);lastABAction={slot,kind:'applied'};syncEnhancerAB();
+ });
+}
+document.addEventListener('waveframe:language-changed',syncEnhancerAB);
+syncEnhancerAB();
 // User-selected live DSP policy. Never switch OS devices or alter export settings.
 (() => {
   const panel=document.getElementById('fxSoundNotice'),status=document.getElementById('fxSoundStatus'),bypass=document.getElementById('fxSoundBypass'),select=document.getElementById('fxSoundMode');
@@ -4706,15 +4738,33 @@ const VIS_DRAW = {
 };
 
 const meterBars = els.miniMeter ? Array.from(els.miniMeter.children) : [];
-function updateMiniMeter() {
-  if (!meterBars.length) return;
-  let sum = 0;
-  for (let i = 0; i < 48; i++) sum += freqData[i];
-  const level = sum / (48 * 255);
-  meterBars.forEach((bar, i) => {
-    const threshold = (i + 1) / meterBars.length;
-    bar.classList.toggle('lit', level >= threshold * 0.85);
-  });
+const meterSamples=new Float32Array(2048),signalFill=document.getElementById('enhancerPeakFill'),signalState=document.getElementById('enhancerSignalState');
+const signalPeak=document.getElementById('enhancerPeakValue'),signalRms=document.getElementById('enhancerRmsValue'),signalReduction=document.getElementById('enhancerReductionValue');
+let lastSignalText=0,previousSignalActive=false,previousSignalOver=false;
+function syncSignalLabels(){
+ const labels=enhancerLabels();
+ for(const [id,key] of [['enhancerSignalTitle','meter'],['enhancerPeakLabel','peak'],['enhancerRmsLabel','rms'],['enhancerReductionLabel','reduction']])document.getElementById(id).textContent=labels[key];
+ signalState.textContent=previousSignalActive?(previousSignalOver?labels.over:''):labels.idle;
+}
+document.addEventListener('waveframe:language-changed',syncSignalLabels);
+syncSignalLabels();
+function updateMiniMeter(active,now) {
+ const available=!!(active&&engine.ctx?.state==='running'&&engine.analyser?.getFloatTimeDomainData);
+ if(available)engine.analyser.getFloatTimeDomainData(meterSamples);
+ else meterSamples.fill(0);
+ const reading=OpsisFeatureGuide.sampleMeter(meterSamples);
+ meterBars.forEach((bar,i)=>bar.classList.toggle('lit',available&&reading.level>=(i+1)/meterBars.length));
+ signalFill.style.width=(reading.level*100).toFixed(1)+'%';
+ signalFill.classList.toggle('over',available&&reading.over);
+ // Text readings are throttled, while inactive/over-range transitions are immediate.
+ if(now-lastSignalText>=250||available!==previousSignalActive||reading.over!==previousSignalOver){
+  lastSignalText=now;previousSignalActive=available;previousSignalOver=reading.over;
+  const format=value=>available?(Number.isFinite(value)?value.toFixed(1):'−∞')+' dBFS':'—';
+  signalPeak.textContent=format(reading.peakDb);signalRms.textContent=format(reading.rmsDb);
+  const reduction=engine.limiter?.reduction;
+  signalReduction.textContent=available&&Number.isFinite(reduction)?reduction.toFixed(1)+' dB':'—';
+  syncSignalLabels();
+ }
 }
 const tabPlayerEl = document.getElementById('tab-player');
 let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
@@ -4734,10 +4784,10 @@ function renderLoop(now=performance.now()){
   if(!vis&&!meter)return;
   if(visualDirty||(active&&now-lastVisualFrame>=32)){
     lastVisualFrame=now;visualDirty=false;
-    if(active&&engine.analyser){engine.analyser.getByteFrequencyData(freqData);if(vis)engine.analyser.getByteTimeDomainData(timeData);}
+    if(active&&engine.analyser&&vis){engine.analyser.getByteFrequencyData(freqData);engine.analyser.getByteTimeDomainData(timeData);}
     else{freqData.fill(0);timeData.fill(128);}
     if(vis){if(visMode!==prevVisMode||!active){particles=[];prevVisMode=visMode;}(VIS_DRAW[visMode]||drawBars)();}
-    if(meter)updateMiniMeter();
+    if(meter)updateMiniMeter(active,now);
   }
   if(active)scheduleVisual();
 }

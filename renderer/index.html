@@ -245,10 +245,31 @@
               <p class="hint" data-i18n="enhance.masterHint">Ενεργοποίηση/απενεργοποίηση όλων των εφέ ενίσχυσης μονομιάς, χωρίς να χάνονται οι ρυθμίσεις σου.</p>
             </div>
             <div class="enhancer-master-right">
-              <div class="mini-meter" id="miniMeter"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <div class="mini-meter" id="miniMeter" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
               <button class="switch active" id="swMasterEnable" data-i18n-aria="tab.enhance" aria-label="Ενισχυτής Ήχου"></button>
             </div>
           </div>
+        </div>
+        <div class="panel enhancer-workbench">
+          <section class="enhancer-signal" aria-labelledby="enhancerSignalTitle">
+            <h3 id="enhancerSignalTitle">Σήμα μετά τον limiter (μονοφωνική μίξη)</h3>
+            <div class="enhancer-signal-track" aria-hidden="true"><div id="enhancerPeakFill"></div></div>
+            <div class="enhancer-signal-scale" aria-hidden="true"><span>−60</span><span>−30</span><span>−12</span><span>0 dBFS</span></div>
+            <div class="enhancer-signal-values">
+              <div><span id="enhancerPeakLabel">Κορυφή δείγματος</span><output id="enhancerPeakValue">—</output></div>
+              <div><span id="enhancerRmsLabel">RMS</span><output id="enhancerRmsValue">—</output></div>
+              <div><span id="enhancerReductionLabel">Μείωση limiter</span><output id="enhancerReductionValue">—</output></div>
+            </div>
+            <p id="enhancerSignalState" class="hint">Ανενεργό σήμα</p>
+          </section>
+          <section class="enhancer-ab" aria-labelledby="enhancerABTitle">
+            <h3 id="enhancerABTitle">Σύγκριση A/B</h3>
+            <div class="enhancer-ab-slots">
+              <div class="enhancer-ab-slot" data-ab-slot="A"><strong>A</strong><span data-ab-state></span><button type="button" class="small-btn" data-ab-capture="A"></button><button type="button" class="small-btn" data-ab-apply="A" disabled></button></div>
+              <div class="enhancer-ab-slot" data-ab-slot="B"><strong>B</strong><span data-ab-state></span><button type="button" class="small-btn" data-ab-capture="B"></button><button type="button" class="small-btn" data-ab-apply="B" disabled></button></div>
+            </div>
+            <p id="enhancerABNotice" class="hint"></p><p id="enhancerABStatus" class="hint" role="status"></p>
+          </section>
         </div>
         <div class="panel" id="fxSoundNotice" hidden>
           <p class="hint" id="fxSoundStatus" role="status"></p>

@@ -1585,3 +1585,22 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .playlist-track-inspector dd{margin:0;overflow-wrap:anywhere;user-select:text;}
 .playlist-album-card:focus-visible,.playlist-track-details-btn:focus-visible{outline:2px solid currentColor;outline-offset:-2px;}
 @media(forced-colors:active){.playlist-album-card[aria-pressed="true"],#playlistAlbumAll[aria-pressed="true"]{border-color:Highlight;box-shadow:none;}}
+
+/* R5 UX-03: measured post-limiter signal and session A/B workspace. */
+.enhancer-workbench{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:16px;margin-block:8px;}
+.enhancer-workbench h3{margin:0 0 8px;font-size:1rem;}
+.enhancer-signal,.enhancer-ab{min-width:0;}
+.enhancer-signal-track{height:12px;background:var(--panel-solid);border:1px solid var(--panel-border);border-radius:8px;overflow:hidden;}
+#enhancerPeakFill{height:100%;width:0;background:var(--accent);border-radius:inherit;}
+#enhancerPeakFill.over{background:var(--danger);}
+.enhancer-signal-scale{display:flex;justify-content:space-between;font-size:.73rem;color:var(--text-dim);margin-block:4px 8px;font-variant-numeric:tabular-nums;}
+.enhancer-signal-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:6px;}
+.enhancer-signal-values>div,.enhancer-ab-slot{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid var(--panel-border);border-radius:7px;min-width:0;}
+.enhancer-signal-values span,.enhancer-ab-slot span{font-size:.77rem;overflow-wrap:anywhere;color:var(--text-dim);}
+.enhancer-signal-values output{font-size:1rem;font-variant-numeric:tabular-nums;}
+.enhancer-ab-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.enhancer-ab-slot strong{font-size:1.15rem;color:var(--accent);}
+.enhancer-ab-slot button{min-height:32px;white-space:normal;overflow-wrap:anywhere;}
+.enhancer-ab-slot button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+#enhancerSignalState,#enhancerABStatus{min-height:1.2em;margin-block:6px 0;}
+@media(forced-colors:active){#enhancerPeakFill{background:Highlight;}#enhancerPeakFill.over{background:CanvasText;}.enhancer-ab-slot{border-color:CanvasText;}}

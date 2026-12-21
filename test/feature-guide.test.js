@@ -369,3 +369,24 @@ test('album view and inspector strings are supported in all application locales'
  assert.ok(B.persist(storage,key,'albums'));assert.equal(B.readPreference(storage,key,'list'),'albums');
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.albumUi(lang)).every(s=>typeof s==='string'&&s.length));
 });
+
+test('A/B snapshots capture bounded processing only and never share mutable EQ arrays',()=>{
+ const state={eqBands:Array(10).fill(0),bassBoost:2,volumeBoost:1,presence:20,balance:-10,surround:30,compressorMode:'night',reverbAmount:50,exciterAmount:40,compressor:true,reverb:false,exciter:true,volume:.8,tempo:1.25,routeBypass:true,masterEnabled:false};
+ const snapshot=guide.captureEffects(state);assert.ok(require('../renderer/backup').validPreset(snapshot));assert.ok(Object.isFrozen(snapshot.bands));
+ state.eqBands[0]=6;assert.equal(snapshot.bands[0],0);
+ for(const key of ['volume','tempo','routeBypass','masterEnabled'])assert.equal(Object.hasOwn(snapshot,key),false);
+ assert.equal(guide.captureEffects({...state,bassBoost:13}),null);assert.equal(guide.captureEffects({...state,eqBands:Array(9).fill(0)}),null);
+ assert.equal(guide.captureEffects({...state,compressor:'yes'}),null);
+});
+test('sample meter measures actual peak and RMS, with explicit sample over-range',()=>{
+ const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-10);
+ const silence=guide.sampleMeter([0,0]);assert.equal(silence.peakDb,-Infinity);assert.equal(silence.level,0);
+ const half=guide.sampleMeter([.5,-.5]);close(half.peakDb,20*Math.log10(.5));close(half.rmsDb,half.peakDb);assert.equal(half.over,false);
+ const impulse=guide.sampleMeter([1,0,0,0]);assert.equal(impulse.peakDb,0);close(impulse.rmsDb,20*Math.log10(.5));assert.equal(impulse.over,true);
+ assert.equal(guide.sampleMeter([-1.1]).over,true);assert.equal(guide.sampleMeter([NaN,Infinity]).level,0);
+});
+test('enhancer workbench labels are localized in all supported languages',()=>{
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
+  const labels=guide.enhancerUi(lang);assert.equal(Object.keys(labels).length,13);assert.ok(Object.values(labels).every(s=>typeof s==='string'&&s.length));
+ }
+});
