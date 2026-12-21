@@ -270,3 +270,18 @@ test('item progress remains finite, bounded and synchronized with accessible and
  }
  assert.equal(C.updateItemProgress(null,'work',.5),50);
 });
+
+test('queue focus survives thumbnail rebuild and removed item, but never steals external focus',()=>{
+ let active=null;
+ const button=action=>({dataset:{queueAction:action},disabled:false,focus(){active=this;}});
+ const row=(id,buttons)=>({dataset:{queueId:id},querySelectorAll:()=>buttons});
+ const a=button('remove'),b=button('reveal'),r1=row('a',[a]),r2=row('b',[b]),list={children:[r1,r2],contains:e=>e===a||e===b};
+ a.closest=()=>r1;b.closest=()=>r2;
+ const saved=C.captureQueueFocus(list,a);assert.deepEqual(saved,{id:'a',action:'remove',index:0});
+ assert.equal(C.captureQueueFocus(list,{}),null);
+ const newA=button('remove');list.children=[row('a',[newA]),r2];
+ assert.equal(C.restoreQueueFocus(list,saved,null),true);assert.equal(active,newA);
+ list.children=[r2];assert.equal(C.restoreQueueFocus(list,saved,null),true);assert.equal(active,b);
+ const add=button('add');list.children=[];assert.equal(C.restoreQueueFocus(list,saved,add),true);assert.equal(active,add);
+ active=null;assert.equal(C.restoreQueueFocus(list,null,add),false);assert.equal(active,null);
+});

@@ -364,15 +364,16 @@
     const filename=typeof item.outputCover==='string'&&item.outputCover?item.outputCover.split(/[\\/]/).pop():item.outputCover===null?t('vid.coverNone'):t('vid.coverShared');
     const wrap=h('div',{class:'vid-item-cover'},[h('span',{class:'vid-meta',text:filename,title:filename})]);
     if(!running&&!starting){
-      wrap.append(h('button',{class:'small-btn',text:t('vid.cover'),disabled:coverPickBusy,onclick:()=>pickOutputCover(item)}),
-        h('button',{class:'small-btn',text:t('vid.coverShared'),disabled:coverPickBusy,onclick:()=>{if(running||starting||coverPickBusy)return;delete item.outputCover;renderList();}}),
-        h('button',{class:'small-btn',text:t('vid.coverNoItem'),disabled:coverPickBusy,onclick:()=>{if(running||starting||coverPickBusy)return;item.outputCover=null;renderList();}}));
+      wrap.append(h('button',{class:'small-btn',text:t('vid.cover'),'data-queue-action':'cover-pick','aria-label':t('vid.cover')+' — '+item.name,disabled:coverPickBusy,onclick:()=>pickOutputCover(item)}),
+        h('button',{class:'small-btn',text:t('vid.coverShared'),'data-queue-action':'cover-shared','aria-label':t('vid.coverShared')+' — '+item.name,disabled:coverPickBusy,onclick:()=>{if(running||starting||coverPickBusy)return;delete item.outputCover;renderList();}}),
+        h('button',{class:'small-btn',text:t('vid.coverNoItem'),'data-queue-action':'cover-none','aria-label':t('vid.coverNoItem')+' — '+item.name,disabled:coverPickBusy,onclick:()=>{if(running||starting||coverPickBusy)return;item.outputCover=null;renderList();}}));
     }
     return wrap;
   }
   function renderList() {
     const list = $('vidList');
     if (!list) return;
+    const previousFocus=C.captureQueueFocus(list,document.activeElement);
     list.textContent = '';
     $('vidResume').disabled=!!(running||starting||coverPickBusy)||!C.canResumeQueue(items);
     $('vidDrop').classList.toggle('dep-hidden', items.length > 0);
@@ -381,19 +382,20 @@
       const meta = f.info ? [f.info.video ? `${f.info.video.width}×${f.info.video.height}` : '', f.info.video ? f.info.video.codec : '', clock(f.info.duration)].filter(Boolean).join(' · ') : '';
       const picture=previewCache.get(f);
       const thumb = picture ? h('img', { class: 'vid-thumb', src: picture, alt: '', loading:'lazy' }) : h('div', { class: 'vid-thumb vid-thumb-empty', 'aria-hidden': 'true', text: '🎞' });
-      const row = h('div', { class: `conv-row vid-row ${f.state}` }, [
+      const row = h('div', { class: `conv-row vid-row ${f.state}`, 'data-queue-id':f.id }, [
         thumb,
         h('div', { class: 'vid-info' }, [h('div', { class: 'conv-name', title: f.path, text: f.name }), h('div', { class: 'vid-meta', text: meta }),...(f.onlineTags?[h('div',{class:'vid-meta',text:t('vid.matched').replace('{x}',()=>[f.onlineTags.title,f.onlineTags.artist,f.onlineTags.album].filter(Boolean).join(' · '))})]:[]),coverControls(f)]),
         h('div', { class: 'conv-state', text: status + (f.note ? ` · ${f.note}` : '') }),
         h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `vbar-${f.id}` })]),
         h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
+      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
       list.append(row);
       const bar = $(`vbar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);
     }
+    C.restoreQueueFocus(list,previousFocus,$('vidAdd'));
   }
 
   /* ---------------- run ---------------- */

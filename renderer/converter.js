@@ -210,7 +210,7 @@
     panel.setAttribute('aria-labelledby', 'convTitle');
     panel.append(h('h2', { id: 'convTitle', 'data-i18n': 'conv.title', text: t('conv.title') }), h('p', { class: 'hint', 'data-i18n': 'conv.hint', text: t('conv.hint') }));
 
-    const drop = h('div', { class: 'conv-drop', id: 'convDrop', tabIndex: 0 }, [h('span', { 'data-i18n': 'conv.drop', text: t('conv.drop') })]);
+    const drop = h('div', { class: 'conv-drop', id: 'convDrop', tabIndex: 0, role:'button', 'aria-label':t('conv.drop') }, [h('span', { 'data-i18n': 'conv.drop', text: t('conv.drop') })]);
     const list = h('div', { class: 'conv-list', id: 'convList' });
     const btnAdd = h('button', { class: 'small-btn', id: 'convAdd', 'data-i18n': 'conv.add', text: t('conv.add') });
     const btnPlaylist = h('button', { class: 'small-btn', id: 'convFromPlaylist', 'data-i18n': 'conv.fromPlaylist', text: t('conv.fromPlaylist') });
@@ -296,7 +296,7 @@
     btnAdd.addEventListener('click', async () => addPaths(await api.convPick()));
     btnClear.addEventListener('click', () => { if (!running&&!starting) { files = []; renderList(); } });
     drop.addEventListener('click', async () => addPaths(await api.convPick()));
-    drop.addEventListener('keydown', async (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addPaths(await api.convPick()); } });
+    drop.addEventListener('keydown', async (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if(e.repeat||running||starting)return; addPaths(await api.convPick()); if($('convDrop').classList.contains('dep-hidden'))$('convAdd').focus(); } });
     for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', async (e) => {
@@ -330,23 +330,25 @@
   function renderList() {
     const list = $('convList');
     if (!list) return;
+    const previousFocus=C.captureQueueFocus(list,document.activeElement);
     list.textContent = '';
     $('convResume').disabled=!!(running||starting)||!C.canResumeQueue(files);
     $('convDrop').classList.toggle('dep-hidden', files.length > 0);
     for (const f of files) {
       const status = f.state === 'failed' ? fmt(t('conv.st.failed'), { why: f.err || '' }) : t(`conv.st.${f.state === 'work' ? 'work' : f.state}`);
-      const row = h('div', { class: `conv-row ${f.state}` }, [
+      const row = h('div', { class: `conv-row ${f.state}`, 'data-queue-id':f.id }, [
         h('div', { class: 'conv-name', title: f.path || f.name, text: (f.kind === 'track' ? '\u266a ' : '') + f.name }),
         h('div', { class: 'conv-state', text: status + (f.note ? ` · ${f.note}` : '') }),
         h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `bar-${f.id}` })]),
         h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
+      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
       list.append(row);
       const bar = $(`bar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);
     }
+    C.restoreQueueFocus(list,previousFocus,$('convAdd'));
   }
 
   let current = null, base = 0;

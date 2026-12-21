@@ -277,5 +277,25 @@
     }
     return percent;
   }
-  return { itemPercent, updateItemProgress, RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
+  // A queue rebuild (including thumbnail arrival) must not drop keyboard
+  // focus to the document body. Restore only focus previously inside the list.
+  function captureQueueFocus(list,active){
+    if(!active||!list.contains(active))return null;
+    const row=active.closest('[data-queue-id]');
+    if(!row||!active.dataset.queueAction)return null;
+    return {id:row.dataset.queueId,action:active.dataset.queueAction,index:Array.from(list.children).indexOf(row)};
+  }
+  function restoreQueueFocus(list,previous,fallback){
+    if(!previous)return false;
+    const rows=Array.from(list.children);
+    const same=rows.find(row=>row.dataset.queueId===previous.id);
+    const next=same||rows[Math.min(Math.max(0,previous.index),rows.length-1)];
+    const buttons=next?Array.from(next.querySelectorAll('button[data-queue-action]')).filter(button=>!button.disabled&&!button.hidden):[];
+    const target=buttons.find(button=>button.dataset.queueAction===previous.action)||buttons[0]||fallback;
+    if(!target||target.disabled||target.hidden)return false;
+    target.focus({preventScroll:true});
+    target.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'});
+    return true;
+  }
+  return { captureQueueFocus, restoreQueueFocus, itemPercent, updateItemProgress, RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });
