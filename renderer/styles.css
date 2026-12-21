@@ -1682,3 +1682,27 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .conversion-center-card button{justify-self:start;min-height:32px;white-space:normal;}
 .conv-row button:is([data-queue-action="up"],[data-queue-action="down"]){min-width:30px;min-height:30px;}
 .conversion-center-card button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+
+/* R5 UX-08: Compact is independent of skin and keeps all control owners. */
+:root[data-layout="compact"] .tab-rail{width:clamp(72px,12vw,112px);padding:6px;gap:3px;overflow-y:auto;}
+:root[data-layout="compact"] .tab-rail :is(.tab-btn,.media-nav-btn){min-height:44px;padding:5px 3px;gap:3px;border-radius:7px;min-width:0;}
+:root[data-layout="compact"] .tab-rail :is(.tab-btn,.media-nav-btn) svg{width:19px;height:19px;}
+:root[data-layout="compact"] .tab-rail :is(.tab-btn,.media-nav-btn) span{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:10px;}
+:root[data-layout="compact"] .tab-content{padding:7px 10px 9px 5px;}
+:root[data-layout="compact"] .panel{padding:10px;margin-bottom:8px;}
+:root[data-layout="compact"] .workspace-context{padding:5px 8px;gap:5px 8px;margin-bottom:6px;}
+:root[data-layout="compact"] :is(.workspace-context-link,.sec-tab){min-height:30px;}
+:root[data-layout="compact"] :is(.media-mode-nav,.sec-nav){gap:4px;margin-bottom:6px;padding-bottom:5px;}
+:root[data-layout="compact"] :is(.vp-layout,.ph-layout,.enhancer-workbench,.conv-grid){gap:8px;}
+:root[data-layout="compact"] :is(.mixed-queue-panel,.video-quick-tools,.conversion-center){margin-bottom:6px;padding:7px 9px;}
+:root[data-layout="classic"] .tab-rail{justify-content:flex-start;overflow-x:auto;min-height:40px;}
+:root[data-layout="classic"] .tab-rail :is(.tab-btn,.media-nav-btn){flex-shrink:0;}
+#workspaceContextLinks[hidden]{display:none;}
+#workspaceContextToggle{min-height:32px;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+#workspaceContextToggle[aria-expanded="true"]{border-color:var(--accent);}
+#layoutSeg{flex-wrap:wrap;}
+#layoutSeg button{min-height:34px;white-space:normal;overflow-wrap:anywhere;}
+#layoutSeg button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-2px;}
+#playlistResizeHandle:focus-visible,#workspaceContextToggle:focus-visible,#layoutSeg button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(max-width:620px){:root[data-layout="compact"] .tab-rail{width:72px;}:root[data-layout="compact"] .workspace-context-links{flex-basis:100%;}}
+@media(forced-colors:active){#workspaceContextToggle[aria-expanded="true"],#layoutSeg button[aria-pressed="true"]{border-color:Highlight;}}

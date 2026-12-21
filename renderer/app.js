@@ -1337,34 +1337,50 @@ setPlaylistDrawer(false);
 /* ---- resizable playlist ---- */
 const playlistResizeHandle = document.getElementById('playlistResizeHandle');
 let playlistDragStartY = null, playlistDragStartH = null;
-let pendingPlaylistHeight=null;
+let pendingPlaylistHeight=null,activePlaylistHeight=220,activeLayout='default';
+function renderPlaylistHeight(px){
+  activePlaylistHeight=px;
+  els.playlist.style.setProperty('--playlist-h',px+'px');
+  playlistResizeHandle.setAttribute('aria-valuenow',String(px));
+}
 function setPlaylistHeight(px) {
-  const clamped = Math.round(Math.max(120, Math.min(500, px)));
-  if(clamped===pendingPlaylistHeight)return;
-  pendingPlaylistHeight=clamped;
-  els.playlist.style.setProperty('--playlist-h', `${clamped}px`);
+  if(!Number.isFinite(px))return;
+  const clamped=Math.round(Math.max(120,Math.min(500,px)));
+  if(clamped===activePlaylistHeight)return;
+  pendingPlaylistHeight={layout:activeLayout,height:clamped};
+  renderPlaylistHeight(clamped);
 }
 function commitPlaylistHeight(){
-  if(pendingPlaylistHeight===null)return;
-  if(!WaveframeBackup.canPersist('waveframe.playlistHeight')){pendingPlaylistHeight=null;return;}
-  WaveframeBackup.persist(localStorage,'waveframe.playlistHeight',String(pendingPlaylistHeight));
-  pendingPlaylistHeight=null;
+  if(!pendingPlaylistHeight)return;
+  const pending=pendingPlaylistHeight;pendingPlaylistHeight=null;
+  const key=OpsisFeatureGuide.layoutHeightKey(pending.layout);
+  if(key&&WaveframeBackup.canPersist(key))WaveframeBackup.persist(localStorage,key,String(pending.height));
+}
+function restorePlaylistHeight(layout){
+  const key=OpsisFeatureGuide.layoutHeightKey(layout),fallback=String(OpsisFeatureGuide.defaultLayoutHeight(layout));
+  const value=WaveframeBackup.readPreference(localStorage,key,fallback);
+  renderPlaylistHeight(Number(value));
 }
 playlistResizeHandle.addEventListener('mousedown', (e) => {
-  playlistDragStartY = e.clientY;
-  playlistDragStartH = els.playlist.getBoundingClientRect().height;
+  if(e.button!==0)return;
+  playlistDragStartY=e.clientY;playlistDragStartH=activePlaylistHeight;
   e.preventDefault();
 });
 window.addEventListener('mousemove', (e) => {
-  if (playlistDragStartY === null) return;
-  setPlaylistHeight(playlistDragStartH + (e.clientY - playlistDragStartY));
+  if(playlistDragStartY===null)return;
+  setPlaylistHeight(playlistDragStartH+(e.clientY-playlistDragStartY));
 });
 function finishPlaylistResize(){playlistDragStartY=null;commitPlaylistHeight();}
 window.addEventListener('mouseup',finishPlaylistResize);
 window.addEventListener('blur',finishPlaylistResize);
 window.addEventListener('beforeunload',finishPlaylistResize);
-const savedPlaylistH = localStorage.getItem('waveframe.playlistHeight');
-if (savedPlaylistH) els.playlist.style.setProperty('--playlist-h', `${savedPlaylistH}px`);
+playlistResizeHandle.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.preventDefault();e.stopPropagation();
+  const next=e.key==='Home'?120:e.key==='End'?500:activePlaylistHeight+(e.key==='ArrowDown'?1:-1)*(e.shiftKey?40:10);
+  setPlaylistHeight(next);commitPlaylistHeight();
+});
+restorePlaylistHeight(activeLayout);
 
 // On/off switches are plain buttons styled by a class: tell assistive technology their state too.
 for (const toggle of document.querySelectorAll('button.switch')) {
@@ -3732,15 +3748,37 @@ document.getElementById('crashDismiss').addEventListener('click', () => {
 });
 document.getElementById('crashReload').addEventListener('click', () => location.reload());
 
-const layoutSeg = document.getElementById('layoutSeg');
-function applyLayout(layout) {
-  document.documentElement.dataset.layout = layout;
-  WaveframeBackup.persist(localStorage,'waveframe.layout', layout);
-  [...layoutSeg.children].forEach((b) => b.classList.toggle('active', b.dataset.layout === layout));
+const layoutSeg=document.getElementById('layoutSeg'),contextToggle=document.getElementById('workspaceContextToggle'),layoutContextLinks=document.getElementById('workspaceContextLinks');
+function syncLayoutLabels(){
+  const labels=OpsisFeatureGuide.layoutUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+  for(const button of layoutSeg.querySelectorAll('button[data-layout]')){
+    button.textContent=labels[button.dataset.layout];
+    button.classList.toggle('active',button.dataset.layout===activeLayout);
+    button.setAttribute('aria-pressed',String(button.dataset.layout===activeLayout));
+  }
+  contextToggle.textContent=labels.shortcuts;playlistResizeHandle.setAttribute('aria-label',labels.playlistHeight);
 }
-layoutSeg.addEventListener('click', (e) => {
-  const btn = e.target.closest('[data-layout]');
-  if (!btn) return;
+function setLayoutContextExpanded(expanded,persist=false){
+  if(!expanded&&layoutContextLinks.contains(document.activeElement))contextToggle.focus({preventScroll:true});
+  layoutContextLinks.hidden=!expanded;contextToggle.setAttribute('aria-expanded',String(expanded));
+  if(persist)WaveframeBackup.persist(localStorage,OpsisFeatureGuide.layoutContextKey(activeLayout),expanded?'1':'0');
+}
+function applyLayout(layout) {
+  if(!OpsisFeatureGuide.validLayout(layout))return false;
+  finishPlaylistResize();activeLayout=layout;
+  document.documentElement.dataset.layout=layout;
+  WaveframeBackup.persist(localStorage,'waveframe.layout',layout);
+  restorePlaylistHeight(layout);
+  setLayoutContextExpanded(WaveframeBackup.readPreference(localStorage,OpsisFeatureGuide.layoutContextKey(layout),'1')==='1');
+  syncLayoutLabels();
+  requestAnimationFrame(()=>{resizeCanvas();resizeEqCurve();});
+  return true;
+}
+contextToggle.addEventListener('click',()=>setLayoutContextExpanded(layoutContextLinks.hidden,true));
+document.addEventListener('waveframe:language-changed',syncLayoutLabels);
+layoutSeg.addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-layout]');
+  if(!btn||!layoutSeg.contains(btn))return;
   applyLayout(btn.dataset.layout);
 });
 
@@ -5203,10 +5241,10 @@ window.__selfTest = async function () {
     check('finder opens over current tab without navigating',!popover.hidden&&document.getElementById('tab-player').classList.contains('active')&&finder.getAttribute('aria-expanded')==='true');
     const matches=document.querySelectorAll('#featureGuideResults .feature-guide-result');
     check('finder locates metadata control',matches.length===1);
-    const pin=matches[0]?.closest('.feature-guide-result-row')?.querySelector('.feature-guide-favorite');
-    if(pin?.getAttribute('aria-pressed')==='true')pin.click();
-    pin?.click();
-    check('favorite pin does not navigate or close finder',pin?.getAttribute('aria-pressed')==='true'&&!popover.hidden&&document.getElementById('tab-player').classList.contains('active'));
+    const currentPin=()=>document.querySelector('#featureGuideResults .feature-guide-favorite');
+    if(currentPin()?.getAttribute('aria-pressed')==='true')currentPin().click();
+    currentPin()?.click();
+    check('favorite pin does not navigate or close finder',currentPin()?.getAttribute('aria-pressed')==='true'&&!popover.hidden&&document.getElementById('tab-player').classList.contains('active'));
     document.querySelector('#featureGuideModes [data-finder-mode="favorites"]').click();
     check('favorites filter retains pinned destination',document.querySelectorAll('#featureGuideResults .feature-guide-result').length===1);
     document.querySelector('#featureGuideResults .feature-guide-favorite')?.click();

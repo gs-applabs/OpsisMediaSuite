@@ -74,6 +74,7 @@
     <main class="tab-content">
       <section id="workspaceContext" class="workspace-context" aria-labelledby="workspaceContextTitle">
         <h2 id="workspaceContextTitle" class="workspace-context-title" data-i18n="player.musicMode">Μουσική</h2>
+        <button type="button" class="small-btn" id="workspaceContextToggle" aria-expanded="true" aria-controls="workspaceContextLinks">Συντομεύσεις</button>
         <div id="workspaceContextLinks" class="workspace-context-links"></div>
       </section>
       <nav id="mediaModeNav" class="media-mode-nav" aria-label="Αναπαραγωγή" data-i18n-aria="tab.player">
@@ -248,7 +249,7 @@
           </section>
           <p id="playlistNoMatch" class="empty-hint" hidden role="status">Δεν βρέθηκαν τραγούδια</p>
           <p class="empty-hint" id="playlistEmptyHint" data-i18n="player.playlistEmpty">Η playlist είναι άδεια. Πρόσθεσε αρχεία ή σύρε τα εδώ.</p>
-          <div class="playlist-resize-handle" id="playlistResizeHandle" data-i18n-title="player.resizeHandle" title="Σύρε για αλλαγή μεγέθους">⋯</div>
+          <div class="playlist-resize-handle" id="playlistResizeHandle" role="separator" tabindex="0" aria-orientation="horizontal" aria-controls="playlist" aria-label="Ύψος λίστας αναπαραγωγής" aria-valuemin="120" aria-valuemax="500" aria-valuenow="220" data-i18n-title="player.resizeHandle" title="Σύρε για αλλαγή μεγέθους">⋯</div>
         </div>
       </section>
 
@@ -912,10 +913,11 @@
 </div>
 </div>
 <div class="opt-box">
-<label class="field-label" data-i18n="settings.layout">Διάταξη κύριου παραθύρου</label>
-<div class="segmented" id="layoutSeg">
-            <button class="seg-btn active" data-layout="default" data-i18n="settings.layoutDefault">Προεπιλογή</button>
-            <button class="seg-btn" data-layout="classic" data-i18n="settings.layoutClassic">Classic</button>
+<label class="field-label" id="layoutModeLabel" data-i18n="settings.layout">Διάταξη κύριου παραθύρου</label>
+<div class="segmented" id="layoutSeg" role="group" aria-labelledby="layoutModeLabel">
+            <button type="button" class="seg-btn active" data-layout="default" aria-pressed="true">Σύγχρονη</button>
+            <button type="button" class="seg-btn" data-layout="classic" aria-pressed="false">Κλασική</button>
+            <button type="button" class="seg-btn" data-layout="compact" aria-pressed="false">Συμπαγής</button>
           </div>
 </div>
 <div class="opt-box">

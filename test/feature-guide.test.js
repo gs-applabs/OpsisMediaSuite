@@ -486,3 +486,24 @@ test('conversion dashboard labels and both canonical queue owners remain availab
  }
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.conversionCenterUi(lang)).every(s=>typeof s==='string'&&s.length));
 });
+
+test('adaptive layout modes retain legacy default and isolate panel preferences',()=>{
+ const B=require('../renderer/backup'),map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ for(const layout of ['default','classic','compact'])assert.ok(B.persist(storage,'waveframe.layout',layout));
+ assert.equal(B.persist(storage,'waveframe.layout','invalid'),false);
+ assert.equal(guide.layoutHeightKey('default'),'waveframe.playlistHeight');
+ assert.ok(B.persist(storage,guide.layoutHeightKey('default'),'260'));
+ assert.ok(B.persist(storage,guide.layoutHeightKey('classic'),'320'));
+ assert.ok(B.persist(storage,guide.layoutHeightKey('compact'),'160'));
+ assert.equal(B.readPreference(storage,guide.layoutHeightKey('default')),'260');
+ assert.equal(B.readPreference(storage,guide.layoutHeightKey('classic')),'320');
+ assert.equal(B.readPreference(storage,guide.layoutHeightKey('compact')),'160');
+ assert.equal(B.persist(storage,guide.layoutHeightKey('compact'),'999'),false);
+ assert.ok(B.persist(storage,guide.layoutContextKey('compact'),'0'));
+ assert.equal(Object.hasOwn(B.collect(storage),guide.layoutHeightKey('compact')),false);
+ assert.equal(Object.hasOwn(B.collect(storage),guide.layoutContextKey('compact')),false);
+ assert.equal(B.collect(storage)['waveframe.playlistHeight'],'260');
+});
+test('adaptive layout labels exist for every locale',()=>{
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.layoutUi(lang)).every(s=>typeof s==='string'&&s.length));
+});
