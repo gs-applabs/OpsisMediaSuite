@@ -72,7 +72,7 @@ const embedded = fs.readFileSync(path.join(__dirname, '..', 'suite-apps.json'), 
 test('the embedded fallback catalogue validates and contains waveframe', () => {
   const r = S.validateCatalogue(embedded);
   assert.equal(r.ok, true);
-  assert.deepEqual(r.apps.map((a) => a.id).sort(), ['gearwin', 'kombos', 'newscrawler', 'opsis', 'waveframe'], 'the family is exactly the catalogue: Opsis, Crawler, GearWin, Kombos, Opsis Media Suite');
+  assert.deepEqual(r.apps.map((a) => a.id).sort(), ['chronikologio', 'gearwin', 'kombos', 'newscrawler', 'opsis', 'waveframe'], 'the embedded family includes Chronikologio');
   const wf = r.apps.find((a) => a.id === 'waveframe');
   assert.ok(wf.tagline.el && wf.tagline.en && wf.capabilities.en.length >= 3);
 });
@@ -414,4 +414,30 @@ test('the installer download limit is the shared one and leaves room above the r
   for (const call of main.split('S.downloadVerified(').slice(1)) assert.doesNotMatch(call.slice(0, 300), /maxBytes/);
   const lifecycle = require('node:fs').readFileSync(require('node:path').join(__dirname, 'installer-lifecycle.ps1'), 'utf8');
   assert.match(lifecycle, /INSTALLER_MAX_BYTES/);
+});
+
+test('all six embedded family cards have descriptions in the 20 supported languages',()=>{
+ const apps=S.validateCatalogue(embedded).apps;
+ assert.equal(apps.length,6);
+ const languages=['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'];
+ for(const a of apps)for(const lang of languages){
+   const text=S.selectCatalogueText(a,lang);
+   assert.equal(text.taglineLang,lang,a.id);
+   assert.equal(text.bulletsLang,lang,a.id);
+   assert.ok(text.tagline&&text.bullets.length>=2,a.id+':'+lang);
+ }
+ const chron=apps.find(a=>a.id==='chronikologio');
+ assert.equal(chron.repo,'san-shmera');
+ assert.ok(chron.paths.every(x=>x.endsWith('Chronikologio.exe')));
+});
+test('remote family translations are preferred; bundled copy only fills unchanged source text',()=>{
+ const bundled=S.validateCatalogue(embedded).apps.find(a=>a.id==='gearwin');
+ const remote={...bundled,tagline:{en:bundled.tagline.en},capabilities:{en:bundled.capabilities.en}};
+ assert.equal(S.selectCatalogueText(remote,'de',bundled).taglineLang,'de');
+ assert.equal(S.selectCatalogueText(remote,'de',bundled).bulletsLang,'de');
+ const changed={...remote,tagline:{en:'New English text'},capabilities:{en:['New capability']}};
+ assert.deepEqual(S.selectCatalogueText(changed,'de',bundled),{tagline:'New English text',taglineLang:'en',bullets:['New capability'],bulletsLang:'en'});
+ const supplied={...changed,tagline:{en:'New English text',de:'Neue Beschreibung'}};
+ assert.equal(S.selectCatalogueText(supplied,'de',bundled).tagline,'Neue Beschreibung');
+ assert.equal(S.selectCatalogueText({...remote,repo:'Other'},'de',bundled).taglineLang,'en');
 });

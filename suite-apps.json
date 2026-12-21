@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-10-23",
+  "updated": "2026-12-21",
   "owner": "gs-applabs",
   "apps": [
     {
@@ -16,7 +16,25 @@
       ],
       "tagline": {
         "en": "Desktop customisation for Windows 11",
-        "el": "Εξατομίκευση επιφάνειας εργασίας για Windows 11"
+        "el": "Εξατομίκευση επιφάνειας εργασίας για Windows 11",
+        "fr": "Personnalisation du bureau Windows 11",
+        "de": "Desktop-Anpassung für Windows 11",
+        "es": "Personalización del escritorio de Windows 11",
+        "it": "Personalizzazione del desktop di Windows 11",
+        "pt": "Personalização do ambiente de trabalho Windows 11",
+        "ru": "Настройка рабочего стола Windows 11",
+        "tr": "Windows 11 masaüstü özelleştirme",
+        "pl": "Personalizacja pulpitu Windows 11",
+        "nl": "Windows 11-bureaublad aanpassen",
+        "sv": "Anpassning av Windows 11-skrivbordet",
+        "da": "Tilpasning af Windows 11-skrivebordet",
+        "no": "Tilpasning av Windows 11-skrivebordet",
+        "fi": "Windows 11 -työpöydän mukautus",
+        "cs": "Přizpůsobení plochy Windows 11",
+        "sk": "Prispôsobenie plochy Windows 11",
+        "hu": "A Windows 11 asztal testreszabása",
+        "ro": "Personalizarea desktopului Windows 11",
+        "uk": "Налаштування робочого столу Windows 11"
       },
       "capabilities": {
         "en": [
@@ -24,14 +42,86 @@
           "Widgets: system monitor, clock, weather, network, disk",
           "DeskStrip dock and DeskContainers (Fences-style groups)",
           "10-band system equalizer through Equalizer APO",
-          "Plugins: News Crawler, Appearance and more"
+          "Plugins: News Crawler and more"
         ],
         "el": [
           "Κινούμενα wallpapers και βίντεο πίσω από τα εικονίδια (και στα Windows 11 24H2+)",
           "Widgets: παρακολούθηση συστήματος, ρολόι, καιρός, δίκτυο, δίσκος",
           "DeskStrip dock και DeskContainers (ομάδες σαν Fences)",
           "Equalizer 10 ζωνών για όλο το σύστημα μέσω Equalizer APO",
-          "Plugins: News Crawler, Appearance και άλλα"
+          "Plugins: News Crawler και άλλα"
+        ],
+        "fr": [
+          "Fonds animés et vidéo, widgets système, horloge, météo, réseau et disques.",
+          "DeskStrip, groupes DeskContainers, égaliseur système via Equalizer APO et extensions."
+        ],
+        "de": [
+          "Animierte und Video-Hintergründe, System-, Uhr-, Wetter-, Netzwerk- und Datenträger-Widgets.",
+          "DeskStrip, DeskContainers, System-Equalizer über Equalizer APO und Erweiterungen."
+        ],
+        "es": [
+          "Fondos animados y de vídeo, widgets del sistema, reloj, tiempo, red y discos.",
+          "DeskStrip, grupos DeskContainers, ecualizador del sistema mediante Equalizer APO y extensiones."
+        ],
+        "it": [
+          "Sfondi animati e video, widget di sistema, orologio, meteo, rete e dischi.",
+          "DeskStrip, gruppi DeskContainers, equalizzatore di sistema tramite Equalizer APO ed estensioni."
+        ],
+        "pt": [
+          "Fundos animados e de vídeo, widgets de sistema, relógio, meteorologia, rede e discos.",
+          "DeskStrip, grupos DeskContainers, equalizador do sistema via Equalizer APO e extensões."
+        ],
+        "ru": [
+          "Анимированные и видеообои, виджеты системы, часов, погоды, сети и дисков.",
+          "DeskStrip, группы DeskContainers, системный эквалайзер Equalizer APO и расширения."
+        ],
+        "tr": [
+          "Animasyonlu ve video duvar kâğıtları, sistem, saat, hava, ağ ve disk araçları.",
+          "DeskStrip, DeskContainers grupları, Equalizer APO ile sistem ekolayzırı ve eklentiler."
+        ],
+        "pl": [
+          "Animowane i wideo tapety, widżety systemu, zegara, pogody, sieci i dysków.",
+          "DeskStrip, grupy DeskContainers, korektor systemowy przez Equalizer APO i rozszerzenia."
+        ],
+        "nl": [
+          "Geanimeerde en videoachtergronden, widgets voor systeem, klok, weer, netwerk en schijven.",
+          "DeskStrip, DeskContainers, systeemequalizer via Equalizer APO en uitbreidingen."
+        ],
+        "sv": [
+          "Animerade och videobakgrunder, widgetar för system, klocka, väder, nätverk och diskar.",
+          "DeskStrip, DeskContainers, systemequalizer via Equalizer APO och tillägg."
+        ],
+        "da": [
+          "Animerede og videobaggrunde, widgets til system, ur, vejr, netværk og diske.",
+          "DeskStrip, DeskContainers, systemequalizer via Equalizer APO og udvidelser."
+        ],
+        "no": [
+          "Animerte og videobakgrunner, widgeter for system, klokke, vær, nettverk og disker.",
+          "DeskStrip, DeskContainers, systemequalizer via Equalizer APO og utvidelser."
+        ],
+        "fi": [
+          "Animoidut ja videotaustat sekä järjestelmä-, kello-, sää-, verkko- ja levywidgetit.",
+          "DeskStrip, DeskContainers, järjestelmän taajuuskorjain Equalizer APO:n kautta ja laajennukset."
+        ],
+        "cs": [
+          "Animované a video tapety, widgety systému, hodin, počasí, sítě a disků.",
+          "DeskStrip, DeskContainers, systémový ekvalizér přes Equalizer APO a rozšíření."
+        ],
+        "sk": [
+          "Animované a video tapety, widgety systému, hodín, počasia, siete a diskov.",
+          "DeskStrip, DeskContainers, systémový ekvalizér cez Equalizer APO a rozšírenia."
+        ],
+        "hu": [
+          "Animált és videós hátterek, rendszer-, óra-, időjárás-, hálózati és lemezmodulok.",
+          "DeskStrip, DeskContainers, rendszerhangszínszabályzó Equalizer APO-val és bővítmények."
+        ],
+        "ro": [
+          "Fundaluri animate și video, widgeturi de sistem, ceas, vreme, rețea și discuri.",
+          "DeskStrip, DeskContainers, egalizator de sistem prin Equalizer APO și extensii."
+        ],
+        "uk": [
+          "Анімовані та відеошпалери, віджети системи, годинника, погоди, мережі й дисків.",
+          "DeskStrip, DeskContainers, системний еквалайзер через Equalizer APO та розширення."
         ]
       }
     },
@@ -49,7 +139,25 @@
       ],
       "tagline": {
         "en": "News and markets ticker inside your taskbar",
-        "el": "Ειδήσεις και αγορές σε μπάρα μέσα στη γραμμή εργασιών"
+        "el": "Ειδήσεις και αγορές σε μπάρα μέσα στη γραμμή εργασιών",
+        "fr": "Actualités et marchés dans la barre des tâches",
+        "de": "Nachrichten und Märkte in der Taskleiste",
+        "es": "Noticias y mercados en la barra de tareas",
+        "it": "Notizie e mercati nella barra delle applicazioni",
+        "pt": "Notícias e mercados na barra de tarefas",
+        "ru": "Новости и рынки на панели задач",
+        "tr": "Görev çubuğunda haberler ve piyasalar",
+        "pl": "Wiadomości i rynki na pasku zadań",
+        "nl": "Nieuws en markten in de taakbalk",
+        "sv": "Nyheter och marknader i aktivitetsfältet",
+        "da": "Nyheder og markeder i proceslinjen",
+        "no": "Nyheter og markeder i oppgavelinjen",
+        "fi": "Uutiset ja markkinat tehtäväpalkissa",
+        "cs": "Zprávy a trhy na hlavním panelu",
+        "sk": "Správy a trhy na paneli úloh",
+        "hu": "Hírek és piacok a tálcán",
+        "ro": "Știri și piețe în bara de activități",
+        "uk": "Новини й ринки на панелі завдань"
       },
       "capabilities": {
         "en": [
@@ -65,6 +173,198 @@
           "Τιμές, χαρτοφυλάκιο και ειδοποιήσεις ορίων· καιρός και προειδοποιήσεις έντονων φαινομένων",
           "Διάφανη μπάρα στον ελεύθερο χώρο της γραμμής εργασιών ή στην επιφάνεια εργασίας",
           "Αυτόνομη εφαρμογή ή plugin του Opsis"
+        ],
+        "fr": [
+          "Titres défilants, alertes d’actualité, vidéo en direct et météo.",
+          "Cours, portefeuille et alertes de prix ; bande transparente, autonome ou extension Opsis."
+        ],
+        "de": [
+          "Laufende Schlagzeilen, Eilmeldungen, Livevideo und Wetterwarnungen.",
+          "Kurse, Portfolio und Preisalarme; transparente Leiste, eigenständig oder als Opsis-Erweiterung."
+        ],
+        "es": [
+          "Titulares desplazables, alertas informativas, vídeo en directo y meteorología.",
+          "Precios, cartera y alertas; barra transparente, independiente o complemento de Opsis."
+        ],
+        "it": [
+          "Titoli scorrevoli, notizie urgenti, video in diretta e meteo.",
+          "Prezzi, portafoglio e avvisi; barra trasparente, autonoma o estensione Opsis."
+        ],
+        "pt": [
+          "Títulos em movimento, alertas de notícias, vídeo em direto e meteorologia.",
+          "Preços, carteira e alertas; barra transparente, autónoma ou extensão Opsis."
+        ],
+        "ru": [
+          "Бегущие заголовки, срочные новости, прямое видео и погодные предупреждения.",
+          "Котировки, портфель и ценовые оповещения; прозрачная панель, отдельно или в Opsis."
+        ],
+        "tr": [
+          "Kayan başlıklar, son dakika haberleri, canlı video ve hava uyarıları.",
+          "Fiyatlar, portföy ve uyarılar; saydam çubuk, bağımsız veya Opsis eklentisi."
+        ],
+        "pl": [
+          "Przewijane nagłówki, pilne wiadomości, wideo na żywo i ostrzeżenia pogodowe.",
+          "Kursy, portfel i alerty cenowe; przezroczysty pasek, samodzielny lub w Opsis."
+        ],
+        "nl": [
+          "Scrollende koppen, nieuwswaarschuwingen, livevideo en weer.",
+          "Koersen, portefeuille en prijswaarschuwingen; transparante balk, zelfstandig of in Opsis."
+        ],
+        "sv": [
+          "Rullande rubriker, nyhetslarm, direktsänd video och väder.",
+          "Kurser, portfölj och prisvarningar; genomskinligt fält, fristående eller i Opsis."
+        ],
+        "da": [
+          "Rullende overskrifter, nyhedsvarsler, livevideo og vejr.",
+          "Kurser, portefølje og prisvarsler; gennemsigtig bjælke, selvstændig eller i Opsis."
+        ],
+        "no": [
+          "Rullende overskrifter, nyhetsvarsler, direktevideo og vær.",
+          "Kurser, portefølje og prisvarsler; gjennomsiktig felt, selvstendig eller i Opsis."
+        ],
+        "fi": [
+          "Vierivät otsikot, uutishälytykset, suorat videot ja sää.",
+          "Kurssit, salkku ja hintahälytykset; läpinäkyvä palkki, itsenäinen tai Opsis-laajennus."
+        ],
+        "cs": [
+          "Posuvné titulky, mimořádné zprávy, živé video a počasí.",
+          "Kurzy, portfolio a cenová upozornění; průhledný panel, samostatně nebo v Opsis."
+        ],
+        "sk": [
+          "Posuvné titulky, mimoriadne správy, živé video a počasie.",
+          "Kurzy, portfólio a cenové upozornenia; priehľadný panel, samostatne alebo v Opsis."
+        ],
+        "hu": [
+          "Gördülő címsorok, rendkívüli hírek, élő videó és időjárás.",
+          "Árfolyamok, portfólió és árriasztások; átlátszó sáv, önállóan vagy Opsisban."
+        ],
+        "ro": [
+          "Titluri derulante, știri urgente, video live și vreme.",
+          "Cotații, portofoliu și alerte de preț; bară transparentă, independentă sau în Opsis."
+        ],
+        "uk": [
+          "Рухомі заголовки, термінові новини, пряме відео та погода.",
+          "Котирування, портфель і цінові сповіщення; прозора смуга, окремо або в Opsis."
+        ]
+      }
+    },
+    {
+      "id": "chronikologio",
+      "name": "Χρονικολόγιο — Timeline Calendar",
+      "repo": "san-shmera",
+      "installerAsset": "^ChronikologioSetup\\.exe$",
+      "checksumAsset": "ChronikologioSetup.exe.sha256",
+      "uninstallDisplayName": "Χρονικολόγιο",
+      "paths": [
+        "%ProgramFiles%\\Chronikologio\\Chronikologio.exe",
+        "%LocalAppData%\\Programs\\Chronikologio\\Chronikologio.exe"
+      ],
+      "tagline": {
+        "en": "Name days and historical events, integrated with Opsis and Crawler",
+        "el": "Εορτολόγιο και ιστορικά γεγονότα με widget και ροή στον Crawler",
+        "fr": "Éphémérides, fêtes et calendrier historique",
+        "de": "Namenstage und historische Ereignisse",
+        "es": "Onomásticas y calendario histórico",
+        "it": "Onomastici e calendario storico",
+        "pt": "Onomásticos e calendário histórico",
+        "ru": "Именины и исторический календарь",
+        "tr": "İsim günleri ve tarih takvimi",
+        "pl": "Imieniny i kalendarz historyczny",
+        "nl": "Naamdag- en historische kalender",
+        "sv": "Namnsdagar och historisk kalender",
+        "da": "Navnedage og historisk kalender",
+        "no": "Navnedager og historisk kalender",
+        "fi": "Nimipäivät ja historiallinen kalenteri",
+        "cs": "Jmeniny a historický kalendář",
+        "sk": "Meniny a historický kalendár",
+        "hu": "Névnapok és történelmi naptár",
+        "ro": "Onomastici și calendar istoric",
+        "uk": "Іменини та історичний календар"
+      },
+      "capabilities": {
+        "en": [
+          "Daily name days and historical timelines for Greece and Cyprus",
+          "Replaces the built-in calendar with a rich widget",
+          "Adds the “On this day” feed to Opsis News Crawler",
+          "Runs standalone or integrated with Opsis"
+        ],
+        "el": [
+          "Άγιοι, εορτές και ιστορικά γεγονότα Ελλάδας/Κύπρου",
+          "Πλούσιο widget στη θέση του ενσωματωμένου ημερολογίου",
+          "Ροή «Σαν σήμερα» στον Opsis News Crawler",
+          "Αυτόνομο ή ενσωματωμένο στο Opsis"
+        ],
+        "fr": [
+          "Fêtes et événements quotidiens de Grèce et de Chypre.",
+          "Widget de calendrier et flux « Ce jour-là » dans Crawler ; autonome ou intégré à Opsis."
+        ],
+        "de": [
+          "Tägliche Namenstage und Ereignisse aus Griechenland und Zypern.",
+          "Kalender-Widget und „An diesem Tag“-Feed im Crawler; eigenständig oder in Opsis."
+        ],
+        "es": [
+          "Onomásticas y acontecimientos diarios de Grecia y Chipre.",
+          "Widget de calendario y sección « Tal día como hoy » en Crawler; autónomo o integrado en Opsis."
+        ],
+        "it": [
+          "Onomastici ed eventi giornalieri di Grecia e Cipro.",
+          "Widget calendario e flusso « Accadde oggi » nel Crawler; autonomo o integrato in Opsis."
+        ],
+        "pt": [
+          "Onomásticos e acontecimentos diários da Grécia e de Chipre.",
+          "Widget de calendário e feed « Neste dia » no Crawler; autónomo ou integrado no Opsis."
+        ],
+        "ru": [
+          "Ежедневные именины и события Греции и Кипра.",
+          "Виджет календаря и лента «В этот день» в Crawler; отдельно или в Opsis."
+        ],
+        "tr": [
+          "Yunanistan ve Kıbrıs için günlük isim günleri ve tarihî olaylar.",
+          "Takvim aracı ve Crawler’da « Bugün tarihte » akışı; bağımsız veya Opsis ile."
+        ],
+        "pl": [
+          "Codzienne imieniny i wydarzenia Grecji i Cypru.",
+          "Widżet kalendarza i kanał „Tego dnia” w Crawlerze; samodzielnie lub w Opsis."
+        ],
+        "nl": [
+          "Dagelijkse naamdagen en gebeurtenissen uit Griekenland en Cyprus.",
+          "Kalenderwidget en feed ‘Op deze dag’ in Crawler; zelfstandig of in Opsis."
+        ],
+        "sv": [
+          "Dagliga namnsdagar och händelser från Grekland och Cypern.",
+          "Kalenderwidget och flödet ”Denna dag” i Crawler; fristående eller i Opsis."
+        ],
+        "da": [
+          "Daglige navnedage og begivenheder fra Grækenland og Cypern.",
+          "Kalenderwidget og feedet »På denne dag« i Crawler; selvstændig eller i Opsis."
+        ],
+        "no": [
+          "Daglige navnedager og hendelser fra Hellas og Kypros.",
+          "Kalenderwidget og «På denne dagen» i Crawler; selvstendig eller i Opsis."
+        ],
+        "fi": [
+          "Kreikan ja Kyproksen päivittäiset nimipäivät ja tapahtumat.",
+          "Kalenteri-widget ja Crawler-syöte ”Tänä päivänä”; itsenäisesti tai Opsisissa."
+        ],
+        "cs": [
+          "Denní jmeniny a události Řecka a Kypru.",
+          "Kalendářový widget a kanál „V tento den“ v Crawleru; samostatně nebo v Opsis."
+        ],
+        "sk": [
+          "Denné meniny a udalosti Grécka a Cypru.",
+          "Kalendárový widget a kanál „V tento deň“ v Crawleri; samostatne alebo v Opsis."
+        ],
+        "hu": [
+          "Görögország és Ciprus napi névnapjai és történelmi eseményei.",
+          "Naptármodul és „Ezen a napon” hírfolyam a Crawlerben; önállóan vagy Opsisban."
+        ],
+        "ro": [
+          "Onomastici și evenimente zilnice din Grecia și Cipru.",
+          "Widget calendar și flux « În această zi » în Crawler; independent sau în Opsis."
+        ],
+        "uk": [
+          "Щоденні іменини й події Греції та Кіпру.",
+          "Віджет календаря і стрічка «Цього дня» у Crawler; окремо або в Opsis."
         ]
       }
     },
@@ -81,7 +381,25 @@
       ],
       "tagline": {
         "en": "Complete PC care for Windows 11",
-        "el": "Πλήρης φροντίδα του υπολογιστή για Windows 11"
+        "el": "Πλήρης φροντίδα του υπολογιστή για Windows 11",
+        "fr": "Entretien du PC Windows 11",
+        "de": "PC-Pflege für Windows 11",
+        "es": "Mantenimiento del PC con Windows 11",
+        "it": "Manutenzione del PC Windows 11",
+        "pt": "Manutenção do PC Windows 11",
+        "ru": "Обслуживание ПК Windows 11",
+        "tr": "Windows 11 bilgisayar bakımı",
+        "pl": "Konserwacja komputera Windows 11",
+        "nl": "Pc-onderhoud voor Windows 11",
+        "sv": "PC-underhåll för Windows 11",
+        "da": "PC-vedligeholdelse til Windows 11",
+        "no": "PC-vedlikehold for Windows 11",
+        "fi": "Windows 11 -tietokoneen ylläpito",
+        "cs": "Údržba počítače Windows 11",
+        "sk": "Údržba počítača Windows 11",
+        "hu": "Windows 11 számítógép-karbantartás",
+        "ro": "Întreținerea PC-ului Windows 11",
+        "uk": "Обслуговування ПК Windows 11"
       },
       "capabilities": {
         "en": [
@@ -97,6 +415,78 @@
           "Επισκευή υγείας (SFC/DISM), καθαριστής μητρώου, αντίγραφα και σημεία επαναφοράς",
           "Εργαλεία ασφάλειας και απορρήτου, tweaks των Windows με ασφαλή αναίρεση",
           "Βιβλιοθήκη παιχνιδιών, ρυθμίσεις ανά παιχνίδι· 14 γλώσσες"
+        ],
+        "fr": [
+          "Mises à jour des applications, pilotes et Windows ; nettoyage, démarrage et performances.",
+          "Réparation SFC/DISM, sauvegardes, sécurité, confidentialité, réglages réversibles et bibliothèque de jeux."
+        ],
+        "de": [
+          "Updates für Apps, Treiber und Windows; Bereinigung, Autostart und Leistung.",
+          "SFC/DISM, Sicherungen, Sicherheit, Datenschutz, reversible Einstellungen und Spielebibliothek."
+        ],
+        "es": [
+          "Actualizaciones de aplicaciones, controladores y Windows; limpieza, inicio y rendimiento.",
+          "SFC/DISM, copias, seguridad, privacidad, ajustes reversibles y biblioteca de juegos."
+        ],
+        "it": [
+          "Aggiornamenti di app, driver e Windows; pulizia, avvio e prestazioni.",
+          "SFC/DISM, backup, sicurezza, privacy, modifiche reversibili e libreria giochi."
+        ],
+        "pt": [
+          "Atualizações de aplicações, controladores e Windows; limpeza, arranque e desempenho.",
+          "SFC/DISM, cópias de segurança, segurança, privacidade, ajustes reversíveis e biblioteca de jogos."
+        ],
+        "ru": [
+          "Обновления приложений, драйверов и Windows; очистка, запуск и производительность.",
+          "SFC/DISM, резервные копии, безопасность, конфиденциальность, обратимые настройки и игры."
+        ],
+        "tr": [
+          "Uygulama, sürücü ve Windows güncellemeleri; temizlik, başlangıç ve performans.",
+          "SFC/DISM, yedekleme, güvenlik, gizlilik, geri alınabilir ayarlar ve oyun kitaplığı."
+        ],
+        "pl": [
+          "Aktualizacje aplikacji, sterowników i Windows; czyszczenie, uruchamianie i wydajność.",
+          "SFC/DISM, kopie, bezpieczeństwo, prywatność, odwracalne ustawienia i biblioteka gier."
+        ],
+        "nl": [
+          "Updates voor apps, stuurprogramma’s en Windows; opschoning, opstarten en prestaties.",
+          "SFC/DISM, back-ups, beveiliging, privacy, omkeerbare instellingen en gamebibliotheek."
+        ],
+        "sv": [
+          "App-, drivrutins- och Windows-uppdateringar; rensning, start och prestanda.",
+          "SFC/DISM, säkerhetskopior, säkerhet, integritet, återställbara inställningar och spelbibliotek."
+        ],
+        "da": [
+          "Opdateringer til apps, drivere og Windows; oprydning, start og ydeevne.",
+          "SFC/DISM, backup, sikkerhed, privatliv, reversible indstillinger og spilbibliotek."
+        ],
+        "no": [
+          "Oppdateringer for apper, drivere og Windows; opprydding, oppstart og ytelse.",
+          "SFC/DISM, sikkerhetskopier, sikkerhet, personvern, reversible innstillinger og spillbibliotek."
+        ],
+        "fi": [
+          "Sovellus-, ohjain- ja Windows-päivitykset; siivous, käynnistys ja suorituskyky.",
+          "SFC/DISM, varmuuskopiot, tietoturva, yksityisyys, palautettavat asetukset ja pelikirjasto."
+        ],
+        "cs": [
+          "Aktualizace aplikací, ovladačů a Windows; čištění, spuštění a výkon.",
+          "SFC/DISM, zálohy, zabezpečení, soukromí, vratná nastavení a herní knihovna."
+        ],
+        "sk": [
+          "Aktualizácie aplikácií, ovládačov a Windows; čistenie, spúšťanie a výkon.",
+          "SFC/DISM, zálohy, zabezpečenie, súkromie, vratné nastavenia a knižnica hier."
+        ],
+        "hu": [
+          "Alkalmazás-, illesztőprogram- és Windows-frissítések; tisztítás, indítás és teljesítmény.",
+          "SFC/DISM, biztonsági mentés, védelem, adatvédelem, visszavonható beállítások és játékgyűjtemény."
+        ],
+        "ro": [
+          "Actualizări pentru aplicații, drivere și Windows; curățare, pornire și performanță.",
+          "SFC/DISM, copii de siguranță, securitate, confidențialitate, setări reversibile și bibliotecă de jocuri."
+        ],
+        "uk": [
+          "Оновлення програм, драйверів і Windows; очищення, запуск і продуктивність.",
+          "SFC/DISM, резервні копії, безпека, приватність, оборотні налаштування й бібліотека ігор."
         ]
       }
     },
@@ -113,7 +503,25 @@
       ],
       "tagline": {
         "en": "A local hub for AI tools, with Claude as the agent",
-        "el": "Τοπικό κέντρο εργαλείων AI, με τον Claude ως πράκτορα"
+        "el": "Τοπικό κέντρο εργαλείων AI, με τον Claude ως πράκτορα",
+        "fr": "Centre local d’outils IA",
+        "de": "Lokale Zentrale für KI-Werkzeuge",
+        "es": "Centro local de herramientas de IA",
+        "it": "Centro locale per strumenti IA",
+        "pt": "Centro local de ferramentas de IA",
+        "ru": "Локальный центр инструментов ИИ",
+        "tr": "Yerel yapay zekâ araç merkezi",
+        "pl": "Lokalne centrum narzędzi AI",
+        "nl": "Lokaal centrum voor AI-tools",
+        "sv": "Lokalt nav för AI-verktyg",
+        "da": "Lokalt centrum for AI-værktøjer",
+        "no": "Lokalt senter for KI-verktøy",
+        "fi": "Paikallinen tekoälytyökalujen keskus",
+        "cs": "Místní centrum nástrojů AI",
+        "sk": "Lokálne centrum nástrojov AI",
+        "hu": "Helyi MI-eszközközpont",
+        "ro": "Centru local de instrumente IA",
+        "uk": "Локальний центр інструментів ШІ"
       },
       "capabilities": {
         "en": [
@@ -127,6 +535,78 @@
           "Ο Claude ως πράκτορας που συνδέει τα εργαλεία",
           "Plugins (καιρός, γραφείο, ανάπτυξη, δημιουργικά, επιχειρηματικά)",
           "Προβολή συζητήσεων, λογαριασμοί και analytics"
+        ],
+        "fr": [
+          "Outils IA Windows coordonnés par Claude et extensions pour le travail et la création.",
+          "Conversations, comptes et statistiques."
+        ],
+        "de": [
+          "Windows-KI-Werkzeuge mit Claude und Erweiterungen für Arbeit und Kreativität.",
+          "Unterhaltungen, Konten und Auswertungen."
+        ],
+        "es": [
+          "Herramientas de IA en Windows coordinadas por Claude y extensiones de trabajo y creación.",
+          "Conversaciones, cuentas y análisis."
+        ],
+        "it": [
+          "Strumenti IA per Windows coordinati da Claude ed estensioni per lavoro e creatività.",
+          "Conversazioni, account e analisi."
+        ],
+        "pt": [
+          "Ferramentas de IA para Windows coordenadas pelo Claude e extensões de trabalho e criação.",
+          "Conversas, contas e análise."
+        ],
+        "ru": [
+          "Инструменты ИИ для Windows под управлением Claude и расширения для работы и творчества.",
+          "Беседы, учётные записи и аналитика."
+        ],
+        "tr": [
+          "Claude ile eşgüdümlü Windows yapay zekâ araçları ve iş/yaratıcılık eklentileri.",
+          "Sohbetler, hesaplar ve analiz."
+        ],
+        "pl": [
+          "Narzędzia AI dla Windows koordynowane przez Claude i rozszerzenia do pracy i twórczości.",
+          "Rozmowy, konta i analizy."
+        ],
+        "nl": [
+          "AI-tools voor Windows gecoördineerd door Claude, met werk- en creatieve uitbreidingen.",
+          "Gesprekken, accounts en analyses."
+        ],
+        "sv": [
+          "AI-verktyg för Windows samordnade av Claude och tillägg för arbete och skapande.",
+          "Samtal, konton och analyser."
+        ],
+        "da": [
+          "Windows AI-værktøjer koordineret af Claude og udvidelser til arbejde og kreativitet.",
+          "Samtaler, konti og analyser."
+        ],
+        "no": [
+          "Windows KI-verktøy koordinert av Claude og utvidelser for arbeid og kreativitet.",
+          "Samtaler, kontoer og analyser."
+        ],
+        "fi": [
+          "Clauden koordinoimat Windowsin tekoälytyökalut ja työ- sekä luovat laajennukset.",
+          "Keskustelut, tilit ja analytiikka."
+        ],
+        "cs": [
+          "Nástroje AI pro Windows koordinované Claudem a rozšíření pro práci a tvorbu.",
+          "Konverzace, účty a analýzy."
+        ],
+        "sk": [
+          "Nástroje AI pre Windows koordinované Claudom a rozšírenia na prácu a tvorbu.",
+          "Konverzácie, účty a analýzy."
+        ],
+        "hu": [
+          "Claude által koordinált Windows MI-eszközök és munka- illetve kreatív bővítmények.",
+          "Beszélgetések, fiókok és elemzések."
+        ],
+        "ro": [
+          "Instrumente IA pentru Windows coordonate de Claude și extensii de lucru și creație.",
+          "Conversații, conturi și analize."
+        ],
+        "uk": [
+          "Інструменти ШІ для Windows під керуванням Claude і розширення для роботи та творчості.",
+          "Розмови, облікові записи й аналітика."
         ]
       }
     },
@@ -142,23 +622,113 @@
         "%LocalAppData%\\Programs\\Opsis Media Suite\\Opsis Media Suite.exe"
       ],
       "tagline": {
-        "en": "Audio enhancer, converter and video encoder",
-        "el": "Βελτιωτής ήχου, μετατροπέας και κωδικοποιητής βίντεο"
+        "en": "Media player, audio enhancer, converter and photo editor",
+        "el": "Αναπαραγωγή, ενίσχυση ήχου, μετατροπές και επεξεργασία φωτογραφιών",
+        "fr": "Lecteur multimédia et outils de création",
+        "de": "Mediaplayer und Kreativwerkzeuge",
+        "es": "Reproductor multimedia y herramientas creativas",
+        "it": "Lettore multimediale e strumenti creativi",
+        "pt": "Leitor multimédia e ferramentas criativas",
+        "ru": "Медиаплеер и творческие инструменты",
+        "tr": "Medya oynatıcı ve yaratıcı araçlar",
+        "pl": "Odtwarzacz multimediów i narzędzia twórcze",
+        "nl": "Mediaspeler en creatieve tools",
+        "sv": "Mediespelare och kreativa verktyg",
+        "da": "Medieafspiller og kreative værktøjer",
+        "no": "Mediespiller og kreative verktøy",
+        "fi": "Mediasoitin ja luovat työkalut",
+        "cs": "Přehrávač médií a tvůrčí nástroje",
+        "sk": "Prehrávač médií a tvorivé nástroje",
+        "hu": "Médialejátszó és kreatív eszközök",
+        "ro": "Player multimedia și instrumente creative",
+        "uk": "Медіаплеєр і творчі інструменти"
       },
       "capabilities": {
         "en": [
-          "Web Audio equalizer and effects in real time",
-          "Loudness (LUFS) and normalisation, sleep timer, Equalizer APO export",
-          "Audio and video converter: WAV, FLAC, MP3, AAC, OGG, Opus, ALAC, WMA; H.264 / H.265 / VP9 / AV1 with GPU encoders",
-          "Presets for YouTube, web, archive, phone and GIF",
-          "Update notice with a SHA-256-verified installer"
+          "Audio and video player with playlists, subtitles, SMTC and mini-player",
+          "10-band equalizer with compressor, limiter, spatial effects and LUFS normalization",
+          "Batch export/conversion of audio and video through FFmpeg with GPU encoding where available",
+          "Non-destructive photo corrections, galleries and original-resolution export",
+          "20 languages, selectable skins and standalone installation"
         ],
         "el": [
-          "Equalizer και εφέ Web Audio σε πραγματικό χρόνο",
-          "Ένταση (LUFS) και κανονικοποίηση, χρονόμετρο ύπνου, εξαγωγή σε Equalizer APO",
-          "Μετατροπέας ήχου και βίντεο: WAV, FLAC, MP3, AAC, OGG, Opus, ALAC, WMA· H.264 / H.265 / VP9 / AV1 με κωδικοποιητές GPU",
-          "Προρρυθμίσεις για YouTube, web, αρχειοθέτηση, τηλέφωνο και GIF",
-          "Ειδοποίηση ενημέρωσης με installer επαληθευμένο με SHA-256"
+          "Player ήχου και βίντεο με λίστες, υπότιτλους, SMTC και mini-player",
+          "Ισοσταθμιστής 10 ζωνών με compressor, limiter, χωρικά εφέ και κανονικοποίηση LUFS",
+          "Μαζικές μετατροπές ήχου και βίντεο μέσω FFmpeg με GPU κωδικοποίηση όπου υποστηρίζεται",
+          "Μη καταστροφικές διορθώσεις φωτογραφιών και εξαγωγή στην αρχική ανάλυση",
+          "20 γλώσσες, επιλογή εμφάνισης και ανεξάρτητη εγκατάσταση"
+        ],
+        "fr": [
+          "Audio, vidéo, listes, sous-titres, mini-lecteur, égaliseur et effets LUFS.",
+          "Conversion FFmpeg par lots, accélération GPU selon disponibilité, retouche photo non destructive, 20 langues et thèmes."
+        ],
+        "de": [
+          "Audio, Video, Wiedergabelisten, Untertitel, Miniplayer, Equalizer und LUFS-Effekte.",
+          "FFmpeg-Stapelkonvertierung, GPU-Beschleunigung nach Verfügbarkeit, nichtdestruktive Fotobearbeitung, 20 Sprachen und Designs."
+        ],
+        "es": [
+          "Audio, vídeo, listas, subtítulos, minirreproductor, ecualizador y efectos LUFS.",
+          "Conversión FFmpeg por lotes, GPU si está disponible, edición fotográfica no destructiva, 20 idiomas y temas."
+        ],
+        "it": [
+          "Audio, video, playlist, sottotitoli, mini-player, equalizzatore ed effetti LUFS.",
+          "Conversione FFmpeg in batch, GPU se disponibile, ritocco foto non distruttivo, 20 lingue e temi."
+        ],
+        "pt": [
+          "Áudio, vídeo, listas, legendas, minileitor, equalizador e efeitos LUFS.",
+          "Conversão FFmpeg em lote, GPU se disponível, edição fotográfica não destrutiva, 20 idiomas e temas."
+        ],
+        "ru": [
+          "Аудио, видео, списки, субтитры, мини-плеер, эквалайзер и LUFS.",
+          "Пакетная конвертация FFmpeg, GPU при наличии, неразрушающая обработка фото, 20 языков и тем оформления."
+        ],
+        "tr": [
+          "Ses, video, listeler, altyazılar, mini oynatıcı, ekolayzır ve LUFS.",
+          "FFmpeg toplu dönüştürme, varsa GPU, tahribatsız fotoğraf düzenleme, 20 dil ve temalar."
+        ],
+        "pl": [
+          "Audio, wideo, listy, napisy, miniodtwarzacz, korektor i LUFS.",
+          "Konwersja wsadowa FFmpeg, GPU gdy dostępne, niedestrukcyjna edycja zdjęć, 20 języków i motywy."
+        ],
+        "nl": [
+          "Audio, video, afspeellijsten, ondertitels, minispeler, equalizer en LUFS.",
+          "FFmpeg-batchconversie, GPU indien beschikbaar, niet-destructieve fotobewerking, 20 talen en thema’s."
+        ],
+        "sv": [
+          "Ljud, video, spellistor, undertexter, minispelare, equalizer och LUFS.",
+          "FFmpeg-batchkonvertering, GPU vid tillgång, icke-destruktiv fotoredigering, 20 språk och teman."
+        ],
+        "da": [
+          "Lyd, video, spillelister, undertekster, miniafspiller, equalizer og LUFS.",
+          "FFmpeg-batchkonvertering, GPU når tilgængelig, ikke-destruktiv fotoredigering, 20 sprog og temaer."
+        ],
+        "no": [
+          "Lyd, video, spillelister, undertekster, minispiller, equalizer og LUFS.",
+          "FFmpeg-batchkonvertering, GPU når tilgjengelig, ikke-destruktiv fotoredigering, 20 språk og temaer."
+        ],
+        "fi": [
+          "Ääni, video, soittolistat, tekstitykset, minisoitin, taajuuskorjain ja LUFS.",
+          "FFmpeg-erämuunnos, GPU saatavuuden mukaan, ei-tuhoava kuvankäsittely, 20 kieltä ja teemat."
+        ],
+        "cs": [
+          "Zvuk, video, seznamy, titulky, minipřehrávač, ekvalizér a LUFS.",
+          "Dávkový převod FFmpeg, GPU podle dostupnosti, nedestruktivní úpravy fotografií, 20 jazyků a motivy."
+        ],
+        "sk": [
+          "Zvuk, video, zoznamy, titulky, miniprehrávač, ekvalizér a LUFS.",
+          "Dávkový prevod FFmpeg, GPU podľa dostupnosti, nedeštruktívna úprava fotografií, 20 jazykov a témy."
+        ],
+        "hu": [
+          "Hang, videó, lejátszási listák, feliratok, minilejátszó, hangszínszabályzó és LUFS.",
+          "FFmpeg kötegelt konverzió, GPU ha elérhető, roncsolásmentes fotószerkesztés, 20 nyelv és témák."
+        ],
+        "ro": [
+          "Audio, video, liste, subtitrări, mini-player, egalizator și LUFS.",
+          "Conversie FFmpeg în lot, GPU dacă este disponibil, editare foto nedistructivă, 20 de limbi și teme."
+        ],
+        "uk": [
+          "Аудіо, відео, списки, субтитри, мініплеєр, еквалайзер і LUFS.",
+          "Пакетне перетворення FFmpeg, GPU за наявності, неруйнівне редагування фото, 20 мов і тем."
         ]
       }
     }

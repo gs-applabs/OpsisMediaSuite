@@ -294,7 +294,6 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       execFile('reg', ['query', k, '/s'], { windowsHide: true, maxBuffer: 32 * 1024 * 1024, timeout: 8000 }, (err, out) => resolve(err ? [] : S.parseUninstallOutput(out)));
     }))).then((all) => all.flat());
   }
-  const pick = (obj, l) => (obj && (obj[l] || obj.en)) || (Array.isArray(obj) ? obj : undefined);
 
   let installedVersions = {};
   ipcMain.handle('suite:catalogue', async (e) => {
@@ -303,13 +302,13 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
     const cat = loadCatalogue();
     const entries = await readUninstallEntries();
     if (!fromSplash(e, 'family')) return null;
+    const bundled=new Map(embeddedCatalogue().apps.map(a=>[a.id,a]));
     const apps = cat.apps.map((a) => {
       const inst = S.findInstalled(a, { entries, exists: (p) => fs.existsSync(p), env: process.env });
       const self = a.id === 'waveframe';
       return {
         id: a.id, name: a.name, self, hasIcon: !self && fs.existsSync(path.join(__dirname, 'renderer', 'appicons', `${a.id}.png`)),
-        tagline: pick(a.tagline, lang) || '',
-        bullets: pick(a.capabilities, lang) || [],
+        ...S.selectCatalogueText(a,lang,bundled.get(a.id)),
         installed: self ? true : inst.installed, version: self ? app.getVersion() : inst.version,
         canOpen: !self && !!inst.exePath,
       };

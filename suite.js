@@ -154,6 +154,24 @@ function cleanLocalisedList(obj) {
 
 // raw: JSON text or parsed object. Unknown fields are dropped; apps that fail validation are skipped.
 // Returns { ok, apps, updated, error }. The whole file is rejected when it is oversize, malformed or not from our owner.
+// A bundled translation is usable for a remote entry only while the original
+// English text and repository identity still match the approved catalogue.
+function selectCatalogueText(app, locale, bundled) {
+  function choose(field, empty) {
+    const current=app[field]||{};
+    const fallback=bundled?.[field]||{};
+    if(Object.hasOwn(current,locale))return {value:current[locale],lang:locale};
+    const sameSource=bundled&&app.id===bundled.id&&repoKey(app.repo)===repoKey(bundled.repo)
+      && Object.hasOwn(current,'en')&&JSON.stringify(current.en)===JSON.stringify(fallback.en);
+    if(sameSource&&Object.hasOwn(fallback,locale))return {value:fallback[locale],lang:locale};
+    if(Object.hasOwn(current,'en'))return {value:current.en,lang:'en'};
+    if(Object.hasOwn(current,'el'))return {value:current.el,lang:'el'};
+    return {value:empty,lang:locale};
+  }
+  const tagline=choose('tagline',''), bullets=choose('capabilities',[]);
+  return {tagline:tagline.value,taglineLang:tagline.lang,bullets:bullets.value,bulletsLang:bullets.lang};
+}
+
 function validateCatalogue(raw, { maxBytes = CATALOGUE_MAX_BYTES } = {}) {
   let obj = raw;
   if (typeof raw === 'string' || Buffer.isBuffer(raw)) {
@@ -462,6 +480,7 @@ async function downloadVerified(url, destPath, { expectedSha256, expectedSize = 
 }
 
 module.exports = {
+  selectCatalogueText,
   powershellEnv, launchDetachedPowerShell,
   OWNER, OWNERS, SELF_REPO, repoKey, CATALOGUE_URL, CATALOGUE_MAX_BYTES, API_HOSTS, DOWNLOAD_OPTS,
   parseVersion, compareVersions, isNewer, majorMinor,

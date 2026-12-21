@@ -149,11 +149,11 @@
       else { const h = hueOf(a.name); icon.style.background = `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 40%))`; icon.textContent = a.name.replace(/^Opsis\s+/, '').charAt(0).toUpperCase(); }
       const names = document.createElement('div');
       const nm = document.createElement('div'); nm.className = 'app-name'; nm.textContent = a.name;
-      const tg = document.createElement('div'); tg.className = 'app-tag'; tg.textContent = a.tagline;
+      const tg = document.createElement('div'); tg.className = 'app-tag'; tg.textContent = a.tagline; tg.lang = a.taglineLang || lang;
       names.append(nm, tg);
       top.append(icon, names);
       if (a.self) { const b = document.createElement('span'); b.className = 'badge-here'; b.textContent = tr('splash.here'); top.appendChild(b); }
-      const ul = document.createElement('ul');
+      const ul = document.createElement('ul'); ul.lang = a.bulletsLang || lang;
       for (const line of a.bullets) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
       const st = document.createElement('div'); st.className = 'state';
       const actions = document.createElement('div'); actions.className = 'app-actions';
