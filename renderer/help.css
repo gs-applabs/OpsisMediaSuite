@@ -88,3 +88,12 @@ body { display:grid; grid-template-rows:auto minmax(0,1fr); grid-template-column
 @media (forced-colors:active) { .help-tab.active { border-bottom-color:Highlight; } }
 
 .help-pane h2,.changelog-version,#featureHelpList h3 { color:color-mix(in srgb,var(--text) 75%,var(--accent)); }
+
+/* Shared guide: readable at narrow widths without a second fixed-height scroller. */
+.guide-overview { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:12px; margin:14px 0 20px; }
+.guide-card { min-width:0; padding:14px; background:var(--panel); border:1px solid var(--panel-border); border-radius:10px; }
+.guide-card h2 { margin:0 0 8px; }
+.guide-card ul { margin:8px 0 0; padding-inline-start:20px; line-height:1.55; }
+.guide-card li+li { margin-top:5px; }
+.help-actions { margin-bottom:12px; }
+.shortcut-table td:first-child { white-space:normal; }

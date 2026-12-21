@@ -68,14 +68,11 @@
       const el = document.createElement('div');
       el.className = 'page';
       el.setAttribute('role', 'group');
-      const h = document.createElement('h2'); h.textContent = tr(`splash.p${i}.title`);
-      const p = document.createElement('p'); p.className = 'intro'; p.textContent = tr(`splash.p${i}.intro`);
+      const pageCopy=OpsisGuideCopy.page(I18N[lang]||I18N.en,i,OpsisFeatureGuide.ui(lang).welcome);
+      const h = document.createElement('h2'); h.textContent = pageCopy.title;
+      const p = document.createElement('p'); p.className = 'intro'; p.textContent = pageCopy.intro;
       const ul = document.createElement('ul');
-      for (const line of tr(`splash.p${i}.l`).split('\n')) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
-      // Keep eight pages and existing first-run behavior. Add concise pointers to the shared guide.
-      const extra={2:tr('splash.x2'),3:tr('splash.x3'),6:OpsisFeatureGuide.ui(lang).welcome,7:tr('splash.x7')};
-      if(i===5){p.textContent=tr('splash.x5p');if(ul.lastElementChild)ul.lastElementChild.textContent=tr('splash.x5l');}
-      if(extra[i]){const li=document.createElement('li');li.textContent=extra[i];ul.append(li);}
+      for (const line of pageCopy.bullets) { const li = document.createElement('li'); li.textContent = line; ul.appendChild(li); }
       el.append(h, p, ul);
       pages.appendChild(el);
       const d = document.createElement('div'); d.className = 'dot'; dots.appendChild(d);

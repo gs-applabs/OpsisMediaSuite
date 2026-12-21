@@ -178,25 +178,45 @@ for(const line of gr?['18E.1/18F: Inno Setup: επιτυχείς δοκιμές 
   }
 }
 
-// The long guide text is written in Greek. Every other language reads it in English until it is translated.
-if (locale !== 'el') {
-  const guide = document.getElementById('help-guide');
-  const headings = ['Welcome to Opsis Media Suite', 'Playback', 'Audio Enhancer', 'Export', 'Backup & cloud sync', 'Settings', 'Keyboard shortcuts'];
-  const paragraphs = [
-    'A professional audio enhancer with a real Web Audio engine. This guide covers every tab of the app; you can see the short illustrated welcome guide again at any time from Settings → About.',
-    'The Playback tab is the main starting point. Load a file, a URL, the microphone or a test tone and use the play, previous and next buttons. The same commands work from your keyboard media keys and from the taskbar preview in Windows, which also shows the current track. Press “Playlist” at the top right of the visualizer to open or close the track list; album art and artist/album details appear when available. Crossfade sets how one track flows into the next.',
-    'The master switch at the top turns all enhancement effects on or off at once without losing your settings, with a live level meter beside it. Pick a preset or adjust the 10-band equalizer by hand. Bass boost, volume boost and 3D surround add more character through rotary controls. Compressor, reverb and harmonic exciter are studio effects with their own switches. Tempo changes the playback speed and can keep the pitch.',
-    'Tick the tracks you want to export, choose a format (WAV, MP3, FLAC, OGG, AAC/M4A, Opus, WMA) and a quality (up to 320 kbps or lossless), optionally a fixed destination folder, then press Export. A progress bar follows each file and all active effects are applied.',
-    'From Settings you can save all settings, presets and your playlist to one file and restore it later or on another computer. Put it in a OneDrive, Google Drive or Dropbox folder to keep devices in step.',
-    'Change the interface language, choose a skin, a button style and an animated background. The short welcome guide can be shown again whenever you like.',
-  ];
-  const keys = ['Play / Pause', 'Back / forward 5 seconds', 'Volume up / down', 'Mute', 'Next track', 'Previous track'];
-  const fill = (nodes, texts) => nodes.length === texts.length && nodes.forEach((el, i) => { el.textContent = texts[i]; el.lang = 'en'; });
-  const plain = ':not([data-i18n]):not([id])';
-  fill([...guide.querySelectorAll(`:scope > h2${plain}`)], headings);
-  fill([...guide.querySelectorAll(`:scope > p${plain}:not(.help-actions):not(.hint)`)], paragraphs);
-  fill([...guide.querySelectorAll('.shortcut-table td:nth-child(2)')], keys);
-  fill([...guide.querySelectorAll(':scope > p.hint')], ['Your keyboard media keys (Play/Pause/Next/Previous/Stop) also work when Opsis Media Suite is not the active window.']);
-  document.getElementById('helpWelcome').textContent = '▶ Welcome guide';
-  document.getElementById('helpFamily').textContent = 'The Opsis family';
+// Use the same translated content as Welcome, with semantic language tags.
+{
+  const dict=I18N[locale]||I18N.en;
+  document.documentElement.lang=locale;
+  const copy=OpsisGuideCopy.forLocale(dict,locale,OpsisFeatureGuide.ui(locale).welcome);
+  const target=document.getElementById('guideOverview');
+  for(const page of copy.pages) {
+    const section=document.createElement('section');
+    section.className='guide-card';
+    const heading=document.createElement('h2');
+    heading.textContent=page.title;
+    const intro=document.createElement('p');
+    intro.textContent=page.intro;
+    const ul=document.createElement('ul');
+    for(const line of page.bullets) {
+      const li=document.createElement('li');
+      li.textContent=line;
+      ul.append(li);
+    }
+    section.append(heading,intro,ul);
+    target.append(section);
+  }
+  document.getElementById('helpWelcome').textContent=dict['settings.openWelcome'];
+  document.getElementById('helpFamily').textContent=dict['settings.openFamily'];
+  document.getElementById('shortcutTitle').textContent=copy.shortcutsTitle;
+  document.getElementById('shortcutHint').textContent=copy.shortcutsHint;
+  document.querySelectorAll('.shortcut-table td:nth-child(2)').forEach((el,i)=>{el.textContent=copy.shortcuts[i];});
+  // Preserve the actual text of historical release notes, explicitly identify the language.
+  if(locale!=='el') {
+    const entries=[...document.querySelectorAll('#help-changelog .changelog-entry')].filter(el=>el.querySelector('ul:not([id])'));
+    if(entries.length) {
+      const heading=document.createElement('h2');
+      heading.textContent=copy.archiveLabel;
+      entries[0].before(heading);
+      entries.forEach(el=>{el.lang='el';});
+    }
+    // Until the separate FAQ/license translation is complete, tag the original language.
+    document.getElementById('help-faq').lang='el';
+    document.getElementById('help-license').lang='el';
+    document.querySelectorAll('#help-license pre').forEach(el=>{el.lang='en';});
+  }
 }

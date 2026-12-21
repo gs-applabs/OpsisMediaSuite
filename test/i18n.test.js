@@ -113,3 +113,19 @@ test('visual audit regressions: readable preset titles, named controls, no Engli
  for(const id of ['crossfade','swMasterEnable','bassBoost','surround','volBoost','swCompressor','swReverb','swExciter','swNormalize','tempo','accentColorPicker','swTrackNotif','swAutostart','swNotifyUpdates'])assert.match(html,new RegExp('id="'+id+'" data-i18n-aria="[a-zA-Z0-9_.]+" aria-label="[^"]+"'),id);
  for(const text of ['>Delay (s) <','>Align selected cue to video time<','>Mark A<','>Reset markers<','>Audio stream # <','>Apply suggestion<','>Apply cue edit<','>Undo last edit<','>Start (s) <','>Crop X <','>Header / Auto<'])assert.ok(!html.includes(text),text);
 });
+
+test('shared Help and Welcome guide covers eight pages in all 20 languages without the old timer location',()=>{
+ const guide=require('../renderer/guide-copy');
+ for(const lang of LANGS){
+   const dict=I18N[lang], result=guide.forLocale(dict,lang,'feature hint');
+   assert.equal(result.pages.length,8);
+   assert.equal(result.shortcuts.length,6);
+   for(const p of result.pages)for(const text of [p.title,p.intro,...p.bullets])assert.ok(typeof text==='string'&&text.trim(),lang);
+   assert.equal(result.pages[5].bullets[1],dict['player.sleep']+' — '+dict['player.sleepEnd']);
+   assert.equal(result.pages[4].intro,dict['splash.x5p']);
+   assert.ok(result.pages[4].bullets.includes(dict['splash.x5l']));
+   if(lang!=='en')assert.notEqual(result.shortcutsTitle,guide.forLocale(I18N.en,'en').shortcutsTitle);
+ }
+ for(const file of ['help.html','splash.html'])assert.match(fs.readFileSync(path.join(root,file),'utf8'),/src="guide-copy\.js"/);
+ assert.throws(()=>guide.page(I18N.en,9),RangeError);
+});
