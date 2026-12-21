@@ -1486,3 +1486,12 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
   .metadata-tools .small-btn { flex:1 1 120px; }
   .crossfade-inline { flex-wrap:wrap; }
 }
+
+/* R4.1: keep the existing subtitle centre readable at narrow/high-DPI sizes. */
+#vpSubOnline { min-width:0;max-width:100%;overflow-wrap:anywhere; }
+#vpSubOnline[hidden] { display:none!important; }
+#vpSubOnline .opt-box, #vpSubOnline .vp-field { min-width:0;max-width:100%; }
+#vpSubOnline :is(input:not([type=checkbox],[type=radio]),select,textarea) { min-width:0;max-width:100%;box-sizing:border-box; }
+#vpSubOnline .small-btn { white-space:normal;overflow-wrap:anywhere; }
+#vpSubOnlineToggle[aria-expanded=true] { border-color:var(--accent);box-shadow:inset 0 -2px var(--accent); }
+@media (forced-colors:active) { #vpSubOnlineToggle[aria-expanded=true] { border-color:Highlight;box-shadow:none;outline:1px solid Highlight; } }

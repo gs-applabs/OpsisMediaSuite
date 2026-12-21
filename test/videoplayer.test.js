@@ -1350,3 +1350,19 @@ test('actual renderer cancellation invalidates only the pending video generation
   assert.ok(src.includes('pendingStart=g;')&&src.includes('finally {if(pendingStart===g)pendingStart=0;}'));
   assert.ok(src.includes('if(cancelPendingStart())return; video.pause(); seekTo(0);'));
 });
+
+test('subtitle centre reveal is shared by the finder and button, and synchronizes keyboard focus',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=p=>fs.readFileSync(path.join(__dirname,'..','renderer',p),'utf8');
+ const html=read('index.html'),app=read('app.js'),js=read('videoplayer.js');
+ assert.ok(html.includes('id="vpSubOnlineToggle" aria-controls="vpSubOnline" aria-expanded="false"'));
+ assert.ok(app.includes("target?.closest('#vpSubOnline'))window.WaveframeVideoPlayer?.setSubtitleSearchOpen(true)"));
+ const block=js.slice(js.indexOf('function setSubtitleSearchOpen(open)'),js.indexOf('window.WaveframeVideoPlayer = {'));
+ let focused=0;
+ const query={value:''}, attrs={},panel={hidden:true,contains:e=>e===query},button={focus(){focused++;doc.activeElement=button;},setAttribute(k,v){attrs[k]=v;}},doc={activeElement:button};
+ const set=new Function('$','built','document','current','VP',block+';return setSubtitleSearchOpen;')(id=>({vpSubOnline:panel,vpSubOnlineToggle:button,vpSubQuery:query}[id]),true,doc,()=>'/video/title.mkv',{titleOf:()=> 'Title'});
+ assert.equal(set(true),true);assert.equal(panel.hidden,false);assert.equal(attrs['aria-expanded'],'true');assert.equal(query.value,'Title');
+ query.value='Typed title';set(true);assert.equal(query.value,'Typed title');
+ doc.activeElement=query;assert.equal(set(false),false);assert.equal(panel.hidden,true);assert.equal(attrs['aria-expanded'],'false');assert.equal(focused,1);
+ set(false);assert.equal(focused,1);
+});

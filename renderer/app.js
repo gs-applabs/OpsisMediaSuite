@@ -1141,7 +1141,7 @@ function initFeatureGuide(){
   const target=row.target&&document.getElementById(row.target);
   // Reveal any real control in the drawer, not just tags.
   if(row.tab==='player'&&target?.closest('#playlistDrawer'))setPlaylistDrawer(true);
-  if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
+  if(row.tab==='video'&&target?.closest('#vpSubOnline'))window.WaveframeVideoPlayer?.setSubtitleSearchOpen(true);
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
   OpsisSections.reveal(target);
   const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
@@ -4857,6 +4857,13 @@ window.__selfTest = async function () {
     check('loudness panel present', !!document.getElementById('loudnessInfo'));
     // Real DOM, isolated self-test profile: exercise video sleep dialog wiring.
     showTab('video');await loadVideoPlayer();
+    const subOnline=document.getElementById('vpSubOnline'),subToggle=document.getElementById('vpSubOnlineToggle');
+    window.WaveframeVideoPlayer.setSubtitleSearchOpen(true);
+    check('subtitle search reveal synchronizes accessible state',!subOnline.hidden&&subToggle.getAttribute('aria-expanded')==='true');
+    const subQuery=document.getElementById('vpSubQuery');
+    OpsisSections.reveal(subQuery);subQuery.focus();
+    subQuery.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    check('subtitle search closes and returns focus',subOnline.hidden&&subToggle.getAttribute('aria-expanded')==='false'&&document.activeElement===subToggle);
     const sleepButton=document.getElementById('vpSleepVideo'),videoPlayer=window.WaveframeVideoPlayer;
     const setVideoSleep=async(value)=>{sleepButton.click();inputModalField.value=value;inputModalOk.click();await Promise.resolve();await Promise.resolve();};
     check('video sleep initially inactive',!videoPlayer.diagnostics().videoSleep);

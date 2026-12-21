@@ -1314,7 +1314,13 @@
         attachSubtitle(result.subtitle);onlineStatus(fmt(t('vpm.importedSaved'),{x:result.saved.name}));
       }catch{onlineStatus(t('mu.importFailed'));}finally{$('vpSubImportBeside').disabled=false;}
     });
-    $('vpSubOnlineToggle').addEventListener('click',()=>{$('vpSubOnline').hidden=!$('vpSubOnline').hidden;if(current()&&!$('vpSubQuery').value)$('vpSubQuery').value=VP.titleOf(current());});
+    $('vpSubOnlineToggle').addEventListener('click',()=>setSubtitleSearchOpen($('vpSubOnline').hidden));
+    $('vpSubOnline').addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!e.defaultPrevented&&e.target.tagName!=='SELECT'){
+        e.preventDefault();e.stopPropagation();setSubtitleSearchOpen(false);
+      }
+    });
+    setSubtitleSearchOpen(!$('vpSubOnline').hidden);
     $('vpSubSearch').addEventListener('click',async()=>{
       if(batchBusy)return;
       const g=generation,n=++searchGeneration;
@@ -1613,7 +1619,19 @@
     });
   }
 
-  window.WaveframeVideoPlayer = { checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
+  // Reveal controls only; no provider call, credential lookup or download.
+  function setSubtitleSearchOpen(open){
+    if(!built)return false;
+    const panel=$('vpSubOnline'),button=$('vpSubOnlineToggle');
+    const expanded=Boolean(open);
+    if(!expanded&&panel.contains(document.activeElement))button.focus({preventScroll:true});
+    panel.hidden=!expanded;
+    button.setAttribute('aria-expanded',String(expanded));
+    if(expanded&&current()&&!$('vpSubQuery').value)$('vpSubQuery').value=VP.titleOf(current());
+    return expanded;
+  }
+
+  window.WaveframeVideoPlayer = { setSubtitleSearchOpen, checkpointForBackup:()=>{if(!built)return;const m=handoff;if(m?.status?.durationMs>0)checkpoint(m.p,m.status.positionMs,m.status.durationMs,true);else saveResume();},
     mediaState,mediaCommand,mediaProgress,
     queueSnapshot:()=>({items:list.slice(),selected:idx,built}),
     reorderQueue:applyQueuePermutation,clearQueue,
