@@ -144,3 +144,26 @@ test('FAQ and license navigation copy exists for every language; original licens
  const html=fs.readFileSync(path.join(root,'help.html'),'utf8');
  for(const id of ['waveframe','electron','musicMetadata','admZip','naudio','lgpl3','gpl3'])assert.ok(html.includes('<pre lang="en" id="lic-'+id+'"'));
 });
+
+test('auxiliary dialogs share all 20 palettes with readable primary buttons',()=>{
+ const css=fs.readFileSync(path.join(root,'splash.css'),'utf8'),theme=fs.readFileSync(path.join(root,'themes.css'),'utf8');
+ assert.match(css,/@import url\("\.\/themes\.css"\)/);
+ assert.match(css,/\.btn\.primary \{ background: var\(--accent\);[^}]*color: var\(--on-accent\)/);
+ const blocks=[...theme.matchAll(/:root(?:\[data-theme="([^"]+)"\])?\s*\{([^}]+)\}/g)];
+ assert.equal(blocks.length,20);
+ const luminance=hex=>{const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return c[0]*.2126+c[1]*.7152+c[2]*.0722;};
+ for(const [_,name,body] of blocks){
+  const bg=luminance(body.match(/--accent:\s*(#[\da-f]{6});/i)[1]),fg=luminance(body.match(/--on-accent:\s*(#[\da-f]{6});/i)[1]);
+  assert.ok((Math.max(bg,fg)+.05)/(Math.min(bg,fg)+.05)>=4.5,name||'midnight');
+ }
+});
+test('auxiliary dialog source supports short viewports, narrow cards and motion-safe navigation',()=>{
+ const css=fs.readFileSync(path.join(root,'splash.css'),'utf8'),js=fs.readFileSync(path.join(root,'splash.js'),'utf8');
+ assert.match(css,/minmax\(min\(100%, 300px\), 1fr\)/);
+ assert.match(css,/@media \(max-height:360px\)[\s\S]*?\.stage \{ display:block;overflow:auto/);
+ assert.match(css,/#updateBody \{ overflow-y:auto/);
+ assert.match(css,/\.page:not\(\.active\) \{ display:none/);
+ assert.match(js,/if \(reduced\(\)\) return;/);
+ assert.match(js,/if \(reduced\(\)\) \{ api\.done\(\); return; \}/);
+ assert.match(js,/motion\.addEventListener\('change', syncMotion\)/);
+});

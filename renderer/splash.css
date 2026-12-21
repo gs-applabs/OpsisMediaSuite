@@ -1,137 +1,6 @@
-/* Skin variables copied from styles.css (:root blocks); regenerate if skins change. */
-:root {
-  --bg: #0b0b14;
-  --panel: rgba(20, 20, 31, 0.86);
-  --panel-solid: #14141f;
-  --panel-border: #2a2a40;
-  --text: #e7e7f2;
-  --text-dim: #9494ab;
-  --accent: #7c6cf0;
-  --accent-2: #6366f1;
-  --accent-3: #7c3aed;
-  --good: #22c55e;
-  --danger: #ef4444;
-  --titlebar-h: 76px;
-}
-:root[data-theme="light"] {
-  --bg: #eef0fb;
-  --panel: rgba(255, 255, 255, 0.82);
-  --panel-solid: #ffffff;
-  --panel-border: #dcdcf0;
-  --text: #1b1b2c;
-  --text-dim: #6b6b85;
-  --accent: #6d5bf0;
-  --accent-2: #6366f1;
-  --accent-3: #7c3aed;
-}
-:root[data-theme="retro"] {
-  --bg: #000000;
-  --panel: rgba(0, 18, 0, 0.88);
-  --panel-solid: #001a00;
-  --panel-border: #0f5c1f;
-  --text: #39ff14;
-  --text-dim: #1f7a2b;
-  --accent: #39ff14;
-  --accent-2: #0f9d2e;
-  --accent-3: #39ff14;
-}
-:root[data-theme="sunset"] {
-  --bg: #1a0f1f;
-  --panel: rgba(42, 22, 37, 0.86);
-  --panel-solid: #2a1625;
-  --panel-border: #4a2a45;
-  --text: #fdf0e8;
-  --text-dim: #c9a08f;
-  --accent: #fb7185;
-  --accent-2: #f97316;
-  --accent-3: #fb7185;
-}
-:root[data-theme="mono"] {
-  --bg: #111114;
-  --panel: rgba(28, 28, 32, 0.86);
-  --panel-solid: #1c1c20;
-  --panel-border: #333338;
-  --text: #e8e8ec;
-  --text-dim: #8a8a90;
-  --accent: #9ca3af;
-  --accent-2: #6b7280;
-  --accent-3: #9ca3af;
-}
-:root[data-theme="ocean"] {
-  --bg: #071b26; --panel: rgba(10, 35, 48, 0.86); --panel-solid: #0d2b3a; --panel-border: #123244;
-  --text: #dff3fa; --text-dim: #7fa8b8;
-  --accent: #22b8cf; --accent-2: #0891b2; --accent-3: #06b6d4;
-}
-:root[data-theme="forest"] {
-  --bg: #0c1f14; --panel: rgba(16, 36, 24, 0.86); --panel-solid: #15301f; --panel-border: #1f4530;
-  --text: #e3f5e9; --text-dim: #86ab93;
-  --accent: #22c55e; --accent-2: #16a34a; --accent-3: #4ade80;
-}
-:root[data-theme="rose"] {
-  --bg: #22101a; --panel: rgba(41, 20, 32, 0.86); --panel-solid: #331828; --panel-border: #4a2438;
-  --text: #fbe6f0; --text-dim: #c98fa8;
-  --accent: #ec4899; --accent-2: #db2777; --accent-3: #f472b6;
-}
-:root[data-theme="amber"] {
-  --bg: #1c1305; --panel: rgba(38, 26, 10, 0.86); --panel-solid: #2c1f0c; --panel-border: #4a3410;
-  --text: #fdf1dc; --text-dim: #c9a570;
-  --accent: #f59e0b; --accent-2: #d97706; --accent-3: #fbbf24;
-}
-:root[data-theme="ice"] {
-  --bg: #eef7fb; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #d3e8f0;
-  --text: #123240; --text-dim: #5c7f8c;
-  --accent: #0ea5e9; --accent-2: #0284c7; --accent-3: #38bdf8;
-}
-:root[data-theme="lavender"] {
-  --bg: #f3effb; --panel: rgba(255, 255, 255, 0.82); --panel-solid: #ffffff; --panel-border: #e0d6f5;
-  --text: #2e1f47; --text-dim: #7d6a99;
-  --accent: #a855f7; --accent-2: #9333ea; --accent-3: #c084fc;
-}
-:root[data-theme="crimson"] {
-  --bg: #1a0808; --panel: rgba(38, 14, 14, 0.86); --panel-solid: #2c1010; --panel-border: #4a1c1c;
-  --text: #fbe4e4; --text-dim: #c98d8d;
-  --accent: #ef4444; --accent-2: #dc2626; --accent-3: #f87171;
-}
-:root[data-theme="emerald"] {
-  --bg: #04120e; --panel: rgba(8, 32, 25, 0.86); --panel-solid: #0b241c; --panel-border: #114337;
-  --text: #d9f5ec; --text-dim: #6fab9a;
-  --accent: #10b981; --accent-2: #059669; --accent-3: #34d399;
-}
-:root[data-theme="slate"] {
-  --bg: #10151c; --panel: rgba(22, 29, 38, 0.86); --panel-solid: #1a222c; --panel-border: #2a3441;
-  --text: #e6ebf1; --text-dim: #8b98a8;
-  --accent: #64748b; --accent-2: #475569; --accent-3: #94a3b8;
-}
-:root[data-theme="coral"] {
-  --bg: #fff1ec; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #ffd9cc;
-  --text: #4a231a; --text-dim: #a3705f;
-  --accent: #fb7185; --accent-2: #f97316; --accent-3: #fda4af;
-}
-:root[data-theme="neon"] {
-  --bg: #06040f; --panel: rgba(15, 10, 30, 0.88); --panel-solid: #120c24; --panel-border: #2c1a52;
-  --text: #f0e6ff; --text-dim: #9a86c9;
-  --accent: #d946ef; --accent-2: #06b6d4; --accent-3: #f472b6;
-}
-:root[data-theme="sepia"] {
-  --bg: #f2e8d5; --panel: rgba(255, 250, 240, 0.85); --panel-solid: #fffaf0; --panel-border: #ddc9a3;
-  --text: #3c2c17; --text-dim: #8a7454;
-  --accent: #92400e; --accent-2: #b45309; --accent-3: #d97706;
-}
-:root[data-theme="graphite"] {
-  --bg: #08090b; --panel: rgba(18, 19, 22, 0.88); --panel-solid: #121317; --panel-border: #26282d;
-  --text: #e5e6e8; --text-dim: #7c7f85;
-  --accent: #a1a1aa; --accent-2: #71717a; --accent-3: #d4d4d8;
-}
-:root[data-theme="mint"] {
-  --bg: #eafbf4; --panel: rgba(255, 255, 255, 0.85); --panel-solid: #ffffff; --panel-border: #c9f0e0;
-  --text: #08372a; --text-dim: #4f8f7c;
-  --accent: #14b8a6; --accent-2: #0d9488; --accent-3: #2dd4bf;
-}
-:root[data-theme="solar"] {
-  --bg: #1b1406; --panel: rgba(40, 30, 10, 0.86); --panel-solid: #2c220e; --panel-border: #4d3a12;
-  --text: #fdf6d8; --text-dim: #c9b06f;
-  --accent: #eab308; --accent-2: #ca8a04; --accent-3: #facc15;
-}
+@import url("./themes.css");
+
+/* Shared skin tokens; do not duplicate or independently change palettes. */
 :root[data-layout="classic"] .app-shell { flex-direction: column; }
 :root[data-layout="classic"] .tab-rail {
   width: 100%; flex-direction: row; align-items: center; justify-content: center;
@@ -209,15 +78,15 @@ body.family .logo .bar, body.closing .logo .bar { animation: none; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); cursor: pointer; }
 .btn { font: inherit; font-size: 13.5px; padding: 8px 18px; border-radius: 10px; border: 1px solid var(--panel-border); background: transparent; color: var(--text); cursor: pointer; }
 .btn:hover { background: color-mix(in srgb, var(--accent) 16%, transparent); }
-.btn.primary { background: linear-gradient(135deg, var(--accent-2), var(--accent-3)); border-color: transparent; color: #fff; font-weight: 600; }
-.btn.primary:hover { filter: brightness(1.12); }
+.btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+.btn.primary:hover { box-shadow: inset 0 0 0 2px var(--on-accent); }
 .btn.ghost { border-color: transparent; color: var(--text-dim); }
 .btn:disabled { opacity: .5; cursor: default; }
 .btn.small { padding: 5px 12px; font-size: 12.5px; }
 
 .body-family { padding-top: 14px; overflow-y: auto; }
 .family-note { margin: 0 0 12px; color: var(--text-dim); font-size: 12.5px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding-bottom: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; padding-bottom: 14px; }
 .app-card { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--panel-border); background: color-mix(in srgb, var(--accent) 6%, var(--panel-solid)); }
 .app-card.self { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .app-top { display: flex; align-items: center; gap: 12px; }
@@ -228,7 +97,7 @@ body.family .logo .bar, body.closing .logo .bar { animation: none; }
 .app-card:hover .app-icon .bar { animation: bar 1.2s ease-in-out infinite; }
 .app-name { font-size: 15px; font-weight: 700; }
 .app-tag { font-size: 12.5px; color: var(--text-dim); }
-.badge-here { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: #fff; white-space: nowrap; }
+.badge-here { margin-left: auto; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--on-accent); white-space: normal; }
 .app-card ul { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.45; color: var(--text); flex: 1; user-select: text; }
 .app-card li { margin-bottom: 3px; }
 .state { font-size: 12px; font-weight: 600; }
@@ -272,3 +141,52 @@ body.reduced .page, body.reduced .page.active { transition: opacity .12s; transf
 
 /* Scrollbars follow the skin instead of the bright system default. */
 * { scrollbar-width: thin; scrollbar-color: var(--panel-border) transparent; }
+
+/* R4.1: allow the existing three auxiliary dialogs to reflow at high DPI. */
+.hero,.foot,.dots { flex-shrink:0; }
+.hero-text,.app-top > div:not(.app-icon),.app-card,.grid,.page { min-width:0; }
+.hero-text { padding-inline-end:30px; overflow-wrap:anywhere; }
+.app-top { flex-wrap:wrap; }
+.app-top > div:not(.app-icon) { flex:1 1 120px; overflow-wrap:anywhere; }
+.app-card,.body,.btn,.check,.upd-status { overflow-wrap:anywhere; }
+.foot { flex-wrap:wrap; }
+.foot .check { min-width:0; }
+.foot .check input { flex:none; }
+.foot .btn { max-width:100%; min-height:36px; }
+#updateBody { overflow-y:auto; overscroll-behavior:contain; }
+.upd-notes { overflow-wrap:anywhere; min-height:0; }
+#updTrack { flex-shrink:0; }
+#welcomeBody .page { min-width:0; }
+.page:not(.active) { display:none; }
+@media (max-width:560px) {
+  .stage { padding:8px; }
+  .hero { padding:12px; gap:10px; }
+  .logo,.logo .product-mark { width:40px;height:40px; }
+  .hero-text h1 { font-size:17px; }
+  .body { padding:12px 12px 4px; }
+  .foot { padding:10px 12px;gap:6px; }
+  .foot .check { flex:1 0 100%; }
+  .foot .spacer { display:none; }
+  .foot .btn { flex:1 1 auto;padding:7px 10px; }
+  .page h2 { font-size:17px; }
+  .page li { padding:8px 8px 8px 30px; }
+  .page li::before { left:10px;top:13px; }
+  .app-card { padding:10px; }
+}
+/* With very little vertical space, scroll the whole dialog so no footer
+   action is trapped outside the viewport by a taller translated header. */
+@media (max-height:360px) {
+  .stage { display:block;overflow:auto;padding:8px; }
+  .card,body.family .card { margin:0 auto;width:100%;height:auto;max-height:none; }
+  .body { flex:none;overflow:visible; }
+  #welcomeBody .pages,#updateBody,.body-family { overflow:visible; }
+}
+body.reduced *,body.reduced *::before,body.reduced *::after {
+  animation:none!important;transition:none!important;scroll-behavior:auto!important;
+}
+body.reduced .app-card:hover .app-icon,body.reduced .app-card:focus-within .app-icon { transform:none; }
+@media (forced-colors:active) {
+  .btn.primary,.badge-here { background:ButtonFace;color:ButtonText;border:1px solid ButtonText; }
+  .app-card.self { border-color:Highlight; }
+  .dot.active { background:Highlight;forced-color-adjust:none; }
+}

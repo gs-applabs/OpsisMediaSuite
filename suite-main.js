@@ -471,6 +471,21 @@ function init({ getMainWin, getTheme, isMini, isTrusted, isHelpTrusted=()=>false
       const labels = await js('["btnNext","btnSkip","btnSkipVer","btnBack"].map((id) => document.getElementById(id).textContent)');
       check('update buttons are localised (no raw keys)', labels.join('|') === [tx('upd.install'), tx('upd.later'), tx('upd.skip'), tx('upd.notes')].join('|'), labels.join(' | '));
       if (process.env.WAVEFRAME_SELFTEST_SHOTS) { await wait(700); fs.writeFileSync(path.join(process.env.WAVEFRAME_SELFTEST_SHOTS, 'update-window.png'), (await splash.webContents.capturePage()).toPNG()); }
+      const zoomBefore=splash.webContents.getZoomFactor();
+      try {
+        for(const zoom of [1.25,1.5,2]){
+          splash.webContents.setZoomFactor(zoom);
+          await wait(180);
+          const layout=await js(`(() => {
+            const stage=document.querySelector('.stage');
+            const buttons=[...document.querySelectorAll('.foot button')].filter(e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden');
+            const reachable=buttons.every(e=>{e.scrollIntoView({block:'nearest',inline:'nearest'});const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1;});
+            stage.scrollTop=0;
+            return {reachable,count:buttons.length,width:innerWidth,height:innerHeight,horizontal:stage.scrollWidth<=stage.clientWidth+1};
+          })()`);
+          check('update controls reachable at '+Math.round(zoom*100)+'% renderer zoom',layout.reachable&&layout.count===4&&layout.horizontal,JSON.stringify(layout));
+        }
+      } finally { splash.webContents.setZoomFactor(zoomBefore); }
       check('update title and lead mention the versions', (await js('document.getElementById("updLead").textContent')).includes('99.0.0'));
       // with no installer asset the install button must never run anything: it falls back to the release page (not opened in the test)
       const noAsset = await installUpdateForTest();

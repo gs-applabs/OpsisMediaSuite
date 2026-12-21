@@ -17,10 +17,13 @@
     return s;
   };
   document.documentElement.lang = lang;
-  const reduced = init.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced) document.body.classList.add('reduced');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = () => !!init.reducedMotion || motion.matches;
+  const syncMotion = () => document.body.classList.toggle('reduced', reduced());
+  syncMotion();
+  motion.addEventListener('change', syncMotion);
   const slow = init.slow > 0 && init.slow <= 20 ? init.slow : 1;
-  const dur = (ms) => (reduced ? 140 : ms) * slow;
+  const dur = (ms) => ms * slow;
   const isFamily = init.kind === 'family';
   const isUpdate = init.kind === 'update' && !!init.update;
   document.body.classList.add(isFamily ? 'family' : 'welcome');
@@ -31,7 +34,7 @@
   /* ---------- animation helpers ---------- */
   function transformToTarget(target) {
     const r = card.getBoundingClientRect();
-    if (!target || reduced) return 'scale(0.94)';
+    if (!target) return 'scale(0.94)';
     const s = Math.max(0.02, target.w / r.width);
     const dx = target.x + target.w / 2 - (r.left + r.width / 2);
     const dy = target.y + target.h / 2 - (r.top + r.height / 2);
@@ -39,9 +42,10 @@
   }
   function enter() {
     document.body.classList.add('ready');
+    if (reduced()) return;
     const hidden = transformToTarget(init.target);
     const ms = dur(480);
-    card.animate([{ transform: hidden, opacity: reduced ? 0 : 0.15 }, { transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    card.animate([{ transform: hidden, opacity: 0.15 }, { transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)' });
     $('backdrop').animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms });
   }
   async function collapse(dontShow) {
@@ -50,9 +54,10 @@
     document.body.classList.add('closing');
     let target = init.target;
     try { const res = await api.requestClose(dontShow); if (res && res.target) target = res.target; } catch (_) { /* animate anyway */ }
+    if (reduced()) { api.done(); return; }
     const ms = dur(420);
     const to = transformToTarget(target);
-    const a = card.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: reduced ? 0 : 0.1 }], { duration: ms, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    const a = card.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.1 }], { duration: ms, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
     $('backdrop').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
     a.finished.then(() => api.done(), () => api.done());
   }
@@ -86,6 +91,8 @@
   function showPage(i) {
     page = Math.max(0, Math.min(PAGES - 1, i));
     [...$('pages').children].forEach((el, n) => { el.classList.toggle('active', n === page); el.setAttribute('aria-hidden', n === page ? 'false' : 'true'); });
+    $('pages').scrollTop=0;
+    document.querySelector('.stage').scrollTop=0;
     [...$('dots').children].forEach((el, n) => el.classList.toggle('active', n === page));
     $('dots').setAttribute('aria-label', tr('splash.page', { n: page + 1, total: PAGES }));
     $('btnBack').style.visibility = page === 0 ? 'hidden' : 'visible';
