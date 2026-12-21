@@ -1,5 +1,12 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — PASS 77: converter queue visual and keyboard closure (21/12/2026)
+
+- `d293146`: shared audio/video per-item finite clamped percentage, visible text and matching progressbar aria-valuenow; named per-file action buttons and responsive status/action cells. Eight progress cases and missing-element fixture passed in isolated JS. Existing conversion engines unchanged.
+- `3840814`: restore focused action by stable queue item ID and action after row rebuild (including thumbnail arrival); use adjacent surviving row or add button after removal, never steal focus from outside the queue. Cover controls have per-file accessible names. Audio dropzone keyboard button semantics, suppress repeated key activation. Focus restoration fixture passed in isolated JS. Actual Chromium/Electron layout, focus, converter operations and screen-reader acceptance not run.
+- Detailed guide remains 666/2880 (23.125%); no new translations. No new long CI jobs, Windows installation, production pin, release, actual screenshots or archived repository changes. These are R4.1 targeted source corrections; UX 5.0 remains separate. Remaining guide localization and real host/native/print/DPI/queue acceptance must be tracked separately from source completion.
+
+
 ## R4.1 — PASS 76: Music, Video and Photo Studio visual source closure (21/12/2026)
 
 - `708dd13`: remove fixed 640px music drawer clipping; existing independent scrollable playlist retained; metadata/collection control wrapping at narrow widths, unified reveal for search and toggle, inert when collapsed, aria-expanded, focus restoration on Escape. New source contract and open/close/idempotence fixture passed in isolated JS; real renderer self-test added, not run.
