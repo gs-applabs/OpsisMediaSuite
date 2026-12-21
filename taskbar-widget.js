@@ -21,7 +21,10 @@ function helperPath() {
 
 function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), run = spawn, platform = process.platform, loadPosition, savePosition }) {
   const available = platform === 'win32' && fs.existsSync(executable);
+  // A retiring process still owns its taskbar surfaces until it actually exits.
   let child = null;
+  let stopping = false, ready = false, blocked = false;
+  let lastConfigure = '', lastView = '', reader = null, forceTimer = null;
   let closed = false;
   let enabled = false;
   let settings = { lang: 'el', labels: {} };
@@ -32,26 +35,50 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
   let place = { anchor: 'end', offset: 0 };
   try { const saved = loadPosition?.(); if (valid(saved)) place = { anchor: saved.anchor, offset: saved.offset }; } catch { /* first run */ }
 
-  const write = message => { if (child?.stdin.writable) child.stdin.write(JSON.stringify(message) + '\n'); };
   const text = value => (typeof value === 'string' ? value.slice(0, 300) : '');
 
-  function configure() {
+  function configMessage() {
     const { lang, labels } = settings;
-    write({ type: 'configure', widget: enabled, light: false, lang, widgetPosition: place.anchor, widgetOffset: place.offset, dragLabel: text(labels.drag),
+    return { type: 'configure', widget: enabled, light: false, lang, widgetPosition: place.anchor, widgetOffset: place.offset, dragLabel: text(labels.drag),
       openLabel: 'Opsis Media Suite', prevLabel: text(labels.prev), playLabel: text(media.playing ? labels.pause : labels.play),
-      nextLabel: text(labels.next) });
+      nextLabel: text(labels.next) };
   }
-  function paint() {
+  function viewMessage() {
     const loaded = !!media.title;
     const artwork = typeof media.artwork === 'string' && media.artwork.length <= 12000 ? media.artwork : '';
-    write({ type: 'widget', title: text(media.title), artist: text(media.artist), artwork, playing: media.playing === true,
-      canPlay: loaded, canPrev: loaded, canNext: loaded });
+    return { type: 'widget', title: text(media.title), artist: text(media.artist), artwork, playing: media.playing === true,
+      canPlay: loaded, canPrev: loaded, canNext: loaded };
+  }
+
+  // At most the latest configure and view snapshots are retained in JS. Once
+  // the pipe signals backpressure, never append repeated metadata or artwork.
+  function flush() {
+    if (!child || stopping || !enabled || !ready || blocked || !child.stdin.writable) return;
+    const config=JSON.stringify(configMessage()), view=JSON.stringify(viewMessage());
+    try {
+      if(config!==lastConfigure) {
+        lastConfigure=config;
+        blocked=!child.stdin.write(config+'\n');
+      }
+      if(!blocked&&view!==lastView) {
+        lastView=view;
+        blocked=!child.stdin.write(view+'\n');
+      }
+    } catch { stop(); }
   }
 
   function ended(process) {
     if (child !== process) return;
-    child = null;
-    if (!closed && enabled) onStatus('HELPER-EXIT');
+    const wasStopping=stopping;
+    if(forceTimer)clearTimeout(forceTimer);
+    forceTimer=null;
+    reader?.close(); reader=null;
+    child=null; stopping=ready=blocked=false;
+    lastConfigure=lastView='';
+    if(!closed&&enabled) {
+      if(wasStopping)start();
+      else onStatus('HELPER-EXIT');
+    }
   }
 
   function start() {
@@ -64,11 +91,14 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
     try { process = run(executable, [], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); }
     catch { onStatus('HELPER-EXIT'); return; }
     child = process;
-    readline.createInterface({ input: process.stdout }).on('line', line => {
-      if (child !== process || closed || line.length > 4096) return;
+    stopping=ready=blocked=false; lastConfigure=lastView='';
+    reader=readline.createInterface({ input: process.stdout });
+    reader.on('line', line => {
+      if (child !== process || stopping || closed || !enabled || line.length > 4096) return;
       let message;
       try { message = JSON.parse(line); } catch { return; }
-      if (message?.type === 'ready') { configure(); paint(); }
+      if (message?.type === 'ready') { ready=true; flush(); }
+      else if (!ready) return;
       else if (message?.type === 'widget' && (ACTIONS.has(message.action) || message.action === 'open')) onAction(message.action);
       else if (message?.type === 'taskbar-position') {
         const next = { anchor: message.anchor, offset: message.position };
@@ -78,37 +108,40 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
       }
       else if (message?.type === 'taskbar-status' && typeof message.status === 'string' && STATUS.test(message.status)) onStatus(message.status);
     });
-    process.stdin.on('error', () => { /* helper ended before consuming the write */ });
-    process.once('error', () => ended(process));
+    process.stdin.on('drain',()=>{if(child===process&&!stopping){blocked=false;flush();}});
+    process.stdin.on('error', () => { if(child===process&&!stopping)stop(); });
+    // Spawn errors have no process to retire. Errors on an existing child do
+    // not prove that Explorer surfaces were released; wait for exit/close.
+    process.once('error', () => { if(!process.pid)ended(process);else if(child===process)stop(); });
     process.once('exit', () => ended(process));
+    process.once('close', () => ended(process));
   }
 
   function stop() {
-    const active = child;
-    child = null;
-    if (!active) return;
-    active.stdin.end();
-    const force = setTimeout(() => { if (active.exitCode === null) active.kill(); }, 1500);
-    force.unref?.();
-    active.once('exit', () => clearTimeout(force));
+    const active=child;
+    if(!active||stopping)return;
+    stopping=true; ready=false; blocked=false;
+    try { active.stdin.end(); } catch {}
+    forceTimer=setTimeout(()=>{
+      if(child===active&&active.exitCode===null)try{active.kill();}catch{}
+    },1500);
+    forceTimer.unref?.();
   }
 
   return {
     available,
-    get running() { return !!child; },
+    get running() { return !!child && !stopping; },
     setEnabled(on, next) {
       if (next) settings = next;
       enabled = on === true && !closed;
       if (!enabled) { stop(); onStatus(''); return; }
-      if (child) { configure(); paint(); } else start();
+      if (child) flush(); else start();
     },
     update(next) {
-      const playingChanged = media.playing !== next.playing;
       media = { title: next.title, artist: next.artist, artwork: next.artwork, playing: next.playing };
       // A new title is also the moment to retry a helper that ended.
       if (!child) { start(); return; }
-      if (playingChanged) configure();
-      paint();
+      flush();
     },
     close() { closed = true; enabled = false; stop(); },
   };

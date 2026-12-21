@@ -75,3 +75,36 @@ test('unavailable without the helper or outside Windows', () => {
   assert.equal(harness({ executable: __filename + '.missing' }).widget.available, false);
   assert.equal(harness({ platform: 'linux' }).widget.available, false);
 });
+
+test('rapid disable and enable never starts a second helper until the first exits', async () => {
+  const h=harness();
+  h.widget.setEnabled(true,{lang:'en',labels});h.say({type:'ready'});await h.tick();
+  const first=h.children[0];
+  h.widget.setEnabled(false);h.widget.setEnabled(true);
+  assert.equal(h.children.length,1);
+  first.stdout.write(JSON.stringify({type:'widget',action:'next'})+'\n');
+  await h.tick();assert.deepEqual(h.actions,[]);
+  first.emit('exit');
+  assert.equal(h.children.length,2);
+  h.say({type:'ready'});h.widget.update({title:'New',playing:true});
+  await h.tick();assert.equal(h.sent.findLast(m=>m.type==='widget').title,'New');
+  h.widget.close();h.children[1].emit('exit');
+  assert.equal(h.children.length,2);
+});
+test('pipe backpressure retains only the latest snapshots and suppresses duplicate writes',async()=>{
+  const h=harness();
+  h.widget.setEnabled(true,{lang:'en',labels});
+  const stdin=h.children[0].stdin,write=stdin.write.bind(stdin);
+  let hold=true;
+  stdin.write=(...args)=>{const ok=write(...args);return hold?false:ok;};
+  h.say({type:'ready'});await h.tick();
+  assert.equal(h.sent.length,1);
+  for(let i=0;i<1000;i++)h.widget.update({title:'Track '+i,playing:true});
+  assert.equal(h.sent.length,1);
+  hold=false;stdin.emit('drain');await h.tick();
+  assert.equal(h.sent.length,3);
+  assert.equal(h.sent.findLast(m=>m.type==='widget').title,'Track 999');
+  for(let i=0;i<1000;i++)h.widget.update({title:'Track 999',playing:true});
+  assert.equal(h.sent.length,3);
+  h.widget.close();h.children[0].emit('exit');
+});
