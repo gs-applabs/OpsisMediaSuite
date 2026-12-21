@@ -227,3 +227,33 @@ test('playlist drawer source connects expansion, inertness and focus to every en
  assert.ok(app.includes("button.setAttribute('aria-expanded',String(expanded))"));
  assert.ok(css.includes('.playlist-drawer.open { max-height: none; overflow: visible;'));
 });
+
+
+test('interactive finder ranks exact destination names ahead of prose while Help keeps its order',()=>{
+ const rows=guide.list('en','metadata'),ranked=guide.rankedList('en','metadata');
+ assert.deepEqual(new Set(ranked.map(r=>r.target)),new Set(rows.map(r=>r.target)));
+ assert.equal(guide.rankedList('en','Duplicate path review')[0].target,'playlistDuplicates');
+ assert.equal(guide.rankedList('el','ΕΛΕΓΧΟΣ ΔΙΠΛΩΝ ΔΙΑΔΡΟΜΩΝ')[0].target,'playlistDuplicates');
+ assert.equal(guide.rankedList('de','Dateien öffnen',{'vp.openFiles':'Dateien öffnen'})[0].target,'vpOpen');
+ assert.deepEqual(guide.rankedList('en',''),guide.list('en',''));
+ assert.deepEqual(guide.rankedList('en','not-a-feature-123'),[]);
+});
+test('finder highlighting preserves graphemes and untrusted text without adding markup',()=>{
+ const f=guide.highlightParts;
+ assert.deepEqual(f('Υπότιτλοι και ήχος','υποτιτλοι'),[{text:'Υπότιτλοι',match:true},{text:' και ήχος',match:false}]);
+ assert.deepEqual(f('Cafe\u0301','CAFE'),[{text:'Cafe\u0301',match:true}]);
+ assert.deepEqual(f('ΟΣ','ος'),[{text:'ΟΣ',match:true}]);
+ assert.deepEqual(f('🎵 Music','🎵'),[{text:'🎵',match:true},{text:' Music',match:false}]);
+ assert.deepEqual(f('<img> music','img'),[{text:'<',match:false},{text:'img',match:true},{text:'> music',match:false}]);
+ assert.deepEqual(f('Metadata','meta metadata'),[{text:'Metadata',match:true}]);
+ assert.deepEqual(f('Metadata',''),[{text:'Metadata',match:false}]);
+});
+test('interactive result highlighting uses text nodes and existing navigation owner',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8');
+ const block=app.slice(app.indexOf('function initFeatureGuide(){'),app.indexOf('initFeatureGuide();'));
+ assert.match(block,/OpsisFeatureGuide\.rankedList/);
+ assert.match(block,/document\.createTextNode\(part\.text\)/);
+ assert.match(block,/mark\.textContent=part\.text/);
+ assert.doesNotMatch(block,/innerHTML/);
+ assert.match(block,/e\.key==='Home'\?results\.firstElementChild:e\.key==='End'\?results\.lastElementChild/);
+});

@@ -1518,3 +1518,6 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
   .conv-panel .conv-row > .conv-bar { grid-column:1/-2;grid-row:4; }
   .conv-panel .conv-row > .conv-percent { grid-row:4; }
 }
+
+/* Finder matches preserve the existing text foreground and skin contrast. */
+.feature-guide-result .feature-guide-match{background:transparent;color:inherit;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.18em;}
