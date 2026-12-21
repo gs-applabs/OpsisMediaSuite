@@ -19,7 +19,20 @@
   document.documentElement.lang = lang;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const reduced = () => !!init.reducedMotion || motion.matches;
-  const syncMotion = () => document.body.classList.toggle('reduced', reduced());
+  const activeMotion=new Set();
+  function animate(element,frames,options){
+    const a=element.animate(frames,options);
+    activeMotion.add(a);
+    const release=()=>activeMotion.delete(a);
+    a.finished.then(release,release);
+    return a;
+  }
+  const syncMotion = () => {
+    document.body.classList.toggle('reduced',reduced());
+    // CSS cannot stop running Web Animations. Respect a live OS preference
+    // change by cancelling only this dialog's own transition animations.
+    if(reduced())for(const a of [...activeMotion])a.cancel();
+  };
   syncMotion();
   motion.addEventListener('change', syncMotion);
   const slow = init.slow > 0 && init.slow <= 20 ? init.slow : 1;
@@ -45,8 +58,8 @@
     if (reduced()) return;
     const hidden = transformToTarget(init.target);
     const ms = dur(480);
-    card.animate([{ transform: hidden, opacity: 0.15 }, { transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)' });
-    $('backdrop').animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms });
+    animate(card,[{ transform: hidden, opacity: 0.15 }, { transform: 'none', opacity: 1 }], { duration: ms, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    animate($('backdrop'),[{ opacity: 0 }, { opacity: 1 }], { duration: ms });
   }
   async function collapse(dontShow) {
     if (closing) return;
@@ -57,8 +70,8 @@
     if (reduced()) { api.done(); return; }
     const ms = dur(420);
     const to = transformToTarget(target);
-    const a = card.animate([{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.1 }], { duration: ms, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
-    $('backdrop').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
+    const a = animate(card,[{ transform: 'none', opacity: 1 }, { transform: to, opacity: 0.1 }], { duration: ms, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+    animate($('backdrop'),[{ opacity: 1 }, { opacity: 0 }], { duration: ms, fill: 'forwards' });
     a.finished.then(() => api.done(), () => api.done());
   }
 
@@ -95,6 +108,7 @@
     document.querySelector('.stage').scrollTop=0;
     [...$('dots').children].forEach((el, n) => el.classList.toggle('active', n === page));
     $('dots').setAttribute('aria-label', tr('splash.page', { n: page + 1, total: PAGES }));
+    if(page===0&&document.activeElement===$('btnBack'))$('btnNext').focus();
     $('btnBack').style.visibility = page === 0 ? 'hidden' : 'visible';
     $('btnNext').textContent = page === PAGES - 1 ? tr('splash.finish') : tr('splash.next');
   }

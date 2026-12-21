@@ -167,3 +167,13 @@ test('auxiliary dialog source supports short viewports, narrow cards and motion-
  assert.match(js,/if \(reduced\(\)\) \{ api\.done\(\); return; \}/);
  assert.match(js,/motion\.addEventListener\('change', syncMotion\)/);
 });
+
+test('live reduced-motion changes cancel only owned splash transitions and keep close completion',()=>{
+ const js=fs.readFileSync(path.join(root,'splash.js'),'utf8');
+ assert.match(js,/const activeMotion=new Set\(\)/);
+ assert.match(js,/activeMotion\.add\(a\)/);
+ assert.match(js,/a\.finished\.then\(release,release\)/);
+ assert.match(js,/if\(reduced\(\)\)for\(const a of \[\.\.\.activeMotion\]\)a\.cancel\(\)/);
+ assert.match(js,/a\.finished\.then\(\(\) => api\.done\(\), \(\) => api\.done\(\)\)/);
+ assert.match(js,/if\(page===0&&document\.activeElement===\$\('btnBack'\)\)\$\('btnNext'\)\.focus\(\)/);
+});
