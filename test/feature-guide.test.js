@@ -390,3 +390,22 @@ test('enhancer workbench labels are localized in all supported languages',()=>{
   const labels=guide.enhancerUi(lang);assert.equal(Object.keys(labels).length,13);assert.ok(Object.values(labels).every(s=>typeof s==='string'&&s.length));
  }
 });
+
+test('enhancer view setting is local, validated and localized',()=>{
+ const B=require('../renderer/backup'),key='waveframe.enhancerView',store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ assert.equal(B.readPreference(storage,key,'advanced'),'advanced');assert.ok(B.persist(storage,key,'basic'));
+ assert.equal(B.readPreference(storage,key),'basic');assert.equal(B.persist(storage,key,'invalid'),false);
+ assert.equal(Object.hasOwn(B.collect(storage),key),false);assert.deepEqual(B.sanitize({[key]:'advanced'}),{});
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.enhancerViewUi(lang)).every(s=>typeof s==='string'&&s.length));
+});
+test('enhancer overview uses existing panels, retains category and prepares advanced search targets',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=name=>fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8');
+ const app=read('app.js'),sections=read('sections.js'),html=read('index.html');
+ assert.ok(app.includes("setOverview(mode==='basic'?['enhance.presets','enhance.fxTitle']:null)"));
+ assert.ok(app.includes("if(row.tab==='enhance')prepareEnhancerTarget(target);"));
+ assert.ok(sections.includes('group.nav.hidden=!!group.overview'));
+ assert.ok(sections.includes('select(group.selected)'));
+ assert.ok(sections.includes('group.containsOverviewTarget(target)'));
+ for(const id of ['presetGrid','eqRack','btnResetFx','fxPresence','swMasterEnable'])assert.equal(html.split('id="'+id+'"').length,2);
+});

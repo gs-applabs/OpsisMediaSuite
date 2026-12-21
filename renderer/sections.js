@@ -45,20 +45,32 @@
     const first = list[0].elements[0];
     const nav = document.createElement('div');
     nav.className = 'sec-nav'; nav.setAttribute('role', 'tablist'); nav.dataset.sections = name;
-    const group = { name, nav, list, tabs: [], selected: 0 };
+    const group = { name, nav, list, tabs: [], selected: 0, overview: null };
     const select = (index) => {
       group.selected = index;
       list.forEach((item, j) => {
-        const on = j === index;
+        const on = group.overview ? group.overview.has(item.key) : j === index;
         for (const element of item.elements) { element.classList.toggle('sec-off', !on); if (on && element.tagName === 'DETAILS') element.open = true; }
-        group.tabs[j].setAttribute('aria-selected', String(on)); group.tabs[j].tabIndex = on ? 0 : -1; group.tabs[j].classList.toggle('active', on);
+        const selected=j===index;
+        group.tabs[j].setAttribute('aria-selected', String(selected)); group.tabs[j].tabIndex = selected&&!group.overview ? 0 : -1; group.tabs[j].classList.toggle('active', selected);
       });
-      if (list[index].onShow) list[index].onShow();
+      if(!group.overview&&list[index].onShow)list[index].onShow();
     };
     group.select = (index) => {
-      if (!Number.isInteger(index) || index < 0 || index >= list.length || !group.nav.isConnected) return;
+      if (!Number.isInteger(index) || index < 0 || index >= list.length || !group.nav.isConnected || group.overview) return;
       select(index); remember(name, index);
     };
+    // Overview is a presentation mode over existing elements, not a second
+    // set of controls. It preserves the selected advanced category.
+    group.setOverview = keys => {
+      if(!group.nav.isConnected)return false;
+      if(keys!==null&&(!Array.isArray(keys)||!keys.length||keys.some(key=>!list.some(item=>item.key===key))))return false;
+      group.overview=keys===null?null:new Set(keys);
+      group.nav.hidden=!!group.overview;
+      select(group.selected);
+      return true;
+    };
+    group.containsOverviewTarget = target => !!(target&&group.overview&&list.some(item=>group.overview.has(item.key)&&item.elements.some(element=>element===target||element.contains(target))));
     list.forEach((item, index) => {
       const tab = document.createElement('button');
       tab.type = 'button'; tab.className = 'sec-tab'; tab.setAttribute('role', 'tab'); tab.id = 'secTab' + (++sequence);
@@ -91,7 +103,10 @@
     for (const group of groups) {
       if (!group.nav.isConnected) continue;
       const index = group.list.findIndex((item) => item.elements.some((element) => element === target || element.contains(target)));
-      if (index >= 0) { group.select(index); found = true; }
+      if (index >= 0) {
+        if(group.overview){if(group.containsOverviewTarget(target))found=true;continue;}
+        group.select(index); found = true;
+      }
     }
     return found;
   }

@@ -1604,3 +1604,16 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .enhancer-ab-slot button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
 #enhancerSignalState,#enhancerABStatus{min-height:1.2em;margin-block:6px 0;}
 @media(forced-colors:active){#enhancerPeakFill{background:Highlight;}#enhancerPeakFill.over{background:CanvasText;}.enhancer-ab-slot{border-color:CanvasText;}}
+
+/* R5 UX-03: Basic is an overview of the same original control panels. */
+.sec-nav[hidden]{display:none;}
+.enhancer-view-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:8px 12px;}
+#enhancerViewMode{display:flex;flex-wrap:wrap;gap:6px;min-width:0;}
+#enhancerViewMode button{min-height:34px;white-space:normal;overflow-wrap:anywhere;}
+#enhancerViewMode button[aria-pressed="true"]{border:2px solid currentColor;box-shadow:inset 0 -2px var(--accent);}
+#enhancerViewHint{flex:1 1 200px;margin:0;}
+#enhancerViewHint[hidden]{display:none;}
+#tab-enhance[data-enhancer-view="basic"] .enhance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));align-items:start;gap:12px;}
+#tab-enhance[data-enhancer-view="basic"] .enhance-col{min-width:0;}
+#enhancerViewMode button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(forced-colors:active){#enhancerViewMode button[aria-pressed="true"]{border-color:Highlight;box-shadow:none;}}

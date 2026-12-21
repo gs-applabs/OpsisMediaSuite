@@ -1177,6 +1177,7 @@ function initFeatureGuide(){
   if(row.tab==='player'&&target?.closest('#playlistDrawer'))setPlaylistDrawer(true);
   if(row.tab==='video'&&target?.closest('#vpSubOnline'))window.WaveframeVideoPlayer?.setSubtitleSearchOpen(true);
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+  if(row.tab==='enhance')prepareEnhancerTarget(target);
   OpsisSections.reveal(target);
   const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
   // A disabled photo control needs an open document first. Keep its visual
@@ -2358,6 +2359,7 @@ document.getElementById('visualizerWrap').addEventListener('dblclick',e=>{if(!e.
 document.addEventListener('fullscreenchange',()=>requestAnimationFrame(resizeCanvas));
 document.getElementById('mixedSnap').addEventListener('click',()=>document.getElementById('vpSnap').click());
 // Large groups of settings are shown one category at a time.
+let enhancerSectionGroup=null;
 {
   const byId=id=>document.getElementById(id),group=(key,...elements)=>({key,elements});
   const videoGroup=id=>byId(id).closest('details');
@@ -2377,9 +2379,36 @@ document.getElementById('mixedSnap').addEventListener('click',()=>document.getEl
   for(const summary of document.querySelectorAll('#phSliders > .ph-group > summary'))summary.addEventListener('click',()=>{const own=summary.parentElement;if(own.open)return;for(const other of document.querySelectorAll('#phSliders > .ph-group[open]'))if(other!==own)other.open=false;});
   const panelOf=id=>byId(id).closest('.panel');
   // the curve is drawn at the size it has on screen, so it is measured again when its category returns
-  OpsisSections.mount('enhance',[{key:'enhance.eq',elements:[panelOf('eqRack')],onShow:resizeEqCurve},group('enhance.presets',panelOf('presetGrid'),panelOf('userPresetList'),panelOf('loudnessInfo')),group('enhance.fxTitle',panelOf('btnResetFx')),group('enhance.advanced',panelOf('fxPresence'))]);
+  enhancerSectionGroup=OpsisSections.mount('enhance',[{key:'enhance.eq',elements:[panelOf('eqRack')],onShow:resizeEqCurve},group('enhance.presets',panelOf('presetGrid'),panelOf('userPresetList'),panelOf('loudnessInfo')),group('enhance.fxTitle',panelOf('btnResetFx')),group('enhance.advanced',panelOf('fxPresence'))]);
   OpsisSections.mount('settings',[group('box.general',panelOf('featureGuideTitle'),panelOf('btnInstallDeps'),panelOf('langTrack')),group('box.look',panelOf('skinGrid'),panelOf('bgGrid')),group('settings.systemTitle',panelOf('swAutostart'),panelOf('btnBackupExport')),group('settings.about',panelOf('btnShowTutorial'))]);
 }
+const enhancerViewKey='waveframe.enhancerView',enhancerViewMode=document.getElementById('enhancerViewMode'),enhancerViewHint=document.getElementById('enhancerViewHint');
+let currentEnhancerView='advanced';
+function syncEnhancerViewLabels(){
+ const labels=OpsisFeatureGuide.enhancerViewUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ enhancerViewMode.setAttribute('aria-label',labels.view);
+ enhancerViewHint.textContent=labels.hint;
+ for(const button of enhancerViewMode.querySelectorAll('[data-enhancer-view]')){
+  button.textContent=labels[button.dataset.enhancerView];
+  button.setAttribute('aria-pressed',String(button.dataset.enhancerView===currentEnhancerView));
+ }
+}
+function setEnhancerView(mode,persist=false){
+ if(!['basic','advanced'].includes(mode)||!enhancerSectionGroup)return false;
+ if(!enhancerSectionGroup.setOverview(mode==='basic'?['enhance.presets','enhance.fxTitle']:null))return false;
+ currentEnhancerView=mode;
+ document.getElementById('tab-enhance').dataset.enhancerView=mode;
+ enhancerViewHint.hidden=mode!=='basic';
+ syncEnhancerViewLabels();
+ if(persist)WaveframeBackup.persist(localStorage,enhancerViewKey,mode);
+ return true;
+}
+function prepareEnhancerTarget(target){
+ if(currentEnhancerView==='basic'&&target?.closest('[data-section="enhance"]')&&!enhancerSectionGroup.containsOverviewTarget(target))setEnhancerView('advanced');
+}
+for(const button of enhancerViewMode.querySelectorAll('[data-enhancer-view]'))button.addEventListener('click',()=>setEnhancerView(button.dataset.enhancerView,true));
+document.addEventListener('waveframe:language-changed',syncEnhancerViewLabels);
+setEnhancerView(WaveframeBackup.readPreference(localStorage,enhancerViewKey,'advanced'));
 // the video settings remember whether they were left open; on the music tab the gear opens the audio enhancer
 const videoSettings=document.getElementById('vpSettings');
 videoSettings.open=localStorage.getItem('waveframe.video.settingsOpen')==='1';
@@ -5209,6 +5238,17 @@ window.__selfTest = async function () {
     // #7: switches are real switches whose initial state comes from the engine
     const sws = ['swMasterEnable', 'swNormalize', 'swPreservePitch', 'swCompressor', 'swReverb', 'swExciter', 'swTrackNotif', 'swAutostart'].map((id) => document.getElementById(id));
     check('switches expose role=switch and aria-checked', sws.every((b) => b && b.getAttribute('role') === 'switch' && /^(true|false)$/.test(b.getAttribute('aria-checked'))));
+    {
+      const oldView=currentEnhancerView,oldSection=enhancerSectionGroup.selected,oldState=JSON.stringify(engine.state);
+      setEnhancerView('basic');
+      check('basic enhancer shows original preset and effect controls',enhancerSectionGroup.nav.hidden&&!document.getElementById('presetGrid').closest('.panel').classList.contains('sec-off')&&!document.getElementById('btnResetFx').closest('.panel').classList.contains('sec-off')&&document.getElementById('eqRack').closest('.panel').classList.contains('sec-off'));
+      OpsisSections.reveal(document.getElementById('presetGrid'));
+      check('basic navigation retains advanced category',enhancerSectionGroup.selected===oldSection&&currentEnhancerView==='basic');
+      prepareEnhancerTarget(document.getElementById('eqRack'));
+      check('advanced finder target restores full category navigation',currentEnhancerView==='advanced'&&!enhancerSectionGroup.nav.hidden&&enhancerSectionGroup.selected===oldSection);
+      check('view changes do not modify DSP state',JSON.stringify(engine.state)===oldState);
+      setEnhancerView(oldView);
+    }
     check('switch initial states mirror the engine', document.getElementById('swMasterEnable').classList.contains('active') === engine.state.masterEnabled && document.getElementById('swPreservePitch').classList.contains('active') === engine.state.preservePitch && document.getElementById('swNormalize').classList.contains('active') === engine.state.normalizationEnabled);
     els.swReverb.click();
     await new Promise((r) => setTimeout(r, 0)); // MutationObserver callbacks run as microtasks
