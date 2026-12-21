@@ -1,5 +1,18 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — active 3.1.1 source closure, 21/12/2026
+
+Released baseline: v3.1.1 (`1f9cd67d9303c3e7953a88ae19b95896e23ce143`); four exact-head workflows passed (50662362373, 50662362345, 50662362343, 50662362459). General CI 640/640. Master `4fc2eb3b07e2e25517fbc71f546cc69272951ec0`, CI 50668814636: 645/645. These are historical release/master results, not tests of the new source candidate. No release or production dependency promotion.
+
+- M-05 / Help and Family: `6232d01`, `37d061b`, `6dd7d77`: shared eight-page overview and welcome copy, 20 locales, localized five FAQ entries, license navigation, localized six family cards with Chronikologio in offline catalogue, bounded fallback matching source text. JS isolate checked 160 overview pages, 100 FAQ pairs and 120 app/locale combinations; this is coverage, not linguistic/visual acceptance. Historical release notes and official license texts preserved; some license explanatory notes retain Greek language tags. Detailed feature-finder descriptions still have English fallbacks; do not mark whole M-05 complete.
+- M-05 / Signature Glass: `26cd898` retains all 20 skins. Effective vs requested material, opaque rollback when native API/color change fails, accessibility and full-screen restrictions, restart replay and listener teardown; suppress stale success badge. Three new event-adapter tests passed in JS isolate. Native composition, DPI and physical Windows acceptance NOT_TESTED.
+- Canonical OPSIS.UI: current vendored CSS byte equality (Git blob 8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965) with active public candidate branch candidate/ui-0.7.0. No recopy, no archived provider scan, no new production pin. Full Electron/native host parity remains open.
+- M-04 / taskbar: `fe2b4ba` keeps exactly one taskbar helper owner until process exit, ignores retiring child messages, defers re-enable until prior owner retires, and coalesces latest configure/view data under pipe backpressure. 7/7 existing and new widget fixtures passed with a JS event/pipe adapter, including 1,000 updates during backpressure and 1,000 duplicates. No actual Explorer, host or Crawler co-running acceptance.
+- M-06 / R7: `d62b05b` corrected reduced-motion CSS to select poster-r7.png rather than retained R6 poster, isolates installer AUMID and excludes its window from the taskbar. Two source-contract checks passed in JS isolate. Existing R7 MP4 and poster bytes untouched. Installer-only opt-in semantics, Skip/Esc, volume controls, watchdog, CSP and reduced-motion behavior preserved. Actual installed playback, audible output and SMTC isolation NOT_TESTED.
+
+Source candidate is six commits ahead, zero behind master before this documentation commit. Previous 15/24 verified, 17/24 implemented-or-verified counts remain historical; do not infer a new whole-product percentage from focused tests. Consolidate exact-head CI after remaining source/visual work instead of repeated long certification runs. Remaining: detailed guide localization, real host compatibility and shell coexistence, native glass/DPI/accessibility, installed R7 playback, physical audio/print and final frozen-candidate certification. No changes to GearWin, Chronikologio or archived repositories in this pass.
+
+
 ## R4.1 — Claude closure pass (19/12/2026), base d9dbaae
 
 Local commits on top of d9dbaae; not pushed, so no CI evidence exists for them and no criterion changes state. Historical baseline stays 15/24 verified, 17/24 implemented or verified.
