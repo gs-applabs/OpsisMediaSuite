@@ -1,5 +1,13 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — PASS 75: Audio Enhancer, finder and live reduced motion (21/12/2026)
+
+- `52ce4e3`: authored 234 missing title/description pairs for all 13 enhancer destinations in 18 additional languages, with existing Greek/English retained. Checked 260/260 requested-language entries, LUFS local file limits (32 MiB / French 32 Mio, 10 minutes) and AudioWorklet search in JS isolate. Full detailed guide coverage 666/2880 (23.125%); no independent linguistic certification.
+- `83f8e47`: reveal the actual playlist drawer for all contained finder targets, not only metadata/crossfade; invalidate stale lazy-module navigation on a later tab selection or search; focus noninteractive panels with temporary tabindex, preserve original controls and never execute action on navigation. Readable wrapping, scroll margin, high-contrast focus. Source check passed; real renderer fixture for duplicate-path target added, not executed.
+- `e05e7e6`: track only owned Web Animations in auxiliary dialogs, cancel active transitions when OS reduced-motion preference changes, release tracked animations on completion/rejection and retain close callback. Return focus to Next when Back becomes hidden on first page. Source check and isolated two-animation cancellation fixture passed.
+- Exact branch-source checks only. No new long CI jobs, native Windows acceptance, screenshots, release or production dependency promotion; no new UX 5.0 redesign or archived repository changes. Remaining detailed guide coverage, physical host/shell, DPI, audio/print and consolidated acceptance remain open.
+
+
 ## R4.1 — PASS 74: targeted localization and auxiliary visual closure (21/12/2026)
 
 - `e3e589a`: all seven detailed metadata guide entries in all 20 languages, including backup/undo, consent, AcoustID prerequisites, and updated MP3/FLAC plus supported WAV/M4A/OGG/OPUS layout limits. 106 previously missing locale-entry pairs authored; 140/140 metadata combinations checked in JS isolate. Full guide unchanged at 144 destinations: 432/2880 descriptions are in the requested language including existing Greek/English and translated collage (explicit fallback elsewhere); no claim of complete guide localization or independent linguistic review.
