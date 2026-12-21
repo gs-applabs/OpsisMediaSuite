@@ -15,6 +15,7 @@ class Element {
     this.classList = { add: (n) => names.add(n), remove: (...ns) => ns.forEach((n) => names.delete(n)), contains: (n) => names.has(n), toggle: (n, on) => { if (on) names.add(n); else names.delete(n); } };
   }
   setAttribute(name, value) { this.attributes[name] = value; }
+  removeAttribute(name) { delete this.attributes[name]; if(name==='id')this.id=''; }
   addEventListener(type, run) { this.listeners[type] = run; }
   append(...items) { for (const item of items) { item.parentNode = this; this.children.push(item); } }
   insertBefore(item, before) { item.parentNode = this; this.children.splice(this.children.indexOf(before), 0, item); }
@@ -165,7 +166,7 @@ test('Glass follows OS accessibility, fullscreen and supported builds without re
     Object.assign(win, {
       isFullScreen:()=>full, isDestroyed:()=>false,
       setBackgroundMaterial:value=>calls.push(value), setBackgroundColor:()=>{},
-      webContents:{isDestroyed:()=>false,send:(_,value)=>{last=value;}}
+      webContents:Object.assign(new EventEmitter(),{isDestroyed:()=>false,send:(_,value)=>{last=value;}})
     });
     const set = bindMaterial(win,theme,platform,build);
     set('mica'); set('mica');
@@ -190,4 +191,16 @@ test('Appearance backups only restore supported material preferences', () => {
     assert.deepEqual(backup.sanitize(data),data);
   }
   assert.equal(backup.sanitize({'waveframe.material':'unsupported'}),null);
+});
+
+test('category tabs point to their original or temporary panel IDs and release temporary IDs on remount',()=>{
+ const x=load();x.panels[0].id='originalPanel';
+ const group=x.sections.mount('demo',[{key:'k.0',elements:[x.panels[0],x.panels[2]]},x.items()[1]]);
+ assert.equal(group.tabs[0].attributes['aria-controls'],'originalPanel '+x.panels[2].id);
+ assert.equal(group.tabs[1].attributes['aria-controls'],x.panels[1].id);
+ assert.ok(x.panels[2].id);
+ x.sections.mount('demo',x.items().slice(0,1));
+ assert.equal(x.panels[0].id,'originalPanel');
+ assert.equal(x.panels[2].id,'');
+ assert.equal(x.panels[1].dataset.sectionGeneratedId,undefined);
 });

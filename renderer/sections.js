@@ -34,6 +34,9 @@
         if (element.dataset.section !== group.name) continue;
         element.classList.remove('sec-off', 'sec-panel');
         delete element.dataset.section;
+        if (element.dataset.sectionGeneratedId === group.name) {
+          element.removeAttribute('id'); delete element.dataset.sectionGeneratedId;
+        }
       }
       group.nav.remove();
       groups.splice(i, 1);
@@ -60,7 +63,11 @@
       const tab = document.createElement('button');
       tab.type = 'button'; tab.className = 'sec-tab'; tab.setAttribute('role', 'tab'); tab.id = 'secTab' + (++sequence);
       tab.setAttribute('data-i18n', item.key); tab.textContent = dictionary(item.key);
-      for (const element of item.elements) { element.classList.add('sec-panel'); element.dataset.section = name; }
+      for (const element of item.elements) {
+        element.classList.add('sec-panel'); element.dataset.section = name;
+        if (!element.id) { element.id='secPanel'+(++sequence); element.dataset.sectionGeneratedId=name; }
+      }
+      tab.setAttribute('aria-controls',item.elements.map(element=>element.id).join(' '));
       tab.addEventListener('click', () => group.select(index));
       group.tabs.push(tab); nav.append(tab);
     });
@@ -68,7 +75,7 @@
       const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
       let next = step ? (group.selected + step + list.length) % list.length : event.key === 'Home' ? 0 : event.key === 'End' ? list.length - 1 : -1;
       if (next < 0) return;
-      event.preventDefault(); event.stopPropagation(); group.select(next); group.tabs[next].focus();
+      event.preventDefault(); event.stopPropagation(); group.select(next); group.tabs[next].focus(); group.tabs[next].scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'});
     });
     first.parentNode.insertBefore(nav, first);
     groups.push(group);
