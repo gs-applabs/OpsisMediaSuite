@@ -904,3 +904,18 @@ test('collage arranges itself by date or by what the pictures look like', () => 
   assert.match(C.stamp(null, Date.UTC(2022, 5, 15, 12)), /^2022:06:15 /);
   assert.deepEqual(C.colourFacts([255, 0, 0, 255]), { hue: 0, saturation: 1, light: .299 });
 });
+
+test('collage paper preview is released with the current scene and cannot display a stale page',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=p=>fs.readFileSync(path.join(__dirname,'..','renderer',p),'utf8'),js=read('collage.js');
+ const clear=js.slice(js.indexOf('function clearPaperPreview()'),js.indexOf('// --- selection outline'));
+ const preview=js.slice(js.indexOf('function printPreview()'),js.indexOf("for(const id of printIds)$('phCollage'+id).addEventListener('change',()=>{if(!$('phCollagePaperPreview').hidden)"));
+ const paper={hidden:false,width:300,height:500},canvas={width:1000,height:500,hidden:false};
+ const fixture=new Function('$','canvas','clearGesture','P','locked','visible','config','key','printOptions','fit',
+ "let readyKey='current',previewCells=[1];"+clear+preview+";return {release,printPreview};")(
+ id=>id==='phCollagePaperPreview'?paper:null,canvas,()=>{}, {pdfLayout:()=>null},()=>false,()=>true,()=>({}),()=> 'current',()=>({}),()=>null);
+ fixture.printPreview();assert.equal(paper.hidden,true);assert.equal(paper.width,0);assert.equal(paper.height,0);
+ paper.hidden=false;paper.width=300;paper.height=500;
+ fixture.release();assert.equal(paper.hidden,true);assert.equal(paper.width,0);assert.equal(paper.height,0);assert.equal(canvas.width,0);
+ assert.ok(read('index.html').includes('data-i18n-aria="collage.printPreview" aria-label="Προεπισκόπηση εκτύπωσης"'));
+});
