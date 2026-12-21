@@ -1467,3 +1467,10 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .sec-tab { min-width:0; max-width:100%; overflow-wrap:anywhere; white-space:normal; line-height:1.3; }
 @media (max-width:560px) { .sec-tab { flex:1 1 124px; padding:7px 9px; } }
 @media (forced-colors:active) { .sec-tab.active { background:Highlight;color:HighlightText;border-color:Highlight; } .sec-tab:focus-visible { outline-color:Highlight; } }
+
+/* Search destination focus remains visible even when the target is a panel. */
+.feature-guide-highlight { scroll-margin-block:12px;scroll-margin-inline:8px; }
+.feature-guide-result:focus-visible { outline-offset:-2px; }
+.feature-guide-popover { overscroll-behavior:contain; }
+.feature-guide-result > * { min-width:0;max-width:100%;overflow-wrap:anywhere; }
+@media (forced-colors:active) { .feature-guide-highlight,.feature-guide-result:focus-visible { outline-color:Highlight!important;box-shadow:none; } }

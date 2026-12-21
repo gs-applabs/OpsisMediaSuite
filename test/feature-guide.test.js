@@ -209,3 +209,9 @@ test('all 13 enhancer entries use requested language and retain LUFS prerequisit
  assert.ok(guide.list(lang,'AudioWorklet').some(r=>r.target==='experimentalWorklet'));
  }
 });
+
+test('finder opens all playlist destinations and rejects stale async navigation',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'..','renderer','app.js'),'utf8');
+ const body=app.slice(app.indexOf('function initFeatureGuide()'),app.indexOf('initFeatureGuide();'));
+ for(const fragment of ["target?.closest('#playlistDrawer')","try { showTab(row.tab); } finally { routing=false; }","if(!routing)++navGeneration","function open(){++navGeneration","generation!==navGeneration","dest.tabIndex=-1","dest.removeAttribute('tabindex')"])assert.ok(body.includes(fragment),fragment);
+});

@@ -1118,7 +1118,7 @@ function initFeatureGuide(){
  const lang=()=>WaveframeBackup.readPreference(localStorage,'waveframe.lang','el');
  const gr=()=>lang()==='el';
  const dictionary=()=>I18N[lang()]||I18N.en||{};
- let navGeneration=0;
+ let navGeneration=0, routing=false;
  function renderGroups(){
   const chosen=group.options.length?group.value:(localStorage.getItem(key)||'');
   group.replaceChildren();
@@ -1133,22 +1133,28 @@ function initFeatureGuide(){
  }
  async function navigate(row){
   const generation=++navGeneration;
-  close();showTab(row.tab);
+  close();routing=true;
+  try { showTab(row.tab); } finally { routing=false; }
   try{if(row.tab==='converter')await loadConverter();if(row.tab==='video')await loadVideoPlayer();if(row.tab==='photo')await loadPhoto();}
   catch{if(generation===navGeneration&&document.querySelector('.tab-btn.active')?.dataset.tab===row.tab){await showAlertDialog(OpsisFeatureGuide.ui(lang()).title,OpsisFeatureGuide.ui(lang()).loadFailed);}return;}
   if(generation!==navGeneration||document.querySelector('.tab-btn.active')?.dataset.tab!==row.tab)return;
-  if(row.tab==='player'&&(row.target?.startsWith('metadata')||row.target==='crossfade'))document.getElementById('playlistDrawer').classList.add('open');
   const target=row.target&&document.getElementById(row.target);
+  // Reveal any real control in the drawer, not just tags.
+  if(row.tab==='player'&&target?.closest('#playlistDrawer'))target.closest('#playlistDrawer').classList.add('open');
   if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
   OpsisSections.reveal(target);
   const visible=target&&target.getClientRects().length&&!target.closest('[hidden],.dep-hidden');
   // A disabled photo control needs an open document first. Keep its visual
   // highlight but focus the actual prerequisite, never run it automatically.
-  const photoOpen= row.tab==='photo'&&target?.disabled&&!document.getElementById('phDrop').classList.contains('has-media')?document.getElementById('phOpen'):null;
+  const photoOpen= row.tab==='photo'&&target?.disabled&&!document.getElementById('phDrop')?.classList.contains('has-media')?document.getElementById('phOpen'):null;
   const tabButton=document.querySelector('.tab-btn[data-tab="'+row.tab+'"]');
   const dest=visible&&!target.disabled?target:photoOpen&&!photoOpen.disabled?photoOpen:tabButton;
-  dest?.scrollIntoView({block:'nearest'});dest?.focus({preventScroll:true});
+  if(dest===target&&dest&&dest.tabIndex<0&&!dest.hasAttribute('tabindex')){
+    dest.tabIndex=-1;
+    dest.addEventListener('blur',()=>{if(dest.getAttribute('tabindex')==='-1')dest.removeAttribute('tabindex');},{once:true});
+  }
+  dest?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});dest?.focus({preventScroll:true});
   if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
   else if(row.target)await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);
  }
@@ -1169,7 +1175,7 @@ function initFeatureGuide(){
   for(const row of rows){const btn=document.createElement('button');btn.type='button';btn.className='small-btn feature-guide-result';const name=document.createElement('strong');name.textContent=row.title;name.lang=row.descriptionLang;const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');alias.textContent=row.controlLabel;btn.append(alias);}const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);btn.addEventListener('click',()=>navigate(row));results.append(btn);}
   status.textContent=rows.length?l.results+': '+rows.length:l.empty;
  }
- function open(){popover.hidden=false;input.setAttribute('aria-expanded','true');render();}
+ function open(){++navGeneration;popover.hidden=false;input.setAttribute('aria-expanded','true');render();}
  clear.addEventListener('click',()=>{input.value='';input.focus();open();});
  input.addEventListener('focus',open);input.addEventListener('click',()=>{if(popover.hidden)open();});
  input.addEventListener('input',open);
@@ -1186,7 +1192,7 @@ function initFeatureGuide(){
  document.addEventListener('pointerdown',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
  document.addEventListener('focusin',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
  window.addEventListener('blur',()=>close());
- document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>close()));
+ document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(!routing)++navGeneration;close();}));
  group.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,key,group.value);render();});
  document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();});
  renderGroups();labels();render();
@@ -4808,6 +4814,11 @@ window.__selfTest = async function () {
     finder.dispatchEvent(new Event('input'));
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
+    document.getElementById('playlistDrawer').classList.remove('open');
+    finder.focus();finder.value='Duplicate path review';finder.dispatchEvent(new Event('input'));
+    const duplicateResult=[...document.querySelectorAll('#featureGuideResults button')].find(x=>x.querySelector('strong')?.textContent==='Duplicate path review');
+    if(duplicateResult)duplicateResult.click();
+    check('finder opens playlist for non-metadata controls too',!!duplicateResult&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     document.getElementById('playlistDrawer').classList.remove('open');
     finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
