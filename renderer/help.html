@@ -211,44 +211,25 @@
     </section>
 
     <section id="help-faq" class="help-pane">
-      <div class="faq-item">
-        <div class="faq-q">Δεν ακούω ήχο — τι φταίει;</div>
-        <div class="faq-a">Έλεγξε ότι η ένταση (κάτω δεξιά στην Αναπαραγωγή) δεν είναι στο 0 και ότι δεν είναι ενεργή η σίγαση. Βεβαιώσου επίσης ότι η προεπιλεγμένη συσκευή αναπαραγωγής των Windows είναι σωστή.</div>
-      </div>
-      <div class="faq-item">
-        <div class="faq-q">Πώς κάνω εξαγωγή σε FLAC;</div>
-        <div class="faq-a">Στην καρτέλα Εξαγωγή, επίλεξε μορφή FLAC (ή απλά την ποιότητα «Χωρίς απώλειες», που το επιλέγει αυτόματα) και πάτησε Εξαγωγή.</div>
-      </div>
-      <div class="faq-item">
-        <div class="faq-q">Η εξαγωγή σε MP3/AAC/OGG αργεί πολύ;</div>
-        <div class="faq-a">Η εξαγωγή γίνεται τοπικά μέσω ffmpeg και είναι συνήθως πολύ γρήγορη (δεν χρειάζεται πραγματικό χρόνο αναπαραγωγής), εκτός αν το αρχείο είναι πολύ μεγάλο.</div>
-      </div>
-      <div class="faq-item">
-        <div class="faq-q">Πώς αλλάζω γλώσσα ή θέμα εμφάνισης;</div>
-        <div class="faq-a">Καρτέλα Ρυθμίσεις στο κύριο παράθυρο — εκεί βρίσκονται η γλώσσα, το θέμα εμφάνισης και το κινούμενο φόντο.</div>
-      </div>
-      <div class="faq-item">
-        <div class="faq-q">Ο ήχος αλλάζει τόνο όταν αλλάζω το τέμπο στην εξαγωγή;</div>
-        <div class="faq-a">Αν το τέμπο είναι διαφορετικό από 1.00x, η εξαγωγή εφαρμόζει την αλλαγή ταχύτητας χωρίς πλήρη ανεξαρτησία τόνου (χρειάζεται αλγόριθμο διατήρησης τόνου). Στην κανονική αναπαραγωγή όμως η διατήρηση τόνου δουλεύει κανονικά.</div>
-      </div>
+      <div id="faqList"></div>
     </section>
 
     <section id="help-license" class="help-pane">
-      <h2>Opsis Media Suite — άδεια MIT</h2>
-      <p>© <span id="licenseYear"></span> gs-applabs. Το Opsis Media Suite διανέμεται με την άδεια MIT (το κείμενο των αδειών δίνεται στα αγγλικά, όπως δημοσιεύεται).</p>
-      <details class="lic" open><summary>MIT License — Opsis Media Suite</summary><pre id="lic-waveframe"></pre></details>
+      <h2 id="licenseTitle">Opsis Media Suite — άδεια MIT</h2>
+      <p>© <span id="licenseYear"></span> gs-applabs.</p>
+      <details class="lic" open><summary>MIT License — Opsis Media Suite</summary><pre lang="en" id="lic-waveframe"></pre></details>
 
-      <h2>Άδειες τρίτων (Third-party licenses)</h2>
-      <p>Το Opsis Media Suite χρησιμοποιεί τα παρακάτω στοιχεία, το καθένα με τη δική του άδεια. Πάτησε σε ένα για να δεις το πλήρες κείμενο.</p>
-      <details class="lic"><summary>Electron — MIT (περιλαμβάνει το Chromium· οι άδειες του Chromium υπάρχουν στο αρχείο LICENSES.chromium.html του φακέλου εγκατάστασης)</summary><pre id="lic-electron"></pre></details>
-      <details class="lic"><summary>music-metadata — MIT</summary><pre id="lic-musicMetadata"></pre></details>
-      <details class="lic"><summary>adm-zip — MIT</summary><pre id="lic-admZip"></pre></details>
+      <h2 id="licenseThirdParty">Άδειες τρίτων</h2>
+      <p id="licenseOriginalNote"></p>
+      <details class="lic"><summary lang="el">Electron — MIT (περιλαμβάνει το Chromium· οι άδειες του Chromium υπάρχουν στο αρχείο LICENSES.chromium.html του φακέλου εγκατάστασης)</summary><pre lang="en" id="lic-electron"></pre></details>
+      <details class="lic"><summary>music-metadata — MIT</summary><pre lang="en" id="lic-musicMetadata"></pre></details>
+      <details class="lic"><summary>adm-zip — MIT</summary><pre lang="en" id="lic-admZip"></pre></details>
 
-      <details class="lic"><summary>NAudio — MIT</summary><pre id="lic-naudio"></pre></details>
-      <details class="lic"><summary>FFmpeg — GNU LGPL v3 (build της BtbN, δεν περιλαμβάνεται στον installer· κατεβαίνει μόνο μετά από επιβεβαίωσή σου ή χρησιμοποιείται αυτό που έχεις στο PATH)</summary>
-        <p class="hint">Πηγαίος κώδικας και πληροφορίες: https://ffmpeg.org και https://github.com/BtbN/FFmpeg-Builds. Η LGPL v3 ενσωματώνει με παραπομπή την GPL v3, της οποίας το κείμενο ακολουθεί.</p>
-        <pre id="lic-lgpl3"></pre>
-        <details class="lic"><summary>GNU General Public License v3 (αναφέρεται από την LGPL v3)</summary><pre id="lic-gpl3"></pre></details>
+      <details class="lic"><summary>NAudio — MIT</summary><pre lang="en" id="lic-naudio"></pre></details>
+      <details class="lic"><summary lang="el">FFmpeg — GNU LGPL v3 (build της BtbN, δεν περιλαμβάνεται στον installer· κατεβαίνει μόνο μετά από επιβεβαίωσή σου ή χρησιμοποιείται αυτό που έχεις στο PATH)</summary>
+        <p class="hint" lang="el">Πηγαίος κώδικας και πληροφορίες: https://ffmpeg.org και https://github.com/BtbN/FFmpeg-Builds. Η LGPL v3 ενσωματώνει με παραπομπή την GPL v3, της οποίας το κείμενο ακολουθεί.</p>
+        <pre lang="en" id="lic-lgpl3"></pre>
+        <details class="lic"><summary lang="el">GNU General Public License v3 (αναφέρεται από την LGPL v3)</summary><pre lang="en" id="lic-gpl3"></pre></details>
       </details>
     </section>
   </main>

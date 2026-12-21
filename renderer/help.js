@@ -205,6 +205,21 @@ for(const line of gr?['18E.1/18F: Inno Setup: επιτυχείς δοκιμές 
   document.getElementById('shortcutTitle').textContent=copy.shortcutsTitle;
   document.getElementById('shortcutHint').textContent=copy.shortcutsHint;
   document.querySelectorAll('.shortcut-table td:nth-child(2)').forEach((el,i)=>{el.textContent=copy.shortcuts[i];});
+  const support=OpsisGuideCopy.helpCopy(locale);
+  const faqList=document.getElementById('faqList');
+  for(const entry of support.faq) {
+    const article=document.createElement('article');
+    article.className='faq-item';
+    const question=document.createElement('h2');
+    question.className='faq-q'; question.textContent=entry.question;
+    const answer=document.createElement('p');
+    answer.className='faq-a'; answer.textContent=entry.answer;
+    article.append(question,answer); faqList.append(article);
+  }
+  document.getElementById('licenseTitle').textContent='Opsis Media Suite — '+support.license.title;
+  document.getElementById('licenseThirdParty').textContent=support.license.thirdParty;
+  document.getElementById('licenseOriginalNote').textContent=support.license.originalNote;
+  document.getElementById('featureHistory').lang=locale==='el'?'el':'en';
   // Preserve the actual text of historical release notes, explicitly identify the language.
   if(locale!=='el') {
     const entries=[...document.querySelectorAll('#help-changelog .changelog-entry')].filter(el=>el.querySelector('ul:not([id])'));
@@ -214,9 +229,5 @@ for(const line of gr?['18E.1/18F: Inno Setup: επιτυχείς δοκιμές 
       entries[0].before(heading);
       entries.forEach(el=>{el.lang='el';});
     }
-    // Until the separate FAQ/license translation is complete, tag the original language.
-    document.getElementById('help-faq').lang='el';
-    document.getElementById('help-license').lang='el';
-    document.querySelectorAll('#help-license pre').forEach(el=>{el.lang='en';});
   }
 }

@@ -129,3 +129,18 @@ test('shared Help and Welcome guide covers eight pages in all 20 languages witho
  for(const file of ['help.html','splash.html'])assert.match(fs.readFileSync(path.join(root,file),'utf8'),/src="guide-copy\.js"/);
  assert.throws(()=>guide.page(I18N.en,9),RangeError);
 });
+
+test('FAQ and license navigation copy exists for every language; original licenses remain intact',()=>{
+ const guide=require('../renderer/guide-copy');
+ for(const lang of LANGS) {
+   const support=guide.helpCopy(lang);
+   assert.equal(support.faq.length,5);
+   for(const entry of support.faq) {
+     assert.ok(entry.question&&entry.answer);
+     if(lang!=='el')assert.ok(!/[\u0370-\u03ff]/.test(entry.question+entry.answer),lang);
+   }
+   for(const value of Object.values(support.license))assert.ok(value);
+ }
+ const html=fs.readFileSync(path.join(root,'help.html'),'utf8');
+ for(const id of ['waveframe','electron','musicMetadata','admZip','naudio','lgpl3','gpl3'])assert.ok(html.includes('<pre lang="en" id="lic-'+id+'"'));
+});
