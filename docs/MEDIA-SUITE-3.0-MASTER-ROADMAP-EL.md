@@ -1,5 +1,13 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — PASS 74: targeted localization and auxiliary visual closure (21/12/2026)
+
+- `e3e589a`: all seven detailed metadata guide entries in all 20 languages, including backup/undo, consent, AcoustID prerequisites, and updated MP3/FLAC plus supported WAV/M4A/OGG/OPUS layout limits. 106 previously missing locale-entry pairs authored; 140/140 metadata combinations checked in JS isolate. Full guide unchanged at 144 destinations: 432/2880 descriptions are in the requested language including existing Greek/English and translated collage (explicit fallback elsewhere); no claim of complete guide localization or independent linguistic review.
+- `2faf7b1`: welcome, family and updater reuse exactly the existing 20 theme palettes; primary button/label contrast 4.759:1 minimum in calculated accent pairs, flexible grid/controls and whole-dialog scroll at very short heights, active-only guide page and no scripted scale motion with reduced-motion preference. Two source tests passed in isolate. Added update-dialog renderer zoom checks at 125/150/200%; not executed, not a physical DPI certification.
+- `b989937`: category tabs reference owned panel IDs without replacing existing IDs, remove generated IDs on retirement, keep focused tab visible and wrap translated labels, explicit forced-colors selection. Reconciled preexisting Glass mock with the PASS73 renderer-event lifecycle. 13/13 selected existing/new section and Glass fixtures passed in JS isolate; unrelated backup case not rerun. Actual DOM, accessibility tooling, Electron and Windows acceptance not tested.
+- Scope only R4.1, not the proposed ROADMAP 5.0 UX rewrite. No installer promotion, no new long CI jobs, no archived repository changes. Remaining detailed guide coverage and real UI/host acceptance are open. Freeze and run consolidated exact-head acceptance after source closure.
+
+
 ## R4.1 — active 3.1.1 source closure, 21/12/2026
 
 Released baseline: v3.1.1 (`1f9cd67d9303c3e7953a88ae19b95896e23ce143`); four exact-head workflows passed (50662362373, 50662362345, 50662362343, 50662362459). General CI 640/640. Master `4fc2eb3b07e2e25517fbc71f546cc69272951ec0`, CI 50668814636: 645/645. These are historical release/master results, not tests of the new source candidate. No release or production dependency promotion.
