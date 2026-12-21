@@ -12,7 +12,7 @@ const WaveframeBackup = (() => {
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
   keys.push(...sectionKeys);
-  const allowed = new Set(keys);
+  const allowed = new Set([...keys,'waveframe.finderPreferences']);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
@@ -65,6 +65,7 @@ const WaveframeBackup = (() => {
     'waveframe.photo.ratings': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).parseRatingLibrary(JSON.stringify(data))!==null,
     'waveframe.photo.recipes': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).validRecipeLibrary(data),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),
+    'waveframe.finderPreferences': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validFinderPreferences(data),
     'waveframe.music.resume': item => isRecord(item) && typeof item.last === 'string' && isRecord(item.positions) && Object.values(item.positions).every(v=>Number.isFinite(v)&&v>=0),
     'waveframe.playHistory': data => (typeof module !== 'undefined' && module.exports ? require('./play-history') : globalThis.OpsisPlayHistory).valid(data),
     'waveframe.userPresets': list => Array.isArray(list)&&list.every(validPreset),
@@ -103,7 +104,7 @@ const WaveframeBackup = (() => {
 
   function sanitize(data) {
     if (!isRecord(data)) return null;
-    const entries = Object.entries(data).filter(([key]) => allowed.has(key));
+    const entries = Object.entries(data).filter(([key]) => keys.includes(key));
     if (entries.some(([key, value]) => !validStoredValue(key, value))) return null;
     const clean = Object.fromEntries(entries);
     if (new TextEncoder().encode(JSON.stringify(clean,null,2)).byteLength > maxBytes) return null;

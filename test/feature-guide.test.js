@@ -257,3 +257,45 @@ test('interactive result highlighting uses text nodes and existing navigation ow
  assert.doesNotMatch(block,/innerHTML/);
  assert.match(block,/e\.key==='Home'\?results\.firstElementChild:e\.key==='End'\?results\.lastElementChild/);
 });
+
+test('finder favorites have stable ids for all 144 routes including tab-level routes',()=>{
+ const rows=guide.list('en'),ids=rows.map(guide.finderId),d=guide.defaultFinderPreferences();
+ assert.equal(new Set(ids).size,144);assert.ok(ids.includes('tab:converter'));assert.ok(ids.includes('tab:photo'));
+ assert.ok(guide.validFinderPreferences(d));assert.equal(guide.validFinderPreferences({...d,favorites:['unknown']}),false);
+ assert.equal(guide.validFinderPreferences({...d,favorites:[ids[0],ids[0]]}),false);
+ assert.equal(guide.validFinderPreferences({...d,query:'private'}),false);
+ let p=guide.changeFinderPreferences(d,'favorite',ids[0]);
+ assert.deepEqual(p.favorites,[ids[0]]);assert.deepEqual(d.favorites,[]);
+ assert.deepEqual(guide.filterFinderResults(rows,'favorites',p).map(guide.finderId),[ids[0]]);
+ p=guide.changeFinderPreferences(p,'favorite',ids[0]);assert.deepEqual(p.favorites,[]);
+});
+test('finder history is opt-in, bounded, ordered, deduplicated and clearable',()=>{
+ const rows=guide.list('en'),ids=rows.map(guide.finderId),initial=guide.defaultFinderPreferences();
+ assert.deepEqual(guide.changeFinderPreferences(initial,'visit',ids[0]),initial);
+ let p=guide.changeFinderPreferences(initial,'remember',true);
+ for(const id of ids.slice(0,25))p=guide.changeFinderPreferences(p,'visit',id);
+ assert.deepEqual(p.recent,ids.slice(5,25).reverse());
+ p=guide.changeFinderPreferences(p,'visit',ids[10]);assert.equal(p.recent[0],ids[10]);assert.equal(new Set(p.recent).size,20);
+ assert.deepEqual(guide.filterFinderResults(rows,'recent',p).map(guide.finderId),p.recent);
+ assert.deepEqual(guide.changeFinderPreferences(p,'clearRecent').recent,[]);
+ p=guide.changeFinderPreferences(p,'remember',false);assert.equal(p.rememberRecent,false);assert.deepEqual(p.recent,[]);
+ assert.equal(guide.validFinderPreferences({...p,recent:[ids[0]]}),false);
+});
+test('finder preferences use validated local storage without backup export or import',()=>{
+ const B=require('../renderer/backup'),key='waveframe.finderPreferences',d=guide.defaultFinderPreferences();
+ const store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ assert.ok(B.persist(storage,key,JSON.stringify(d)));assert.deepEqual(JSON.parse(B.readPreference(storage,key)),d);
+ assert.equal(B.persist(storage,key,JSON.stringify({...d,query:'private'})),false);
+ assert.equal(B.persist(storage,key,JSON.stringify({...d,favorites:['unknown']})),false);
+ assert.equal(B.persist(storage,key,JSON.stringify({...d,recent:['metadataOnline']})),false);
+ assert.equal(Object.hasOwn(B.collect(storage),key),false);
+ assert.deepEqual(B.sanitize({[key]:JSON.stringify({...d,favorites:['metadataOnline']})}),{});
+ assert.ok(B.restore(storage,{[key]:JSON.stringify({...d,favorites:['metadataOnline']})}));
+ assert.deepEqual(JSON.parse(B.readPreference(storage,key)),d);
+});
+test('all 20 finder preference labels are explicitly localized',()=>{
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
+  const labels=guide.finderUi(lang);assert.equal(Object.keys(labels).length,9);assert.ok(Object.values(labels).every(s=>typeof s==='string'&&s.length));
+  if(lang!=='en')assert.notEqual(labels.remember,guide.finderUi('en').remember);
+ }
+});

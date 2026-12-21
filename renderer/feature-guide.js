@@ -230,5 +230,45 @@ function onAccent(hex){
  const l=rgb.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
  return l[0]*.2126+l[1]*.7152+l[2]*.0722>.179?'#000000':'#ffffff';
 }
-const api={onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+
+const finderId=row=>row.target||'tab:'+row.tab;
+const finderIds=new Set(entries.map(([tab,target])=>finderId({tab,target})));
+const defaultFinderPreferences=()=>({favorites:[],rememberRecent:false,recent:[]});
+function validFinderPreferences(value){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||
+  !['favorites','recent','rememberRecent'].every(key=>Object.hasOwn(value,key))||typeof value.rememberRecent!=='boolean')return false;
+ const validIds=(ids,limit)=>Array.isArray(ids)&&ids.length<=limit&&new Set(ids).size===ids.length&&Array.from(ids).every(id=>typeof id==='string'&&finderIds.has(id));
+ return validIds(value.favorites,finderIds.size)&&validIds(value.recent,20)&&(value.rememberRecent||value.recent.length===0);
+}
+function changeFinderPreferences(value,action,arg){
+ if(!validFinderPreferences(value))return null;
+ switch(action){
+  case 'favorite':
+   if(!finderIds.has(arg))return null;
+   return {...value,favorites:value.favorites.includes(arg)?value.favorites.filter(id=>id!==arg):[...value.favorites,arg]};
+  case 'remember':
+   if(typeof arg!=='boolean')return null;
+   return {...value,rememberRecent:arg,recent:arg?value.recent:[]};
+  case 'clearRecent':return {...value,recent:[]};
+  case 'visit':
+   if(!finderIds.has(arg))return null;
+   return value.rememberRecent?{...value,recent:[arg,...value.recent.filter(id=>id!==arg)].slice(0,20)}:value;
+  default:return null;
+ }
+}
+function filterFinderResults(rows,mode,value,query=''){
+ if(mode==='all')return rows;
+ if(!validFinderPreferences(value))return [];
+ const ids=mode==='favorites'?value.favorites:mode==='recent'&&value.rememberRecent?value.recent:[];
+ const order=new Map(ids.map((id,index)=>[id,index]));
+ const filtered=rows.filter(row=>order.has(finderId(row)));
+ return String(query).trim()?filtered:filtered.sort((a,b)=>order.get(finderId(a))-order.get(finderId(b)));
+}
+const finderPreferenceStrings={"el":["Όλα","Αγαπημένα","Πρόσφατα","Προσθήκη στα αγαπημένα","Αφαίρεση από τα αγαπημένα","Απομνημόνευση πρόσφατων εργαλείων σε αυτή τη συσκευή","Εκκαθάριση πρόσφατων εργαλείων","Αποτυχία αποθήκευσης ρυθμίσεων.","Τα πρόσφατα εργαλεία είναι απενεργοποιημένα."],"en":["All","Favorites","Recent","Add to favorites","Remove from favorites","Remember recent tools on this device","Clear recent tools","Could not save preferences.","Recent tools are disabled."],"fr":["Tout","Favoris","Récents","Ajouter aux favoris","Retirer des favoris","Mémoriser les outils récents sur cet appareil","Effacer les outils récents","Impossible d’enregistrer les préférences.","Les outils récents sont désactivés."],"de":["Alle","Favoriten","Zuletzt verwendet","Zu Favoriten hinzufügen","Aus Favoriten entfernen","Zuletzt verwendete Werkzeuge auf diesem Gerät speichern","Zuletzt verwendete Werkzeuge löschen","Einstellungen konnten nicht gespeichert werden.","Zuletzt verwendete Werkzeuge sind deaktiviert."],"es":["Todo","Favoritos","Recientes","Añadir a favoritos","Quitar de favoritos","Recordar herramientas recientes en este dispositivo","Borrar herramientas recientes","No se pudieron guardar las preferencias.","Las herramientas recientes están desactivadas."],"it":["Tutti","Preferiti","Recenti","Aggiungi ai preferiti","Rimuovi dai preferiti","Ricorda gli strumenti recenti su questo dispositivo","Cancella gli strumenti recenti","Impossibile salvare le preferenze.","Gli strumenti recenti sono disattivati."],"pt":["Tudo","Favoritos","Recentes","Adicionar aos favoritos","Remover dos favoritos","Memorizar ferramentas recentes neste dispositivo","Limpar ferramentas recentes","Não foi possível guardar as preferências.","As ferramentas recentes estão desativadas."],"ru":["Все","Избранное","Недавние","Добавить в избранное","Удалить из избранного","Запоминать недавние инструменты на этом устройстве","Очистить недавние инструменты","Не удалось сохранить настройки.","Недавние инструменты отключены."],"tr":["Tümü","Favoriler","Son kullanılanlar","Favorilere ekle","Favorilerden çıkar","Son kullanılan araçları bu cihazda hatırla","Son kullanılan araçları temizle","Tercihler kaydedilemedi.","Son kullanılan araçlar kapalı."],"pl":["Wszystkie","Ulubione","Ostatnie","Dodaj do ulubionych","Usuń z ulubionych","Zapamiętuj ostatnie narzędzia na tym urządzeniu","Wyczyść ostatnie narzędzia","Nie można zapisać ustawień.","Ostatnie narzędzia są wyłączone."],"nl":["Alles","Favorieten","Recent","Toevoegen aan favorieten","Verwijderen uit favorieten","Recente hulpmiddelen op dit apparaat onthouden","Recente hulpmiddelen wissen","Voorkeuren konden niet worden opgeslagen.","Recente hulpmiddelen zijn uitgeschakeld."],"sv":["Alla","Favoriter","Senaste","Lägg till i favoriter","Ta bort från favoriter","Kom ihåg senaste verktyg på den här enheten","Rensa senaste verktyg","Det gick inte att spara inställningarna.","Senaste verktyg är inaktiverade."],"da":["Alle","Favoritter","Seneste","Føj til favoritter","Fjern fra favoritter","Husk seneste værktøjer på denne enhed","Ryd seneste værktøjer","Indstillingerne kunne ikke gemmes.","Seneste værktøjer er slået fra."],"no":["Alle","Favoritter","Nylig brukt","Legg til i favoritter","Fjern fra favoritter","Husk nylig brukte verktøy på denne enheten","Fjern nylig brukte verktøy","Kunne ikke lagre innstillingene.","Nylig brukte verktøy er deaktivert."],"fi":["Kaikki","Suosikit","Viimeisimmät","Lisää suosikkeihin","Poista suosikeista","Muista viimeisimmät työkalut tällä laitteella","Tyhjennä viimeisimmät työkalut","Asetuksia ei voitu tallentaa.","Viimeisimmät työkalut on poistettu käytöstä."],"cs":["Vše","Oblíbené","Nedávné","Přidat do oblíbených","Odebrat z oblíbených","Pamatovat nedávné nástroje v tomto zařízení","Vymazat nedávné nástroje","Nastavení se nepodařilo uložit.","Nedávné nástroje jsou vypnuté."],"sk":["Všetky","Obľúbené","Nedávne","Pridať medzi obľúbené","Odstrániť z obľúbených","Zapamätať nedávne nástroje v tomto zariadení","Vymazať nedávne nástroje","Nastavenia sa nepodarilo uložiť.","Nedávne nástroje sú vypnuté."],"hu":["Mind","Kedvencek","Legutóbbiak","Hozzáadás a kedvencekhez","Eltávolítás a kedvencekből","Legutóbbi eszközök megjegyzése ezen az eszközön","Legutóbbi eszközök törlése","A beállításokat nem sikerült menteni.","A legutóbbi eszközök ki vannak kapcsolva."],"ro":["Toate","Favorite","Recente","Adaugă la favorite","Elimină din favorite","Memorează instrumentele recente pe acest dispozitiv","Șterge instrumentele recente","Preferințele nu au putut fi salvate.","Instrumentele recente sunt dezactivate."],"uk":["Усі","Вибране","Нещодавні","Додати до вибраного","Видалити з вибраного","Запам’ятовувати нещодавні інструменти на цьому пристрої","Очистити нещодавні інструменти","Не вдалося зберегти налаштування.","Нещодавні інструменти вимкнено."]};
+function finderUi(lang){
+ const [all,favorites,recent,addFavorite,removeFavorite,remember,clearRecent,saveFailed,recentOff]=finderPreferenceStrings[lang]||finderPreferenceStrings.en;
+ return {all,favorites,recent,addFavorite,removeFavorite,remember,clearRecent,saveFailed,recentOff};
+}
+
+const api={finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

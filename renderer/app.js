@@ -1114,7 +1114,22 @@ function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${
 function initFeatureGuide(){
  const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');
  const group=document.getElementById('featureGuideGroup'),search=document.getElementById('featureGuideSearch'),popover=document.getElementById('featureGuidePopover'),clear=document.getElementById('featureGuideClear');
- const key='waveframe.featureGuideGroup';
+ const key='waveframe.featureGuideGroup',prefKey='waveframe.finderPreferences';
+ const modes=[...document.querySelectorAll('#featureGuideModes [data-finder-mode]')];
+ const remember=document.getElementById('featureGuideRemember'),clearRecent=document.getElementById('featureGuideClearRecent'),preferenceStatus=document.getElementById('featureGuidePreferenceStatus');
+ let finderMode='all';
+ function preferences(){return JSON.parse(WaveframeBackup.readPreference(localStorage,prefKey,JSON.stringify(OpsisFeatureGuide.defaultFinderPreferences())));}
+ function changePreferences(action,arg){
+  const before=preferences(),next=OpsisFeatureGuide.changeFinderPreferences(before,action,arg);
+  if(!next)return null;
+  if(JSON.stringify(before)===JSON.stringify(next))return before;
+  return WaveframeBackup.persist(localStorage,prefKey,JSON.stringify(next))?next:null;
+ }
+ function syncPreferences(p=preferences()){
+  remember.checked=p.rememberRecent;clearRecent.disabled=p.recent.length===0;
+  for(const button of modes)button.setAttribute('aria-pressed',String(button.dataset.finderMode===finderMode));
+  return p;
+ }
  const lang=()=>WaveframeBackup.readPreference(localStorage,'waveframe.lang','el');
  const gr=()=>lang()==='el';
  const dictionary=()=>I18N[lang()]||I18N.en||{};
@@ -1156,7 +1171,8 @@ function initFeatureGuide(){
   }
   dest?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});dest?.focus({preventScroll:true});
   if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
-  else if(row.target)await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);
+  else if(row.target){await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);return;}
+  if(dest)syncPreferences(changePreferences('visit',OpsisFeatureGuide.finderId(row))||preferences());
  }
  function labels(){
   const l=OpsisFeatureGuide.ui(lang());
@@ -1166,6 +1182,10 @@ function initFeatureGuide(){
   input.placeholder=l.placeholder;input.title=l.title;input.setAttribute('aria-label',l.title);
   clear.title=l.clear;clear.setAttribute('aria-label',l.clear);
   popover.setAttribute('aria-label',l.results);
+  const p=OpsisFeatureGuide.finderUi(lang());
+  for(const button of modes)button.textContent=p[button.dataset.finderMode];
+  document.getElementById('featureGuideRememberLabel').textContent=p.remember;
+  clearRecent.textContent=p.clearRecent;
  }
  function appendMatch(element,value){
   for(const part of OpsisFeatureGuide.highlightParts(value,input.value)){
@@ -1174,25 +1194,68 @@ function initFeatureGuide(){
   }
  }
  function render(){
-  const l=OpsisFeatureGuide.ui(lang());clear.disabled=!input.value;
+  const l=OpsisFeatureGuide.ui(lang()),p=OpsisFeatureGuide.finderUi(lang()),prefs=syncPreferences();clear.disabled=!input.value;
   if(popover.hidden)return;
-  const rows=OpsisFeatureGuide.rankedList(lang(),input.value,dictionary()).filter(r=>!group.value||r.tab===group.value);
+  const ranked=OpsisFeatureGuide.rankedList(lang(),input.value,dictionary()).filter(r=>!group.value||r.tab===group.value);
+  const rows=OpsisFeatureGuide.filterFinderResults(ranked,finderMode,prefs,input.value);
   results.replaceChildren();
-  for(const row of rows){const btn=document.createElement('button');btn.type='button';btn.className='small-btn feature-guide-result';const name=document.createElement('strong');appendMatch(name,row.title);name.lang=row.descriptionLang;const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');appendMatch(alias,row.controlLabel);btn.append(alias);}const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);btn.addEventListener('click',()=>navigate(row));results.append(btn);}
-  status.textContent=rows.length?l.results+': '+rows.length:l.empty;
+  for(const row of rows){
+   const id=OpsisFeatureGuide.finderId(row),item=document.createElement('div'),btn=document.createElement('button'),pin=document.createElement('button');
+   item.className='feature-guide-result-row';item.dataset.finderId=id;
+   btn.type='button';btn.className='small-btn feature-guide-result';
+   const name=document.createElement('strong');appendMatch(name,row.title);name.lang=row.descriptionLang;
+   const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);
+   if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');appendMatch(alias,row.controlLabel);btn.append(alias);}
+   const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);
+   btn.addEventListener('click',()=>navigate(row));
+   pin.type='button';pin.className='small-btn feature-guide-favorite';
+   function paintPin(current){
+    const pinned=current.favorites.includes(id);
+    pin.textContent=pinned?'★':'☆';pin.setAttribute('aria-pressed',String(pinned));
+    pin.title=(pinned?p.removeFavorite:p.addFavorite)+': '+row.title;pin.setAttribute('aria-label',pin.title);
+   }
+   paintPin(prefs);
+   pin.addEventListener('click',()=>{
+    const current=changePreferences('favorite',id);
+    if(!current){status.textContent=p.saveFailed;return;}
+    if(finderMode==='favorites'&&!current.favorites.includes(id)){
+     const adjacent=(item.nextElementSibling||item.previousElementSibling)?.dataset.finderId;
+     render();
+     const replacement=[...results.children].find(r=>r.dataset.finderId===adjacent)?.querySelector('.feature-guide-favorite');
+     (replacement||modes.find(button=>button.dataset.finderMode==='favorites'))?.focus();
+    }else{paintPin(current);status.textContent=rows.length?l.results+': '+rows.length:l.empty;}
+   });
+   item.append(btn,pin);results.append(item);
+  }
+  status.textContent=finderMode==='recent'&&!prefs.rememberRecent?p.recentOff:rows.length?l.results+': '+rows.length:l.empty;
  }
  function open(){++navGeneration;popover.hidden=false;input.setAttribute('aria-expanded','true');render();}
  clear.addEventListener('click',()=>{input.value='';input.focus();open();});
  input.addEventListener('focus',open);input.addEventListener('click',()=>{if(popover.hidden)open();});
  input.addEventListener('input',open);
+ for(const button of modes)button.addEventListener('click',()=>{finderMode=button.dataset.finderMode;render();});
+ remember.addEventListener('change',()=>{
+  const p=changePreferences('remember',remember.checked);
+  preferenceStatus.textContent=p?'':OpsisFeatureGuide.finderUi(lang()).saveFailed;
+  render();
+ });
+ clearRecent.addEventListener('click',()=>{
+  const p=changePreferences('clearRecent');
+  preferenceStatus.textContent=p?'':OpsisFeatureGuide.finderUi(lang()).saveFailed;
+  render();
+  if(p&&clearRecent.disabled)remember.focus();
+ });
  search.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true);return;}
+  if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.defaultPrevented)return;
   if(e.target===input&&(e.key==='ArrowDown'||e.key==='Enter')){
-   e.preventDefault();if(popover.hidden)open();const first=results.querySelector('button');
+   e.preventDefault();if(popover.hidden)open();const first=results.querySelector('.feature-guide-result');
    if(e.key==='Enter')first?.click();else first?.focus();
-  }else if(e.target.closest('.feature-guide-result')&&['ArrowDown','ArrowUp','Home','End'].includes(e.key)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
-   e.preventDefault();const next=e.key==='Home'?results.firstElementChild:e.key==='End'?results.lastElementChild:e.key==='ArrowDown'?e.target.nextElementSibling:e.target.previousElementSibling;
-   (next||(e.key==='ArrowUp'?input:e.target))?.focus();
+  }else if(e.target.closest('.feature-guide-result,.feature-guide-favorite')&&['ArrowDown','ArrowUp','Home','End'].includes(e.key)){
+   e.preventDefault();
+   const row=e.target.closest('.feature-guide-result-row'),selector=e.target.closest('.feature-guide-favorite')?'.feature-guide-favorite':'.feature-guide-result';
+   const next=e.key==='Home'?results.firstElementChild:e.key==='End'?results.lastElementChild:e.key==='ArrowDown'?row.nextElementSibling:row.previousElementSibling;
+   (next?.querySelector(selector)||(e.key==='ArrowUp'?input:e.target))?.focus();
   }
  });
  document.addEventListener('pointerdown',e=>{if(!popover.hidden&&!search.contains(e.target))close();});
@@ -4825,8 +4888,18 @@ window.__selfTest = async function () {
     check('finder category persists only from settings',localStorage.getItem('waveframe.featureGuideGroup')==='player');
     showTab('player');finder.focus();finder.value='MusicBrainz';finder.dispatchEvent(new Event('input'));
     check('finder opens over current tab without navigating',!popover.hidden&&document.getElementById('tab-player').classList.contains('active')&&finder.getAttribute('aria-expanded')==='true');
-    const matches=document.querySelectorAll('#featureGuideResults button');
+    const matches=document.querySelectorAll('#featureGuideResults .feature-guide-result');
     check('finder locates metadata control',matches.length===1);
+    const pin=matches[0]?.closest('.feature-guide-result-row')?.querySelector('.feature-guide-favorite');
+    if(pin?.getAttribute('aria-pressed')==='true')pin.click();
+    pin?.click();
+    check('favorite pin does not navigate or close finder',pin?.getAttribute('aria-pressed')==='true'&&!popover.hidden&&document.getElementById('tab-player').classList.contains('active'));
+    document.querySelector('#featureGuideModes [data-finder-mode="favorites"]').click();
+    check('favorites filter retains pinned destination',document.querySelectorAll('#featureGuideResults .feature-guide-result').length===1);
+    document.querySelector('#featureGuideResults .feature-guide-favorite')?.click();
+    check('unpin removes destination from favorites view',document.querySelectorAll('#featureGuideResults .feature-guide-result').length===0);
+    document.querySelector('#featureGuideModes [data-finder-mode="all"]').click();
+    finder.focus();
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
     check('finder escape closes results and retains input focus',popover.hidden&&document.activeElement===finder&&finder.getAttribute('aria-expanded')==='false');
     finder.dispatchEvent(new Event('input'));
@@ -4834,7 +4907,7 @@ window.__selfTest = async function () {
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     setPlaylistDrawer(false);
     finder.focus();finder.value='Duplicate path review';finder.dispatchEvent(new Event('input'));
-    const duplicateResult=[...document.querySelectorAll('#featureGuideResults button')].find(x=>x.querySelector('strong')?.textContent==='Duplicate path review');
+    const duplicateResult=[...document.querySelectorAll('#featureGuideResults .feature-guide-result')].find(x=>x.querySelector('strong')?.textContent==='Duplicate path review');
     if(duplicateResult)duplicateResult.click();
     check('finder opens playlist for non-metadata controls too',!!duplicateResult&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     const drawer=document.getElementById('playlistDrawer'),toggle=document.getElementById('btnTogglePlaylist');
@@ -4848,7 +4921,7 @@ window.__selfTest = async function () {
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     setPlaylistDrawer(false);
     finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
-    const photoMatches=document.querySelectorAll('#featureGuideResults button');
+    const photoMatches=document.querySelectorAll('#featureGuideResults .feature-guide-result');
     check('finder locates the lazy film grain control',photoMatches.length===1);
     if(photoMatches.length===1){
       photoMatches[0].click();

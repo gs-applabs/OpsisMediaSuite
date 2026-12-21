@@ -26,6 +26,11 @@
         <input type="search" id="featureGuideQuery" maxlength="160" autocomplete="off" aria-label="Εύρεση λειτουργιών" aria-controls="featureGuidePopover" aria-expanded="false" placeholder="Αναζήτηση…" />
         <button type="button" class="titlebar-search-clear" id="featureGuideClear" aria-label="Clear search" disabled>×</button>
         <div id="featureGuidePopover" class="feature-guide-popover" role="region" aria-label="Αποτελέσματα αναζήτησης" hidden>
+          <div class="feature-guide-modes" id="featureGuideModes">
+            <button type="button" class="small-btn" data-finder-mode="all" aria-pressed="true">Όλα</button>
+            <button type="button" class="small-btn" data-finder-mode="favorites" aria-pressed="false">Αγαπημένα</button>
+            <button type="button" class="small-btn" data-finder-mode="recent" aria-pressed="false">Πρόσφατα</button>
+          </div>
           <div id="featureGuideResults" class="feature-guide-results"></div>
           <p id="featureGuideStatus" class="hint" role="status" aria-live="polite"></p>
         </div>
@@ -778,6 +783,11 @@
           <h2 id="featureGuideTitle" data-i18n="fg.searchSettings">Ρυθμίσεις αναζήτησης</h2>
           <p class="hint" id="featureGuideHint"></p>
           <div class="feature-guide-filter"><label id="featureGuideGroupLabel" for="featureGuideGroup">Κατηγορία</label> <select id="featureGuideGroup"></select></div>
+          <div class="feature-guide-preferences">
+            <label><input id="featureGuideRemember" type="checkbox" /> <span id="featureGuideRememberLabel">Απομνημόνευση πρόσφατων εργαλείων σε αυτή τη συσκευή</span></label>
+            <button id="featureGuideClearRecent" type="button" class="small-btn" disabled>Εκκαθάριση πρόσφατων εργαλείων</button>
+          </div>
+          <p id="featureGuidePreferenceStatus" class="hint" role="status" aria-live="polite"></p>
         </div>
         <div class="panel" id="depsPanel">
           <h2 data-i18n="settings.deps">Πρόσθετα εξαρτήματα</h2>
