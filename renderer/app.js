@@ -1096,7 +1096,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     persistWorkspace(btn.dataset.tab);
     if (btn.dataset.tab === 'player') resizeCanvas();
     if (btn.dataset.tab === 'converter') loadConverter().catch(e=>reportTabLoad('converter',e));
-    if (btn.dataset.tab === 'video') loadVideoPlayer().catch(e=>reportTabLoad('video',e));
+    if (['video','subtitles'].includes(btn.dataset.tab)) loadVideoPlayer().catch(e=>reportTabLoad(btn.dataset.tab,e));
     if (btn.dataset.tab === 'photo') loadPhoto().catch(e=>reportTabLoad('photo',e));
     if (btn.dataset.tab === 'settings') void refreshDepsStatus();
     window.dispatchEvent(new CustomEvent('waveframe:tab-selected',{detail:btn.dataset.tab}));
@@ -1126,7 +1126,7 @@ function reportTabLoad(tab,error){
   if(document.querySelector('.tab-btn.active')?.dataset.tab!==tab)return;
   void showAlertDialog(t('player.loadErrorTitle'),OpsisFeatureGuide.ui(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).loadFailed);
 }
-function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']).then(()=>{syncVideoQuickTools();}); }
+function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']).then(()=>{syncVideoQuickTools();syncSubtitleCenter();}); }
 function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
 function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['collage.js', 'photo.js'])); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
@@ -1156,7 +1156,7 @@ function initFeatureGuide(){
  function renderGroups(){
   const chosen=group.options.length?group.value:(localStorage.getItem(key)||'');
   group.replaceChildren();
-  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,dictionary()['tab.'+k]||v[gr()?0:1]])]){
+  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,k==='subtitles'?OpsisFeatureGuide.subtitleCenterUi(lang()).title:dictionary()['tab.'+k]||v[gr()?0:1]])]){
    const opt=document.createElement('option');opt.value=k;opt.textContent=label;group.append(opt);
   }
   group.value=Object.hasOwn(OpsisFeatureGuide.tabs,chosen)?chosen:'';
@@ -1169,13 +1169,13 @@ function initFeatureGuide(){
   const generation=++navGeneration;
   close();routing=true;
   try { showTab(row.tab); } finally { routing=false; }
-  try{if(row.tab==='converter')await loadConverter();if(row.tab==='video')await loadVideoPlayer();if(row.tab==='photo')await loadPhoto();}
+  try{if(row.tab==='converter')await loadConverter();if(['video','subtitles'].includes(row.tab))await loadVideoPlayer();if(row.tab==='photo')await loadPhoto();}
   catch{if(generation===navGeneration&&document.querySelector('.tab-btn.active')?.dataset.tab===row.tab){await showAlertDialog(OpsisFeatureGuide.ui(lang()).title,OpsisFeatureGuide.ui(lang()).loadFailed);}return;}
   if(generation!==navGeneration||document.querySelector('.tab-btn.active')?.dataset.tab!==row.tab)return;
   const target=row.target&&document.getElementById(row.target);
   // Reveal any real control in the drawer, not just tags.
   if(row.tab==='player'&&target?.closest('#playlistDrawer'))setPlaylistDrawer(true);
-  if(row.tab==='video'&&target?.closest('#vpSubOnline'))window.WaveframeVideoPlayer?.setSubtitleSearchOpen(true);
+  if(row.tab==='subtitles'&&target?.closest('#vpSubOnline'))window.WaveframeVideoPlayer?.setSubtitleSearchOpen(true);
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
   if(row.tab==='enhance')prepareEnhancerTarget(target);
   OpsisSections.reveal(target);
@@ -1199,8 +1199,8 @@ function initFeatureGuide(){
   const titleKey=tab==='player'?'player.musicMode':'tab.'+tab;
   // The title is updated explicitly, so a language change cannot overwrite it
   // with the initial Music label while another workspace is selected.
-  contextTitle.dataset.i18n=titleKey;
-  contextTitle.textContent=t(titleKey);
+  if(tab==='subtitles'){delete contextTitle.dataset.i18n;contextTitle.textContent=OpsisFeatureGuide.subtitleCenterUi(lang()).title;}
+  else{contextTitle.dataset.i18n=titleKey;contextTitle.textContent=t(titleKey);}
   const links=OpsisFeatureGuide.workspaceLinks(tab,lang(),dictionary());
   const focused=contextLinks.contains(document.activeElement)?document.activeElement.dataset.workspaceTarget:null;
   contextLinks.replaceChildren();
@@ -2431,7 +2431,7 @@ let enhancerSectionGroup=null;
   const videoGroup=id=>byId(id).closest('details');
   OpsisSections.mount('video',[group('vp.groupPlayback',videoGroup('vpGPlay')),group('vp.picture',videoGroup('vpGPic')),group('vp.groupSound',videoGroup('vpGSound')),group('vp.subtitles',videoGroup('vpGSub')),group('vp.groupAdvanced',videoGroup('vpGAdv'))]);
   const framed=(host,key)=>[...host.children].find(child=>child.querySelector(':scope > .opt-title[data-i18n="'+key+'"]'));
-  const subBody=videoGroup('vpGSub').querySelector('.vp-setting-body');
+  const subBody=byId('subtitleCenterBody');
   OpsisSections.mount('subtitles',[group('box.subChoose',framed(subBody,'box.subChoose')),group('box.subSync',framed(subBody,'box.subSync')),group('vp.editCue',byId('vpSubEditor')),group('box.subStyle',framed(subBody,'box.subStyle'))]);
   OpsisSections.mount('subtitle-online',['box.subProvider','box.search','box.otherSources','box.series','box.embedded'].map(key=>group(key,framed(byId('vpSubOnline'),key))));
   OpsisSections.mount('photo-work',[group('box.modeEdit',document.querySelector('#tab-photo .ph-layout')),group('collage.name',byId('phCollagePanel'))]);
@@ -2448,6 +2448,20 @@ let enhancerSectionGroup=null;
   enhancerSectionGroup=OpsisSections.mount('enhance',[{key:'enhance.eq',elements:[panelOf('eqRack')],onShow:resizeEqCurve},group('enhance.presets',panelOf('presetGrid'),panelOf('userPresetList'),panelOf('loudnessInfo')),group('enhance.fxTitle',panelOf('btnResetFx')),group('enhance.advanced',panelOf('fxPresence'))]);
   OpsisSections.mount('settings',[group('box.general',panelOf('featureGuideTitle'),panelOf('btnInstallDeps'),panelOf('langTrack')),group('box.look',panelOf('skinGrid'),panelOf('bgGrid')),group('settings.systemTitle',panelOf('swAutostart'),panelOf('btnBackupExport')),group('settings.about',panelOf('btnShowTutorial'))]);
 }
+function syncSubtitleCenter(){
+ const labels=OpsisFeatureGuide.subtitleCenterUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ for(const [id,key] of [['subtitleRailLabel','title'],['openSubtitleCenter','title'],['subtitleCenterHeading','title'],['subtitleCenterSourceLabel','source'],['subtitleBackVideo','back']]){
+  const el=document.getElementById(id);if(el.textContent!==labels[key])el.textContent=labels[key];
+ }
+ const state=window.WaveframeVideoPlayer?.mediaState(),source=document.getElementById('subtitleCenterSource');
+ const title=state?.title||labels.empty;if(source.textContent!==title)source.textContent=title;
+}
+document.getElementById('openSubtitleCenter').addEventListener('click',()=>showTab('subtitles'));
+document.getElementById('subtitleBackVideo').addEventListener('click',()=>showTab('video'));
+window.addEventListener('waveframe:video-media-state',syncSubtitleCenter);
+window.addEventListener('waveframe:tab-selected',e=>{if(e.detail==='subtitles')syncSubtitleCenter();});
+document.addEventListener('waveframe:language-changed',syncSubtitleCenter);
+syncSubtitleCenter();
 const enhancerViewKey='waveframe.enhancerView',enhancerViewMode=document.getElementById('enhancerViewMode'),enhancerViewHint=document.getElementById('enhancerViewHint');
 let currentEnhancerView='advanced';
 function syncEnhancerViewLabels(){
@@ -5158,7 +5172,7 @@ window.__selfTest = async function () {
     // Real renderer: one top-level playback destination, two transitional views.
     showTab('player');
     const modes=document.getElementById('mediaModeNav'),nav=document.getElementById('mediaNav');
-    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===5&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
+    check('one playback rail entry and both internal modes',document.querySelectorAll('.tab-rail button').length===6&&modes.querySelectorAll('.tab-btn').length===2&&!modes.hidden&&nav.getAttribute('aria-pressed')==='true');
     showTab('video');await loadVideoPlayer();
     check('video mode uses existing player without autoplay',!modes.hidden&&document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing&&modes.querySelector('[data-tab="video"]').getAttribute('aria-pressed')==='true');
     showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
@@ -5166,7 +5180,10 @@ window.__selfTest = async function () {
     check('settings rail announces its selected state',document.querySelector('.tab-rail [data-tab="settings"]').getAttribute('aria-pressed')==='true');
     check('context links point to three original settings destinations',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='skinGrid,layoutSeg,langTrack');
     nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
-    check('video context exposes subtitle track and editor',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='vpChapters,vpSubTrack,vpSubEditor');
+    check('video context exposes chapter, view and PiP',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='vpChapters,vpViewMode,vpPip');
+    showTab('subtitles');await loadVideoPlayer();
+    check('subtitle workspace is independent and preserves last video mode',document.getElementById('tab-subtitles').classList.contains('active')&&readWorkspace().tab==='subtitles'&&readWorkspace().media==='video'&&!window.WaveframeVideoPlayer.playing);
+    check('subtitle context exposes original controls',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='vpSubTrack,vpSubAutoSync,vpSubEditor');
     check('context links do not duplicate existing subtitle IDs',document.querySelectorAll('#vpSubTrack').length===1&&document.querySelectorAll('#vpSubEditor').length===1);
     showTab('player');check('music mode uses existing visualizer',document.getElementById('tab-player').classList.contains('active')&&modes.querySelector('[data-tab="player"]').getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#visualizer').length===1);
     check('common stationary stage owns both original surfaces',commonStage.contains(canvas)&&commonStage.contains(document.getElementById('vpVideo'))&&commonMediaStageVisible('player')&&commonVideoSurface.hidden);
@@ -5231,7 +5248,7 @@ window.__selfTest = async function () {
     check('export button present', !!document.getElementById('btnExportApo'));
     check('loudness panel present', !!document.getElementById('loudnessInfo'));
     // Real DOM, isolated self-test profile: exercise video sleep dialog wiring.
-    showTab('video');await loadVideoPlayer();
+    showTab('subtitles');await loadVideoPlayer();
     const subOnline=document.getElementById('vpSubOnline'),subToggle=document.getElementById('vpSubOnlineToggle');
     window.WaveframeVideoPlayer.setSubtitleSearchOpen(true);
     check('subtitle search reveal synchronizes accessible state',!subOnline.hidden&&subToggle.getAttribute('aria-expanded')==='true');
@@ -5239,6 +5256,7 @@ window.__selfTest = async function () {
     OpsisSections.reveal(subQuery);subQuery.focus();
     subQuery.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
     check('subtitle search closes and returns focus',subOnline.hidden&&subToggle.getAttribute('aria-expanded')==='false'&&document.activeElement===subToggle);
+    showTab('video');
     const sleepButton=document.getElementById('vpSleepVideo'),videoPlayer=window.WaveframeVideoPlayer;
     const setVideoSleep=async(value)=>{sleepButton.click();inputModalField.value=value;inputModalOk.click();await Promise.resolve();await Promise.resolve();};
     check('video sleep initially inactive',!videoPlayer.diagnostics().videoSleep);

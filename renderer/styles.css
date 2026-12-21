@@ -1629,3 +1629,15 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .video-quick-controls button{white-space:normal;overflow-wrap:anywhere;}
 .video-quick-controls select:focus-visible,.video-quick-controls button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
 @media(max-width:620px){.video-quick-controls>button{flex:1 1 110px;}}
+
+/* R5 UX-04: standalone subtitle workspace, original tools and media owner. */
+.subtitle-center-context{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.subtitle-center-context>div{min-width:0;flex:1 1 200px;}
+.subtitle-center-context h2{margin:0 0 6px;}
+#subtitleCenterSourceLabel{margin:0 0 3px;}
+#subtitleCenterSource{overflow-wrap:anywhere;margin:0;}
+.subtitle-center-body{min-width:0;}
+.subtitle-center-body .sec-nav{position:relative;}
+.subtitle-center-body .opt-box{min-width:0;max-width:100%;}
+.subtitle-center-body :is(input:not([type=checkbox],[type=radio]),select,textarea){min-width:0;max-width:100%;}
+.subtitle-center-body .small-btn{white-space:normal;overflow-wrap:anywhere;}

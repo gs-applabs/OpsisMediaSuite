@@ -126,7 +126,7 @@ test('single global finder lives in the titlebar, settings scope stays in settin
 test('one top-level playback entry preserves unique music and video internal destinations',()=>{
  const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
  const rail=html.match(/<nav class="tab-rail">[\s\S]*?<\/nav>/)[0],modes=html.match(/<nav id="mediaModeNav"[\s\S]*?<\/nav>/)[0];
- assert.equal((rail.match(/<button\b/g)||[]).length,5);
+ assert.equal((rail.match(/<button\b/g)||[]).length,6);
  assert.ok(rail.includes('id="mediaNav"')&&!rail.includes('data-tab="player"')&&!rail.includes('data-tab="video"'));
  for(const mode of ['player','video']){assert.ok(modes.includes('data-tab="'+mode+'"'));assert.equal(html.split('data-tab="'+mode+'"').length,2);}
  assert.equal(html.split('id="visualizer"').length,2);
@@ -318,7 +318,8 @@ test('workspace shortcuts are existing same-tab registry entries in all language
    for(const link of links)assert.equal(link.tab,tab);
   }
  }
- assert.deepEqual(guide.workspaceLinks('video','en').map(r=>r.target),['vpChapters','vpSubTrack','vpSubEditor']);
+ assert.deepEqual(guide.workspaceLinks('video','en').map(r=>r.target),['vpChapters','vpViewMode','vpPip']);
+ assert.deepEqual(guide.workspaceLinks('subtitles','en').map(r=>r.target),['vpSubTrack','vpSubAutoSync','vpSubEditor']);
  assert.deepEqual(guide.workspaceLinks('constructor','en'),[]);
 });
 test('workspace preference is validated and local to the device',()=>{
@@ -428,4 +429,24 @@ test('video toolbar localization and canonical ownership are retained',()=>{
  assert.ok(app.includes('source.dispatchEvent(new Event(\'change\',{bubbles:true}))'));
  assert.ok(vid.includes('quickControlState:()=>({epoch:generation'));
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.videoToolsUi(lang)).every(s=>typeof s==='string'&&s.length));
+});
+
+test('subtitle workspace moves all existing subtitle routes without changing favorite identity',()=>{
+ const rows=guide.list('en'),subs=rows.filter(r=>r.tab==='subtitles');
+ assert.equal(subs.length,11);assert.ok(subs.every(r=>r.target.startsWith('vpSub')&&guide.finderId(r)===r.target));
+ assert.equal(new Set(rows.map(guide.finderId)).size,144);
+ assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'subtitles'),{tab:'subtitles',media:'video'});
+ assert.ok(guide.validWorkspace({tab:'subtitles',media:'player'}));
+ assert.ok(guide.list('de','Untertitelzentrum').every(r=>r.tab==='subtitles'));
+});
+test('subtitle workspace contains the single original panel and polling follows its visibility',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=name=>fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8');
+ const html=read('index.html'),app=read('app.js'),vid=read('videoplayer.js');
+ const panel=html.slice(html.indexOf('id="tab-subtitles"'),html.indexOf('<!-- PHOTO TAB -->'));
+ for(const id of ['vpSubTrack','vpSubEditor','vpSubOnline','vpSubBatchStart','vpSubSaveSrt']){
+  assert.ok(panel.includes('id="'+id+'"'));assert.equal(html.split('id="'+id+'"').length,2);
+ }
+ assert.ok(app.includes("if(['video','subtitles'].includes(row.tab))await loadVideoPlayer();"));
+ assert.ok(vid.includes("const batchVisible=()=>!document.hidden&&$('tab-subtitles').classList.contains('active')"));
 });

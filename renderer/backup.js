@@ -30,7 +30,7 @@ const WaveframeBackup = (() => {
     'waveframe.tutorialSeen':["0","1"],
     'waveframe.material':['none','mica','acrylic'],
     'waveframe.fxSoundMode':['native','external','auto'],
-    'waveframe.featureGuideGroup':['','player','enhance','converter','video','photo','settings'],
+    'waveframe.featureGuideGroup':['','player','enhance','converter','video','subtitles','photo','settings'],
     'waveframe.automaticFlyout':['0','1'],
     'waveframe.taskbarPlayer':['0','1'],
     'waveframe.minimizeToTray':['0','1'],

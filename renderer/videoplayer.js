@@ -1215,7 +1215,7 @@
       $('vpSubBatchOpen').disabled=!batchResults.options.length||batchBusy;
       batchStatus.textContent=(state.done??state.rows?.length??0)+' / '+state.total+(state.running?' · '+t('vpm.searching'):'')+(state.stopped?' · '+state.stopped:'')+(Number.isInteger(state.offset)?' · '+fmt(t('vpm.items'),{a:state.offset+1,b:state.offset+state.total,n:state.seasonTotal}):'')+(state.nextOffset!=null?' · '+fmt(t('vpm.nextStarts'),{n:state.nextOffset+1}):'');
     }
-    const batchVisible=()=>!document.hidden&&$('tab-video').classList.contains('active');
+    const batchVisible=()=>!document.hidden&&$('tab-subtitles').classList.contains('active');
     function syncBatchPolling(){
       clearTimeout(batchPoll);batchPoll=null;
       if(!batchBusy||batchPolling||!batchVisible())return;
