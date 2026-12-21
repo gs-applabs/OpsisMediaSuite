@@ -76,7 +76,7 @@ entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Ph
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
 function list(lang,query='',dictionary={}){const el=lang==='el',q=normalizeGuideText(query).trim();return entries.map(([tab,target,gr,en,gdesc,edesc])=>({tab,target,category:dictionary['tab.'+tab]||tabs[tab][el?0:1],title:target==='phCollageHeading'&&dictionary['collage.name']||localEntry(lang,target)?.[0]||(el?gr:en),controlLabel:dictionary[labelKeys[target]]||'',description:target==='phCollageHeading'&&dictionary['collage.hint']||localEntry(lang,target)?.[1]||(el?gdesc:edesc),descriptionLang:target==='phCollageHeading'&&dictionary['collage.hint']?lang:localEntry(lang,target)?lang:el?'el':'en',search:normalizeGuideText([...tabs[tab],dictionary['tab.'+tab]||'',dictionary[labelKeys[target]]||'',...(target==='phCollageHeading'?[dictionary['collage.hint']||'']:[]),...(localEntry(lang,target)||[]),gr,en,gdesc,edesc] .join(' '))})).filter(r=>q.split(/\s+/).every(word=>r.search.includes(word))).sort((a,b)=>Object.keys(tabs).indexOf(a.tab)-Object.keys(tabs).indexOf(b.tab));}
-const guideTitleAliases=new Map(entries.map(([,target,gr,en])=>[target,[gr,en]]));
+const guideTitleAliases=new Map(entries.map(([tab,target,gr,en])=>[target||'tab:'+tab,[gr,en]]));
 // The document guide stays in tab order; only interactive finder results use relevance.
 // Prefer a named destination to incidental mentions in descriptive prose.
 function rankedList(lang,query='',dictionary={}){
@@ -84,7 +84,7 @@ function rankedList(lang,query='',dictionary={}){
  if(!terms.length)return rows;
  const phrase=terms.join(' ');
  const score=row=>{
-  const names=[row.title,row.controlLabel,...(guideTitleAliases.get(row.target)||[])].map(normalizeGuideText).filter(Boolean);
+  const names=[row.title,row.controlLabel,...(guideTitleAliases.get(row.target||'tab:'+row.tab)||[])].map(normalizeGuideText).filter(Boolean);
   const titleWords=names.flatMap(name=>name.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
   const exact=names.some(name=>name===phrase)?10000:0;
   const prefix=names.some(name=>name.startsWith(phrase))?1000:0;
@@ -270,5 +270,32 @@ function finderUi(lang){
  return {all,favorites,recent,addFavorite,removeFavorite,remember,clearRecent,saveFailed,recentOff};
 }
 
-const api={finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+
+const workspaceTargets=Object.freeze({
+ player:Object.freeze(['playlistGroupField','playlistSearch','btnVisPicker']),
+ video:Object.freeze(['vpChapters','vpSubTrack','vpSubEditor']),
+ enhance:Object.freeze(['eqRack','btnSavePreset','swNormalize']),
+ converter:Object.freeze(['convFormat','vidPresets','convStart']),
+ photo:Object.freeze(['phGalleryPick','phSliders','phCollageHeading']),
+ settings:Object.freeze(['skinGrid','layoutSeg','langTrack'])
+});
+const defaultWorkspace=()=>({tab:'player',media:'player'});
+function validWorkspace(value){
+ return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===2&&
+  Object.hasOwn(value,'tab')&&Object.hasOwn(value,'media')&&Object.hasOwn(workspaceTargets,value.tab)&&
+  (value.media==='player'||value.media==='video')&&
+  (!['player','video'].includes(value.tab)||value.tab===value.media);
+}
+function selectWorkspace(value,tab){
+ if(!Object.hasOwn(workspaceTargets,tab))return null;
+ const previous=validWorkspace(value)?value:defaultWorkspace();
+ return {tab,media:['player','video'].includes(tab)?tab:previous.media};
+}
+function workspaceLinks(tab,lang,dictionary={}){
+ const ids=Object.hasOwn(workspaceTargets,tab)?workspaceTargets[tab]:[];
+ const rows=new Map(list(lang,'',dictionary).filter(r=>r.tab===tab).map(r=>[r.target,r]));
+ return ids.map(id=>rows.get(id)).filter(Boolean);
+}
+
+const api={defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

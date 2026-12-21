@@ -1036,7 +1036,24 @@ els.btnOpenHelp.addEventListener('click', () => window.waveframe.openHelp());
 
 /* ---- tabs ---- */
 const mediaNav=document.getElementById('mediaNav'),mediaModeNav=document.getElementById('mediaModeNav');
-let lastMediaMode='player';
+const workspaceKey='waveframe.workspace';
+let lastMediaMode='player',workspaceBooted=false;
+function readWorkspace(){
+ return JSON.parse(WaveframeBackup.readPreference(localStorage,workspaceKey,JSON.stringify(OpsisFeatureGuide.defaultWorkspace())));
+}
+function restoreWorkspace(){
+ const state=readWorkspace();
+ lastMediaMode=state.media;
+ // Restore presentation only; never issue a playback or file-open command.
+ workspaceBooted=true;
+ if(state.tab!=='player')showTab(state.tab);
+ else syncMediaNavigation('player');
+}
+function persistWorkspace(tab){
+ if(!workspaceBooted)return;
+ const previous=readWorkspace(),next=OpsisFeatureGuide.selectWorkspace(previous,tab);
+ if(next&&JSON.stringify(next)!==JSON.stringify(previous))WaveframeBackup.persist(localStorage,workspaceKey,JSON.stringify(next));
+}
 const commonStage=document.getElementById('commonMediaStage'),commonMusicSurface=document.getElementById('commonMusicSurface'),commonVideoSurface=document.getElementById('commonVideoSurface');
 function commonMediaStageVisible(mode){
   return !commonStage.hidden&&commonStage.dataset.mode===mode&&!document.body.classList.contains('mini-mode');
@@ -1068,6 +1085,7 @@ function syncMediaNavigation(tab){
   mediaNav.setAttribute('aria-pressed',String(media));
   mediaModeNav.hidden=!media;document.getElementById('mixedQueuePanel').hidden=!media;syncCommonStage(tab);syncCommonTransport();
   for(const mode of mediaModeNav.querySelectorAll('.tab-btn'))mode.setAttribute('aria-pressed',String(media&&mode.dataset.tab===tab));
+  for(const button of document.querySelectorAll('.tab-rail .tab-btn'))button.setAttribute('aria-pressed',String(button.dataset.tab===tab));
 }
 mediaNav.addEventListener('click',()=>showTab(lastMediaMode));
 document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -1075,6 +1093,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.tab-pane').forEach((p) => p.classList.toggle('active', p.id === `tab-${btn.dataset.tab}`));
     syncMediaNavigation(btn.dataset.tab);
+    persistWorkspace(btn.dataset.tab);
     if (btn.dataset.tab === 'player') resizeCanvas();
     if (btn.dataset.tab === 'converter') loadConverter().catch(e=>reportTabLoad('converter',e));
     if (btn.dataset.tab === 'video') loadVideoPlayer().catch(e=>reportTabLoad('video',e));
@@ -1146,7 +1165,7 @@ function initFeatureGuide(){
   popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';
   if(restoreFocus){input.focus({preventScroll:true});popover.hidden=true;input.setAttribute('aria-expanded','false');results.replaceChildren();status.textContent='';}
  }
- async function navigate(row){
+ async function navigate(row,recordRecent=true){
   const generation=++navGeneration;
   close();routing=true;
   try { showTab(row.tab); } finally { routing=false; }
@@ -1172,7 +1191,27 @@ function initFeatureGuide(){
   dest?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});dest?.focus({preventScroll:true});
   if(visible){target.classList.add('feature-guide-highlight');setTimeout(()=>target.classList.remove('feature-guide-highlight'),1800);}
   else if(row.target){await showAlertDialog(OpsisFeatureGuide.ui(lang()).availability,row.description);return;}
-  if(dest)syncPreferences(changePreferences('visit',OpsisFeatureGuide.finderId(row))||preferences());
+  if(dest&&recordRecent)syncPreferences(changePreferences('visit',OpsisFeatureGuide.finderId(row))||preferences());
+ }
+ const contextTitle=document.getElementById('workspaceContextTitle'),contextLinks=document.getElementById('workspaceContextLinks');
+ function renderWorkspaceContext(tab=document.querySelector('.tab-btn.active')?.dataset.tab||'player'){
+  const titleKey=tab==='player'?'player.musicMode':'tab.'+tab;
+  // The title is updated explicitly, so a language change cannot overwrite it
+  // with the initial Music label while another workspace is selected.
+  contextTitle.dataset.i18n=titleKey;
+  contextTitle.textContent=t(titleKey);
+  const links=OpsisFeatureGuide.workspaceLinks(tab,lang(),dictionary());
+  const focused=contextLinks.contains(document.activeElement)?document.activeElement.dataset.workspaceTarget:null;
+  contextLinks.replaceChildren();
+  for(const row of links){
+   const button=document.createElement('button');button.type='button';button.className='small-btn workspace-context-link';
+   button.dataset.workspaceTarget=row.target;button.textContent=row.controlLabel||row.title;
+   if(!row.controlLabel)button.lang=row.descriptionLang;
+   button.title=row.description;
+   // These are shortcuts to the original controls, not duplicate action owners.
+   button.addEventListener('click',()=>navigate(row,false));contextLinks.append(button);
+  }
+  if(focused)[...contextLinks.children].find(button=>button.dataset.workspaceTarget===focused)?.focus({preventScroll:true});
  }
  function labels(){
   const l=OpsisFeatureGuide.ui(lang());
@@ -1263,8 +1302,9 @@ function initFeatureGuide(){
  window.addEventListener('blur',()=>close());
  document.querySelectorAll('.tab-btn[data-tab]').forEach(b=>b.addEventListener('click',()=>{if(!routing)++navGeneration;close();}));
  group.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,key,group.value);render();});
- document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();});
- renderGroups();labels();render();
+ window.addEventListener('waveframe:tab-selected',e=>renderWorkspaceContext(e.detail));
+ document.addEventListener('waveframe:language-changed',()=>{renderGroups();labels();render();renderWorkspaceContext();});
+ renderGroups();labels();render();renderWorkspaceContext();
 }
 initFeatureGuide();
 // "Open with" a video file (installer option / command line) or a video dropped on the window: show the video tab and play it
@@ -4653,6 +4693,7 @@ restorePreferences();
 restorePlaylist();
 initMixedQueue();
 updateTrackNameUi();
+restoreWorkspace();
 
 window.waveframe.onMediaKey(routeMediaCommand);
 // after the whole script has run; a file opened from Explorer still wins
@@ -4871,7 +4912,12 @@ window.__selfTest = async function () {
     showTab('video');await loadVideoPlayer();
     check('video mode uses existing player without autoplay',!modes.hidden&&document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing&&modes.querySelector('[data-tab="video"]').getAttribute('aria-pressed')==='true');
     showTab('settings');check('media modes hidden outside playback',modes.hidden&&nav.getAttribute('aria-pressed')==='false');
+    check('workspace restores non-media selection and retains video return mode',readWorkspace().tab==='settings'&&readWorkspace().media==='video');
+    check('settings rail announces its selected state',document.querySelector('.tab-rail [data-tab="settings"]').getAttribute('aria-pressed')==='true');
+    check('context links point to three original settings destinations',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='skinGrid,layoutSeg,langTrack');
     nav.click();check('playback rail returns to previous view without autoplay',document.getElementById('tab-video').classList.contains('active')&&!window.WaveframeVideoPlayer.playing);
+    check('video context exposes subtitle track and editor',[...document.querySelectorAll('#workspaceContextLinks button')].map(b=>b.dataset.workspaceTarget).join(',')==='vpChapters,vpSubTrack,vpSubEditor');
+    check('context links do not duplicate existing subtitle IDs',document.querySelectorAll('#vpSubTrack').length===1&&document.querySelectorAll('#vpSubEditor').length===1);
     showTab('player');check('music mode uses existing visualizer',document.getElementById('tab-player').classList.contains('active')&&modes.querySelector('[data-tab="player"]').getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#visualizer').length===1);
     check('common stationary stage owns both original surfaces',commonStage.contains(canvas)&&commonStage.contains(document.getElementById('vpVideo'))&&commonMediaStageVisible('player')&&commonVideoSurface.hidden);
     showTab('video');check('shared stage switches without creating a second decoder or canvas',commonMediaStageVisible('video')&&commonMusicSurface.hidden&&document.querySelectorAll('#visualizer').length===1&&document.querySelectorAll('#vpVideo').length===1);

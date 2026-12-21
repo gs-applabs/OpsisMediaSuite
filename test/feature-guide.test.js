@@ -299,3 +299,34 @@ test('all 20 finder preference labels are explicitly localized',()=>{
   if(lang!=='en')assert.notEqual(labels.remember,guide.finderUi('en').remember);
  }
 });
+
+test('workspace selection is a closed set and remembers the last media mode',()=>{
+ let p=guide.defaultWorkspace();
+ assert.deepEqual(p,{tab:'player',media:'player'});
+ p=guide.selectWorkspace(p,'video');assert.deepEqual(p,{tab:'video',media:'video'});
+ for(const tab of ['enhance','converter','photo','settings']){
+  p=guide.selectWorkspace(p,tab);assert.deepEqual(p,{tab,media:'video'});assert.ok(guide.validWorkspace(p));
+ }
+ assert.deepEqual(guide.selectWorkspace(p,'player'),{tab:'player',media:'player'});
+ assert.equal(guide.selectWorkspace(p,'__proto__'),null);
+ for(const invalid of [{tab:'evil',media:'player'},{tab:'video',media:'player'},{tab:'player',media:'video'},{tab:'photo',media:'other'},{tab:'photo',media:'video',path:'x'},null])assert.equal(guide.validWorkspace(invalid),false);
+});
+test('workspace shortcuts are existing same-tab registry entries in all languages',()=>{
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
+  for(const tab of Object.keys(guide.tabs)){
+   const links=guide.workspaceLinks(tab,lang);assert.equal(links.length,3);assert.equal(new Set(links.map(r=>r.target)).size,3);
+   for(const link of links)assert.equal(link.tab,tab);
+  }
+ }
+ assert.deepEqual(guide.workspaceLinks('video','en').map(r=>r.target),['vpChapters','vpSubTrack','vpSubEditor']);
+ assert.deepEqual(guide.workspaceLinks('constructor','en'),[]);
+});
+test('workspace preference is validated and local to the device',()=>{
+ const B=require('../renderer/backup'),key='waveframe.workspace',p={tab:'photo',media:'video'},map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ assert.ok(B.persist(storage,key,JSON.stringify(p)));
+ assert.deepEqual(JSON.parse(B.readPreference(storage,key)),p);
+ assert.equal(B.persist(storage,key,JSON.stringify({tab:'video',media:'player'})),false);
+ assert.equal(Object.hasOwn(B.collect(storage),key),false);
+ assert.deepEqual(B.sanitize({[key]:JSON.stringify(guide.defaultWorkspace())}),{});
+ assert.deepEqual(JSON.parse(B.readPreference(storage,key)),p);
+});

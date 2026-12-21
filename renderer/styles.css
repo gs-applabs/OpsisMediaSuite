@@ -1535,3 +1535,13 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .feature-guide-preferences input{flex:none;}
 .feature-guide-popover .feature-guide-results{max-height:min(340px,max(80px,calc(100vh - 156px)));}
 @media(forced-colors:active){.feature-guide-modes button[aria-pressed="true"],.feature-guide-favorite[aria-pressed="true"]{border-color:Highlight;box-shadow:none;}}
+
+/* R5 UX-01: workspace context uses the existing skin/layout and action owners. */
+.workspace-context{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;padding:8px 12px;margin:0 0 10px;border:1px solid var(--panel-border);border-inline-start:3px solid var(--accent);border-radius:8px;background:var(--panel-solid);min-width:0;}
+.workspace-context-title{margin:0;font-size:1.04rem;line-height:1.35;font-weight:650;overflow-wrap:anywhere;min-width:0;}
+.workspace-context-links{display:flex;flex:1 1 270px;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;}
+.workspace-context-link{min-height:34px;min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:start;}
+.workspace-context-link:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+:root[data-layout="classic"] .workspace-context{padding:6px 9px;border-radius:4px;}
+@media(max-width:680px){.workspace-context-links{justify-content:flex-start;flex-basis:100%;}.workspace-context-link{flex:1 1 140px;}}
+@media(forced-colors:active){.workspace-context{border-color:CanvasText;border-inline-start-color:Highlight;}.workspace-context-link:focus-visible{outline-color:Highlight;}}
