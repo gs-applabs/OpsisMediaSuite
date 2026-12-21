@@ -263,6 +263,28 @@
     };
   }
 
+  // A read-only summary of the original queue, with actual item states.
+  function queueOverview(items,busy=false){
+    const counts={total:0,wait:0,work:0,done:0,failed:0,cancelled:0};
+    let active=null;
+    for(const item of Array.isArray(items)?items:[]){
+      if(!item)continue;
+      const state=['wait','work','done','failed','cancelled'].includes(item.state)?item.state:'wait';
+      counts.total++;counts[state]++;
+      if(state==='work'&&!active)active={name:String(item.name||'').slice(0,512),percent:itemPercent(state,item.pct)};
+    }
+    return {counts,busy:busy===true,active};
+  }
+  // Reorder only while idle, preserving every original job object and state.
+  function moveQueueItem(items,id,direction,locked=false){
+    if(locked||!Array.isArray(items)||![-1,1].includes(direction)||typeof id!=='string')return null;
+    const index=items.findIndex(item=>item?.id===id);
+    if(index<0||items.findLastIndex(item=>item?.id===id)!==index)return null;
+    const next=index+direction;
+    if(next<0||next>=items.length)return null;
+    const result=items.slice();[result[index],result[next]]=[result[next],result[index]];
+    return result;
+  }
   // Common item-progress presentation for both conversion queues. No media action.
   function itemPercent(state,fraction){
     return state==='done'?100:Math.round((Number.isFinite(fraction)?Math.max(0,Math.min(1,fraction)):0)*100);
@@ -297,5 +319,5 @@
     target.scrollIntoView?.({block:'nearest',inline:'nearest',behavior:'instant'});
     return true;
   }
-  return { captureQueueFocus, restoreQueueFocus, itemPercent, updateItemProgress, RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
+  return { queueOverview, moveQueueItem, captureQueueFocus, restoreQueueFocus, itemPercent, updateItemProgress, RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });

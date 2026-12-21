@@ -463,3 +463,26 @@ test('photo catalogue view is a local validated setting and all labels are local
  assert.equal(B.persist(storage,key,'other'),false);assert.equal(Object.hasOwn(B.collect(storage),key),false);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.photoGalleryUi(lang)).every(s=>typeof s==='string'&&s.length));
 });
+
+test('unified conversion summary reads actual state without mutating jobs',()=>{
+ const C=require('../renderer/convlib'),rows=[{id:'a',state:'done',pct:0},{id:'b',state:'work',pct:.42,name:'Current'},{id:'c',state:'failed'},{id:'d',state:'cancelled'},{id:'e',state:'wait'}],before=JSON.stringify(rows);
+ assert.deepEqual(C.queueOverview(rows,true),{counts:{total:5,wait:1,work:1,done:1,failed:1,cancelled:1},busy:true,active:{name:'Current',percent:42}});
+ assert.equal(JSON.stringify(rows),before);
+ assert.equal(C.queueOverview([],true).active,null);
+});
+test('idle conversion reordering preserves original objects, completed state and input order on rejection',()=>{
+ const C=require('../renderer/convlib'),rows=[{id:'a',state:'done'},{id:'b',state:'failed'},{id:'c',state:'wait'}];
+ const moved=C.moveQueueItem(rows,'b',1);
+ assert.deepEqual(moved.map(x=>x.id),['a','c','b']);assert.equal(moved[2],rows[1]);assert.equal(moved[0].state,'done');
+ assert.deepEqual(rows.map(x=>x.id),['a','b','c']);
+ assert.equal(C.moveQueueItem(rows,'a',-1),null);assert.equal(C.moveQueueItem(rows,'b',1,true),null);
+ assert.equal(C.moveQueueItem([...rows,rows[1]],'b',1),null);
+});
+test('conversion dashboard labels and both canonical queue owners remain available',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const read=name=>fs.readFileSync(path.join(__dirname,'../renderer',name),'utf8');
+ for(const name of ['converter.js','video.js']){
+  const source=read(name);assert.ok(source.includes('queueOverview:()=>C.queueOverview('));assert.ok(source.includes('C.moveQueueItem('));assert.ok(source.includes('C.createQueue(selected,'));
+ }
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.conversionCenterUi(lang)).every(s=>typeof s==='string'&&s.length));
+});

@@ -1668,3 +1668,17 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 #phGalleryItems[data-gallery-view="list"] .ph-gallery-tile-detail{flex:1;}
 #phGalleryNoMatch[hidden]{display:none;}
 @media(forced-colors:active){.ph-rating-track>span{background:Highlight;}.ph-gallery-view button[aria-pressed="true"]{border-color:Highlight;box-shadow:none;}}
+
+/* R5 UX-06: one status centre, two established conversion job owners. */
+.conversion-center{padding:12px;margin-bottom:12px;min-width:0;}
+.conversion-center h2{margin:0 0 10px;}
+.conversion-center-counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:7px;margin:0 0 10px;}
+.conversion-count{border:1px solid var(--panel-border);border-radius:8px;padding:8px;min-width:0;background:var(--panel-solid);}
+.conversion-count dt{color:var(--text-dim);font-size:.77rem;overflow-wrap:anywhere;}
+.conversion-count dd{margin:5px 0 0;font-size:1.15rem;font-variant-numeric:tabular-nums;}
+.conversion-center-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px;}
+.conversion-center-card{border:1px solid var(--panel-border);border-radius:8px;padding:10px;display:grid;gap:6px;min-width:0;}
+.conversion-center-card h3,.conversion-center-card p{margin:0;overflow-wrap:anywhere;}
+.conversion-center-card button{justify-self:start;min-height:32px;white-space:normal;}
+.conv-row button:is([data-queue-action="up"],[data-queue-action="down"]){min-width:30px;min-height:30px;}
+.conversion-center-card button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}

@@ -45,7 +45,7 @@
 
   const h = (tag, props = {}, kids = []) => {
     const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; }
+    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('data-') || k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; }
     for (const c of [].concat(kids)) if (c) e.append(c);
     return e;
   };
@@ -65,6 +65,9 @@
   function input(id, labelKey, props) {
     return h('div', { class: 'conv-field', id: `${id}Field` }, [h('label', { class: 'field-label', htmlFor: id, text: t(labelKey) }), h('input', { id, ...props })]);
   }
+
+  function conversionLabels(){return OpsisFeatureGuide.conversionCenterUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+  function queueChanged(){document.dispatchEvent(new Event('waveframe:converter-queue-changed'));}
 
   /* ---------------- build ---------------- */
 
@@ -391,26 +394,36 @@
       ]);
       if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
       if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
+      if(!running&&!starting&&!coverPickBusy){
+        const index=items.indexOf(f),labels=conversionLabels();
+        for(const [direction,key,symbol] of [[-1,'up','↑'],[1,'down','↓']]){
+          row.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=items.length,onclick:()=>{
+            const moved=C.moveQueueItem(items,f.id,direction,!!(running||starting||coverPickBusy));
+            if(moved){items=moved;renderList();fillTracks();estimate();}
+          }}));
+        }
+      }
       list.append(row);
       const bar = $(`vbar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);
     }
-    C.restoreQueueFocus(list,previousFocus,$('vidAdd'));
+    C.restoreQueueFocus(list,previousFocus,$('vidAdd'));queueChanged();
   }
 
   /* ---------------- run ---------------- */
 
   function onProgress(p) {
     if (!current || p.id !== current.id || !Number.isFinite(p.pct)) return;
+    const previous=C.itemPercent(current.state,current.pct);
     current.pct = Math.max(0, Math.min(1, p.pct));
     const bar = $(`vbar-${current.id}`);
-    C.updateItemProgress(bar,current.state,current.pct);
+    if(C.updateItemProgress(bar,current.state,current.pct)!==previous)queueChanged();
   }
 
   async function start(unfinishedOnly=false) {
     if(running||starting||coverPickBusy)return;
     starting=true;preflightCancelled=false;$('vidCancel').disabled=false;$('vidCancel').classList.remove('dep-hidden');$('vidStart').disabled=true;
-    $('vidResume').disabled=true;
+    $('vidResume').disabled=true;renderList();
     try{await startQueue(unfinishedOnly);}
     catch(error){$('vidStatus').textContent=String(error?.message||error).slice(0,200);}
     finally{
@@ -591,5 +604,6 @@
   document.addEventListener('waveframe:converter-built', () => { if (!running&&!starting) build(); });
   build();
   // exposed for the layout self-test (every language x zoom) and the unit-level checks
-  window.WaveframeVideoUi = { busy:()=>!!(running||starting), prepareAB, addPaths, clearItems: () => { if(running||starting)return;clearPreviews();items = []; renderList(); }, showRunning: (on) => { $('vidStart').classList.toggle('dep-hidden', on); $('vidCancel').classList.toggle('dep-hidden', !on); $('vidTrack').classList.toggle('dep-hidden', !on); }, applyPreset, collect, getEncInfo: () => encInfo };
+  window.WaveframeVideoUi = { queueOverview:()=>C.queueOverview(items,!!(running||starting)), busy:()=>!!(running||starting), prepareAB, addPaths, clearItems: () => { if(running||starting)return;clearPreviews();items = []; renderList(); }, showRunning: (on) => { $('vidStart').classList.toggle('dep-hidden', on); $('vidCancel').classList.toggle('dep-hidden', !on); $('vidTrack').classList.toggle('dep-hidden', !on); }, applyPreset, collect, getEncInfo: () => encInfo };
+  queueChanged();
 })();

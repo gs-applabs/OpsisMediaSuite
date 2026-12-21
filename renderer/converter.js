@@ -25,6 +25,51 @@
   };
   const fmt = (s, vars) => Object.entries(vars || {}).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
 
+  function conversionLabels(){return OpsisFeatureGuide.conversionCenterUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+  function queueChanged(){document.dispatchEvent(new Event('waveframe:converter-queue-changed'));}
+
+  // Both original queues remain independent owners; the shared overview only
+  // reads their snapshots and navigates to the selected original panel.
+  function syncConversionCenter(){
+    const center=$('conversionCenter');if(!center)return;
+    const labels=conversionLabels(),snapshots=[
+      ['audio',t('vp.groupSound'),window.WaveframeConverter?.queueOverview(), 'convTitle'],
+      ['video',t('tab.video'),window.WaveframeVideoUi?.queueOverview(), 'vidTitle']
+    ];
+    const empty=C.queueOverview([],false),rows=snapshots.map(([kind,title,state,target])=>({kind,title,state:state||empty,target}));
+    const total={total:0,wait:0,work:0,done:0,failed:0,cancelled:0};
+    for(const row of rows)for(const key of Object.keys(total))total[key]+=row.state.counts[key];
+    const signature=JSON.stringify([labels,rows,total]);
+    if(center.dataset.signature===signature)return;
+    center.dataset.signature=signature;
+    $('conversionCenterTitle').textContent=labels.title;
+    const counts=$('conversionCenterCounts');
+    counts.replaceChildren(...Object.entries(total).map(([key,value])=>h('div',{class:'conversion-count'},[h('dt',{text:labels[key]}),h('dd',{text:String(value)})])));
+    for(const {kind,title,state,target} of rows){
+      const card=$('conversionCenter-'+kind),button=card.querySelector('button'),status=card.querySelector('p'),heading=card.querySelector('h3');
+      heading.textContent=title;
+      status.textContent=state.active?state.active.name+' · '+state.active.percent+'%':state.busy?labels.preparing:labels.total+': '+state.counts.total+' · '+labels.done+': '+state.counts.done;
+      button.textContent=labels.open;button.setAttribute('aria-label',labels.open+' — '+title);
+      button.disabled=!$(target);
+    }
+  }
+  function buildConversionCenter(){
+    const labels=conversionLabels(),center=h('section',{class:'panel conversion-center',id:'conversionCenter','aria-labelledby':'conversionCenterTitle'});
+    center.append(h('h2',{id:'conversionCenterTitle',text:labels.title}),h('dl',{id:'conversionCenterCounts',class:'conversion-center-counts'}));
+    const cards=h('div',{class:'conversion-center-cards'});
+    for(const [kind,target] of [['audio','convTitle'],['video','vidTitle']]){
+      const button=h('button',{type:'button',class:'small-btn',text:labels.open});
+      button.addEventListener('click',()=>{
+        const heading=$(target);if(!heading)return;
+        OpsisSections.reveal(heading);
+        heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest',behavior:'instant'});
+      });
+      cards.append(h('div',{id:'conversionCenter-'+kind,class:'conversion-center-card'},[h('h3'),h('p',{class:'hint'}),button]));
+    }
+    center.append(cards);return center;
+  }
+  document.addEventListener('waveframe:converter-queue-changed',syncConversionCenter);
+
   /* ---------------- pure helpers ---------------- */
 
   // "90", "1:30", "0:01:30.5", "" -> seconds (NaN when malformed)
@@ -262,7 +307,7 @@
     bResume.addEventListener('click',()=>start(true));
     panel.append(bStart, bResume, bCancel, track, h('p', { class: 'export-status', id: 'convStatus', role: 'status' }));
     // the audio card and the video card (video.js) sit side by side when there is room, stacked otherwise
-    root.append(h('div', { class: 'conv-cols', id: 'convCols' }, [panel]));
+    root.append(buildConversionCenter(),h('div', { class: 'conv-cols', id: 'convCols' }, [panel]));
     document.dispatchEvent(new Event('waveframe:converter-built'));
 
     const syncVisibility = () => {
@@ -344,20 +389,30 @@
       ]);
       if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
       if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
+      if(!running&&!starting){
+        const index=files.indexOf(f),labels=conversionLabels();
+        for(const [direction,key,symbol] of [[-1,'up','↑'],[1,'down','↓']]){
+          row.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=files.length,onclick:()=>{
+            const moved=C.moveQueueItem(files,f.id,direction,!!(running||starting));
+            if(moved){files=moved;renderList();}
+          }}));
+        }
+      }
       list.append(row);
       const bar = $(`bar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);
     }
-    C.restoreQueueFocus(list,previousFocus,$('convAdd'));
+    C.restoreQueueFocus(list,previousFocus,$('convAdd'));queueChanged();
   }
 
   let current = null, base = 0;
   function onProgress(p) {
     if (p.phase === 'ffmpeg') { $('convStatus').textContent = fmt(t('conv.ffmpegDownloading'), { n: Math.round((p.pct || 0) * 100) }); return; }
     if (!current || p.id !== current.id || !Number.isFinite(p.pct)) return;
+    const previous=C.itemPercent(current.state,current.pct);
     current.pct = Math.max(0,Math.min(1,base + (1 - base) * p.pct));
     const bar = $(`bar-${current.id}`);
-    C.updateItemProgress(bar,current.state,current.pct);
+    if(C.updateItemProgress(bar,current.state,current.pct)!==previous)queueChanged();
   }
 
   function collect() {
@@ -375,7 +430,7 @@
     if(running||starting)return;
     starting=true;preflightCancelled=false;$('convCancel').disabled=false;$('convCancel').classList.remove('dep-hidden');
     const startButton=$('convStart');startButton.disabled=true;
-    $('convResume').disabled=true;
+    $('convResume').disabled=true;renderList();
     try{await startQueue(unfinishedOnly);}
     catch(e){$('convStatus').textContent=String(e?.message||e).slice(0,200);}
     finally{
@@ -416,7 +471,7 @@
     status.textContent = warn;
     const queue = C.createQueue(selected, async (item, qctx) => {
       current = item; base = 0; item.state = 'work'; renderList();
-      const ctx = { outMode, outDir, ffmpeg: st.ffmpeg, cancelled: qctx.cancelled, report: (p) => { if(!Number.isFinite(p))return; item.pct=Math.max(0,Math.min(1,p)); qctx.report(item.pct); C.updateItemProgress($(`bar-${item.id}`),item.state,item.pct); }, setBase: (b) => { base = b; } };
+      const ctx = { outMode, outDir, ffmpeg: st.ffmpeg, cancelled: qctx.cancelled, report: (p) => { if(!Number.isFinite(p))return; item.pct=Math.max(0,Math.min(1,p)); qctx.report(item.pct); C.updateItemProgress($(`bar-${item.id}`),item.state,item.pct); queueChanged(); }, setBase: (b) => { base = b; } };
       try {
         const r = await convertFile(item, o, ctx);
         item.state = 'done'; item.out = r.output;
@@ -457,5 +512,6 @@
   document.addEventListener('waveframe:converter-idle',refreshLanguageWhenIdle);
   // addPaths / showRunning are exposed for the layout self-test (every language x zoom, with files in the list and while converting)
   function showRunning(on) { $('convStart').classList.toggle('dep-hidden', on); $('convCancel').classList.toggle('dep-hidden', !on); $('convTrack').classList.toggle('dep-hidden', !on); }
-  window.WaveframeConverter = { busy:()=>!!(running||starting), processBuffer, convertFile, parseTime, decode, addPaths, showRunning, clearFiles: () => { if(starting||running)return;files = []; renderList(); } };
+  window.WaveframeConverter = { queueOverview:()=>C.queueOverview(files,!!(running||starting)), busy:()=>!!(running||starting), processBuffer, convertFile, parseTime, decode, addPaths, showRunning, clearFiles: () => { if(starting||running)return;files = []; renderList(); } };
+  queueChanged();
 })();
