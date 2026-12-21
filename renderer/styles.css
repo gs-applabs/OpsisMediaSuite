@@ -293,7 +293,7 @@ body { display: flex; flex-direction: column; }
   background: var(--panel); backdrop-filter: blur(16px);
   border-radius: 14px; border: 1px solid transparent;
 }
-.playlist-drawer.open { max-height: 640px; border-color: var(--panel-border); padding: 14px 16px; }
+.playlist-drawer.open { max-height: none; overflow: visible; border-color: var(--panel-border); padding: 14px 16px; }
 .playlist-drawer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .playlist-drawer-header h2 { margin: 0; font-size: 13px; }
 .crossfade-inline { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-dim); }
@@ -1474,3 +1474,15 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 .feature-guide-popover { overscroll-behavior:contain; }
 .feature-guide-result > * { min-width:0;max-width:100%;overflow-wrap:anywhere; }
 @media (forced-colors:active) { .feature-guide-highlight,.feature-guide-result:focus-visible { outline-color:Highlight!important;box-shadow:none; } }
+
+/* R4.1: never clip the music library when translated tool rows grow. The
+   existing playlist itself retains its independent adjustable scroll area. */
+.playlist-drawer-header > *, .crossfade-inline { min-width:0;max-width:100%;overflow-wrap:anywhere; }
+.playlist-drawer-header .small-btn { white-space:normal;overflow-wrap:anywhere; }
+#playlistSearch,#playlistGroupField,#playlistGroupValue { min-width:0;max-width:100%; }
+@media (max-width:560px) {
+  #playlistSearch { flex:1 1 160px; }
+  #playlistGroupField,#playlistGroupValue { flex:1 1 132px; }
+  .metadata-tools .small-btn { flex:1 1 120px; }
+  .crossfade-inline { flex-wrap:wrap; }
+}

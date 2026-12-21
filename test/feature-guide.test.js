@@ -215,3 +215,15 @@ test('finder opens all playlist destinations and rejects stale async navigation'
  const body=app.slice(app.indexOf('function initFeatureGuide()'),app.indexOf('initFeatureGuide();'));
  for(const fragment of ["target?.closest('#playlistDrawer')","try { showTab(row.tab); } finally { routing=false; }","if(!routing)++navGeneration","function open(){++navGeneration","generation!==navGeneration","dest.tabIndex=-1","dest.removeAttribute('tabindex')"])assert.ok(body.includes(fragment),fragment);
 });
+
+test('playlist drawer source connects expansion, inertness and focus to every entry path',()=>{
+ const read=p=>fs.readFileSync(path.join(__dirname,'..','renderer',p),'utf8');
+ const html=read('index.html'),app=read('app.js'),css=read('styles.css');
+ assert.ok(html.includes('id="btnTogglePlaylist" aria-controls="playlistDrawer" aria-expanded="false"'));
+ assert.ok(html.includes('id="playlistDrawer" inert'));
+ assert.ok(app.includes("if(row.tab==='player'&&target?.closest('#playlistDrawer'))setPlaylistDrawer(true)"));
+ assert.ok(app.includes("drawer.inert=!expanded"));
+ assert.ok(app.includes("drawer.contains(document.activeElement))button.focus"));
+ assert.ok(app.includes("button.setAttribute('aria-expanded',String(expanded))"));
+ assert.ok(css.includes('.playlist-drawer.open { max-height: none; overflow: visible;'));
+});

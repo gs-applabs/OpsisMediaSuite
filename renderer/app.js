@@ -1140,7 +1140,7 @@ function initFeatureGuide(){
   if(generation!==navGeneration||document.querySelector('.tab-btn.active')?.dataset.tab!==row.tab)return;
   const target=row.target&&document.getElementById(row.target);
   // Reveal any real control in the drawer, not just tags.
-  if(row.tab==='player'&&target?.closest('#playlistDrawer'))target.closest('#playlistDrawer').classList.add('open');
+  if(row.tab==='player'&&target?.closest('#playlistDrawer'))setPlaylistDrawer(true);
   if(row.tab==='video'&&target?.closest('#vpSubOnline'))document.getElementById('vpSubOnline').hidden=false;
   if(target)for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
   OpsisSections.reveal(target);
@@ -1208,9 +1208,21 @@ window.addEventListener('waveframe:video-playing', () => { try { engine.pauseAct
 /* The converter (UI + helpers) is only fetched and run the first time its tab is opened. */
 function loadConverter() {return loadScripts('converter',['convlib.js','vidlib.js','converter.js','video.js']);}
 
-els.btnTogglePlaylist.addEventListener('click', () => {
-  els.playlistDrawer.classList.toggle('open');
+function setPlaylistDrawer(open) {
+  const drawer=els.playlistDrawer,button=els.btnTogglePlaylist;
+  const expanded=Boolean(open);
+  if(!expanded&&drawer.contains(document.activeElement))button.focus({preventScroll:true});
+  drawer.inert=!expanded;
+  drawer.classList.toggle('open',expanded);
+  button.setAttribute('aria-expanded',String(expanded));
+}
+els.btnTogglePlaylist.addEventListener('click',()=>setPlaylistDrawer(!els.playlistDrawer.classList.contains('open')));
+els.playlistDrawer.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented){
+    e.preventDefault();e.stopPropagation();setPlaylistDrawer(false);
+  }
 });
+setPlaylistDrawer(false);
 
 /* ---- resizable playlist ---- */
 const playlistResizeHandle = document.getElementById('playlistResizeHandle');
@@ -4814,13 +4826,21 @@ window.__selfTest = async function () {
     finder.dispatchEvent(new Event('input'));
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
-    document.getElementById('playlistDrawer').classList.remove('open');
+    setPlaylistDrawer(false);
     finder.focus();finder.value='Duplicate path review';finder.dispatchEvent(new Event('input'));
     const duplicateResult=[...document.querySelectorAll('#featureGuideResults button')].find(x=>x.querySelector('strong')?.textContent==='Duplicate path review');
     if(duplicateResult)duplicateResult.click();
     check('finder opens playlist for non-metadata controls too',!!duplicateResult&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
+    const drawer=document.getElementById('playlistDrawer'),toggle=document.getElementById('btnTogglePlaylist');
+    check('finder synchronizes drawer accessibility state',!drawer.inert&&toggle.getAttribute('aria-expanded')==='true');
+    document.getElementById('playlistSearch').focus();
+    document.getElementById('playlistSearch').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+    check('closing playlist returns keyboard focus and disables hidden controls',drawer.inert&&!drawer.classList.contains('open')&&toggle.getAttribute('aria-expanded')==='false'&&document.activeElement===toggle);
+    toggle.click();
+    check('playlist toggle restores controls and expanded state',!drawer.inert&&drawer.classList.contains('open')&&toggle.getAttribute('aria-expanded')==='true');
+    setPlaylistDrawer(false);
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
-    document.getElementById('playlistDrawer').classList.remove('open');
+    setPlaylistDrawer(false);
     finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
     const photoMatches=document.querySelectorAll('#featureGuideResults button');
     check('finder locates the lazy film grain control',photoMatches.length===1);
