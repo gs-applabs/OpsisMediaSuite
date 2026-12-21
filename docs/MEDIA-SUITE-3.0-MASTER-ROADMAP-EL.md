@@ -1,5 +1,13 @@
 # OPSIS Media Suite 3.0.0 — Ενιαίο Master Roadmap
 
+## R4.1 — PASS 76: Music, Video and Photo Studio visual source closure (21/12/2026)
+
+- `708dd13`: remove fixed 640px music drawer clipping; existing independent scrollable playlist retained; metadata/collection control wrapping at narrow widths, unified reveal for search and toggle, inert when collapsed, aria-expanded, focus restoration on Escape. New source contract and open/close/idempotence fixture passed in isolated JS; real renderer self-test added, not run.
+- `ace0d9a`: shared subtitle centre reveal for finder and button, synchronized aria-expanded, local prefill without overwriting user query, Escape focus restoration, constrained width and wrapping; explicit high contrast expanded state. New source/fixture test passed; actual renderer accessibility self-test added, not run. No provider requests made during reveal.
+- `0f0f1a2`: release collage paper canvas alongside invalidated scene, clear stale/invalid layouts and failed drawing contexts, translated accessible preview label, noninteractive cursor. Source and invalid-layout/release fixture passed; no physical printer/PDF rendering acceptance.
+- Previous detailed guide coverage remains 666/2880 (23.125%); no new translations in PASS 76. These are targeted R4.1 source corrections, not a 5.0 redesign, not a new whole-product certification. No new long CI jobs, real screenshots, physical DPI/Windows/print validation, production pin, release promotion or archived repo changes. Remaining detailed guide coverage and real UI/host acceptance are open.
+
+
 ## R4.1 — PASS 75: Audio Enhancer, finder and live reduced motion (21/12/2026)
 
 - `52ce4e3`: authored 234 missing title/description pairs for all 13 enhancer destinations in 18 additional languages, with existing Greek/English retained. Checked 260/260 requested-language entries, LUFS local file limits (32 MiB / French 32 Mio, 10 minutes) and AudioWorklet search in JS isolate. Full detailed guide coverage 666/2880 (23.125%); no independent linguistic certification.
