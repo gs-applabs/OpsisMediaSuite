@@ -56,3 +56,20 @@ test('R7 recovered candidate is exact and selected by the isolated player',()=>{
  assert.ok(read('intro-main.js').includes("path.join(folder,'intro-r7.mp4')"));
  assert.ok(read('intro-main.js').includes("path.join(folder,'poster-r7.png')"));
 });
+
+test('R7 reduced-motion still is the selected R7 poster, not the retained R6 poster',()=>{
+ const html=read('renderer/intro/index.html'),css=read('renderer/intro/intro.css');
+ const poster=html.match(/poster="([^"]+)"/)[1];
+ assert.equal(poster,'poster-r7.png');
+ assert.ok(css.includes('#stage.still{background:url('+poster+')'));
+ assert.ok(!css.includes('#stage.still{background:url(poster.png)'));
+});
+test('isolated installer playback cannot use the main player taskbar identity',()=>{
+ assert.notEqual(I.INTRO_APP_ID,'com.example.waveframe');
+ assert.notEqual(I.INTRO_APP_ID,'gs-applabs.opsis-media-suite.dev');
+ const main=read('main.js'),intro=read('intro-main.js');
+ assert.ok(main.indexOf("const introLanguage = require('./intro-main').requested(process.argv);")<main.indexOf("app.setAppUserModelId(appId)"));
+ assert.match(main,/if \(process\.platform === 'win32' && !introLanguage\)/);
+ assert.match(intro,/app\.setAppUserModelId\(INTRO_APP_ID\)/);
+ assert.match(intro,/skipTaskbar:true/);
+});

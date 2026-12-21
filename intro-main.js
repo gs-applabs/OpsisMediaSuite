@@ -6,6 +6,8 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 const {pathToFileURL}=require('node:url');
 const LANGUAGES=Object.freeze(['greek','english','german','french','spanish','korean','chinese','italian','russian','japanese','portuguese','turkish','arabic','hindi']);
 const FLAG='--installer-intro';
+// Never advertise installer playback as the installed player's SMTC identity.
+const INTRO_APP_ID='gs-applabs.opsis-media-suite.installer-intro';
 const WATCHDOG_MS=22000;
 const folder=path.join(__dirname,'renderer','intro');
 
@@ -21,7 +23,7 @@ function createIntroWindow({BrowserWindow,screen},language){
  const width=Math.max(320,Math.min(1280,area.width-48,Math.floor((area.height-80)*16/9)));
  const win=new BrowserWindow({
   width,height:Math.max(180,Math.round(width*9/16)),useContentSize:true,center:true,resizable:false,minimizable:false,maximizable:false,
-  fullscreenable:false,alwaysOnTop:true,autoHideMenuBar:true,show:false,backgroundColor:'#050813',title:'OPSIS · GS App Labs',
+  fullscreenable:false,alwaysOnTop:true,skipTaskbar:true,autoHideMenuBar:true,show:false,backgroundColor:'#050813',title:'OPSIS · GS App Labs',
   icon:path.join(__dirname,'icon.ico'),
   webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,devTools:false,autoplayPolicy:'no-user-gesture-required',partition:'opsis-intro'},
  });
@@ -46,6 +48,7 @@ function createIntroWindow({BrowserWindow,screen},language){
 }
 function play(electron,language){
  const {app}=electron;
+ if(process.platform==='win32')app.setAppUserModelId(INTRO_APP_ID);
  let profile=null;
  try{profile=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-intro-'));app.setPath('userData',profile);}catch{app.quit();return;}
  app.on('window-all-closed',()=>app.quit());
@@ -55,4 +58,4 @@ function play(electron,language){
   createIntroWindow(electron,language);
  }).catch(()=>app.quit());
 }
-module.exports={requested,play,createIntroWindow,LANGUAGES,FLAG,WATCHDOG_MS};
+module.exports={requested,play,createIntroWindow,LANGUAGES,FLAG,WATCHDOG_MS,INTRO_APP_ID};

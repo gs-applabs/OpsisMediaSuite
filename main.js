@@ -16,9 +16,10 @@ media.registerScheme(); // the read-only wfmedia: protocol of the video player m
 
 // Isolated profile for tests/self-test (never touches the real settings).
 if (process.env.WAVEFRAME_USER_DATA) app.setPath('userData', process.env.WAVEFRAME_USER_DATA);
+const introLanguage = require('./intro-main').requested(process.argv);
 // Run from source (not installed), Windows labels the taskbar button with the generic Electron identity and its
 // atom icon, whatever the window icon says. Give every window of such a run its own identity and our icon.
-if (process.platform === 'win32') {
+if (process.platform === 'win32' && !introLanguage) {
   // Match process identity to the existing window/packaged identity before ready.
   // This is not a new identity and does not register or alter installed shortcuts.
   const appId = app.isPackaged ? 'com.example.waveframe' : 'gs-applabs.opsis-media-suite.dev';
@@ -1076,7 +1077,6 @@ function forwardJumpListAction(argv) {
 }
 
 // Setup may start the exe just to play the introduction: nothing else of the app is initialised then.
-const introLanguage = require('./intro-main').requested(process.argv);
 const gotSingleInstanceLock = !introLanguage && app.requestSingleInstanceLock();
 if (introLanguage) {
   require('./intro-main').play(require('electron'), introLanguage);
