@@ -29,7 +29,7 @@ test('keyboard ownership never crosses tabs or interactive controls',()=>{const 
 test('localized existing control labels are searchable without replacing curated meaning',()=>{const r=guide.list('de','Dateien öffnen',{'vp.openFiles':'Dateien öffnen'});assert.equal(r.length,1);assert.equal(r[0].target,'vpOpen');assert.equal(r[0].controlLabel,'Dateien öffnen');});
 
 test('all supported languages have localized finder guidance and welcome route',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);for(const k of ['hint','placeholder','results','loadFailed','availability','experimental','clear','welcome'])assert.ok(u[k]);if(lang!=='en')assert.notEqual(u.welcome,guide.ui('en').welcome);}});
-test('priority metadata descriptions translated without losing English search or prerequisites',()=>{for(const lang of ['fr','de','es','it']){const r=guide.list(lang,'AcoustID').find(x=>x.target==='metadataFingerprint');assert.equal(r.descriptionLang,lang);assert.match(r.description,/AcoustID/);assert.notEqual(r.title,guide.list('en').find(x=>x.target===r.target).title);}assert.equal(guide.list('sv').find(x=>x.target==='metadataFingerprint').descriptionLang,'en');});
+test('priority metadata descriptions translated without losing English search or prerequisites',()=>{for(const lang of ['fr','de','es','it']){const r=guide.list(lang,'AcoustID').find(x=>x.target==='metadataFingerprint');assert.equal(r.descriptionLang,lang);assert.match(r.description,/AcoustID/);assert.notEqual(r.title,guide.list('en').find(x=>x.target===r.target).title);}assert.equal(guide.list('sv').find(x=>x.target==='metadataFingerprint').descriptionLang,'sv');});
 
 test('loudness analysis rejects streams and oversized files, waits for duration',()=>{const f=guide.loudnessEligibility;assert.equal(f({local:false,duration:30}),'local-only');assert.equal(f({local:true,size:32*1024*1024+1,duration:30}),'size-limit');assert.equal(f({local:true,duration:NaN}),'wait');assert.equal(f({local:true,duration:601}),'duration-limit');assert.equal(f({local:true,size:32*1024*1024,duration:600}),'ok');});
 
@@ -190,4 +190,13 @@ test('custom accent foreground uses canonical luminance and rejects malformed va
  assert.equal(guide.onAccent('#ffffff'),'#000000');assert.equal(guide.onAccent('#000000'),'#ffffff');
  assert.equal(guide.onAccent('#757575'),'#ffffff');assert.equal(guide.onAccent('#767676'),'#000000');
  for(const bad of [null,'','red','#fff','url(x)','#00000000'])assert.equal(guide.onAccent(bad),null);
+});
+
+test('seven metadata features are localized in every supported language with current format boundaries',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
+ const ids=["metadataAuto","metadataManual","metadataOnline","metadataFingerprint","metadataInferDisplay","metadataCover","metadataUndo"];
+ for(const lang of langs){const rows=guide.list(lang);for(const id of ids){const r=rows.find(x=>x.target===id);assert.ok(r,id);assert.equal(r.descriptionLang,lang,lang+' '+id);assert.ok(r.title&&r.description);}
+  for(const id of ['metadataAuto','metadataCover']){const d=rows.find(x=>x.target===id).description;for(const format of ['MP3','FLAC','WAV','M4A','OGG','OPUS'])assert.ok(d.includes(format),lang+' '+format);}
+  assert.ok(guide.list(lang,'AcoustID').some(x=>x.target==='metadataFingerprint'&&x.description.includes('AcoustID')));
+ }
 });
