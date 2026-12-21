@@ -124,6 +124,37 @@
     slideActive=true;const epoch=++slideEpoch;syncSlideshow();
     queueSlide(epoch,visibleGallery().some(r=>r.path===currentPhotoPath)?3000:0);
   }
+  const galleryViewKey='waveframe.photoGalleryView';
+  function galleryLabels(){return OpsisFeatureGuide.photoGalleryUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
+  function syncGalleryPresentation(){
+    const labels=galleryLabels(),mode=WaveframeBackup.readPreference(localStorage,galleryViewKey,'grid');
+    $('phGalleryItems').dataset.galleryView=mode;
+    $('phGalleryView').setAttribute('aria-label',labels.view);
+    for(const button of $('phGalleryView').querySelectorAll('[data-photo-gallery-view]')){
+      button.textContent=labels[button.dataset.photoGalleryView];
+      button.setAttribute('aria-pressed',String(button.dataset.photoGalleryView===mode));
+    }
+  }
+  let gallerySummarySignature='';
+  function syncGallerySummary(visible){
+    const labels=galleryLabels(),summary=P.gallerySummary(gallery,visible,galleryRatings),signature=JSON.stringify([labels,summary]);
+    if(signature===gallerySummarySignature)return;
+    gallerySummarySignature=signature;
+    const box=$('phGallerySummary'),dist=$('phGalleryRatingDistribution');
+    box.replaceChildren();dist.replaceChildren();dist.setAttribute('aria-label',labels.distribution);
+    for(const [key,value] of [['photos',summary.total],['results',summary.visible],['rated',summary.rated],['unrated',summary.unrated]]){
+      const cell=document.createElement('div'),label=document.createElement('dt'),count=document.createElement('dd');
+      label.textContent=labels[key];count.textContent=String(value);cell.append(label,count);box.append(cell);
+    }
+    for(let i=5;i>=0;i--){
+      const row=document.createElement('div');row.className='ph-rating-bin';
+      const label=document.createElement('span');label.textContent=i+' ★';
+      const track=document.createElement('span');track.className='ph-rating-track';track.setAttribute('aria-hidden','true');
+      const fill=document.createElement('span');fill.style.width=(summary.total?100*summary.bins[i]/summary.total:0)+'%';track.append(fill);
+      const count=document.createElement('span');count.textContent=String(summary.bins[i]);row.append(label,track,count);dist.append(row);
+    }
+    const empty=$('phGalleryNoMatch');empty.textContent=labels.empty;empty.hidden=!gallery.length||visible.length!==0;
+  }
   function syncGalleryActions(){
     const locked=opening||picking||busy||ratingBusy;
     $('phGalleryPick').disabled=$('phGalleryFolder').disabled=locked;
@@ -134,6 +165,7 @@
     $('phGalleryRatingStatus').textContent=t(ratingError||!ratingAvailable?'ph.galleryRatingError':'ph.galleryRatingHint');
     $('phGalleryRating').value=String(galleryRatings.get(currentPhotoPath)||0);
     const visible=visibleGallery(),page=P.galleryPage(visible,galleryIndex);
+    syncGalleryPresentation();syncGallerySummary(visible);
     $('phGalleryBatchRating').disabled=$('phGalleryBatchRatingApply').disabled=locked||!WaveframeBackup.canPersist(RATING_KEY)||!ratingAvailable||!visible.length||!visible.every(r=>r.ratingKey);
     $('phBatchStart').disabled=locked||!visible.length||!selectedRecipe()||!recipeGroups().length||recipeLibraryBusy||!recipeLibraryAvailable||!WaveframeBackup.canPersist(RECIPE_LIBRARY_KEY);
     $('phBatchSession').disabled=locked||!visible.length||!sessionRecipe||!recipeGroups().length;
@@ -156,15 +188,25 @@
   }
   function renderGallery(){
     const generation=++galleryGeneration,page=P.galleryPage(visibleGallery(),galleryIndex);galleryIndex=page.index;
-    const box=$('phGalleryItems');box.replaceChildren();const pending=[];
+    const box=$('phGalleryItems'),focused=box.contains(document.activeElement)?document.activeElement.closest('button[data-index]'):null;
+    const priorPath=focused?.dataset.galleryPath,priorIndex=Number(focused?.dataset.index),scroll=box.scrollTop;
+    box.replaceChildren();const pending=[];
     for(const [offset,row] of page.rows.entries()){
-      const button=document.createElement('button');button.type='button';button.className='small-btn opsis-ui6-tile';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);
+      const button=document.createElement('button');button.type='button';button.className='small-btn opsis-ui6-tile';button.dataset.index=String(page.index*P.GALLERY_PAGE+offset);button.dataset.galleryPath=row.path;
       const img=document.createElement('img');img.width=64;img.height=48;img.alt='';img.hidden=true;
-      const caption=document.createElement('span');caption.textContent=row.name;button.title=row.name;button.append(img,caption);
-      const rating=galleryRatings.get(row.path)||0;if(rating){const mark=document.createElement('small');mark.textContent=' ★ '+rating+'/5';button.append(mark);}
+      const caption=document.createElement('span');caption.className='ph-gallery-caption';caption.textContent=row.name;button.title=row.name;
+      const rating=galleryRatings.get(row.path)||0,mark=document.createElement('small');mark.className='ph-gallery-rating';mark.textContent='★ '+rating+'/5';
+      const detail=document.createElement('span');detail.className='ph-gallery-tile-detail';detail.append(caption,mark);
+      const artwork=document.createElement('span');artwork.className='ph-gallery-artwork';artwork.append(img);button.append(artwork,detail);
+      button.setAttribute('aria-label',row.name+' — '+rating+'/5');
       button.addEventListener('click',()=>{if(!button.disabled&&row.path!==currentPhotoPath)void openPath(row.path);});box.append(button);pending.push({row,img});
     }
-    syncGalleryActions();
+    syncGalleryActions();box.scrollTop=scroll;
+    if(focused){
+      const buttons=[...box.querySelectorAll('button[data-index]')];
+      const next=buttons.find(b=>b.dataset.galleryPath===priorPath)||buttons.find(b=>Number(b.dataset.index)>=priorIndex)||buttons.at(-1);
+      (next||$('phGalleryQuery')).focus({preventScroll:true});
+    }
     // Serialize across page generations too: a new page must not race the
     // main-process single-flight decoder while an older request settles.
     galleryThumbTask=galleryThumbTask.catch(()=>{}).then(async()=>{for(const {row,img} of pending){
@@ -368,6 +410,11 @@
       finally{picking=false;syncActions();}
     };
     collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,allRows:()=>gallery,addRows:addGalleryRows,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
+    for(const button of $('phGalleryView').querySelectorAll('[data-photo-gallery-view]'))button.addEventListener('click',()=>{
+      WaveframeBackup.persist(localStorage,galleryViewKey,button.dataset.photoGalleryView);
+      // Same tiles and thumbnails: switching views does not decode or reopen files.
+      syncGalleryPresentation();
+    });
     $('phGalleryPick').addEventListener('click',()=>pickGallery('files'));
     $('phGalleryFolder').addEventListener('click',()=>pickGallery('folder'));
     for(const [id,event] of [['phGalleryQuery','input'],['phGallerySort','change']])$(id).addEventListener(event,()=>{galleryIndex=0;renderGallery();});

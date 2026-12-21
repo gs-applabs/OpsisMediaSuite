@@ -450,3 +450,16 @@ test('subtitle workspace contains the single original panel and polling follows 
  assert.ok(app.includes("if(['video','subtitles'].includes(row.tab))await loadVideoPlayer();"));
  assert.ok(vid.includes("const batchVisible=()=>!document.hidden&&$('tab-subtitles').classList.contains('active')"));
 });
+
+test('photo gallery summary counts only approved rows and distinguishes filtered results',()=>{
+ const P=require('../renderer/photolib'),rows=[{path:'a'},{path:'b'},{path:'c'},{path:'d'}],ratings=new Map([['a',5],['b',3],['c',9],['outside',5]]);
+ assert.deepEqual(P.gallerySummary(rows,[rows[0]],ratings),{total:4,visible:1,rated:2,unrated:2,bins:[2,0,0,1,0,1]});
+ assert.deepEqual(P.gallerySummary([],[],ratings),{total:0,visible:0,rated:0,unrated:0,bins:[0,0,0,0,0,0]});
+ assert.equal(ratings.size,4);assert.equal(rows.length,4);
+});
+test('photo catalogue view is a local validated setting and all labels are localized',()=>{
+ const B=require('../renderer/backup'),key='waveframe.photoGalleryView',map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.ok(B.persist(storage,key,'list'));assert.equal(B.readPreference(storage,key,'grid'),'list');
+ assert.equal(B.persist(storage,key,'other'),false);assert.equal(Object.hasOwn(B.collect(storage),key),false);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.photoGalleryUi(lang)).every(s=>typeof s==='string'&&s.length));
+});
