@@ -1424,8 +1424,8 @@ select option, select optgroup { color: var(--text); background-color: var(--pan
   html:is([data-material=mica],[data-material=acrylic]):not([data-solid-surface]) { background:transparent; }
   html[data-material=mica]:not([data-solid-surface]) body { background:color-mix(in srgb,var(--bg) 72%,transparent); }
   html[data-material=acrylic]:not([data-solid-surface]) body { background:color-mix(in srgb,var(--bg) 60%,transparent); }
-  html:is([data-material=mica],[data-material=acrylic]) #bgCanvas { opacity:.38; }
-  html:is([data-material=mica],[data-material=acrylic]) .panel:not(.vp-source-panel) {
+  html:is([data-material=mica],[data-material=acrylic]):not([data-solid-surface]) #bgCanvas { opacity:.38; }
+  html:is([data-material=mica],[data-material=acrylic]):not([data-solid-surface]) .panel:not(.vp-source-panel) {
     background:color-mix(in srgb,var(--panel-solid) 83%,transparent);
     box-shadow:inset 0 1px color-mix(in srgb,var(--text) 10%,transparent),0 8px 26px #0001;
   }

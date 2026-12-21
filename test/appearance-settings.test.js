@@ -44,3 +44,57 @@ test('validated startup reads reject legacy invalid values without changing stor
  assert.equal(data.get('waveframe.skin'),'unknown');
  assert.equal(backup.readPreference({getItem(){throw Error('offline');}},'waveframe.skin','midnight'),'midnight');
 });
+
+const {EventEmitter}=require('node:events');
+const {bindMaterial}=require('../window-material');
+function materialFixture(platform='win32',release='10.0.22621') {
+ const theme=new EventEmitter(),win=new EventEmitter(),contents=new EventEmitter();
+ const calls=[],messages=[];
+ let dead=false,contentsDead=false,full=false,failMaterial='',failTransparent=false;
+ win.webContents=contents;
+ win.isDestroyed=()=>dead;contents.isDestroyed=()=>contentsDead;
+ win.isFullScreen=()=>full;
+ win.setBackgroundMaterial=v=>{calls.push(['material',v]);if(v===failMaterial)throw Error('material failed');};
+ win.setBackgroundColor=v=>{calls.push(['color',v]);if(failTransparent&&v==='#00000000')throw Error('color failed');};
+ contents.send=(...args)=>{if(contentsDead)throw Error('closed');messages.push(args);};
+ const apply=bindMaterial(win,theme,platform,release);
+ return {theme,win,contents,calls,messages,apply,last:()=>messages.at(-1),full:v=>{full=v;win.emit(v?'enter-full-screen':'leave-full-screen');},fail:v=>{failMaterial=v;},failColor:v=>{failTransparent=v;},crash:()=>contents.emit('render-process-gone'),destroy:()=>{dead=true;contentsDead=true;win.emit('closed');}};
+}
+test('native material applies only on supported Windows and restores the requested material after restriction',()=>{
+ const f=materialFixture();
+ f.apply('mica');assert.deepEqual(f.last(),['appearance:material','mica',false]);
+ f.full(true);assert.deepEqual(f.last(),['appearance:material','none',true]);
+ f.full(false);assert.deepEqual(f.last(),['appearance:material','mica',false]);
+ f.theme.prefersReducedTransparency=true;f.theme.emit('updated');
+ assert.deepEqual(f.last(),['appearance:material','none',true]);
+ f.theme.prefersReducedTransparency=false;f.theme.shouldUseHighContrastColors=true;f.theme.emit('updated');
+ assert.deepEqual(f.last(),['appearance:material','none',true]);
+ f.theme.shouldUseHighContrastColors=false;f.theme.emit('updated');
+ assert.deepEqual(f.last(),['appearance:material','mica',false]);
+ f.apply('acrylic');assert.deepEqual(f.last(),['appearance:material','acrylic',false]);
+ f.apply('invalid');assert.deepEqual(f.last(),['appearance:material','none',false]);
+ for(const x of [materialFixture('linux'),materialFixture('win32','10.0.19045')]){
+   x.apply('acrylic');assert.equal(x.calls.length,0);assert.deepEqual(x.last(),['appearance:material','none',true]);
+ }
+});
+test('failed native material or background transition rolls back to opaque and does not report success',()=>{
+ const f=materialFixture();f.apply('mica');f.fail('acrylic');f.apply('acrylic');
+ assert.deepEqual(f.last(),['appearance:material','none',true]);
+ assert.deepEqual(f.calls.slice(-2),[['color','#0b0b14'],['material','none']]);
+ f.fail('');f.failColor(true);f.apply('acrylic');
+ assert.deepEqual(f.last(),['appearance:material','none',true]);
+ f.failColor(false);f.apply('acrylic');
+ assert.deepEqual(f.last(),['appearance:material','acrylic',false]);
+});
+test('renderer recovery replays the material and closing detaches all listeners',()=>{
+ const f=materialFixture();f.apply('mica');f.crash();
+ assert.deepEqual(f.calls.slice(-2),[['color','#0b0b14'],['material','none']]);
+ f.contents.emit('did-finish-load');
+ assert.deepEqual(f.last(),['appearance:material','mica',false]);
+ f.destroy();const n=f.messages.length;f.apply('acrylic');f.theme.emit('updated');
+ assert.equal(f.messages.length,n);
+ assert.equal(f.theme.listenerCount('updated'),0);
+ assert.equal(f.contents.listenerCount('render-process-gone'),0);
+ assert.equal(f.contents.listenerCount('did-finish-load'),0);
+ assert.equal(f.win.listenerCount('enter-full-screen'),0);
+});

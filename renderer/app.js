@@ -3113,6 +3113,10 @@ window.waveframe?.onMaterial?.((value, restricted) => {
 });
 surfaceMode.addEventListener('change', () => {
   WaveframeBackup.persist(localStorage,'waveframe.material',surfaceMode.value);
+  // Never keep a success badge from the previous material while waiting for the OS.
+  document.documentElement.dataset.material='none';
+  document.documentElement.toggleAttribute('data-solid-surface',true);
+  surfaceState.textContent='';
   window.waveframe?.sendThemeChange?.(document.documentElement.dataset.theme || 'midnight', surfaceMode.value);
 });
 document.addEventListener('waveframe:language-changed', renderSurfaceState);
