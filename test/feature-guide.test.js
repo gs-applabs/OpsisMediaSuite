@@ -200,3 +200,12 @@ test('seven metadata features are localized in every supported language with cur
   assert.ok(guide.list(lang,'AcoustID').some(x=>x.target==='metadataFingerprint'&&x.description.includes('AcoustID')));
  }
 });
+
+test('all 13 enhancer entries use requested language and retain LUFS prerequisites',()=>{
+ for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){
+ const rows=guide.list(lang).filter(r=>r.tab==='enhance');assert.equal(rows.length,13);
+ for(const r of rows){assert.equal(r.descriptionLang,lang,lang+' '+r.target);assert.ok(r.title&&r.description);}
+ const normalization=rows.find(r=>r.target==='swNormalize');assert.match(normalization.description,/32 Mi(?:B|o)/);assert.match(normalization.description,/10/);
+ assert.ok(guide.list(lang,'AudioWorklet').some(r=>r.target==='experimentalWorklet'));
+ }
+});
