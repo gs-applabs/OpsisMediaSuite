@@ -2,7 +2,7 @@ name: R5 native acceptance candidate
 on:
   push:
     branches: ['chatgpt/r41-media-source-closure']
-    paths: ['.github/workflows/r5-native-acceptance.yml','test/r5-capture.cjs']
+    paths: ['.github/workflows/r5-native-acceptance.yml','test/r5-capture.cjs','renderer/**','conv-main.js','media-main.js','test/**']
   workflow_dispatch:
 permissions:
   contents: read

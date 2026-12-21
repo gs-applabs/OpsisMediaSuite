@@ -2966,9 +2966,9 @@ function renderTrackInspector(){
  document.getElementById('playlistTrackInspectorTitle').textContent=labels.details;
  inspectorClose.title=labels.close;inspectorClose.setAttribute('aria-label',labels.close);
  inspectorFields.replaceChildren();
- for(const [key,value] of [['title',item.name],['artist',item.artist],['album',item.album],['genre',item.genre]]){
+ for(const [key,value] of [['tag.title',item.name],['tag.artist',item.artist],['tag.album',item.album],['tag.genre',item.genre]]){
   const dt=document.createElement('dt'),dd=document.createElement('dd');
-  dt.textContent=t('tag.'+key);dd.textContent=typeof value==='string'&&value.trim()?value:'—';
+  dt.textContent=t(key);dd.textContent=typeof value==='string'&&value.trim()?value:'—';
   inspectorFields.append(dt,dd);
  }
  trackInspector.hidden=false;
@@ -5320,7 +5320,7 @@ window.__selfTest = async function () {
     check('finder opens playlist without executing metadata action',document.getElementById('tab-player').classList.contains('active')&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     setPlaylistDrawer(false);
     finder.focus();finder.value='Duplicate path review';finder.dispatchEvent(new Event('input'));
-    const duplicateResult=[...document.querySelectorAll('#featureGuideResults .feature-guide-result')].find(x=>x.querySelector('strong')?.textContent==='Duplicate path review');
+    const duplicateResult=document.querySelector('#featureGuideResults [data-finder-id="playlistDuplicates"] .feature-guide-result');
     if(duplicateResult)duplicateResult.click();
     check('finder opens playlist for non-metadata controls too',!!duplicateResult&&document.getElementById('playlistDrawer').classList.contains('open')&&popover.hidden);
     const drawer=document.getElementById('playlistDrawer'),toggle=document.getElementById('btnTogglePlaylist');
