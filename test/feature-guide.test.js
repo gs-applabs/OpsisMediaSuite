@@ -353,3 +353,19 @@ test('music library view is a validated device-local preference with localized c
   assert.ok(Object.values(guide.libraryUi(lang)).every(s=>typeof s==='string'&&s.length));
  }
 });
+
+test('album cards preserve occurrence identity, separate artists and never fetch cover URLs',()=>{
+ const rows=[{idx:0,item:{album:'Same',artist:'A',picture:'https://example.test/cover.jpg'}},{idx:1,item:{album:'same',artist:'a',picture:'data:image/png;base64,abc'}},{idx:2,item:{album:'Same',artist:'B'}},{idx:3,item:{artist:'A'}},{idx:4,item:{album:'Compilation',artist:'X',albumartist:'Various'}},{idx:5,item:{album:'Compilation',artist:'Y',albumartist:'Various'}}];
+ const before=JSON.stringify(rows),cards=guide.albumCards(rows);
+ assert.equal(cards.length,4);assert.deepEqual(cards.map(x=>x.count).sort(),[1,1,2,2]);
+ assert.equal(cards.find(x=>x.artist==='A').picture,'data:image/png;base64,abc');
+ assert.notEqual(guide.albumIdentity(rows[0].item),guide.albumIdentity(rows[2].item));
+ assert.equal(guide.albumIdentity(rows[4].item),guide.albumIdentity(rows[5].item));
+ assert.equal(cards.at(-1).key,'unknown');assert.equal(JSON.stringify(rows),before);
+ assert.deepEqual(rows.filter(row=>guide.albumIdentity(row.item)===guide.albumIdentity(rows[0].item)).map(row=>row.idx),[0,1]);
+});
+test('album view and inspector strings are supported in all application locales',()=>{
+ const B=require('../renderer/backup'),key='waveframe.musicLibraryView',store=new Map(),storage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)};
+ assert.ok(B.persist(storage,key,'albums'));assert.equal(B.readPreference(storage,key,'list'),'albums');
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.albumUi(lang)).every(s=>typeof s==='string'&&s.length));
+});

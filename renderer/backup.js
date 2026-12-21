@@ -21,7 +21,7 @@ const WaveframeBackup = (() => {
     'waveframe.skin':["midnight","light","retro","sunset","mono","ocean","forest","rose","amber","ice","lavender","crimson","emerald","slate","coral","neon","sepia","graphite","mint","solar"],
     'waveframe.lastDarkSkin':["midnight","retro","sunset","mono","ocean","forest","rose","amber","crimson","emerald","slate","neon","graphite","solar"],
     'waveframe.layout':["default","classic"],
-    'waveframe.musicLibraryView':['list','grid'],
+    'waveframe.musicLibraryView':['list','grid','albums'],
     'waveframe.btnStyle':["rounded","square","outline","glossy"],
     'waveframe.hueMode':["auto","manual"],
     'waveframe.bg':["none","equalizer","waves","nebula","starfield","aurora","vinylspin","particledrift","mesh","grid","bokeh"],

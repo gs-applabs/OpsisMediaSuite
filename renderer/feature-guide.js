@@ -316,5 +316,32 @@ function libraryUi(lang){
  const [list,grid,play,remove,empty,view]=libraryStrings[lang]||libraryStrings.en;
  return {list,grid,play,remove,empty,view};
 }
-const api={libraryUi,musicFolder,defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
+
+const albumStrings={"el":["Άλμπουμ","Πληροφορίες τραγουδιού","Όλα τα άλμπουμ","Χωρίς άλμπουμ","Κλείσιμο πληροφοριών"],"en":["Albums","Track information","All albums","Unknown album","Close information"],"fr":["Albums","Informations du titre","Tous les albums","Album inconnu","Fermer les informations"],"de":["Alben","Titelinformationen","Alle Alben","Unbekanntes Album","Informationen schließen"],"es":["Álbumes","Información de pista","Todos los álbumes","Álbum desconocido","Cerrar información"],"it":["Album","Informazioni brano","Tutti gli album","Album sconosciuto","Chiudi informazioni"],"pt":["Álbuns","Informações da faixa","Todos os álbuns","Álbum desconhecido","Fechar informações"],"ru":["Альбомы","Информация о треке","Все альбомы","Неизвестный альбом","Закрыть информацию"],"tr":["Albümler","Parça bilgileri","Tüm albümler","Bilinmeyen albüm","Bilgileri kapat"],"pl":["Albumy","Informacje o utworze","Wszystkie albumy","Nieznany album","Zamknij informacje"],"nl":["Albums","Nummerinformatie","Alle albums","Onbekend album","Informatie sluiten"],"sv":["Album","Spårinformation","Alla album","Okänt album","Stäng information"],"da":["Album","Nummeroplysninger","Alle album","Ukendt album","Luk oplysninger"],"no":["Album","Sporinformasjon","Alle album","Ukjent album","Lukk informasjon"],"fi":["Albumit","Kappaleen tiedot","Kaikki albumit","Tuntematon albumi","Sulje tiedot"],"cs":["Alba","Informace o skladbě","Všechna alba","Neznámé album","Zavřít informace"],"sk":["Albumy","Informácie o skladbe","Všetky albumy","Neznámy album","Zavrieť informácie"],"hu":["Albumok","Száminformációk","Összes album","Ismeretlen album","Információ bezárása"],"ro":["Albume","Informații despre piesă","Toate albumele","Album necunoscut","Închide informațiile"],"uk":["Альбоми","Інформація про композицію","Усі альбоми","Невідомий альбом","Закрити інформацію"]};
+function albumUi(lang){
+ const [albums,details,all,unknown,close]=albumStrings[lang]||albumStrings.en;
+ return {albums,details,all,unknown,close};
+}
+function albumIdentity(item){
+ const title=typeof item?.album==='string'?item.album.trim():'';
+ const artist=typeof item?.albumartist==='string'&&item.albumartist.trim()?item.albumartist.trim():typeof item?.artist==='string'?item.artist.trim():'';
+ const norm=s=>s.toLocaleLowerCase().normalize('NFC');
+ return title?JSON.stringify([norm(title),norm(artist)]):'unknown';
+}
+function albumCards(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const item=row.item,key=albumIdentity(item);
+  let group=groups.get(key);
+  if(!group){
+   group={key,title:key==='unknown'?'':item.album.trim(),artist:key==='unknown'?'':(typeof item.albumartist==='string'&&item.albumartist.trim()?item.albumartist.trim():typeof item.artist==='string'?item.artist.trim():''),count:0,picture:null};
+   groups.set(key,group);
+  }
+  group.count++;
+  if(!group.picture&&typeof item.picture==='string'&&/^data:image\//.test(item.picture))group.picture=item.picture;
+ }
+ return [...groups.values()].sort((a,b)=>a.key==='unknown'?1:b.key==='unknown'?-1:a.title.localeCompare(b.title)||a.artist.localeCompare(b.artist));
+}
+
+const api={albumUi,albumIdentity,albumCards,libraryUi,musicFolder,defaultWorkspace,validWorkspace,selectWorkspace,workspaceLinks,finderId,defaultFinderPreferences,validFinderPreferences,changeFinderPreferences,filterFinderResults,finderUi,onAccent,bindMediaRange,MAX_MUSIC_VIEWS,validMusicViews,musicViewMatches,createMediaIdentity,mediaOwner,musicPathKey,duplicateMusicPaths,trackMatches,musicGroups,musicGroupKey,list,rankedList,highlightParts,tabs,ui,shortcutAllowed,loudnessEligibility,retainImage,createSerialQueue,setIfChanged};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.OpsisFeatureGuide=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -217,10 +217,19 @@
             <div id="playlistLibraryView" role="group" aria-label="Προβολή βιβλιοθήκης">
               <button type="button" class="small-btn" data-library-view="list" aria-pressed="true">Λίστα</button>
               <button type="button" class="small-btn" data-library-view="grid" aria-pressed="false">Εξώφυλλα</button>
+              <button type="button" class="small-btn" data-library-view="albums" aria-pressed="false">Άλμπουμ</button>
             </div>
             <span id="playlistLibraryTotal" class="hint" aria-live="polite"></span>
           </div>
+          <section id="playlistAlbumBrowser" class="playlist-album-browser" aria-label="Άλμπουμ" hidden>
+            <button type="button" class="small-btn" id="playlistAlbumAll" aria-pressed="true">Όλα τα άλμπουμ</button>
+            <div id="playlistAlbumCards" class="playlist-album-cards"></div>
+          </section>
           <ul id="playlist" class="playlist" data-library-view="list"></ul>
+          <section id="playlistTrackInspector" class="playlist-track-inspector" aria-labelledby="playlistTrackInspectorTitle" hidden>
+            <header><h3 id="playlistTrackInspectorTitle">Πληροφορίες τραγουδιού</h3><button type="button" class="small-btn" id="playlistTrackInspectorClose">×</button></header>
+            <dl id="playlistTrackInspectorFields"></dl>
+          </section>
           <p id="playlistNoMatch" class="empty-hint" hidden role="status">Δεν βρέθηκαν τραγούδια</p>
           <p class="empty-hint" id="playlistEmptyHint" data-i18n="player.playlistEmpty">Η playlist είναι άδεια. Πρόσθεσε αρχεία ή σύρε τα εδώ.</p>
           <div class="playlist-resize-handle" id="playlistResizeHandle" data-i18n-title="player.resizeHandle" title="Σύρε για αλλαγή μεγέθους">⋯</div>
