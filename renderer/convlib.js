@@ -263,5 +263,19 @@
     };
   }
 
-  return { RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
+  // Common item-progress presentation for both conversion queues. No media action.
+  function itemPercent(state,fraction){
+    return state==='done'?100:Math.round((Number.isFinite(fraction)?Math.max(0,Math.min(1,fraction)):0)*100);
+  }
+  function updateItemProgress(fill,state,fraction){
+    const percent=itemPercent(state,fraction);
+    if(fill){
+      fill.style.width=percent+'%';
+      fill.parentElement?.setAttribute('aria-valuenow',String(percent));
+      const label=fill.parentElement?.nextElementSibling;
+      if(label?.classList.contains('conv-percent'))label.textContent=percent+'%';
+    }
+    return percent;
+  }
+  return { itemPercent, updateItemProgress, RATES, FORMATS, DEFAULTS, sanitizeSuffix, validateOptions, buildOutputPath, targetGainDb, peakSafeGainDb, mapChannels, applyGainDb, writeWav, readWav, audioEncoder, buildFfmpegArgs, parseFfmpegTime, parseProbe, queueSelection, canResumeQueue, createQueue };
 });

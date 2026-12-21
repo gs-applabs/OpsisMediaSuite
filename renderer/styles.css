@@ -1498,3 +1498,23 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 
 /* Static paper preview is not an editable photo canvas. */
 #phCollagePaperPreview { cursor:default;max-width:100%;height:auto;outline:1px solid var(--panel-border);outline-offset:2px; }
+
+/* R4.1: queue rows keep names, status, progress and actions in distinct cells.
+   Percent is visible and the adjacent progressbar exposes the same value. */
+.conv-panel .conv-row { grid-template-columns:minmax(0,1fr) minmax(0,16ch) auto; }
+.conv-panel .vid-row { grid-template-columns:64px minmax(0,1fr) minmax(0,16ch) auto; }
+.conv-panel .conv-row > .conv-bar { grid-column:1/-2;grid-row:2;align-self:center;min-width:0; }
+.conv-panel .conv-row > .conv-percent { grid-column:-2/-1;grid-row:2;text-align:end;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums;color:var(--text); }
+.conv-panel .conv-row > .small-btn { max-width:18ch;white-space:normal;overflow-wrap:anywhere; }
+.conv-panel .conv-row .conv-name { white-space:normal;overflow-wrap:anywhere; }
+.conv-panel .vid-item-cover { display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-width:0; }
+.conv-panel .vid-item-cover .small-btn { white-space:normal;overflow-wrap:anywhere;max-width:100%; }
+@media (max-width:700px) {
+  .conv-panel .conv-row:not(.vid-row) { grid-template-columns:minmax(0,1fr) auto; }
+  .conv-panel .vid-row { grid-template-columns:48px minmax(0,1fr) auto; }
+  .conv-panel .vid-row .vid-thumb { width:48px;height:32px; }
+  .conv-panel .conv-row > .conv-state { grid-column:1/-1;grid-row:2;max-width:none; }
+  .conv-panel .conv-row > .small-btn + .small-btn { grid-row:3; }
+  .conv-panel .conv-row > .conv-bar { grid-column:1/-2;grid-row:4; }
+  .conv-panel .conv-row > .conv-percent { grid-row:4; }
+}

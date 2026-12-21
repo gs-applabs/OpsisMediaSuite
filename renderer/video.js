@@ -385,23 +385,24 @@
         thumb,
         h('div', { class: 'vid-info' }, [h('div', { class: 'conv-name', title: f.path, text: f.name }), h('div', { class: 'vid-meta', text: meta }),...(f.onlineTags?[h('div',{class:'vid-meta',text:t('vid.matched').replace('{x}',()=>[f.onlineTags.title,f.onlineTags.artist,f.onlineTags.album].filter(Boolean).join(' · '))})]:[]),coverControls(f)]),
         h('div', { class: 'conv-state', text: status + (f.note ? ` · ${f.note}` : '') }),
-        h('div', { class: 'conv-bar' }, [h('div', { class: 'conv-bar-fill', id: `vbar-${f.id}` })]),
+        h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `vbar-${f.id}` })]),
+        h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
+      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
       list.append(row);
       const bar = $(`vbar-${f.id}`);
-      if (bar) bar.style.width = `${Math.round((f.state === 'done' ? 1 : f.pct) * 100)}%`;
+      C.updateItemProgress(bar,f.state,f.pct);
     }
   }
 
   /* ---------------- run ---------------- */
 
   function onProgress(p) {
-    if (!current || p.id !== current.id) return;
+    if (!current || p.id !== current.id || !Number.isFinite(p.pct)) return;
     current.pct = Math.max(0, Math.min(1, p.pct));
     const bar = $(`vbar-${current.id}`);
-    if (bar) bar.style.width = `${Math.round(current.pct * 100)}%`;
+    C.updateItemProgress(bar,current.state,current.pct);
   }
 
   async function start(unfinishedOnly=false) {

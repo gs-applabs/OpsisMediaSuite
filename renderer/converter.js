@@ -338,23 +338,24 @@
       const row = h('div', { class: `conv-row ${f.state}` }, [
         h('div', { class: 'conv-name', title: f.path || f.name, text: (f.kind === 'track' ? '\u266a ' : '') + f.name }),
         h('div', { class: 'conv-state', text: status + (f.note ? ` · ${f.note}` : '') }),
-        h('div', { class: 'conv-bar' }, [h('div', { class: 'conv-bar-fill', id: `bar-${f.id}` })]),
+        h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `bar-${f.id}` })]),
+        h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
+      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
       list.append(row);
       const bar = $(`bar-${f.id}`);
-      if (bar) bar.style.width = `${Math.round((f.state === 'done' ? 1 : f.pct) * 100)}%`;
+      C.updateItemProgress(bar,f.state,f.pct);
     }
   }
 
   let current = null, base = 0;
   function onProgress(p) {
     if (p.phase === 'ffmpeg') { $('convStatus').textContent = fmt(t('conv.ffmpegDownloading'), { n: Math.round((p.pct || 0) * 100) }); return; }
-    if (!current || p.id !== current.id) return;
-    current.pct = base + (1 - base) * p.pct;
+    if (!current || p.id !== current.id || !Number.isFinite(p.pct)) return;
+    current.pct = Math.max(0,Math.min(1,base + (1 - base) * p.pct));
     const bar = $(`bar-${current.id}`);
-    if (bar) bar.style.width = `${Math.round(current.pct * 100)}%`;
+    C.updateItemProgress(bar,current.state,current.pct);
   }
 
   function collect() {
@@ -413,7 +414,7 @@
     status.textContent = warn;
     const queue = C.createQueue(selected, async (item, qctx) => {
       current = item; base = 0; item.state = 'work'; renderList();
-      const ctx = { outMode, outDir, ffmpeg: st.ffmpeg, cancelled: qctx.cancelled, report: (p) => { item.pct = p; qctx.report(p); const b = $(`bar-${item.id}`); if (b) b.style.width = `${Math.round(p * 100)}%`; }, setBase: (b) => { base = b; } };
+      const ctx = { outMode, outDir, ffmpeg: st.ffmpeg, cancelled: qctx.cancelled, report: (p) => { if(!Number.isFinite(p))return; item.pct=Math.max(0,Math.min(1,p)); qctx.report(item.pct); C.updateItemProgress($(`bar-${item.id}`),item.state,item.pct); }, setBase: (b) => { base = b; } };
       try {
         const r = await convertFile(item, o, ctx);
         item.state = 'done'; item.out = r.output;

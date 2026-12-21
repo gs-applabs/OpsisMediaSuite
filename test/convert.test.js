@@ -258,3 +258,15 @@ test('metadata routing uses only approved original input and attached pictures, 
  assert.equal(off.filter(x=>x==='-i').length,1);assert.equal(off[off.indexOf('-map_metadata')+1],'-1');assert.ok(off.includes('-vn'));assert.ok(!off.includes('original.mp3'));
  assert.equal(C.validateOptions({}).options.preserveMetadata,true);
 });
+
+test('item progress remains finite, bounded and synchronized with accessible and visible percentages',()=>{
+ for(const [state,pct,expected] of [['wait',0,0],['work',.456,46],['work',-5,0],['work',2,100],['work',NaN,0],['failed',Infinity,0],['cancelled',.35,35],['done',0,100]]){
+  const attrs={},label={textContent:'',classList:{contains:x=>x==='conv-percent'}},fill={style:{},parentElement:{setAttribute:(k,v)=>attrs[k]=v,nextElementSibling:label}};
+  assert.equal(C.itemPercent(state,pct),expected);
+  assert.equal(C.updateItemProgress(fill,state,pct),expected);
+  assert.equal(fill.style.width,expected+'%');
+  assert.equal(attrs['aria-valuenow'],String(expected));
+  assert.equal(label.textContent,expected+'%');
+ }
+ assert.equal(C.updateItemProgress(null,'work',.5),50);
+});
