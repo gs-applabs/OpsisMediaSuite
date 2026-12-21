@@ -1,0 +1,86 @@
+name: R5 native acceptance candidate
+on:
+  push:
+    branches: ['chatgpt/r41-media-source-closure']
+    paths: ['.github/workflows/r5-native-acceptance.yml','test/r5-capture.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: r5-native-acceptance-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Syntax gate
+        shell: pwsh
+        run: |
+          git ls-files '*.js' '*.cjs' | ForEach-Object { node --check $_; if ($LASTEXITCODE) { throw "Syntax error: $_" } }
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      - name: FFmpeg for actual conversion tests
+        id: ffmpeg
+        shell: pwsh
+        run: ./.github/scripts/ensure-ffmpeg.ps1
+      - name: Build native DSP test adapter
+        id: dsp
+        shell: pwsh
+        run: |
+          cmake -S native-dsp -B native-dsp-build -DCMAKE_BUILD_TYPE=Release
+          if ($LASTEXITCODE) { throw 'native DSP configure failed' }
+          cmake --build native-dsp-build --config Release
+          if ($LASTEXITCODE) { throw 'native DSP build failed' }
+          if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
+      - name: Full unit, security, locale and real conversion suite
+        shell: pwsh
+        run: |
+          npm test 2>&1 | Tee-Object -FilePath r5-unit.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Electron self-test with real renderer
+        if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'
+        shell: pwsh
+        env:
+          OPSIS_RESOURCE_PROFILE: '1'
+          OPSIS_RESOURCE_SOAK: '1'
+          OPSIS_SOAK_CYCLES: '20'
+        run: |
+          npm run selftest 2>&1 | Tee-Object -FilePath r5-electron.log
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Capture actual application workspaces (48 screenshots)
+        if: always() && steps.install.outcome == 'success'
+        shell: pwsh
+        run: |
+          $env:OPSIS_R5_CAPTURE_DIR = Join-Path $env:RUNNER_TEMP 'r5-captures'
+          $env:WAVEFRAME_USER_DATA = Join-Path $env:RUNNER_TEMP 'r5-capture-isolated-profile'
+          $env:WAVEFRAME_NO_SPLASH = '1'
+          try {
+            Add-Content -LiteralPath 'main.js' -Value "`nrequire('./test/r5-capture.cjs');" -Encoding utf8
+            $exe = (Resolve-Path node_modules/electron/dist/electron.exe).Path
+            $p = Start-Process -FilePath $exe -ArgumentList '.', '--disable-features=CalculateNativeWinOcclusion' -PassThru
+            if (!$p.WaitForExit(260000)) { Stop-Process -Id $p.Id -Force; throw 'Capture timed out' }
+            if ($p.ExitCode -ne 0) { throw "Electron capture failed: $($p.ExitCode)" }
+          } finally {
+            git restore -- main.js
+          }
+      - name: Upload exact-run logs and real screenshots (no publication)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: r5-native-acceptance-${{ github.sha }}
+          path: |
+            r5-unit.log
+            r5-electron.log
+            ${{ runner.temp }}/r5-captures/
+          if-no-files-found: warn
+          retention-days: 14

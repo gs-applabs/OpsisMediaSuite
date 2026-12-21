@@ -1,0 +1,47 @@
+'use strict';
+// Candidate-only harness, loaded from the actual main entrypoint in CI.
+const {app,BrowserWindow}=require('electron');
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const output=process.env.OPSIS_R5_CAPTURE_DIR;
+if(!output||!process.env.WAVEFRAME_USER_DATA||process.env.WAVEFRAME_NO_SPLASH!=='1')throw Error('Isolated R5 capture environment required');
+fs.mkdirSync(output,{recursive:true});
+const matrix=[
+ {layout:'default',skin:'midnight',lang:'el'}, {layout:'default',skin:'light',lang:'en'},
+ {layout:'classic',skin:'midnight',lang:'en'}, {layout:'classic',skin:'light',lang:'el'},
+ {layout:'compact',skin:'midnight',lang:'el'}, {layout:'compact',skin:'light',lang:'en'}
+];
+const tabs=['home','player','enhance','video','subtitles','photo','converter','settings'];
+const manifest={commit:process.env.GITHUB_SHA||null,platform:process.platform,electron:process.versions.electron,scope:'Real Electron empty-profile workspace captures; no simulated media or visual acceptance verdict.',captures:[]};
+async function capture(){
+ let win;
+ const end=Date.now()+60000;
+ while(Date.now()<end){
+  win=BrowserWindow.getAllWindows().find(w=>!w.isDestroyed()&&w.webContents.getURL().endsWith('/renderer/index.html')&&!w.webContents.isLoading());
+  if(win&&await win.webContents.executeJavaScript("typeof showTab==='function'&&typeof applyLayout==='function'&&typeof syncHomeDashboard==='function'&&typeof window.__selfTest==='function'").catch(()=>false))break;
+  win=null;await delay(400);
+ }
+ if(!win)throw Error('Real renderer never became ready');
+ win.setSize(1440,900);win.show();await delay(700);
+ const evaluate=source=>win.webContents.executeJavaScript(source,true);
+ for(const config of matrix){
+  const literal=JSON.stringify(config);
+  const applied=await evaluate("(async()=>{const c="+literal+";setLanguage(c.lang);applySkin(c.skin);applyLayout(c.layout);const b=document.querySelector('[data-treatment=signatureglass]');if(!b)throw Error('Missing Signature Glass control');b.click();return document.documentElement.dataset.layout===c.layout&&document.documentElement.dataset.theme===c.skin&&document.documentElement.lang===c.lang;})()");
+  if(!applied)throw Error('Appearance selection failed: '+literal);
+  for(const tab of tabs){
+   const state=await evaluate("(async()=>{const tab="+JSON.stringify(tab)+";showTab(tab);if(tab==='video'||tab==='subtitles')await loadVideoPlayer();if(tab==='photo')await loadPhoto();if(tab==='converter')await loadConverter();const panel=document.getElementById('tab-'+tab);if(!panel?.classList.contains('active')||!panel.getClientRects().length)throw Error('Inactive workspace: '+tab);return {layout:document.documentElement.dataset.layout,skin:document.documentElement.dataset.theme,lang:document.documentElement.lang,treatment:document.documentElement.dataset.visualTreatmentEffective,viewport:[innerWidth,innerHeight],dpr:devicePixelRatio,decoderCount:document.querySelectorAll('#vpVideo').length};})()");
+   if(state.decoderCount!==1||state.layout!==config.layout||state.skin!==config.skin||state.lang!==config.lang||!['glass','solid'].includes(state.treatment))throw Error('Unexpected renderer state: '+JSON.stringify(state));
+   await delay(400);
+   const img=await win.webContents.capturePage(),size=img.getSize();
+   if(img.isEmpty()||size.width<400||size.height<300)throw Error('Empty capture: '+tab);
+   const file=[config.layout,config.skin,config.lang,tab].join('-')+'.png',bytes=img.toPNG();
+   fs.writeFileSync(path.join(output,file),bytes);
+   manifest.captures.push({file,tab,...state,size,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  }
+ }
+ if(manifest.captures.length!==48)throw Error('Incomplete matrix');
+ console.log('PASS real Electron screenshots '+manifest.captures.length+'/48');
+}
+capture().then(()=>app.exit(0),error=>{console.error(error);app.exit(1);});
+setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();
