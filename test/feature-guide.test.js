@@ -507,3 +507,23 @@ test('adaptive layout modes retain legacy default and isolate panel preferences'
 test('adaptive layout labels exist for every locale',()=>{
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.layoutUi(lang)).every(s=>typeof s==='string'&&s.length));
 });
+
+test('Signature Glass is independent of native material and uses conservative opaque fallback',()=>{
+ const g=guide.visualTreatmentState,env={backdrop:true,transparency:true,forcedColors:false,restricted:false};
+ assert.equal(g('standard',env),'standard');assert.equal(g('signatureglass',env),'glass');
+ for(const patch of [{backdrop:false},{transparency:false},{forcedColors:true},{restricted:true}])assert.equal(g('signatureglass',{...env,...patch}),'solid');
+ assert.equal(g('signatureglass',{}),'solid');
+ const B=require('../renderer/backup'),key='waveframe.visualTreatment',map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v)};
+ assert.ok(B.persist(storage,key,'signatureglass'));assert.ok(B.persist(storage,'waveframe.layout','compact'));
+ assert.ok(B.persist(storage,'waveframe.skin','forest'));assert.ok(B.persist(storage,'waveframe.material','mica'));
+ assert.equal(B.readPreference(storage,key),'signatureglass');assert.equal(B.persist(storage,key,'invalid'),false);
+ assert.equal(Object.hasOwn(B.collect(storage),key),false);
+});
+test('conversion queue actions are grouped instead of occupying overlapping grid cells',()=>{
+ for(const file of ['converter.js','video.js']){
+  const source=fs.readFileSync(path.join(__dirname,'../renderer',file),'utf8');
+  assert.ok(source.includes("const actions=h('div',{class:'conv-row-actions'})"));
+  assert.ok(source.includes('if(actions.children.length)row.append(actions);'));
+  assert.ok(source.includes("'data-queue-action':key"));
+ }
+});

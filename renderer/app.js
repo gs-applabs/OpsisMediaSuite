@@ -3486,6 +3486,31 @@ function isLightSkin(theme) {
 const surfaceMode = document.getElementById('surfaceMode');
 const surfaceState = document.getElementById('surfaceState');
 const savedSurface = WaveframeBackup.readPreference(localStorage,'waveframe.material','none');
+const treatmentKey='waveframe.visualTreatment',treatmentSeg=document.getElementById('visualTreatmentSeg');
+const treatmentTransparency=window.matchMedia('(prefers-reduced-transparency: no-preference)'),treatmentForcedColors=window.matchMedia('(forced-colors: active)');
+let visualTreatment=WaveframeBackup.readPreference(localStorage,treatmentKey,'standard');
+function syncVisualTreatment(){
+ const root=document.documentElement,labels=OpsisFeatureGuide.glassUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ const effective=OpsisFeatureGuide.visualTreatmentState(visualTreatment,{backdrop:CSS.supports('backdrop-filter','blur(1px)'),transparency:treatmentTransparency.matches,forcedColors:treatmentForcedColors.matches,restricted:root.hasAttribute('data-solid-surface')});
+ root.dataset.visualTreatment=visualTreatment;root.dataset.visualTreatmentEffective=effective;
+ for(const [id,key] of [['visualTreatmentLabel','title'],['windowMaterialLabel','material'],['visualTreatmentHint','hint']])document.getElementById(id).textContent=labels[key];
+ for(const button of treatmentSeg.querySelectorAll('button[data-treatment]')){
+  button.textContent=labels[button.dataset.treatment];
+  button.classList.toggle('active',button.dataset.treatment===visualTreatment);
+  button.setAttribute('aria-pressed',String(button.dataset.treatment===visualTreatment));
+ }
+ document.getElementById('visualTreatmentStatus').textContent=effective==='glass'?labels.active:effective==='solid'?labels.solid:'';
+}
+treatmentSeg.addEventListener('click',e=>{
+ const button=e.target.closest('button[data-treatment]');
+ if(!button||!treatmentSeg.contains(button)||!['standard','signatureglass'].includes(button.dataset.treatment))return;
+ visualTreatment=button.dataset.treatment;
+ WaveframeBackup.persist(localStorage,treatmentKey,visualTreatment);syncVisualTreatment();
+});
+treatmentTransparency.addEventListener('change',syncVisualTreatment);
+treatmentForcedColors.addEventListener('change',syncVisualTreatment);
+document.addEventListener('waveframe:language-changed',syncVisualTreatment);
+syncVisualTreatment();
 surfaceMode.value = ['mica','acrylic'].includes(savedSurface) ? savedSurface : 'none';
 function renderSurfaceState() {
   const root = document.documentElement;
@@ -3498,14 +3523,14 @@ window.waveframe?.onMaterial?.((value, restricted) => {
   const root = document.documentElement;
   root.dataset.material = ['mica','acrylic'].includes(value) ? value : 'none';
   root.toggleAttribute('data-solid-surface', restricted);
-  renderSurfaceState();
+  renderSurfaceState();syncVisualTreatment();
 });
 surfaceMode.addEventListener('change', () => {
   WaveframeBackup.persist(localStorage,'waveframe.material',surfaceMode.value);
   // Never keep a success badge from the previous material while waiting for the OS.
   document.documentElement.dataset.material='none';
   document.documentElement.toggleAttribute('data-solid-surface',true);
-  surfaceState.textContent='';
+  surfaceState.textContent='';syncVisualTreatment();
   window.waveframe?.sendThemeChange?.(document.documentElement.dataset.theme || 'midnight', surfaceMode.value);
 });
 document.addEventListener('waveframe:language-changed', renderSurfaceState);

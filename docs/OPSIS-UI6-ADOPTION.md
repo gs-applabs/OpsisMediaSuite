@@ -11,3 +11,9 @@ The renderer now imports `renderer/opsis-ui6.css`. **Existing Media Suite themes
 For an Opsis-specific theme preview, set `document.documentElement.dataset.opsisUiTheme = "midnight"` (or light, dark, forest, dawn, contrast) in that view only. Do not override the app's existing `data-theme` or its palette unless the user explicitly selects a unified theme.
 
 **Canonical source:** [Opsis.UI 0.7.0 development candidate](https://github.com/gs-applabs/Opsis.UI-public/blob/55f4dbe8ac73c6ad146045353cccbfaa7fac6604/design/opsis-ui6.css). Vendored CSS is copied exactly, Git blob `8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965`, SHA-256 `1a7b018b755b97a540d8835b1a1e2d969e914968631ab5cdaa0b576a57126b30`. Preserved opt-in selectors and existing Media Suite theme variables. Development integration only; Electron visual acceptance pending.
+
+## Roadmap 5.0 — host treatment and producer verification (2026-12-21)
+
+The active producer candidate `71b99b5e4cdab0fd5bd8091f9e75e1795e966418` was re-read; its `design/opsis-ui6.css` is exactly the same Git blob `8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965` as the existing pinned vendor file. No vendor rewrite or downgrade to the producer's historical main branch was made.
+
+The Settings treatment selector is opt-in and separate from the 20 host palettes, three layouts, and Windows Mica/Acrylic. It uses the producer radius and host semantic color mapping. Reduced transparency, forced colors, missing backdrop support, and restricted native material produce an opaque fallback with an explicit effective status. The selected R7 intro and root/renderer product mark are unchanged. This is source-level integration, not real desktop visual acceptance.

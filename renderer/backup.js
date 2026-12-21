@@ -12,7 +12,7 @@ const WaveframeBackup = (() => {
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
   keys.push(...sectionKeys);
-  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact']);
+  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment']);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
@@ -24,6 +24,7 @@ const WaveframeBackup = (() => {
     'waveframe.layoutContext.default':['0','1'],
     'waveframe.layoutContext.classic':['0','1'],
     'waveframe.layoutContext.compact':['0','1'],
+    'waveframe.visualTreatment':['standard','signatureglass'],
     'waveframe.musicLibraryView':['list','grid','albums'],
     'waveframe.enhancerView':['basic','advanced'],
     'waveframe.photoGalleryView':['grid','list'],

@@ -387,17 +387,19 @@
         h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `bar-${f.id}` })]),
         h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
+      const actions=h('div',{class:'conv-row-actions'});
+      if (f.state === 'done' && f.out) actions.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) actions.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(starting||running)return;files = files.filter((x) => x !== f); renderList(); } }));
       if(!running&&!starting){
         const index=files.indexOf(f),labels=conversionLabels();
         for(const [direction,key,symbol] of [[-1,'up','↑'],[1,'down','↓']]){
-          row.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=files.length,onclick:()=>{
+          actions.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=files.length,onclick:()=>{
             const moved=C.moveQueueItem(files,f.id,direction,!!(running||starting));
             if(moved){files=moved;renderList();}
           }}));
         }
       }
+      if(actions.children.length)row.append(actions);
       list.append(row);
       const bar = $(`bar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);

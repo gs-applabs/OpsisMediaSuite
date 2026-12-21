@@ -392,17 +392,19 @@
         h('div', { class: 'conv-bar', role:'progressbar', 'aria-label':f.name, 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(C.itemPercent(f.state,f.pct)) }, [h('div', { class: 'conv-bar-fill', id: `vbar-${f.id}` })]),
         h('span',{class:'conv-percent', 'aria-hidden':'true',text:C.itemPercent(f.state,f.pct)+'%'}),
       ]);
-      if (f.state === 'done' && f.out) row.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
-      if (!running&&!starting) row.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
+      const actions=h('div',{class:'conv-row-actions'});
+      if (f.state === 'done' && f.out) actions.append(h('button', { class: 'small-btn', text: t('conv.reveal'), 'data-queue-action':'reveal', 'aria-label':t('conv.reveal')+' — '+f.name, onclick: () => api.convReveal(f.out) }));
+      if (!running&&!starting) actions.append(h('button', { class: 'small-btn', text: t('conv.remove'), 'data-queue-action':'remove', 'aria-label':t('conv.remove')+' — '+f.name, onclick: () => { if(running||starting)return;forgetPreview(f);items = items.filter((x) => x !== f); renderList(); fillTracks(); estimate(); } }));
       if(!running&&!starting&&!coverPickBusy){
         const index=items.indexOf(f),labels=conversionLabels();
         for(const [direction,key,symbol] of [[-1,'up','↑'],[1,'down','↓']]){
-          row.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=items.length,onclick:()=>{
+          actions.append(h('button',{type:'button',class:'small-btn',text:symbol,title:labels[key],'aria-label':labels[key]+' — '+f.name,'data-queue-action':key,disabled:index+direction<0||index+direction>=items.length,onclick:()=>{
             const moved=C.moveQueueItem(items,f.id,direction,!!(running||starting||coverPickBusy));
             if(moved){items=moved;renderList();fillTracks();estimate();}
           }}));
         }
       }
+      if(actions.children.length)row.append(actions);
       list.append(row);
       const bar = $(`vbar-${f.id}`);
       C.updateItemProgress(bar,f.state,f.pct);

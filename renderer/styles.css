@@ -1706,3 +1706,57 @@ html[data-solid-surface] :is(.panel:not(.vp-source-panel),.playlist-drawer) { ba
 #playlistResizeHandle:focus-visible,#workspaceContextToggle:focus-visible,#layoutSeg button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
 @media(max-width:620px){:root[data-layout="compact"] .tab-rail{width:72px;}:root[data-layout="compact"] .workspace-context-links{flex-basis:100%;}}
 @media(forced-colors:active){#workspaceContextToggle[aria-expanded="true"],#layoutSeg button[aria-pressed="true"]{border-color:Highlight;}}
+
+/* R5 UX-09: exact producer geometry; host skin supplies the palette.
+   Rendering treatment is separate from native window material and layout. */
+html[data-visual-treatment="signatureglass"]{
+  --opsis-background:var(--bg);--opsis-surface:var(--panel-solid);--opsis-border:var(--panel-border);
+  --opsis-text:var(--text);--opsis-text-muted:var(--text-dim);--opsis-readable-muted:var(--text);
+  --opsis-accent:var(--accent);--opsis-on-accent:var(--on-accent);--opsis-focus:var(--text);
+}
+html[data-visual-treatment="signatureglass"] :is(.panel:not(.vp-source-panel),.workspace-context,.mixed-queue-panel,.feature-guide-popover,.playlist-drawer){
+  border-radius:var(--opsis-radius);border-color:var(--opsis-border);color:var(--opsis-text);
+}
+html[data-visual-treatment="signatureglass"] :is(.sec-tab.active,.workspace-context-link:focus-visible,.tab-btn.active,.media-nav-btn.active){
+  box-shadow:inset 0 -2px var(--opsis-accent);
+}
+html[data-visual-treatment="signatureglass"] :is(.hint,.brand-version,.conv-state,.playlist-track-meta,.workspace-context-link){color:var(--opsis-readable-muted);}
+@supports (backdrop-filter:blur(1px)){
+ @media (forced-colors:none) and (prefers-reduced-transparency:no-preference){
+  html[data-visual-treatment-effective="glass"]:not([data-solid-surface]) :is(.panel:not(.vp-source-panel),.workspace-context,.mixed-queue-panel,.playlist-drawer){
+   background:linear-gradient(145deg,color-mix(in srgb,var(--panel-solid) 94%,var(--accent)),color-mix(in srgb,var(--panel-solid) 88%,transparent));
+   border-color:color-mix(in srgb,var(--panel-border) 72%,var(--accent));
+   box-shadow:inset 0 1px color-mix(in srgb,var(--text) 13%,transparent),0 6px 20px #0002;
+   backdrop-filter:blur(12px);
+  }
+  html[data-visual-treatment-effective="glass"]:not([data-solid-surface]) .feature-guide-popover{
+   background:var(--panel-solid);border-color:color-mix(in srgb,var(--panel-border) 70%,var(--accent));
+   box-shadow:0 10px 24px #0003;
+  }
+ }
+}
+html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.workspace-context,.mixed-queue-panel,.playlist-drawer,.feature-guide-popover){
+ background:var(--panel-solid);backdrop-filter:none;box-shadow:none;
+}
+#visualTreatmentSeg{flex-wrap:wrap;}
+#visualTreatmentSeg button{min-height:34px;white-space:normal;}
+#visualTreatmentStatus{display:block;min-height:1.2em;margin-bottom:8px;}
+#visualTreatmentSeg button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-2px;}
+@media (forced-colors:active){
+ html[data-visual-treatment="signatureglass"] :is(.panel:not(.vp-source-panel),.workspace-context,.mixed-queue-panel,.playlist-drawer,.feature-guide-popover){background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;backdrop-filter:none;}
+ html[data-visual-treatment="signatureglass"] :is(.sec-tab.active,.tab-btn.active,.media-nav-btn.active){box-shadow:none;border:1px solid Highlight;}
+}
+@media (prefers-reduced-transparency:reduce){
+ html[data-visual-treatment="signatureglass"] :is(.panel:not(.vp-source-panel),.workspace-context,.mixed-queue-panel,.playlist-drawer,.feature-guide-popover){background:var(--panel-solid);box-shadow:none;backdrop-filter:none;}
+}
+/* All job actions share one wrapping strip rather than colliding grid cells. */
+.conv-panel .conv-row-actions{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:6px;min-width:0;}
+.conv-panel .conv-row-actions button{min-height:30px;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:780px){
+ .conv-panel .vid-row>.conv-bar,.conv-panel .vid-row>.conv-percent{grid-row:3;}
+ .conv-panel .vid-row>.conv-row-actions{grid-row:4;}
+}
+@media(max-width:550px){
+ .conv-panel .conv-row:not(.vid-row)>.conv-bar,.conv-panel .conv-row:not(.vid-row)>.conv-percent{grid-row:3;}
+ .conv-panel .conv-row:not(.vid-row)>.conv-row-actions{grid-row:4;}
+}

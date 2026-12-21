@@ -902,7 +902,14 @@
             <button class="lang-arrow" id="skinArrowRight" aria-label="Next">›</button>
           </div>
 <div class="opt-box">
-<label class="field-label" for="surfaceMode">Signature Glass</label>
+<label class="field-label" id="visualTreatmentLabel">Οπτική επένδυση</label>
+<div class="segmented" id="visualTreatmentSeg" role="group" aria-labelledby="visualTreatmentLabel" aria-describedby="visualTreatmentHint">
+  <button type="button" class="seg-btn active" data-treatment="standard" aria-pressed="true">Τυπική</button>
+  <button type="button" class="seg-btn" data-treatment="signatureglass" aria-pressed="false">Signature Glass</button>
+</div>
+<p class="hint" id="visualTreatmentHint">Η παλέτα και η διάταξη παραμένουν ανεξάρτητες.</p>
+<output class="hint" id="visualTreatmentStatus" role="status"></output>
+<label class="field-label" id="windowMaterialLabel" for="surfaceMode">Υλικό παραθύρου</label>
 <div class="surface-row">
   <select id="surfaceMode" aria-describedby="surfaceState">
     <option value="none" data-i18n="settings.layoutDefault">Προεπιλογή</option>
