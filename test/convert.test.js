@@ -285,3 +285,25 @@ test('queue focus survives thumbnail rebuild and removed item, but never steals 
  const add=button('add');list.children=[];assert.equal(C.restoreQueueFocus(list,saved,add),true);assert.equal(active,add);
  active=null;assert.equal(C.restoreQueueFocus(list,null,add),false);assert.equal(active,null);
 });
+
+
+async function verifyQueuePause(C,assert){
+ const began=[],done=[],states=[];let finishFirst;
+ const first=new Promise(resolve=>finishFirst=resolve);
+ let q;
+ q=C.createQueue([1,2,3],async item=>{began.push(item);if(item===1)await first;done.push(item);return item;},null,()=>states.push(q.controls));
+ const promise=q.start();assert.deepEqual(began,[1]);assert.equal(q.pause(),true);assert.equal(q.controls.pauseRequested,true);
+ finishFirst();for(let i=0;i<8;i++)await Promise.resolve();
+ assert.deepEqual(done,[1]);assert.deepEqual(began,[1]);assert.equal(q.controls.waiting,true);
+ assert.equal(q.resume(),true);const results=await promise;
+ assert.deepEqual(began,[1,2,3]);assert.deepEqual(results.map(r=>r.status),['done','done','done']);assert.equal(q.controls.canPause,false);
+ let release;const gate=new Promise(r=>release=r),seen=[];
+ const cancelQ=C.createQueue([1,2,3],async item=>{seen.push(item);await gate;return item;});
+ const cancelled=cancelQ.start();assert.equal(cancelQ.pause(),true);release();for(let i=0;i<8;i++)await Promise.resolve();
+ assert.equal(cancelQ.controls.waiting,true);cancelQ.cancel();const cancelledResults=await cancelled;
+ assert.deepEqual(seen,[1]);assert.deepEqual(cancelledResults.map(r=>r.status),['done','cancelled','cancelled']);assert.equal(cancelQ.controls.waiting,false);
+ const last=C.createQueue([1],async()=>1);const lastResult=last.start();assert.equal(last.pause(),false);await lastResult;
+ assert.ok(states.some(s=>s.waiting));return true;
+}
+
+test('conversion queue pauses between files, resumes and cancels while waiting',async()=>{await verifyQueuePause(require('../renderer/convlib'),assert);});

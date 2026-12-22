@@ -232,10 +232,13 @@
   function canResumeQueue(items){
     return Array.isArray(items)&&items.some(item=>item&&['done','failed','cancelled'].includes(item.state))&&queueSelection(items,true).length>0;
   }
-  function createQueue(items, run, onProgress) {
+  function createQueue(items, run, onProgress, onState) {
     items=Array.from(items);
-    let cancelled=false,started=false,highest=0;
+    let cancelled=false,started=false,finished=false,highest=0,activeIndex=-1,pauseRequested=false,waiting=false,release=null;
     const results=[];
+    const changed=()=>{if(onState)onState();};
+    const wake=()=>{const resolve=release;release=null;if(resolve)resolve();};
+    const canPause=()=>started&&!finished&&!cancelled&&!pauseRequested&&activeIndex>=0&&activeIndex<items.length-1;
     const notify=(i,pct)=>{
       if(!Number.isFinite(pct))return;
       const overall=items.length?(i+pct)/items.length:1;
@@ -244,13 +247,20 @@
       if(onProgress)onProgress({index:i,itemPct:pct,overall});
     };
     return {
-      cancel() { cancelled = true; },
+      cancel() { if(finished||cancelled)return;cancelled=true;pauseRequested=false;wake();changed(); },
+      pause(){if(!canPause())return false;pauseRequested=true;changed();return true;},
+      resume(){if(!pauseRequested||cancelled||finished)return false;pauseRequested=false;wake();changed();return true;},
+      get controls(){return {canPause:canPause(),pauseRequested,waiting,cancelled};},
       get isCancelled() { return cancelled; },
       async start() {
         if(started)throw Error('queue-already-started');started=true;
         for (let i = 0; i < items.length; i++) {
+          if(pauseRequested&&!cancelled){
+            waiting=true;await new Promise(resolve=>{release=resolve;changed();});waiting=false;changed();
+          }
+          activeIndex=i;
           if (cancelled) { results.push({ item: items[i], status: 'cancelled' });notify(i,1);continue; }
-          notify(i, 0);
+          notify(i, 0);changed();
           let active=true;
           try {
             const result = await run(items[i], { report: (p) => { if(active&&!cancelled&&Number.isFinite(p))notify(i, Math.max(0, Math.min(1, p))); }, cancelled: () => cancelled || !active });
@@ -258,6 +268,7 @@
           } catch (e) { results.push({ item: items[i], status: cancelled ? 'cancelled' : 'error', error: e && e.message || String(e) }); } finally { active=false; }
           notify(i, 1);
         }
+        finished=true;pauseRequested=false;waiting=false;release=null;changed();
         return results;
       },
     };

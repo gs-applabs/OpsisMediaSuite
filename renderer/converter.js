@@ -33,24 +33,30 @@
   function syncConversionCenter(){
     const center=$('conversionCenter');if(!center)return;
     const labels=conversionLabels(),snapshots=[
-      ['audio',t('vp.groupSound'),window.WaveframeConverter?.queueOverview(), 'convTitle'],
-      ['video',t('tab.video'),window.WaveframeVideoUi?.queueOverview(), 'vidTitle']
+      ['audio',t('vp.groupSound'),window.WaveframeConverter?.queueOverview(), 'convTitle',window.WaveframeConverter?.queueControls()],
+      ['video',t('tab.video'),window.WaveframeVideoUi?.queueOverview(), 'vidTitle',window.WaveframeVideoUi?.queueControls()]
     ];
-    const empty=C.queueOverview([],false),rows=snapshots.map(([kind,title,state,target])=>({kind,title,state:state||empty,target}));
+    const empty=C.queueOverview([],false),rows=snapshots.map(([kind,title,state,target,controls])=>({kind,title,state:state||empty,target,controls:controls||{}}));
+    const pauseLabels=OpsisFeatureGuide.queuePauseUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
     const total={total:0,wait:0,work:0,done:0,failed:0,cancelled:0};
     for(const row of rows)for(const key of Object.keys(total))total[key]+=row.state.counts[key];
-    const signature=JSON.stringify([labels,rows,total]);
+    const signature=JSON.stringify([labels,pauseLabels,rows,total]);
     if(center.dataset.signature===signature)return;
     center.dataset.signature=signature;
     $('conversionCenterTitle').textContent=labels.title;
     const counts=$('conversionCenterCounts');
     counts.replaceChildren(...Object.entries(total).map(([key,value])=>h('div',{class:'conversion-count'},[h('dt',{text:labels[key]}),h('dd',{text:String(value)})])));
-    for(const {kind,title,state,target} of rows){
-      const card=$('conversionCenter-'+kind),button=card.querySelector('button'),status=card.querySelector('p'),heading=card.querySelector('h3');
+    for(const {kind,title,state,target,controls} of rows){
+      const card=$('conversionCenter-'+kind),button=card.querySelector('[data-center-action="open"]'),status=card.querySelector('p'),heading=card.querySelector('h3');
       heading.textContent=title;
       status.textContent=state.active?state.active.name+' · '+state.active.percent+'%':state.busy?labels.preparing:labels.total+': '+state.counts.total+' · '+labels.done+': '+state.counts.done;
       button.textContent=labels.open;button.setAttribute('aria-label',labels.open+' — '+title);
       button.disabled=!$(target);
+      if(controls.waiting)status.textContent=pauseLabels.paused;
+      else if(controls.pauseRequested)status.textContent+=' · '+pauseLabels.requested;
+      for(const [action,label,enabled] of [['pause',controls.pauseRequested?pauseLabels.resume:pauseLabels.pause,controls.pauseRequested||controls.canPause],['cancel',t('conv.cancel'),controls.canCancel],['retry',t('conv.resume'),controls.canRetry]]){
+        const control=card.querySelector('[data-center-action="'+action+'"]');control.textContent=label;control.setAttribute('aria-label',label+' — '+title);control.disabled=!enabled;
+      }
     }
   }
   function buildConversionCenter(){
@@ -58,13 +64,25 @@
     center.append(h('h2',{id:'conversionCenterTitle',text:labels.title}),h('dl',{id:'conversionCenterCounts',class:'conversion-center-counts'}));
     const cards=h('div',{class:'conversion-center-cards'});
     for(const [kind,target] of [['audio','convTitle'],['video','vidTitle']]){
-      const button=h('button',{type:'button',class:'small-btn',text:labels.open});
+      const button=h('button',{type:'button',class:'small-btn',text:labels.open,'data-center-action':'open'});
       button.addEventListener('click',()=>{
         const heading=$(target);if(!heading)return;
         OpsisSections.reveal(heading);
         heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:'nearest',behavior:'instant'});
       });
-      cards.append(h('div',{id:'conversionCenter-'+kind,class:'conversion-center-card'},[h('h3'),h('p',{class:'hint'}),button]));
+      const owner=()=>kind==='audio'?window.WaveframeConverter:window.WaveframeVideoUi;
+      const actions=h('div',{class:'conversion-center-actions'},[button]);
+      for(const action of ['pause','cancel','retry']){
+        const control=h('button',{type:'button',class:'small-btn','data-center-action':action,disabled:true});
+        control.addEventListener('click',()=>{
+          const queue=owner();if(!queue)return;
+          const state=queue.queueControls();
+          if(action==='pause'){if(state.pauseRequested)queue.continueQueue();else if(state.canPause)queue.pauseAfterCurrent();}
+          else if(action==='cancel'&&state.canCancel)queue.cancelQueue();
+          else if(action==='retry'&&state.canRetry)queue.retryQueue();
+        });actions.append(control);
+      }
+      cards.append(h('div',{id:'conversionCenter-'+kind,class:'conversion-center-card'},[h('h3'),h('p',{class:'hint'}),actions]));
     }
     center.append(cards);return center;
   }
@@ -483,9 +501,9 @@
         item.state = e.code === 'cancelled' ? 'cancelled' : 'failed';
         item.err = ({ 'decode-failed': t('conv.err.decode'), 'no-audio': t('conv.err.noaudio'), trim: t('conv.err.trim') })[e.code] || e.message;
         throw e;
-      } finally { renderList(); }
-    }, (p) => { const pct = Math.round(p.overall * 100); $('convFill').style.width = pct + '%'; $('convTrack').setAttribute('aria-valuenow', String(pct)); });
-    running = queue;
+      } finally { current=null;renderList(); }
+    }, (p) => { const pct = Math.round(p.overall * 100); $('convFill').style.width = pct + '%'; $('convTrack').setAttribute('aria-valuenow', String(pct)); }, queueChanged);
+    running = queue;queueChanged();
     const results = await queue.start();
     for(const result of results)if(result.status==='cancelled'&&result.item.state!=='done')result.item.state='cancelled';
     running = null; current = null;
@@ -496,7 +514,7 @@
   }
 
   function cancel() {
-    if(starting&&!running){preflightCancelled=true;$('convCancel').disabled=true;$('convStatus').textContent=t('conv.st.cancelled');return;}
+    if(starting&&!running){preflightCancelled=true;$('convCancel').disabled=true;$('convStatus').textContent=t('conv.st.cancelled');queueChanged();return;}
     if (!running) return;
     running.cancel();
     if(activeDspSession)api.nativeDspCancel(activeDspSession).catch(()=>{});
@@ -514,6 +532,6 @@
   document.addEventListener('waveframe:converter-idle',refreshLanguageWhenIdle);
   // addPaths / showRunning are exposed for the layout self-test (every language x zoom, with files in the list and while converting)
   function showRunning(on) { $('convStart').classList.toggle('dep-hidden', on); $('convCancel').classList.toggle('dep-hidden', !on); $('convTrack').classList.toggle('dep-hidden', !on); }
-  window.WaveframeConverter = { queueOverview:()=>C.queueOverview(files,!!(running||starting)), busy:()=>!!(running||starting), processBuffer, convertFile, parseTime, decode, addPaths, showRunning, clearFiles: () => { if(starting||running)return;files = []; renderList(); } };
+  window.WaveframeConverter = { queueOverview:()=>C.queueOverview(files,!!(running||starting)), queueControls:()=>({...(running?.controls||{canPause:false,pauseRequested:false,waiting:false,cancelled:false}),canCancel:!!(running||starting)&&!preflightCancelled&&!running?.isCancelled,canRetry:!running&&!starting&&C.canResumeQueue(files)}), pauseAfterCurrent:()=>running?.pause()||false,continueQueue:()=>running?.resume()||false,cancelQueue:cancel,retryQueue:()=>start(true), busy:()=>!!(running||starting), processBuffer, convertFile, parseTime, decode, addPaths, showRunning, clearFiles: () => { if(starting||running)return;files = []; renderList(); } };
   queueChanged();
 })();

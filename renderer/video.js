@@ -480,9 +480,9 @@
         item.state = e.code === 'cancelled' ? 'cancelled' : 'failed';
         item.err = ({ 'no-video': t('vid.err.noVideo'), 'no-audio': t('conv.err.noaudio'), 'no-encoder': fmt(t('vid.err.noEncoder'), { codec: V.CODECS[v.options.codec].label }) })[e.code] || e.message;
         throw e;
-      } finally { renderList(); }
-    }, (p) => { const pct = Math.round(p.overall * 100); $('vidFill').style.width = `${pct}%`; $('vidTrack').setAttribute('aria-valuenow', String(pct)); });
-    running = queue;
+      } finally { current=null;renderList(); }
+    }, (p) => { const pct = Math.round(p.overall * 100); $('vidFill').style.width = `${pct}%`; $('vidTrack').setAttribute('aria-valuenow', String(pct)); }, queueChanged);
+    running = queue;queueChanged();
     const results = await queue.start();
     for(const result of results)if(result.status==='cancelled'&&result.item.state!=='done')result.item.state='cancelled';
     running = null; current = null;
@@ -492,7 +492,7 @@
   }
 
   function cancel() {
-    if(starting&&!running){preflightCancelled=true;$('vidCancel').disabled=true;$('vidStatus').textContent=t('conv.st.cancelled');return;}
+    if(starting&&!running){preflightCancelled=true;$('vidCancel').disabled=true;$('vidStatus').textContent=t('conv.st.cancelled');queueChanged();return;}
     if (!running) return;
     running.cancel();
     if (current) api.convCancel(current.id); // same cancel channel as the audio converter: kills ffmpeg and removes the partial file
@@ -606,6 +606,6 @@
   document.addEventListener('waveframe:converter-built', () => { if (!running&&!starting) build(); });
   build();
   // exposed for the layout self-test (every language x zoom) and the unit-level checks
-  window.WaveframeVideoUi = { queueOverview:()=>C.queueOverview(items,!!(running||starting)), busy:()=>!!(running||starting), prepareAB, addPaths, clearItems: () => { if(running||starting)return;clearPreviews();items = []; renderList(); }, showRunning: (on) => { $('vidStart').classList.toggle('dep-hidden', on); $('vidCancel').classList.toggle('dep-hidden', !on); $('vidTrack').classList.toggle('dep-hidden', !on); }, applyPreset, collect, getEncInfo: () => encInfo };
+  window.WaveframeVideoUi = { queueOverview:()=>C.queueOverview(items,!!(running||starting)), queueControls:()=>({...(running?.controls||{canPause:false,pauseRequested:false,waiting:false,cancelled:false}),canCancel:!!(running||starting)&&!preflightCancelled&&!running?.isCancelled,canRetry:!running&&!starting&&!coverPickBusy&&C.canResumeQueue(items)}), pauseAfterCurrent:()=>running?.pause()||false,continueQueue:()=>running?.resume()||false,cancelQueue:cancel,retryQueue:()=>start(true), busy:()=>!!(running||starting), prepareAB, addPaths, clearItems: () => { if(running||starting)return;clearPreviews();items = []; renderList(); }, showRunning: (on) => { $('vidStart').classList.toggle('dep-hidden', on); $('vidCancel').classList.toggle('dep-hidden', !on); $('vidTrack').classList.toggle('dep-hidden', !on); }, applyPreset, collect, getEncInfo: () => encInfo };
   queueChanged();
 })();

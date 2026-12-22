@@ -1854,3 +1854,6 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
  #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]) .playlist-drawer.open{padding:10px;}
 }
 @media(max-width:420px){.playlist-dock-settings{grid-template-columns:minmax(0,1fr);}}
+
+.conversion-center-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;}
+.conversion-center-actions button{white-space:normal;overflow-wrap:anywhere;min-height:32px;max-width:100%;}
