@@ -97,13 +97,15 @@
     return EDGES.every(k=>Number.isInteger(a[k])&&Math.abs(a[k])<=MAX_EDGE)&&SHAPES.includes(a.shape)&&Number.isInteger(a.angle)&&Math.abs(a.angle)<=180&&colorValid(a.fill)&&(a.border===''||colorValid(a.border))&&Number.isInteger(a.opacity)&&a.opacity>=10&&a.opacity<=100&&typeof a.flipX==='boolean'&&typeof a.flipY==='boolean'&&[a.offsetX,a.offsetY,a.scale,a.z].every(Number.isInteger)&&Math.abs(a.offsetX)<=100&&Math.abs(a.offsetY)<=100&&a.scale>=25&&a.scale<=200&&Math.abs(a.z)<=12&&EFFECTS.includes(a.effect)&&[a.brightness,a.contrast,a.saturation].every(v=>Number.isInteger(v)&&v>=0&&v<=200)&&Number.isInteger(a.shadow)&&a.shadow>=0&&a.shadow<=40&&colorValid(a.shadowColor)?a:null;
   }
   function photoFilter(a){const effect={none:'',mono:'grayscale(1)',sepia:'sepia(1)',warm:'sepia(.3) saturate(1.3)',cool:'hue-rotate(15deg) saturate(.85)',vivid:'saturate(1.4) contrast(1.1)',fade:'contrast(.8) saturate(.8)',noir:'grayscale(1) contrast(1.45) brightness(.92)',vintage:'sepia(.55) contrast(.9) saturate(.8)',dramatic:'contrast(1.4) saturate(1.15) brightness(.95)'}[a.effect]||'';return [effect,'brightness('+a.brightness+'%)','contrast('+a.contrast+'%)','saturate('+a.saturation+'%)'].filter(Boolean).join(' ');}
+  const CREATIVE_TEMPLATES=Object.freeze({"editorial":{"theme":"solid","background":"#f4f1e9","background2":"#e2ded1","layout":"hero-bottom","ratio":"A4","shape":"rectangle","frameColor":"#373d45","frameWidth":2,"fit":"contain","gap":22,"margin":36,"radius":0},"filmstrip":{"theme":"solid","background":"#15171c","background2":"#373b45","layout":"horizontal","ratio":"21:9","shape":"rectangle","frameColor":"#d1d6df","frameWidth":3,"fit":"cover","gap":16,"margin":36,"radius":0},"portfolioContact":{"theme":"solid","background":"#e7e9ed","background2":"#ffffff","layout":"contact","ratio":"A3 ↔","shape":"rectangle","frameColor":"#384457","frameWidth":2,"fit":"contain","gap":18,"margin":28,"radius":0},"geometricGallery":{"theme":"radial","background":"#192a42","background2":"#7650a1","layout":"staggered","ratio":"4:5","shape":"hexagon","frameColor":"#d9c8ff","frameWidth":5,"fit":"cover","gap":10,"margin":24,"radius":0}});
   const TEMPLATES=Object.freeze({
     wedding:{theme:'pastel',background:'#fff4ed',background2:'#e7b6ac',layout:'hero-left',ratio:'4:5',shape:'heart',frameColor:'#fff8eb',frameWidth:6},
     birthday:{theme:'dots',background:'#fae4a4',background2:'#e889a9',layout:'mosaic',ratio:'1:1',shape:'circle',frameColor:'#ffffff',frameWidth:5},
     christmas:{theme:'forest',background:'#183f32',background2:'#bd2234',layout:'grid',ratio:'4:5',shape:'star',frameColor:'#ffd166',frameWidth:6},
     travel:{theme:'ocean',background:'#0b365e',background2:'#4fc3dc',layout:'hero-top',ratio:'16:9',shape:'rectangle',frameColor:'#ffffff',frameWidth:6},
     scrapbook:{theme:'vintage',background:'#f5e6ca',background2:'#ae7951',layout:'mosaic',ratio:'4:3',shape:'rectangle',frameColor:'#fff4dc',frameWidth:9},
-    minimal:{theme:'solid',background:'#ffffff',background2:'#eeeeee',layout:'grid',ratio:'1:1',shape:'rectangle',frameColor:'#222222',frameWidth:1}
+    minimal:{theme:'solid',background:'#ffffff',background2:'#eeeeee',layout:'grid',ratio:'1:1',shape:'rectangle',frameColor:'#222222',frameWidth:1},
+    ...CREATIVE_TEMPLATES
   });
   function textItems(value=[]){
     if(!Array.isArray(value)||value.length>8)return null;
@@ -413,7 +415,9 @@
   let readyKey=null,history=null,sourceKey=null,active=0,controller=null,drag=null,renderedListKey=null,previewCells=[];
   let statusKey='',statusSuffix='';
   const say=(key,state,suffix='')=>{statusKey=key;statusSuffix=suffix;status.textContent=t(key)+suffix;status.dataset.state=state;};
-  document.addEventListener('waveframe:language-changed',()=>{if(statusKey)status.textContent=t(statusKey)+statusSuffix;});
+  function syncCreativeTemplates(){for(const key of Object.keys(CREATIVE_TEMPLATES)){let o=Array.from($('phCollageTemplate').options).find(o=>o.value===key);if(!o){o=document.createElement('option');o.value=key;$('phCollageTemplate').append(o);}o.textContent=OpsisFeatureGuide.creativeRecipeLabel(key,document.documentElement.lang);}}
+  syncCreativeTemplates();
+  document.addEventListener('waveframe:language-changed',()=>{syncCreativeTemplates();if(statusKey)status.textContent=t(statusKey)+statusSuffix;});
   function readTypography(prefix){return Object.fromEntries(styleFields.map(field=>{const el=$('phCollage'+prefix+'Style'+field);return [field[0].toLowerCase()+field.slice(1),el.type==='checkbox'?el.checked:(el.type==='number'||field==='Weight')?el.value!==''&&el.validity.valid?Number(el.value):NaN:el.value];}));}
   function config(){const num=id=>{const el=$('phCollage'+id);return el.value!==''&&el.validity.valid?Number(el.value):NaN;};return styleOptions({layout:$('phCollageLayout').value,ratio:$('phCollageRatio').value,fit:$('phCollageFit').value,gap:num('Gap'),margin:num('Margin'),radius:num('Radius'),background:$('phCollageBackground').value,title:$('phCollageTitle').value,ink:$('phCollageInk').value,frameColor:$('phCollageFrameColor').value,frameWidth:num('FrameWidth'),textSize:num('TextSize'),theme:$('phCollageTheme').value,background2:$('phCollageBackground2').value,subtitle:$('phCollageSubtitle').value,titleStyle:readTypography('Title'),subtitleStyle:readTypography('Subtitle'),decorations,texts,backgroundPath:$('phCollageBackgroundPath').value,backgroundOpacity:num('BackgroundOpacity')});}
   function output(){return exportSpec(Number($('phCollageOutputEdge').value),$('phCollageFormat').value,Number($('phCollageQuality').value),$('phCollageRatio').value);}
@@ -847,5 +851,5 @@
   document.addEventListener('waveframe:language-changed',()=>{syncPrintSummary(output());sync();});
   sync();return {sync,encodeCurrent,invalidateSources};
 }
-  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,contactCaption,contactSplit,drawContactCell,drawCell,mount};
+  return {CREATIVE_TEMPLATES,MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,contactCaption,contactSplit,drawContactCell,drawCell,mount};
 });

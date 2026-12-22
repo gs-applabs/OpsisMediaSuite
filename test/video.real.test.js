@@ -236,3 +236,13 @@ test('real noise reduction lowers the noise of a noisy recording', { skip }, asy
   const clean = await encode({ audioOnly: true, audioOnlyFormat: 'flac', denoise: true, suffix: '-clean' }, AVAIL, noisy);
   assert.ok(rms(clean.output) < rms(plain.output) - 6, rms(clean.output) + ' vs ' + rms(plain.output));
 });
+
+test('four creative encoding profiles produce actual decodable H264 outputs without touching the input',{skip},async()=>{
+ const encoder=sw264();assert.ok(encoder,'software H264 encoder required');const before=fs.readFileSync(SRC);
+ for(const preset of ['screenDetail','lowBandwidth','interlaced25','silentReview']){
+  const r=await encode({preset,suffix:'-'+preset},new Set([encoder]));const {info,dec}=await check(r.output);
+  assert.equal(info.video.codec,'h264');assert.ok(info.video.height<=360);assert.ok(Math.abs(dec.decodedSeconds-3)<.4);
+  assert.equal(info.audio.length,preset==='silentReview'?0:1);assert.ok(fs.statSync(r.output).size>0);
+ }
+ assert.deepEqual(fs.readFileSync(SRC),before);
+});

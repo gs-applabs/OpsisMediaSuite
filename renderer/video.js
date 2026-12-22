@@ -122,7 +122,7 @@
     local.append(encode);
 
     encode.append(h('div', { class: 'conv-presets', id: 'vidPresets', role: 'group', 'aria-label': t('vid.preset') },
-      Object.keys(V.PRESETS).map((k) => h('button', { class: 'small-btn', 'data-preset': k, 'aria-pressed': 'false', text: t(`vid.preset.${k}`) }))));
+      Object.keys(V.PRESETS).map((k) => h('button', { class: 'small-btn', 'data-preset': k, 'aria-pressed': 'false', text: OpsisFeatureGuide.creativeRecipeLabel(k,document.documentElement.lang)||t(`vid.preset.${k}`) }))));
 
     const codecOpts = Object.keys(V.CODECS).map((k) => [k, V.CODECS[k].label]);
     const heights = [[0, t('vid.keep')], [2160, '2160p (4K)'], [1440, '1440p'], [1080, '1080p'], [720, '720p'], [480, '480p'], [360, '360p']];
@@ -209,11 +209,12 @@
   }
 
   function applyPreset(key) {
+    if(running||starting||!Object.hasOwn(V.PRESETS,key))return;
     const p = V.PRESETS[key];
     const o = { ...V.DEFAULTS, ...p };
     mode = p.gif ? 'gif' : p.audioOnly ? 'audio' : 'video';$('vidOperation').value='encode';
     $('vidCodec').value = o.codec; $('vidContainer').value = o.container; $('vidHeight').value = String(o.height); $('vidFps').value = String(o.fps);
-    $('vidRateMode').value = o.rateMode; $('vidCrf').value = o.crf; $('vidSpeed').value = o.speed; $('vidAudioCodec').value = o.audioCodec;
+    $('vidRateMode').value = o.rateMode; $('vidCrf').value = o.crf; $('vidBitrate').value=String(o.bitrate);$('vidPasses').value=String(o.passes); $('vidSpeed').value = o.speed; $('vidAudioCodec').value = o.audioCodec;
     $('vidGamma').value=o.gamma;$('vidSharpen').value=o.sharpen;$('vidDeinterlace').checked=o.deinterlace;
     $('vidAudioBitrate').value = o.audioBitrate; $('vidRemoveAudio').checked = !!o.removeAudio; $('vidDenoise').checked = !!o.denoise; $('vidAudioOnlyFormat').value = o.audioOnlyFormat;
     for (const b of document.querySelectorAll('#vidPresets button')) b.setAttribute('aria-pressed', String(b.dataset.preset === key));

@@ -1619,6 +1619,20 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);
       check('photo open enables real document controls',loaded&&await js("['phSave','phCloseMedia','phAuto','phLookApply','phCrop','ph_exposure','phHslHue'].every(id=>!document.getElementById(id).disabled)"));
+      {
+        const original=fs.readFileSync(png),frames=[];
+        for(const id of ["goldenHour","blueHour","productClean","matteFilm","nightRecovery","botanicalColor"]){
+          await js("(()=>{const e=document.getElementById('phLookPreviewPanel');OpsisSections.reveal(e);e.open=true;const s=document.getElementById('phLook');s.value="+JSON.stringify(id)+";s.dispatchEvent(new Event('change'));return 1})()");
+          const frame=await until("document.getElementById('phLookAfter').width===64",3000)&&await js("document.getElementById('phLookAfter').toDataURL('image/png')");
+          check('actual look preview '+id,typeof frame==='string'&&frame.startsWith('data:image/png;base64,'));
+          if(typeof frame==='string')frames.push(frame);
+          if(process.env.OPSIS_R5_PRINT_EVIDENCE&&typeof frame==='string')fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-look-'+id+'.png'),Buffer.from(frame.split(',')[1],'base64'));
+        }
+        check('creative preview does not edit current photo or original',frames.length===6&&await js("document.getElementById('phUndo').disabled&&document.getElementById('ph_exposure').value==='0'")&&fs.readFileSync(png).equals(original));
+        if(process.env.OPSIS_R5_PRINT_EVIDENCE){await js("document.getElementById('phLookPreviewPanel').scrollIntoView({block:'center',behavior:'instant'});1");await new Promise(r=>setTimeout(r,150));const image=await win.webContents.capturePage();check('actual photo look preview screenshot',!image.isEmpty());if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-look-preview.png'),image.toPNG());}
+        await js("(()=>{document.getElementById('phLookPreviewPanel').open=false;document.getElementById('phLook').value='neutral';return 1})()");
+        check('closing look preview releases both surfaces',await until("document.getElementById('phLookBefore').width===0&&document.getElementById('phLookAfter').width===0",3000));
+      }
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.focus();q.value='Film grain';q.dispatchEvent(new Event('input'));const b=document.querySelector('#featureGuideResults button');if(b)b.click();return 1})()");
       check('finder focuses enabled photo grain control without changing pixels',await until("document.activeElement?.id==='ph_grain'&&document.getElementById('ph_grain').value==='0'&&document.getElementById('featureGuidePopover').hidden",5000));
       await js("(()=>{const q=document.getElementById('featureGuideQuery');q.value='';return 1})()");
@@ -2051,6 +2065,15 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       check('advanced A2 global undo removes extra text',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTextSelect').options.length===0",10000));
       await js("(()=>{document.getElementById('phCollageTemplate').value='travel';document.getElementById('phCollageTemplateApply').click();return 1})()");
       check('advanced A2 editable travel template applied',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageTheme').value==='ocean'&&document.getElementById('phCollageLayout').value==='hero-top'",10000));
+      for(const [id,layout] of [["editorial","hero-bottom"],["filmstrip","horizontal"],["portfolioContact","contact"],["geometricGallery","staggered"]]){
+        await js("(()=>{document.getElementById('phCollageTemplate').value="+JSON.stringify(id)+";document.getElementById('phCollageTemplateApply').click();return 1})()");
+        const ready=await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageLayout').value==="+JSON.stringify(layout)+"&&!document.getElementById('phCollageSave').disabled",10000);
+        check('actual creative collage template '+id,ready);
+        if(ready&&process.env.OPSIS_R5_PRINT_EVIDENCE){const frame=await js("document.getElementById('phCollageCanvas').toDataURL('image/png')");if(typeof frame==='string'&&frame.startsWith('data:image/png;base64,'))fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'collage-template-'+id+'.png'),Buffer.from(frame.split(',')[1],'base64'));}
+      }
+      check('creative collage templates preserve source bytes',folderRows.every(r=>fs.readFileSync(r.path).equals(recipeBytes)));
+      await js("(()=>{document.getElementById('phCollageTemplate').value='travel';document.getElementById('phCollageTemplateApply').click();return 1})()");
+      check('travel layout remains available after creative templates',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageLayout').value==='hero-top'",10000));
       check('advanced A3 precise rotated mask hit-testing',await js("(()=>{const C=WaveframeCollage,g=document.createElement('canvas').getContext('2d'),d={x:100,y:100,w:100,h:100};return C.hitShape(g,d,{shape:'circle',angle:0},0,{x:150,y:150})&&!C.hitShape(g,d,{shape:'circle',angle:0},0,{x:101,y:101})&&C.hitShape(g,d,{shape:'diamond',angle:45},0,{x:150,y:150})&&!C.hitShape(g,d,{shape:'diamond',angle:45},0,{x:101,y:101})})()"));
       const offsetBefore=Number(await js("document.getElementById('phCollageOffsetX').value"));
       await js("(()=>{const c=document.getElementById('phCollageCanvas');c.focus();c.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));return 1})()");

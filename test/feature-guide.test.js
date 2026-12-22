@@ -730,3 +730,5 @@ test('shared renderer region API preserves the desktop host canvas and all modes
  assert.equal(clears,0);
  assert.equal(e.drawRegion('constructor',ctx,17,29,340,180,f,t),false);assert.equal(e.drawRegion('bars',ctx,Infinity,0,340,180,f,t),false);
 });
+
+test('all 14 new creative recipe labels and photo preview labels are available in 20 locales',()=>{assert.equal(guide.creativeRecipeIds.length,14);assert.equal(new Set(guide.creativeRecipeIds).size,14);for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])for(const key of [...guide.creativeRecipeIds,'lookPreview','originalColor','selectedLook','lookNote'])assert.ok(guide.creativeRecipeLabel(key,lang));assert.equal(guide.creativeRecipeLabel('constructor','en'),null);});

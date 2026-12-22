@@ -1019,17 +1019,19 @@ SOFTWARE.
     // Source bitmap stays resident; cropped readback/processing and output are bounded separately.
     return w*h*4+read.width*read.height*8+size.width*size.height*8+out.width*out.height*8+reserve+((params?.perspectiveX||params?.perspectiveY)?read.width*read.height*4:0)+(validRetouch(params?.retouch)&&params.retouch.length?size.width*size.height*4:0)<=LIMITS.exportWorkBytes && out.width<=LIMITS.maxExportEdge&&out.height<=LIMITS.maxExportEdge;
   }
+  const CREATIVE_LOOKS=Object.freeze({"goldenHour":{"temperature":22,"highlights":-24,"shadows":12,"vibrance":18,"hslYellowSat":12,"hslBlueSat":-18,"curveHighlights":8},"blueHour":{"temperature":-28,"tint":9,"exposure":-0.15,"shadows":24,"hslBlueSat":18,"hslCyanLight":-8,"denoise":12},"productClean":{"exposure":0.15,"contrast":9,"highlights":-12,"shadows":14,"white":248,"clarity":12,"sharpen":18,"saturation":-4},"matteFilm":{"contrast":-18,"black":0,"white":245,"curveShadows":28,"curveHighlights":-12,"temperature":8,"saturation":-24,"grain":18,"grainSize":1.5},"nightRecovery":{"exposure":0.35,"highlights":-42,"shadows":38,"denoise":32,"dehaze":9,"vibrance":12,"temperature":-7},"botanicalColor":{"hslGreenHue":-13,"hslGreenSat":30,"hslYellowHue":12,"hslYellowSat":-14,"hslGreenLight":8,"hslMagentaSat":-14,"clarity":9,"vibrance":10}});
   const LOOKS=Object.freeze({
     neutral:{}, portrait:{contrast:5,highlights:-15,shadows:12,vibrance:10,clarity:-8,temperature:5},
     landscape:{contrast:12,vibrance:24,clarity:18,highlights:-12,shadows:10},
     monochrome:{saturation:-100,contrast:15,clarity:10},
     vintage:{sepia:32,contrast:-12,vignette:20,saturation:-20,temperature:12},
-    document:{contrast:25,sharpen:25,saturation:-100,white:235}
+    document:{contrast:25,sharpen:25,saturation:-100,white:235},
+    ...CREATIVE_LOOKS
   });
   function applyLook(params,name,strength=100){
     if(!Object.hasOwn(LOOKS,name))return clampParams(params);
     const old=clampParams(params),base=defaults(),weight=Math.max(0,Math.min(100,Number(strength)||0))/100;
-    for(const k of Object.keys(RANGE))if(!['perspectiveX','perspectiveY'].includes(k))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
+    for(const k of Object.keys(RANGE))if(!['straighten','perspectiveX','perspectiveY'].includes(k))old[k]=base[k]+((LOOKS[name][k]??base[k])-base[k])*weight;
     old.curve=null;
     return clampParams(old);
   }
@@ -1206,5 +1208,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { ICC_LIMIT,inspectIccHeader,rgbMatrixProof,renderRgbProof,MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { CREATIVE_LOOKS,ICC_LIMIT,inspectIccHeader,rgbMatrixProof,renderRgbProof,MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

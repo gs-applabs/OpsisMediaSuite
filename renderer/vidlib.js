@@ -28,7 +28,9 @@
   };
 
   // The preset table of the UI (YouTube, web, archive, device, GIF/WebM, audio-only extraction). A preset only fills option fields.
+  const CREATIVE_PRESETS=Object.freeze({"screenDetail":{"codec":"h264","container":"mp4","height":0,"fps":0,"rateMode":"crf","crf":16,"speed":"slow","audioCodec":"aac","audioBitrate":192},"lowBandwidth":{"codec":"h264","container":"mp4","height":360,"fps":24,"rateMode":"bitrate","bitrate":600,"passes":1,"speed":"medium","audioCodec":"aac","audioBitrate":64},"interlaced25":{"codec":"h264","container":"mp4","height":720,"fps":25,"rateMode":"crf","crf":20,"speed":"medium","audioCodec":"aac","audioBitrate":160,"deinterlace":true},"silentReview":{"codec":"h264","container":"mp4","height":480,"fps":25,"rateMode":"crf","crf":25,"speed":"fast","audioCodec":"aac","audioBitrate":128,"removeAudio":true}});
   const PRESETS = {
+    ...CREATIVE_PRESETS,
     youtube1080: { codec: 'h264', container: 'mp4', height: 1080, rateMode: 'crf', crf: 18, speed: 'slow', audioCodec: 'aac', audioBitrate: 192 },
     youtube4k: { codec: 'h264', container: 'mp4', height: 2160, rateMode: 'crf', crf: 18, speed: 'slow', audioCodec: 'aac', audioBitrate: 256 },
     webSmall: { codec: 'h264', container: 'mp4', height: 720, rateMode: 'crf', crf: 26, speed: 'medium', audioCodec: 'aac', audioBitrate: 128 },

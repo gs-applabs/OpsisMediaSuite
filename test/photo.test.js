@@ -1048,3 +1048,19 @@ test('bounded RGB matrix proof preserves pixels inside gamut, warns or simulates
  const singular=matrixFixture();singular.set(singular.slice(224,236),244);assert.equal(P.rgbMatrixProof(singular),null);
  assert.equal(P.renderRgbProof(source,narrow,'bad'),null);assert.equal(P.renderRgbProof(new Uint8ClampedArray(16000004),narrow),null);
 });
+
+test('six original photo looks change real pixels, preserve source and geometry; zero strength is neutral',()=>{
+ const source=img(48,32,(x,y)=>[(x*17+y*3)%256,(x*5+y*13)%256,(x*11+y*7)%256]),before=Array.from(source.data),fingerprints=[];
+ assert.equal(Object.keys(P.CREATIVE_LOOKS).length,6);
+ for(const id of Object.keys(P.CREATIVE_LOOKS)){
+  const recipe=P.applyLook({...P.defaults(),rotate:90,straighten:3,perspectiveX:12,flipH:true},id,100);
+  assert.equal(recipe.rotate,90);assert.equal(recipe.straighten,3);assert.equal(recipe.perspectiveX,12);assert.equal(recipe.flipH,true);
+  const out=P.process(source,P.applyLook(P.defaults(),id,100));assert.equal(out.width,48);assert.equal(out.height,32);assert.notDeepEqual(Array.from(out.data),before);fingerprints.push(JSON.stringify(Array.from(out.data)));
+  assert.deepEqual(Array.from(P.process(source,P.applyLook(P.defaults(),id,0)).data),before);
+ }
+ assert.equal(new Set(fingerprints).size,6);assert.deepEqual(Array.from(source.data),before);
+});
+test('four original collage templates use existing validated editable layouts at all supported selection sizes',()=>{
+ const C=require('../renderer/collage'),keys=Object.keys(C.CREATIVE_TEMPLATES);assert.equal(keys.length,4);
+ for(const key of keys){const a=C.TEMPLATES[key],cfg=C.styleOptions(a);assert.ok(cfg,key);assert.ok(C.SHAPES.includes(a.shape));for(let n=2;n<=12;n++){const cells=C.tiles(n,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin);assert.equal(cells?.length,n,key+' '+n);assert.ok(cells.every(c=>c.x>=0&&c.y>=0&&c.x+c.w<=cfg.w&&c.y+c.h<=cfg.h));}}
+});
