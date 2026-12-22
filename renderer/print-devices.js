@@ -33,23 +33,26 @@
   function validCopies(){return !choice||copies.value!==''&&Number.isInteger(Number(copies.value))&&Number(copies.value)>=1&&Number(copies.value)<=20;}
   function sync(){
    const l=labels();
-   const signature=JSON.stringify([l,printers]);
+   const signature=JSON.stringify([l,printers,choice,stale,state]);
    if(signature!==labelSignature){
     labelSignature=signature;
     $('PrinterLabel').textContent=l.title;$('PrinterHint').textContent=l.hint;refresh.textContent=l.refresh;
     $('PrintCopiesLabel').textContent=l.copies;
-    if(select.options.length)select.options[0].textContent=l.system;
+    const defaultPrinter=printers.find(p=>p.isDefault);
+    if(select.options.length)select.options[0].textContent=l.system+(defaultPrinter?' · '+l.defaultLabel+': '+defaultPrinter.displayName:'');
     for(let i=1;i<select.options.length;i++){
-     const option=select.options[i],p=printers[i-1];
-     if(p&&p.name===option.value)option.textContent=p.displayName+(p.displayName!==p.name?' · '+p.name:'')+(p.isDefault?' ('+l.defaultLabel+')':'');
+     const option=select.options[i],p=printers.find(p=>p.name===option.value);
+     if(p)option.textContent=p.displayName+(p.displayName!==p.name?' · '+p.name:'')+(p.isDefault?' ('+l.defaultLabel+')':'');
+     else if(option.value===choice)option.textContent=choice+' — '+(stale?l.removed:l.error);
     }
    }
-   const message=stale?l.removed:state==='loading'?l.loading:state==='error'?l.error:state==='ready'&&!printers.length?l.empty:state==='ready'?String(printers.length):'';
+   const message=state==='loading'?l.loading:state==='error'?l.error:stale?l.removed:state==='ready'&&!printers.length?l.empty:state==='ready'?l.title+': '+printers.length:'';
    if(status.textContent!==message)status.textContent=message;
-   status.dataset.state=state;
+   status.dataset.state=stale&&state==='ready'?'removed':state;
+   select.setAttribute('aria-invalid',String(!!choice&&(stale||state==='error')));
    copies.setAttribute('aria-invalid',String(!validCopies()));
    const disabled=locked()||busy;
-   select.disabled=disabled;refresh.disabled=disabled;copies.disabled=disabled||!choice;
+   select.disabled=disabled;refresh.disabled=disabled;copies.disabled=disabled||!choice||stale||state==='error';
   }
   async function reload(){
    if(busy||locked())return false;
@@ -57,11 +60,14 @@
    try{
     const r=await api.photoPrinters();
     if(!r?.ok){printers=[];state='error';}
-    else{printers=normalizePrinters(r.printers);state='ready';}
+    else{printers=normalizePrinters(r.printers);state='ready';stale=choice?!selection(choice,printers).ok:!printers.length&&stale;}
    }catch{printers=[];state='error';}
    finally{
-    if(choice&&!selection(choice,printers).ok){choice='';stale=true;}
-    select.replaceChildren(new Option('', ''),...printers.map(p=>new Option(p.displayName,p.name)));labelSignature='';
+    // Keep an unavailable explicit destination visible. Never silently change
+    // an intended office printer to the OS dialog/default on discovery failure.
+    const options=[new Option('', ''),...printers.map(p=>new Option(p.displayName,p.name))];
+    if(choice&&!selection(choice,printers).ok){const missing=new Option(choice,choice);missing.disabled=true;options.push(missing);}
+    select.replaceChildren(...options);labelSignature='';
     select.value=choice;busy=false;sync();onChange();
    }
    return state==='ready';
@@ -69,12 +75,15 @@
   select.addEventListener('change',()=>{choice=selection(select.value,printers).ok?select.value:'';stale=false;select.value=choice;sync();onChange();});
   copies.addEventListener('input',()=>{sync();onChange();});
   copies.addEventListener('change',()=>{sync();onChange();});
-  refresh.addEventListener('click',()=>{stale=false;reload();});
+  refresh.addEventListener('click',reload);
   const details=select.closest('details');
   details?.addEventListener('toggle',()=>{if(details.open)reload();});
+  // Refresh only an open, visible panel after returning from OS settings.
+  // Shared main-process discovery coalesces simultaneous calls.
+  globalThis.addEventListener?.('focus',()=>{if(details?.open&&select.getClientRects().length)reload();});
   document.addEventListener('waveframe:language-changed',sync);
   sync();if(details?.open)reload();
-  return Object.freeze({sync,reload,available:()=>!busy&&!stale&&validCopies()&&(state!=='ready'||printers.length>0),request:()=>({device:choice||null,copies:choice?Number(copies.value):1}),removed:()=>{stale=true;sync();reload();}});
+  return Object.freeze({sync,reload,available:()=>!busy&&!stale&&validCopies()&&(!choice||state==='ready'&&selection(choice,printers).ok)&&(state!=='ready'||printers.length>0),request:()=>({device:choice||null,copies:choice?Number(copies.value):1}),removed:()=>{stale=true;sync();reload();}});
  }
  return {MAX_PRINTERS,validName,normalizePrinters,parseDefaultPrinter,selection,mount};
 });

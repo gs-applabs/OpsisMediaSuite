@@ -255,3 +255,34 @@ test('current Electron printer list uses an exact independently resolved OS defa
  assert.equal(P.parseDefaultPrinter('Office\nOther','win32'),null);
  assert.equal(P.normalizePrinters([{name:'PDF'},{name:'Office'}],'missing').some(p=>p.isDefault),false);
 });
+
+function printerPickerFixture(source){
+ const controls=Object.create(null),windowEvents={},documentEvents={};
+ const node=()=>({value:'',options:[],dataset:{},attrs:{},events:{},textContent:'',disabled:false,addEventListener(k,f){this.events[k]=f;},setAttribute(k,v){this.attrs[k]=v;},replaceChildren(...args){this.options=args;this.value=args[0]?.value||'';},getClientRects(){return [1];}});
+ const details={open:false,events:{},addEventListener(k,f){this.events[k]=f;}};
+ for(const id of ['Printer','PrintersRefresh','PrinterStatus','PrintCopies','PrinterLabel','PrinterHint','PrintCopiesLabel'])controls[id]=node();
+ controls.Printer.options=[{value:'',textContent:''}];controls.Printer.closest=()=>details;controls.PrintCopies.value='1';
+ const labels={title:'Installed printers',hint:'Choose',refresh:'Refresh',copies:'Copies',system:'System dialog',defaultLabel:'Default',removed:'Printer removed',loading:'Loading',error:'Discovery failed',empty:'No printers'};
+ let reply={ok:true,printers:[{name:'Office',displayName:'HP Office',isDefault:true},{name:'PDF'}]},calls=0,locked=false;
+ const sandbox={module:{exports:{}},document:{getElementById:id=>controls[id],addEventListener:(k,f)=>{documentEvents[k]=f;}},Option:class{constructor(t,v){this.textContent=t;this.value=v;this.disabled=false;}},addEventListener:(k,f)=>{windowEvents[k]=f;}};
+ require('node:vm').runInNewContext(source,sandbox);
+ const picker=sandbox.module.exports.mount({prefix:'',api:{photoPrinters:async()=>{calls++;return reply;}},labels:()=>labels,locked:()=>locked});
+ return {controls,details,windowEvents,picker,respond:r=>{reply=r;},lock:v=>{locked=v;},calls:()=>calls,select:v=>{controls.Printer.value=v;controls.Printer.events.change();}};
+}
+test('shared printer picker keeps exact destination on failure and removal; explicit fallback only',async()=>{
+ const source=fs.readFileSync(path.join(__dirname,'..','renderer','print-devices.js'),'utf8'),f=printerPickerFixture(source),{picker,controls}=f;
+ await picker.reload();assert.match(controls.Printer.options[0].textContent,/Default: HP Office/);assert.equal(controls.PrinterStatus.textContent,'Installed printers: 2');
+ f.select('Office');controls.PrintCopies.value='3';controls.PrintCopies.events.input();assert.equal(picker.available(),true);
+ f.respond({ok:false});await picker.reload();assert.equal(picker.available(),false);assert.equal(picker.request().device,'Office');assert.equal(picker.request().copies,3);assert.equal(controls.PrinterStatus.dataset.state,'error');assert.equal(controls.Printer.options.find(o=>o.value==='Office').disabled,true);
+ f.respond({ok:true,printers:[{name:'PDF'}]});await picker.reload();assert.equal(picker.available(),false);assert.equal(controls.Printer.value,'Office');assert.equal(controls.PrinterStatus.dataset.state,'removed');assert.equal(controls.Printer.attrs['aria-invalid'],'true');
+ await picker.reload();assert.equal(picker.available(),false);
+ f.select('');assert.equal(picker.available(),true);assert.equal(picker.request().device,null);assert.equal(picker.request().copies,1);
+ f.respond({ok:true,printers:[]});await picker.reload();assert.equal(picker.available(),false);assert.equal(controls.PrinterStatus.textContent,'No printers');
+});
+test('shared printer picker restores only exact reinstalled queue and refreshes visible open panels',async()=>{
+ const f=printerPickerFixture(fs.readFileSync(path.join(__dirname,'..','renderer','print-devices.js'),'utf8')),p=f.picker;
+ await p.reload();f.select('Office');f.lock(true);p.removed();assert.equal(p.available(),false);
+ f.lock(false);f.respond({ok:true,printers:[{name:'Office 2',displayName:'HP Office'}]});await p.reload();assert.equal(p.available(),false);assert.equal(p.request().device,'Office');
+ f.respond({ok:true,printers:[{name:'Office',displayName:'HP Office'}]});await p.reload();assert.equal(p.available(),true);assert.equal(p.request().device,'Office');
+ const n=f.calls();f.windowEvents.focus();assert.equal(f.calls(),n);f.details.open=true;f.windowEvents.focus();await Promise.resolve();assert.equal(f.calls(),n+1);
+});
