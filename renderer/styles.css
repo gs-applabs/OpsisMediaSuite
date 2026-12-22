@@ -1828,3 +1828,29 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 #phCollagePrintInfo dt{color:var(--text-dim);font-size:.78rem;overflow-wrap:anywhere;}
 #phCollagePrintInfo dd{margin:4px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
 #phCollagePrintInfoHint{margin:8px 0 0;overflow-wrap:anywhere;}
+
+/* Playlist docking keeps the existing drawer and transport DOM in place.
+   Side docking is a responsive desktop grid; narrow windows retain bottom flow. */
+.playlist-dock-settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:6px;padding:8px;margin-bottom:10px;border:1px solid var(--panel-border);border-radius:8px;font-size:.82rem;}
+.playlist-dock-settings :is(label,select,output){min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.playlist-dock-settings input{width:100%;min-width:0;}
+#playlistDockWidthValue,#playlistDockHint{grid-column:1/-1;}
+#playlistDockWidthValue{font-variant-numeric:tabular-nums;text-align:end;}
+@media(min-width:1200px){
+ #tab-player.active[data-playlist-dock="left"]:has(> .playlist-drawer.open),
+ #tab-player.active[data-playlist-dock="right"]:has(> .playlist-drawer.open){
+   display:grid;gap:8px 14px;align-items:start;grid-template-rows:repeat(4,auto);
+ }
+ #tab-player.active[data-playlist-dock="left"]:has(> .playlist-drawer.open){grid-template-columns:minmax(260px,min(var(--playlist-dock-width,360px),45%)) minmax(0,1fr);}
+ #tab-player.active[data-playlist-dock="right"]:has(> .playlist-drawer.open){grid-template-columns:minmax(0,1fr) minmax(260px,min(var(--playlist-dock-width,360px),45%));}
+ #tab-player.active[data-playlist-dock="left"]:has(> .playlist-drawer.open)>:not(.playlist-drawer){grid-column:2;min-width:0;}
+ #tab-player.active[data-playlist-dock="right"]:has(> .playlist-drawer.open)>:not(.playlist-drawer){grid-column:1;min-width:0;}
+ #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]):has(> .playlist-drawer.open)>.visualizer-tabs{grid-row:1;}
+ #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]):has(> .playlist-drawer.open)>.now-playing{grid-row:2;}
+ #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]):has(> .playlist-drawer.open)>.transport{grid-row:3;flex-wrap:wrap;}
+ #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]):has(> .playlist-drawer.open)>.sources{grid-row:4;}
+ #tab-player.active[data-playlist-dock="left"]>.playlist-drawer.open{grid-column:1;grid-row:1/5;margin-top:0;min-width:0;}
+ #tab-player.active[data-playlist-dock="right"]>.playlist-drawer.open{grid-column:2;grid-row:1/5;margin-top:0;min-width:0;}
+ #tab-player.active:is([data-playlist-dock="left"],[data-playlist-dock="right"]) .playlist-drawer.open{padding:10px;}
+}
+@media(max-width:420px){.playlist-dock-settings{grid-template-columns:minmax(0,1fr);}}

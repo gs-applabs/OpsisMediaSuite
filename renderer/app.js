@@ -3978,6 +3978,35 @@ document.getElementById('crashDismiss').addEventListener('click', () => {
 });
 document.getElementById('crashReload').addEventListener('click', () => location.reload());
 
+const playlistDockMode=document.getElementById('playlistDockMode'),playlistDockWidth=document.getElementById('playlistDockWidth');
+const playlistDockOwner=document.getElementById('tab-player');
+function syncPlaylistDockLabels(){
+ const labels=OpsisFeatureGuide.playlistDockUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ document.getElementById('playlistDockLabel').textContent=labels.title;document.getElementById('playlistDockWidthLabel').textContent=labels.width;
+ document.getElementById('playlistDockHint').textContent=labels.hint;
+ for(const option of playlistDockMode.options)option.textContent=labels[option.value];
+}
+function setPlaylistDock(mode,width,persist=false){
+ if(!OpsisFeatureGuide.validPlaylistDock(mode)||!OpsisFeatureGuide.validPlaylistDockWidth(String(width)))return false;
+ playlistDockOwner.dataset.playlistDock=mode;playlistDockOwner.style.setProperty('--playlist-dock-width',width+'px');
+ playlistDockMode.value=mode;playlistDockWidth.value=String(width);playlistDockWidth.disabled=mode==='bottom';
+ document.getElementById('playlistDockWidthValue').textContent=width+' px';
+ if(persist){
+  WaveframeBackup.persist(localStorage,OpsisFeatureGuide.playlistDockKey(activeLayout),mode);
+  WaveframeBackup.persist(localStorage,OpsisFeatureGuide.playlistDockWidthKey(activeLayout),String(width));
+ }
+ return true;
+}
+function restorePlaylistDock(layout){
+ const mode=WaveframeBackup.readPreference(localStorage,OpsisFeatureGuide.playlistDockKey(layout),'bottom');
+ const width=WaveframeBackup.readPreference(localStorage,OpsisFeatureGuide.playlistDockWidthKey(layout),'360');
+ setPlaylistDock(mode,width);
+}
+playlistDockMode.addEventListener('change',()=>setPlaylistDock(playlistDockMode.value,playlistDockWidth.value,true));
+playlistDockWidth.addEventListener('input',()=>setPlaylistDock(playlistDockMode.value,playlistDockWidth.value));
+playlistDockWidth.addEventListener('change',()=>setPlaylistDock(playlistDockMode.value,playlistDockWidth.value,true));
+document.addEventListener('waveframe:language-changed',syncPlaylistDockLabels);
+syncPlaylistDockLabels();
 const layoutSeg=document.getElementById('layoutSeg'),contextToggle=document.getElementById('workspaceContextToggle'),layoutContextLinks=document.getElementById('workspaceContextLinks');
 function syncLayoutLabels(){
   const labels=OpsisFeatureGuide.layoutUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
@@ -3998,7 +4027,7 @@ function applyLayout(layout) {
   finishPlaylistResize();activeLayout=layout;
   document.documentElement.dataset.layout=layout;
   WaveframeBackup.persist(localStorage,'waveframe.layout',layout);
-  restorePlaylistHeight(layout);
+  restorePlaylistHeight(layout);restorePlaylistDock(layout);
   setLayoutContextExpanded(WaveframeBackup.readPreference(localStorage,OpsisFeatureGuide.layoutContextKey(layout),'1')==='1');
   syncLayoutLabels();
   requestAnimationFrame(()=>{resizeCanvas();resizeEqCurve();});
@@ -5143,6 +5172,14 @@ window.__selfTest = async function () {
     check('closing playlist returns keyboard focus and disables hidden controls',drawer.inert&&!drawer.classList.contains('open')&&toggle.getAttribute('aria-expanded')==='false'&&document.activeElement===toggle);
     toggle.click();
     check('playlist toggle restores controls and expanded state',!drawer.inert&&drawer.classList.contains('open')&&toggle.getAttribute('aria-expanded')==='true');
+    const oldLayout=activeLayout,oldDock=playlistDockMode.value,oldDockWidth=playlistDockWidth.value,originalDrawer=els.playlistDrawer,originalStage=commonStage;
+    applyLayout('classic');setPlaylistDock('left',420,true);
+    applyLayout('compact');setPlaylistDock('right',300,true);
+    applyLayout('classic');
+    check('playlist docking restores per-layout position and width without moving the playback owner',playlistDockMode.value==='left'&&playlistDockWidth.value==='420'&&playlistDockOwner.dataset.playlistDock==='left'&&els.playlistDrawer===originalDrawer&&commonStage===originalStage);
+    applyLayout('compact');
+    check('compact layout restores independent playlist dock',playlistDockMode.value==='right'&&playlistDockWidth.value==='300'&&els.playlistDrawer===originalDrawer);
+    applyLayout(oldLayout);setPlaylistDock(oldDock,oldDockWidth,true);
     setPlaylistDrawer(false);
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     setPlaylistDrawer(false);

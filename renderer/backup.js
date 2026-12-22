@@ -12,7 +12,7 @@ const WaveframeBackup = (() => {
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
   keys.push(...sectionKeys);
-  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment']);
+  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment',...['default','classic','compact'].flatMap(layout=>['waveframe.playlistDock.'+layout,'waveframe.playlistDockWidth.'+layout])]);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
@@ -24,6 +24,9 @@ const WaveframeBackup = (() => {
     'waveframe.layoutContext.default':['0','1'],
     'waveframe.layoutContext.classic':['0','1'],
     'waveframe.layoutContext.compact':['0','1'],
+    'waveframe.playlistDock.default':['bottom','left','right'],
+    'waveframe.playlistDock.classic':['bottom','left','right'],
+    'waveframe.playlistDock.compact':['bottom','left','right'],
     'waveframe.visualTreatment':['standard','signatureglass'],
     'waveframe.musicLibraryView':['list','grid','albums'],
     'waveframe.enhancerView':['basic','advanced'],
@@ -99,6 +102,7 @@ const WaveframeBackup = (() => {
     if (typeof value !== 'string' || value.length >= 5 * 1024 * 1024) return false;
     if (outputFolders.has(key) && value && (value.length > 32767 || !/^[a-z]:[\\/]/i.test(value) || /[\u0000-\u001f\u007f:]/.test(value.slice(2)))) return false;
     if(sectionKeys.includes(key)&&!/^\d{1,2}$/.test(value))return false;
+    if(['waveframe.playlistDockWidth.default','waveframe.playlistDockWidth.classic','waveframe.playlistDockWidth.compact'].includes(key)&&(!/^\d{3}$/.test(value)||Number(value)<260||Number(value)>560))return false;
     if(['waveframe.playlistHeight','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact'].includes(key)&&(!/^\d{3}$/.test(value)||Number(value)<120||Number(value)>500))return false;
     if(key==='waveframe.accentColor'&&!/^#[0-9a-f]{6}$/i.test(value))return false;
     if(key==='waveframe.hueValue'&&(!/^\d{1,3}$/.test(value)||Number(value)>360))return false;
