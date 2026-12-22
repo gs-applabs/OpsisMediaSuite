@@ -145,6 +145,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   readLyrics: (filePath) => ipcRenderer.invoke('metadata:lyrics', filePath),
   importMusicFolder: () => ipcRenderer.invoke('music:import-folder'),
   cancelMusicFolder: () => ipcRenderer.invoke('music:cancel-folder'),
+  catalogPick:()=>ipcRenderer.invoke('catalog:pick'),catalogRefresh:()=>ipcRenderer.invoke('catalog:refresh'),catalogState:()=>ipcRenderer.invoke('catalog:state'),catalogWatch:on=>ipcRenderer.invoke('catalog:watch',on),catalogClear:()=>ipcRenderer.invoke('catalog:clear'),catalogOpen:(revision,relative)=>ipcRenderer.invoke('catalog:open',revision,relative),onCatalogState:cb=>ipcRenderer.on('catalog:state',(_event,state)=>cb(state)),
   setThumbbarIcons: (icons) => ipcRenderer.send('thumbbar:icons', icons),
   updateNowPlaying: (data) => ipcRenderer.send('now-playing:update', data),
   sendThemeChange: (theme, material) => ipcRenderer.send('theme:changed', theme, material),

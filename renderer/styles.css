@@ -1883,3 +1883,5 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .ph-virtual-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:8px;}
 .ph-virtual-row :is(input,select){flex:1 1 140px;min-width:0;max-width:100%;}
 .ph-virtual-row :is(label,button),#phVirtualStatus{overflow-wrap:anywhere;white-space:normal;}
+
+.home-catalog{min-width:0;grid-column:1/-1;}.home-catalog-controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-block:8px;}.home-catalog-controls :is(input,select){min-width:0;max-width:100%;}.home-catalog-controls input[type=search]{flex:1 1 180px;}.home-catalog-rows{padding:0;list-style:none;display:grid;gap:4px;max-height:300px;overflow:auto;}.home-catalog-rows button{display:flex;width:100%;align-items:center;gap:8px;text-align:start;white-space:normal;overflow-wrap:anywhere;}.home-catalog-rows button span:last-child{min-width:0;}.home-catalog-controls label,#homeCatalogStatus{overflow-wrap:anywhere;}.home-catalog-rows button:disabled{opacity:.7;}

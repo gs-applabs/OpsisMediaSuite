@@ -273,3 +273,13 @@ test('selected-track completion still requires same-file native selection, appro
  assert.ok(block.includes('confirm.response!==1||!allowed()'));
  assert.ok(block.includes('expectedIdentity:expected'));
 });
+
+test('shared cross-media catalogue enumerates local types and reconciles real file changes',async(t)=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {scanMediaFolder,catalogDelta}=require('../music-library');const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'opsis-catalog-')));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ await fs.mkdir(path.join(dir,'album'));await fs.writeFile(path.join(dir,'album','a.mp3'),'audio');await fs.writeFile(path.join(dir,'clip.mp4'),'video');await fs.writeFile(path.join(dir,'photo.jpg'),'photo');await fs.writeFile(path.join(dir,'notes.txt'),'ignore');
+ const before=await scanMediaFolder(dir);assert.deepEqual(before.rows.map(r=>r.kind).sort(),['audio','photo','video']);assert.equal(before.failures,0);assert.equal(before.truncated,false);
+ await fs.writeFile(path.join(dir,'photo.jpg'),'changed photo');await fs.unlink(path.join(dir,'clip.mp4'));await fs.writeFile(path.join(dir,'new.wav'),'new audio');
+ const after=await scanMediaFolder(dir);assert.deepEqual(catalogDelta(before.rows,after.rows,true),{added:1,changed:1,removed:1});assert.equal(catalogDelta(before.rows,after.rows,false).removed,null);
+ assert.equal(await fs.readFile(path.join(dir,'album','a.mp3'),'utf8'),'audio');assert.equal((await scanMediaFolder(dir,{maxFiles:1})).truncated,true);
+});

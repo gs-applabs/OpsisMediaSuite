@@ -12,7 +12,7 @@ const WaveframeBackup = (() => {
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
   keys.push(...sectionKeys);
-  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.photo.virtualCopies','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment',...['default','classic','compact'].flatMap(layout=>['waveframe.playlistDock.'+layout,'waveframe.playlistDockWidth.'+layout])]);
+  const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.photo.virtualCopies','waveframe.mediaCatalog','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment',...['default','classic','compact'].flatMap(layout=>['waveframe.playlistDock.'+layout,'waveframe.playlistDockWidth.'+layout])]);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
   // Match actual persisted value encodings, not display labels.
@@ -73,6 +73,7 @@ const WaveframeBackup = (() => {
       (typeof item.path === 'string' || typeof item.url === 'string')),
     'waveframe.mixedQueueOrder': data => mixedLib().validMixedSnapshot(data)||isRecord(data)&&data.version===1&&(data.mode===undefined||['off','list','file','shuffle'].includes(data.mode))&&Array.isArray(data.order)&&data.order.length<=100000&&data.order.every(k=>k==='audio'||k==='video'),
     'waveframe.photo.ratings': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).parseRatingLibrary(JSON.stringify(data))!==null,
+    'waveframe.mediaCatalog': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validCatalogSnapshot(data),
     'waveframe.photo.virtualCopies': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).validVirtualCopies(data),
     'waveframe.photo.recipes': data => (typeof module !== 'undefined' && module.exports ? require('./photolib') : globalThis.WaveframePhoto).validRecipeLibrary(data),
     'waveframe.musicViews': data => (typeof module !== 'undefined' && module.exports ? require('./feature-guide') : globalThis.OpsisFeatureGuide).validMusicViews(data),

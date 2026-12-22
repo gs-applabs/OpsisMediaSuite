@@ -201,6 +201,14 @@
         <div class="panel home-queue" aria-labelledby="homeQueueTitle"><h2 id="homeQueueTitle">Ουρά πολυμέσων</h2>
           <dl class="home-queue-counts"><div><dt data-i18n="player.musicMode">Μουσική</dt><dd id="homeAudioCount">0</dd></div><div><dt data-i18n="tab.video">Βίντεο</dt><dd id="homeVideoCount">0</dd></div></dl>
         </div>
+        <div class="panel home-catalog" aria-labelledby="homeCatalogTitle">
+          <h2 id="homeCatalogTitle">Βιβλιοθήκη πολυμέσων</h2>
+          <div class="home-catalog-controls"><button type="button" class="small-btn" id="homeCatalogPick">Επιλογή φακέλου</button><button type="button" class="small-btn" id="homeCatalogRefresh" disabled>Ανανέωση</button><label><input id="homeCatalogWatch" type="checkbox" disabled> <span id="homeCatalogWatchLabel">Παρακολούθηση</span></label><button type="button" class="small-btn" id="homeCatalogClear">Εκκαθάριση</button></div>
+          <p class="hint" id="homeCatalogStatus" role="status"></p><dl class="home-queue-counts"><div><dt data-i18n="player.musicMode">Μουσική</dt><dd id="homeCatalogAudio">0</dd></div><div><dt data-i18n="tab.video">Βίντεο</dt><dd id="homeCatalogVideo">0</dd></div><div><dt data-i18n="tab.photo">Φωτογραφίες</dt><dd id="homeCatalogPhoto">0</dd></div></dl>
+          <div class="home-catalog-controls"><label for="homeCatalogQuery" id="homeCatalogQueryLabel">Αναζήτηση</label><input type="search" id="homeCatalogQuery" maxlength="160"><select id="homeCatalogKind" aria-label="Media type"><option value="all" id="homeCatalogAll">Όλα</option><option value="audio" data-i18n="player.musicMode">Μουσική</option><option value="video" data-i18n="tab.video">Βίντεο</option><option value="photo" data-i18n="tab.photo">Φωτογραφίες</option></select></div>
+          <ul id="homeCatalogRows" class="home-catalog-rows"></ul>
+          <div class="home-catalog-controls"><button type="button" id="homeCatalogPrev" class="small-btn" aria-label="Previous">‹</button><output id="homeCatalogPage" aria-live="polite"></output><button type="button" id="homeCatalogNext" class="small-btn" aria-label="Next">›</button></div>
+        </div>
         <div class="panel home-workspaces" aria-labelledby="homeWorkspacesTitle">
           <h2 id="homeWorkspacesTitle">Χώροι εργασίας</h2>
           <div class="home-workspace-grid">

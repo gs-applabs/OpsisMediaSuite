@@ -966,9 +966,9 @@ function createWindow() {
     }catch(err){return {error:String(err.message).slice(0,250)};}
     finally{metadataBusy=false;}
   });
-  let musicFolderJob=null;
+  let musicFolderJob=null,catalogJob=null;
   ipcMain.handle('music:import-folder',async e=>{
-    if(win.isDestroyed()||!fromMain(e)||musicFolderJob)return {error:'busy or denied'};
+    if(win.isDestroyed()||!fromMain(e)||musicFolderJob||catalogJob)return {error:'busy or denied'};
     const job=musicFolderJob={cancelled:false};
     const cancelled=()=>job.cancelled||win.isDestroyed();
     try{
@@ -983,6 +983,78 @@ function createWindow() {
     if(win.isDestroyed()||!fromMain(e)||!musicFolderJob)return false;
     musicFolderJob.cancelled=true;return true;
   });
+  // One explicitly granted catalogue root per window; persisted renderer
+  // cache is display-only, never an authorization token after restart.
+  const library=require('./music-library');
+  const {localDirectory,localPath}=require('./local-media-policy');
+  let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogWatch=null,catalogTimer=null,catalogDirty=false;
+  function stopCatalogWatch(){if(catalogTimer!==null)clearTimeout(catalogTimer);catalogTimer=null;catalogWatch?.close();catalogWatch=null;catalogDirty=false;}
+  function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,busy:!!catalogJob,revision:catalogRevision,snapshot:catalogSnapshot};}
+  function publishCatalog(){if(!win.isDestroyed()&&isMainPage(win.webContents.mainFrame?.url,app.isPackaged))win.webContents.send('catalog:state',catalogState());}
+  async function refreshCatalog(root,job){
+    const same=root===catalogRoot;
+    const result=await library.scanMediaFolder(root,{cancelled:()=>job.cancelled||win.isDestroyed()});
+    if(result.cancelled||job.cancelled||win.isDestroyed())return false;
+    const complete=!result.truncated&&!result.failures;
+    const delta=library.catalogDelta(same?catalogRows:[],result.rows,complete);
+    if(!same)stopCatalogWatch();
+    catalogRoot=result.root;catalogRows=result.rows;
+    catalogSnapshot={root:path.basename(result.root)||result.root,checked:Date.now(),complete,rows:result.rows.map(({path,...r})=>r),delta};
+    catalogRevision++;return true;
+  }
+  function queueCatalogRefresh(){
+    catalogDirty=true;
+    if(!catalogWatch||catalogTimer!==null)return;
+    catalogTimer=setTimeout(async()=>{
+      catalogTimer=null;if(!catalogWatch||!catalogRoot||win.isDestroyed())return;
+      if(catalogJob||musicFolderJob){queueCatalogRefresh();return;}
+      if(!catalogDirty)return;catalogDirty=false;const job=catalogJob={cancelled:false};publishCatalog();
+      try{await refreshCatalog(catalogRoot,job);}catch{if(catalogSnapshot)catalogSnapshot={...catalogSnapshot,complete:false};}
+      finally{if(catalogJob===job)catalogJob=null;publishCatalog();if(catalogDirty)queueCatalogRefresh();}
+    },2000);
+    catalogTimer.unref?.();
+  }
+  ipcMain.handle('catalog:pick',async e=>{
+    if(!fromMain(e)||win.isDestroyed()||catalogJob||musicFolderJob)return {ok:false};
+    const job=catalogJob={cancelled:false};publishCatalog();
+    try{
+      const picked=await dialog.showOpenDialog(win,{title:'Media library / Βιβλιοθήκη πολυμέσων',properties:['openDirectory']});
+      if(picked.canceled||job.cancelled||!fromMain(e))return {canceled:true};
+      const root=localDirectory(picked.filePaths[0]);if(!root)return {ok:false};
+      return {ok:await refreshCatalog(root,job)};
+    }catch{return {ok:false};}finally{if(catalogJob===job)catalogJob=null;publishCatalog();}
+  });
+  ipcMain.handle('catalog:refresh',async e=>{
+    if(!fromMain(e)||win.isDestroyed()||!catalogRoot||catalogJob||musicFolderJob)return {ok:false};
+    const job=catalogJob={cancelled:false};publishCatalog();
+    try{return {ok:await refreshCatalog(catalogRoot,job)};}catch{if(catalogSnapshot)catalogSnapshot={...catalogSnapshot,complete:false};return {ok:false};}
+    finally{if(catalogJob===job)catalogJob=null;publishCatalog();}
+  });
+  ipcMain.handle('catalog:state',e=>fromMain(e)?catalogState():null);
+  ipcMain.handle('catalog:watch',(e,on)=>{
+    if(!fromMain(e)||win.isDestroyed()||typeof on!=='boolean'||catalogJob||!catalogRoot)return false;
+    stopCatalogWatch();
+    if(on)try{
+      if(localDirectory(catalogRoot)!==catalogRoot)return false;
+      const watcher=fs.watch(catalogRoot,{recursive:true,persistent:false},queueCatalogRefresh);catalogWatch=watcher;
+      watcher.on('error',()=>{if(catalogWatch===watcher){stopCatalogWatch();publishCatalog();}});
+    }catch{publishCatalog();return false;}
+    publishCatalog();return !!catalogWatch===on;
+  });
+  ipcMain.handle('catalog:clear',e=>{
+    if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;publishCatalog();return true;
+  });
+  ipcMain.handle('catalog:open',async(e,revision,relative)=>{
+    if(!fromMain(e)||win.isDestroyed()||catalogJob||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
+    const row=catalogRows.find(r=>r.relative===relative);if(!row||localPath(row.path)!==row.path)return null;
+    const rel=path.relative(catalogRoot,row.path).split(path.sep).join('/');if(rel!==row.relative||rel.startsWith('../')||path.isAbsolute(rel))return null;
+    try{const st=await fs.promises.stat(row.path);if(!st.isFile()||st.size!==row.size||st.mtimeMs!==row.modified||revision!==catalogRevision||!fromMain(e)||localPath(row.path)!==row.path)return null;
+      if(row.kind==='photo'){if(!mediaApi?.approveCatalogImage(row.path))return null;}
+      else if(!mediaApi?.remember(row.path))return null;
+      return {kind:row.kind,path:row.path};
+    }catch{return null;}
+  });
+  win.once('closed',()=>{stopCatalogWatch();if(catalogJob)catalogJob.cancelled=true;});
   let lyricsBusy=false;
   ipcMain.handle('metadata:lyrics',async(event,filePath)=>{
     if(lyricsBusy||!fromMain(event)||typeof filePath!=='string'||!path.isAbsolute(filePath))return {error:'busy or denied'};
