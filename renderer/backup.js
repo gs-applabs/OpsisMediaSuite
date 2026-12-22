@@ -34,7 +34,7 @@ const WaveframeBackup = (() => {
     'waveframe.btnStyle':["rounded","square","outline","glossy"],
     'waveframe.hueMode':["auto","manual"],
     'waveframe.bg':["none","equalizer","waves","nebula","starfield","aurora","vinylspin","particledrift","mesh","grid","bokeh"],
-    'waveframe.visMode':["none","bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery","plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles"],
+    'waveframe.visMode':["none","bars","wave","circular","mirrorBars","dualWave","particles","starfield","tunnel","spiral","battery","plasma","fireworks","ribbon","kaleidoscope","rain","pulseRings","gridWave","vortex","sunburst","bubbles","waterfall","frequencyTerrain","stereoConstellation","auroraRibbons","harmonicLattice","cinematicOrbit"],
     'waveframe.tutorialSeen':["0","1"],
     'waveframe.material':['none','mica','acrylic'],
     'waveframe.fxSoundMode':['native','external','auto'],

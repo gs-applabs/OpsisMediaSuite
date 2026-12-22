@@ -4428,6 +4428,7 @@ const VIS_MODES = [
   { key: 'bubbles', path: 'M8 10A6 6 0 1 1 7.99 10M17 2A4 4 0 1 1 16.99 2M19 15A3 3 0 1 1 18.99 15', label: 'Bubbles' },
 ];
 
+VIS_MODES.push(...OpsisSharedVisualizers.creativeAssets.map(a=>({key:a.id,path:a.icon,label:a.label})));
 let visMode = WaveframeBackup.readPreference(localStorage,'waveframe.visMode','bars');
 if (!VIS_MODES.some(m => m.key === visMode)) visMode = 'bars';
 const sharedVisualizer=OpsisSharedVisualizers.create();
@@ -4436,6 +4437,7 @@ const canvas = els.visualizer;
 const vctx = canvas.getContext('2d');
 const freqData = new Uint8Array(1024);
 const timeData = new Uint8Array(1024);
+const visualStereo=[new Uint8Array(2048),new Uint8Array(2048)];
 const visualizerWrap = document.getElementById('visualizerWrap');
 const visAlbumArt = document.getElementById('visAlbumArt');
 const visAlbumArtImg = document.getElementById('visAlbumArtImg');
@@ -4895,7 +4897,9 @@ const visualizerLabels = {
     "bubbles": "Бульбашки"
   }
 };
+const creativeVisualizerLabels={"el":["Καταρράκτης φάσματος","Ανάγλυφο συχνοτήτων","Στερεοφωνικός αστερισμός φάσης","Κορδέλες σέλαος","Αρμονικό πλέγμα","Κινηματογραφική τροχιά"],"en":["Spectrum Waterfall","Frequency Terrain","Stereo Phase Constellation","Aurora Ribbons","Harmonic Lattice","Cinematic Orbit"],"fr":["Cascade spectrale","Relief fréquentiel","Constellation de phase stéréo","Rubans auroraux","Réseau harmonique","Orbite cinématique"],"de":["Spektrum-Wasserfall","Frequenzlandschaft","Stereo-Phasenkonstellation","Polarlichtbänder","Harmonisches Gitter","Filmische Umlaufbahn"],"es":["Cascada espectral","Terreno de frecuencias","Constelación de fase estéreo","Cintas de aurora","Red armónica","Órbita cinematográfica"],"it":["Cascata spettrale","Terreno delle frequenze","Costellazione di fase stereo","Nastri aurorali","Reticolo armonico","Orbita cinematografica"],"pt":["Cascata espectral","Terreno de frequências","Constelação de fase estéreo","Fitas de aurora","Rede harmónica","Órbita cinematográfica"],"ru":["Спектральный водопад","Частотный рельеф","Стереофазовое созвездие","Ленты сияния","Гармоническая решётка","Кинематографическая орбита"],"tr":["Spektrum şelalesi","Frekans arazisi","Stereo faz takımyıldızı","Aurora şeritleri","Harmonik kafes","Sinematik yörünge"],"pl":["Wodospad widma","Teren częstotliwości","Konstelacja fazy stereo","Wstęgi zorzy","Siatka harmoniczna","Orbita filmowa"],"nl":["Spectrumwaterval","Frequentielandschap","Stereo-faseconstellatie","Auroralinten","Harmonisch raster","Cinematische baan"],"sv":["Spektrumvattenfall","Frekvensterräng","Stereofaskonstellation","Norrskensband","Harmoniskt gitter","Filmisk omloppsbana"],"da":["Spektrumvandfald","Frekvensterræn","Stereofasekonstellation","Nordlysbånd","Harmonisk gitter","Filmisk bane"],"no":["Spektrumfoss","Frekvensterreng","Stereofasekonstellasjon","Nordlysbånd","Harmonisk gitter","Filmisk bane"],"fi":["Spektrivesiputous","Taajuusmaasto","Stereovaiheen tähtikuvio","Revontulinauhat","Harmoninen hila","Elokuvallinen kiertorata"],"cs":["Spektrální vodopád","Frekvenční terén","Stereo fázová konstelace","Pásy polární záře","Harmonická mřížka","Filmová oběžná dráha"],"sk":["Spektrálny vodopád","Frekvenčný terén","Stereo fázová konštelácia","Pásy polárnej žiary","Harmonická mriežka","Filmová obežná dráha"],"hu":["Spektrumvízesés","Frekvenciatáj","Sztereó fáziskonstelláció","Sarki fény szalagok","Harmonikus rács","Filmszerű pálya"],"ro":["Cascadă spectrală","Teren de frecvențe","Constelație de fază stereo","Panglici aurorale","Rețea armonică","Orbită cinematografică"],"uk":["Спектральний водоспад","Частотний рельєф","Стереофазове сузір’я","Стрічки сяйва","Гармонічна ґратка","Кінематографічна орбіта"]};
 function modeLabel(mode) {
+  const i=OpsisSharedVisualizers.creativeAssets.findIndex(a=>a.id===mode.key);if(i>=0)return (creativeVisualizerLabels[document.documentElement.lang]||creativeVisualizerLabels.en)[i];
   return visualizerLabels[document.documentElement.lang]?.[mode.key] || mode.label;
 }
 function refreshModeLabels() {
@@ -4926,10 +4930,23 @@ function syncVisualizerSelection() {
 }
 btnVisPicker.setAttribute('aria-controls', visPickerGrid.id);
 btnVisPicker.setAttribute('aria-expanded', String(!visPickerGrid.classList.contains('dep-hidden')));
+function populateCreativePreviews(){
+ if(visPickerGrid.dataset.creativePreviews==='ready')return;
+ const f=new Uint8Array(1024),l=new Uint8Array(1024),r=new Uint8Array(1024);
+ for(let i=0;i<1024;i++){l[i]=Math.round(128+75*Math.sin(i/21));r[i]=Math.round(128+65*Math.cos(i/19));}
+ for(const asset of OpsisSharedVisualizers.creativeAssets){
+  const card=visPickerGrid.querySelector('[data-mode="'+asset.id+'"]');if(!card)continue;
+  const c=document.createElement('canvas');c.width=192;c.height=108;c.className='vis-card-preview';c.setAttribute('aria-hidden','true');
+  const g=c.getContext('2d'),preview=OpsisSharedVisualizers.create();if(!g)continue;
+  for(let frame=0;frame<32;frame++){for(let i=0;i<1024;i++)f[i]=Math.round(35+200*Math.exp(-i/650)*(.52+.48*Math.sin(i/34+frame*.15)));preview.draw(asset.id,g,192,108,f,l,OpsisSharedVisualizers.defaultPalette,1,[l,r]);}
+  card.firstElementChild.replaceWith(c);
+ }
+ visPickerGrid.dataset.creativePreviews='ready';
+}
 btnVisPicker.addEventListener('click', () => {
   const hidden = visPickerGrid.classList.toggle('dep-hidden');
   btnVisPicker.setAttribute('aria-expanded', String(!hidden));
-  if (!hidden) visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});
+  if (!hidden){populateCreativePreviews();visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});}
 });
 visPickerGrid.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -5037,7 +5054,7 @@ function renderLoop(now=performance.now()){
     lastVisualFrame=now;visualDirty=false;
     if(active&&engine.analyser&&vis){engine.analyser.getByteFrequencyData(freqData);engine.analyser.getByteTimeDomainData(timeData);}
     else{freqData.fill(0);timeData.fill(128);}
-    if(vis){if(!active)sharedVisualizer.reset();sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio);}
+    if(vis){if(!active)sharedVisualizer.reset();let stereo=null;if(active&&visMode==='stereoConstellation'&&engine.stereoMeter){engine.stereoMeter.left.getByteTimeDomainData(visualStereo[0]);engine.stereoMeter.right.getByteTimeDomainData(visualStereo[1]);stereo=visualStereo;}sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio,stereo);}
     if(meter)updateMiniMeter(active,now);
   }
   if(active)scheduleVisual();

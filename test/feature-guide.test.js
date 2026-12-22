@@ -609,8 +609,8 @@ function exerciseSharedVisualizers(S){
  return {cases,draws};
 }
 
-test('shared Spectrum visualizer adapter exercises all 20 modes with bounded dimensions and sample buffers',()=>{
- const S=require('../renderer/shared-visualizers');assert.equal(S.modes.length,20);assert.equal(new Set(S.modes).size,20);assert.equal(exerciseSharedVisualizers(S).cases,240);
+test('shared Spectrum visualizer adapter preserves 20 pinned modes and exercises six new original recipes',()=>{
+ const S=require('../renderer/shared-visualizers');assert.equal(S.baselineModes.length,20);assert.equal(S.creativeAssets.length,6);assert.equal(S.modes.length,26);assert.equal(new Set(S.modes).size,26);assert.equal(exerciseSharedVisualizers(S).cases,312);
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
  const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8').replace(/\r\n/g,'\n');
  const producer=source.slice(source.indexOf('// Canvas visualizers adapted'),source.indexOf('\n }\n const modes=') );
@@ -703,3 +703,12 @@ test('A/B diagnostic attenuation targets lower measured loudness and estimated p
 test('ICC source status is bounded and localized without implying conversion',()=>{for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.photoProfileUi(lang);assert.ok(Object.values(ui).every(x=>typeof x==='string'&&x.length));const route=guide.list(lang,ui.title).find(x=>x.target==='phColorProfile');assert.ok(route);assert.equal(route.descriptionLang,lang);}const p={status:'embedded',space:'RGB',pcs:'XYZ',deviceClass:'mntr',version:'4.2',bytes:152,tags:1};assert.ok(guide.validPhotoProfile(p));assert.equal(guide.validPhotoProfile({...p,bytes:Infinity}),false);assert.equal(guide.validPhotoProfile({...p,raw:'private'}),false);assert.equal(guide.validPhotoProfile({status:'unknown',data:'private'}),false);for(const status of ['srgb','none','invalid','unknown'])assert.ok(guide.validPhotoProfile({status}));});
 
 test('RGB proof controls use localized explicit non-printing scope in every locale',()=>{for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.rgbProofUi(lang);assert.equal(Object.keys(ui).length,10);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v));}});
+
+test('new visualizer recipes have stable IDs, bounded palettes and distinct frame commands',()=>{
+ const S=require('../renderer/shared-visualizers'),B=require('../renderer/backup'),frames=new Map();
+ for(const a of S.creativeAssets){assert.equal(a.version,1);assert.equal(a.license,'MIT');assert.ok(a.palette.every(x=>/^#[0-9a-f]{6}$/i.test(x)));const m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};assert.ok(B.persist(storage,'waveframe.visMode',a.id));assert.equal(B.readPreference(storage,'waveframe.visMode'),a.id);
+ const cmds=[],gradient={addColorStop(...v){cmds.push(['stop',...v]);}},ctx=new Proxy({createLinearGradient(){return gradient},createRadialGradient(){return gradient}},{get(o,k){return k in o?o[k]:(...v)=>cmds.push([k,...v]);},set(o,k,v){cmds.push([k,v]);return true;}});
+ const e=S.create(),f=Uint8Array.from({length:1024},(_,i)=>Math.round(160+90*Math.sin(i/22))),t=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/19))),r=Uint8Array.from({length:1024},(_,i)=>Math.round(128+65*Math.cos(i/17)));
+ assert.ok(e.draw(a.id,ctx,960,540,f,t,S.defaultPalette,1,[t,r]));assert.ok(cmds.length>15);assert.ok(cmds.length<15000);frames.set(a.id,JSON.stringify(cmds));}
+ assert.equal(new Set(frames.values()).size,6);
+});
