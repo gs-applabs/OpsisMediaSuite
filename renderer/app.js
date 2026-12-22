@@ -202,6 +202,8 @@ class AudioEngine {
     this.analyser.fftSize = 2048;
     this.limiter.connect(this.analyser);
     this.analyser.connect(ctx.destination);
+    // Measurement-only branch, never summed into the output or visualizer.
+    this.stereoMeter=OpsisFeatureGuide.attachStereoMeter(ctx,this.analyser);
   }
 
   _makeImpulseResponse(duration,decay,context=this.ctx) {
@@ -4845,6 +4847,30 @@ setTimeout(resizeCanvas, 0);
 window.addEventListener('resize', resizeCanvas);
 
 const meterBars = els.miniMeter ? Array.from(els.miniMeter.children) : [];
+const stereoSamples=[new Float32Array(2048),new Float32Array(2048)];
+const stereoNodes=['Left','Right'].map((side,i)=>({channel:i?'R':'L',fill:document.getElementById('enhancer'+side+'Fill'),peak:document.getElementById('enhancer'+side+'Peak'),rms:document.getElementById('enhancer'+side+'Rms'),estimate:document.getElementById('enhancer'+side+'True')}));
+let stereoReading=null;
+function syncStereoLabels(){
+ const lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),l=OpsisFeatureGuide.stereoMeterUi(lang),base=enhancerLabels();
+ document.getElementById('enhancerStereoTitle').textContent=l.title;document.getElementById('enhancerStereoNote').textContent=l.note;
+ for(const n of stereoNodes){for(const [el,label] of [[n.peak,base.peak],[n.rms,base.rms],[n.estimate,l.estimate]]){el.setAttribute('aria-label',n.channel+' · '+label);el.title=n.channel+' · '+label;}}
+ document.getElementById('enhancerStereoState').textContent=stereoReading?stereoReading.over?l.over:'':base.idle;
+}
+function updateStereoMeter(available,refresh){
+ const branch=engine.stereoMeter,active=!!(available&&branch);
+ if(active){branch.left.getFloatTimeDomainData(stereoSamples[0]);branch.right.getFloatTimeDomainData(stereoSamples[1]);}
+ else stereoSamples.forEach(s=>s.fill(0));
+ const readings=stereoSamples.map(s=>OpsisFeatureGuide.sampleMeter(s));
+ for(const [i,n] of stereoNodes.entries()){n.fill.style.width=(active?readings[i].level*100:0).toFixed(1)+'%';n.fill.classList.toggle('over',active&&readings[i].over);}
+ if(!refresh&&active===!!stereoReading)return;
+ const estimates=active?stereoSamples.map(s=>OpsisFeatureGuide.interSampleEstimate(s)):[null,null];
+ stereoReading=active?{over:readings.some(r=>r.over)||estimates.some(r=>r?.over)}:null;
+ const fmt=(value,unit)=>active&&value!==undefined?(Number.isFinite(value)?value.toFixed(1):'−∞')+' '+unit:'—';
+ for(const [i,n] of stereoNodes.entries()){n.peak.textContent=fmt(readings[i].peakDb,'dBFS');n.rms.textContent=fmt(readings[i].rmsDb,'dBFS');n.estimate.textContent=fmt(estimates[i]?.interpolated?estimates[i].db:undefined,'dBTP ≈');}
+ syncStereoLabels();
+}
+document.addEventListener('waveframe:language-changed',syncStereoLabels);
+syncStereoLabels();
 const meterSamples=new Float32Array(2048),signalFill=document.getElementById('enhancerPeakFill'),signalState=document.getElementById('enhancerSignalState');
 const signalPeak=document.getElementById('enhancerPeakValue'),signalRms=document.getElementById('enhancerRmsValue'),signalReduction=document.getElementById('enhancerReductionValue');
 let lastSignalText=0,previousSignalActive=false,previousSignalOver=false;
@@ -4864,7 +4890,9 @@ function updateMiniMeter(active,now) {
  signalFill.style.width=(reading.level*100).toFixed(1)+'%';
  signalFill.classList.toggle('over',available&&reading.over);
  // Text readings are throttled, while inactive/over-range transitions are immediate.
- if(now-lastSignalText>=250||available!==previousSignalActive||reading.over!==previousSignalOver){
+ const refresh=now-lastSignalText>=250||available!==previousSignalActive||reading.over!==previousSignalOver;
+ updateStereoMeter(available,refresh);
+ if(refresh){
   lastSignalText=now;previousSignalActive=available;previousSignalOver=reading.over;
   const format=value=>available?(Number.isFinite(value)?value.toFixed(1):'−∞')+' dBFS':'—';
   signalPeak.textContent=format(reading.peakDb);signalRms.textContent=format(reading.rmsDb);
@@ -5079,6 +5107,20 @@ window.__selfTest = async function () {
     engine.ensureGraph();
     check('first audio use allocates real graph and retains settings',!!engine.ctx&&!!engine.analyser&&engine.state.bassBoost===3);
     engine.setVolume(.8);engine.setBassBoost(0);
+    // Actual Chromium audio graph with different signed stereo levels.
+    {
+      const rate=48000,frames=rate/4,offline=new OfflineAudioContext(2,frames,rate);
+      const source=offline.createBufferSource(),buffer=offline.createBuffer(2,frames,rate);
+      buffer.getChannelData(0).fill(.25);buffer.getChannelData(1).fill(-.5);source.buffer=buffer;
+      source.connect(offline.destination);const meter=OpsisFeatureGuide.attachStereoMeter(offline,source);
+      source.start();const suspended=offline.suspend(.125),rendered=offline.startRendering();await suspended;
+      const left=new Float32Array(2048),right=new Float32Array(2048);meter.left.getFloatTimeDomainData(left);meter.right.getFloatTimeDomainData(right);
+      const a=OpsisFeatureGuide.sampleMeter(left),b=OpsisFeatureGuide.sampleMeter(right);
+      check('actual Chromium stereo analysis separates left and right',Math.abs(a.peakDb-20*Math.log10(.25))<.2&&Math.abs(b.peakDb-20*Math.log10(.5))<.2,JSON.stringify([a,b]));
+      await offline.resume();const result=await rendered;
+      check('stereo measurement branch never sums back into actual output',Math.abs(result.getChannelData(0)[4000]-.25)<1e-6&&Math.abs(result.getChannelData(1)[4000]+.5)<1e-6);
+      check('live graph owns independent post-limiter analysers',!!engine.stereoMeter&&engine.stereoMeter.left!==engine.stereoMeter.right&&engine.stereoMeter.left.fftSize===2048);
+    }
     // Exercise ownership independently of a physical native video device.
     const gate=Object.create(AudioEngine.prototype);gate.stopAlternateSources=()=>{};
     let starts=0,blocks=0,resolveStop;

@@ -349,6 +349,13 @@
               <div><span id="enhancerReductionLabel">Μείωση limiter</span><output id="enhancerReductionValue">—</output></div>
             </div>
             <p id="enhancerSignalState" class="hint">Ανενεργό σήμα</p>
+            <div class="enhancer-stereo" aria-labelledby="enhancerStereoTitle">
+              <h4 id="enhancerStereoTitle">Στερεοφωνικό σήμα μετά τον limiter</h4>
+              <div class="enhancer-stereo-row"><strong>L</strong><div class="enhancer-signal-track" aria-hidden="true"><div class="enhancer-channel-fill" id="enhancerLeftFill"></div></div><output id="enhancerLeftPeak" aria-label="L · Peak">—</output><output id="enhancerLeftRms" aria-label="L · RMS">—</output><output id="enhancerLeftTrue" aria-label="L · 4× estimate">—</output></div>
+              <div class="enhancer-stereo-row"><strong>R</strong><div class="enhancer-signal-track" aria-hidden="true"><div class="enhancer-channel-fill" id="enhancerRightFill"></div></div><output id="enhancerRightPeak" aria-label="R · Peak">—</output><output id="enhancerRightRms" aria-label="R · RMS">—</output><output id="enhancerRightTrue" aria-label="R · 4× estimate">—</output></div>
+              <p class="hint" id="enhancerStereoNote">Εκτίμηση 4× ανά παράθυρο, όχι πιστοποιημένο true peak ή μέτρηση φυσικής εξόδου.</p>
+              <p class="hint" id="enhancerStereoState"></p>
+            </div>
           </section>
           <section class="enhancer-ab" aria-labelledby="enhancerABTitle">
             <h3 id="enhancerABTitle">Σύγκριση A/B</h3>

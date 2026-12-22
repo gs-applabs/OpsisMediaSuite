@@ -665,3 +665,18 @@ test('cross-media catalogue validates local cached rows and paginates filtered r
 test('timeline is a single localized route with three new labels',()=>{for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.timelineUi(lang);assert.equal(Object.keys(ui).length,3);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v));assert.ok(guide.list(lang,ui.title).some(x=>x.target==='vpTimeline'));}});
 
 test('contact sheet selector has a localized finder route and hint in all locales',()=>{for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.contactSheetUi(lang);assert.ok(ui.title&&ui.hint);assert.ok(guide.list(lang,ui.title).some(x=>x.target==='phCollageLayout'));}});
+
+test('stereo meter is a passive two-channel measurement branch and interpolation is bounded',()=>{
+ const connections=[];const create=(kind)=>({kind,gain:{value:0},connect(target,index=0){connections.push([this,target,index]);}});
+ const ctx={createGain:()=>create('gain'),createChannelSplitter:n=>{assert.equal(n,2);return create('split');},createAnalyser:()=>create('analyser')},source=create('source');
+ const tap=guide.attachStereoMeter(ctx,source);assert.equal(tap.tap.gain.value,1);assert.equal(tap.tap.channelCount,2);assert.equal(tap.tap.channelInterpretation,'speakers');assert.equal(tap.left.fftSize,2048);assert.equal(tap.right.fftSize,2048);
+ assert.deepEqual(connections,[[source,tap.tap,0],[tap.tap,tap.split,0],[tap.split,tap.left,0],[tap.split,tap.right,1]]);
+ const silence=guide.interSampleEstimate(new Float32Array(32));assert.equal(silence.db,-Infinity);assert.equal(silence.over,false);
+ const dc=guide.interSampleEstimate(new Float32Array(32).fill(.5));assert.ok(Math.abs(dc.db-20*Math.log10(.5))<1e-9);
+ const samples=Float32Array.from({length:2048},(_,i)=>1.05*Math.sin(i*Math.PI/2+Math.PI/4)),before=Array.from(samples);
+ assert.equal(guide.sampleMeter(samples).over,false);const estimated=guide.interSampleEstimate(samples);
+ assert.ok(estimated.interpolated&&estimated.over&&Math.abs(estimated.db-20*Math.log10(1.05))<.15);assert.deepEqual(Array.from(samples),before);
+ assert.equal(guide.interSampleEstimate([0,NaN]),null);assert.equal(guide.interSampleEstimate([]),null);assert.equal(guide.interSampleEstimate(new Float32Array(4097)),null);
+ assert.equal(guide.interSampleEstimate([1]).interpolated,false);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.stereoMeterUi(lang)).every(x=>typeof x==='string'&&x.length));
+});
