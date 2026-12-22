@@ -609,8 +609,8 @@ function exerciseSharedVisualizers(S){
  return {cases,draws};
 }
 
-test('shared Spectrum visualizer adapter preserves 20 pinned modes and exercises six new original recipes',()=>{
- const S=require('../renderer/shared-visualizers');assert.equal(S.baselineModes.length,20);assert.equal(S.creativeAssets.length,6);assert.equal(S.modes.length,26);assert.equal(new Set(S.modes).size,26);assert.equal(exerciseSharedVisualizers(S).cases,312);
+test('shared Spectrum visualizer adapter preserves 20 pinned modes and exercises ten new original recipes',()=>{
+ const S=require('../renderer/shared-visualizers');assert.equal(S.baselineModes.length,20);assert.equal(S.creativeAssets.length,10);assert.equal(S.modes.length,30);assert.equal(new Set(S.modes).size,30);assert.equal(exerciseSharedVisualizers(S).cases,360);
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
  const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8').replace(/\r\n/g,'\n');
  const producer=source.slice(source.indexOf('// Canvas visualizers adapted'),source.indexOf('\n }\n const modes=') );
@@ -710,7 +710,7 @@ test('new visualizer recipes have stable IDs, bounded palettes and distinct fram
  const cmds=[],gradient={addColorStop(...v){cmds.push(['stop',...v]);}},ctx=new Proxy({createLinearGradient(){return gradient},createRadialGradient(){return gradient}},{get(o,k){return k in o?o[k]:(...v)=>cmds.push([k,...v]);},set(o,k,v){cmds.push([k,v]);return true;}});
  const e=S.create(),f=Uint8Array.from({length:1024},(_,i)=>Math.round(160+90*Math.sin(i/22))),t=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/19))),r=Uint8Array.from({length:1024},(_,i)=>Math.round(128+65*Math.cos(i/17)));
  assert.ok(e.draw(a.id,ctx,960,540,f,t,S.defaultPalette,1,[t,r]));assert.ok(cmds.length>15);assert.ok(cmds.length<15000);frames.set(a.id,JSON.stringify(cmds));}
- assert.equal(new Set(frames.values()).size,6);
+ assert.equal(new Set(frames.values()).size,10);
 });
 
 test('visualizer picker previews are bounded, non-audible and reduced motion stops continuous visualizer rendering',()=>{
@@ -733,11 +733,11 @@ test('shared renderer region API preserves the desktop host canvas and all modes
 
 test('all 14 new creative recipe labels and photo preview labels are available in 20 locales',()=>{assert.equal(guide.creativeRecipeIds.length,14);assert.equal(new Set(guide.creativeRecipeIds).size,14);for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])for(const key of [...guide.creativeRecipeIds,'lookPreview','originalColor','selectedLook','lookNote'])assert.ok(guide.creativeRecipeLabel(key,lang));assert.equal(guide.creativeRecipeLabel('constructor','en'),null);});
 
-test('creative inventory has exactly 20 unique production-owner recipes without counting baseline modes',()=>{
+test('creative inventory has exactly 24 unique production-owner recipes without counting baseline modes',()=>{
  const S=require('../renderer/shared-visualizers'),P=require('../renderer/photolib'),C=require('../renderer/collage'),V=require('../renderer/vidlib');
  const visualizers=S.creativeAssets.map(a=>a.id),recipes=[...Object.keys(P.CREATIVE_LOOKS),...Object.keys(C.CREATIVE_TEMPLATES),...Object.keys(V.CREATIVE_PRESETS)];
- assert.equal(visualizers.length,6);assert.equal(recipes.length,14);assert.deepEqual([...guide.creativeRecipeIds].sort(),recipes.sort());
- assert.equal(new Set([...visualizers,...recipes]).size,20);
+ assert.equal(visualizers.length,10);assert.equal(recipes.length,14);assert.deepEqual([...guide.creativeRecipeIds].sort(),recipes.sort());
+ assert.equal(new Set([...visualizers,...recipes]).size,24);
  assert.ok(visualizers.every(id=>!S.baselineModes.includes(id)));
  assert.equal(Object.keys(V.PRESETS).length,12);
 });
@@ -745,9 +745,9 @@ test('creative inventory has exactly 20 unique production-owner recipes without 
 
 test('cinematic remasters preserve all existing mode IDs and fall back without WebGL2',()=>{
  const S=require('../renderer/shared-visualizers');
- assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope']);
- assert.ok(S.cinematicModes.every(id=>S.baselineModes.includes(id)));
- assert.equal(S.modes.length,26);
+ assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism']);
+ assert.ok(S.cinematicModes.slice(0,3).every(id=>S.baselineModes.includes(id))&&S.cinematicModes.slice(3).every(id=>S.creativeAssets.some(a=>a.id===id)));
+ assert.equal(S.modes.length,30);
  const e=S.create(),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
  let depth=0;const grad={addColorStop(){}},ctx=new Proxy({save(){depth++;},restore(){depth--;},createRadialGradient(){return grad},createLinearGradient(){return grad}},{get(o,k){return k in o?o[k]:()=>{}},set(o,k,v){o[k]=v;return true;}});
  for(const mode of S.cinematicModes){assert.ok(e.drawRegion(mode,ctx,10,20,640,360,f,t));assert.deepEqual(e.status(),{mode,backend:'legacy-canvas'});assert.equal(depth,0);}
@@ -755,4 +755,4 @@ test('cinematic remasters preserve all existing mode IDs and fall back without W
 });
 
 
-test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,3);assert.equal(S.modes.length,26);});
+test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,7);assert.equal(S.modes.length,30);});
