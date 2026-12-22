@@ -1804,3 +1804,17 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .track-metadata-fields input{width:100%;min-width:0;box-sizing:border-box;}
 .track-metadata-actions{display:flex;flex-wrap:wrap;gap:6px;}
 .track-metadata-actions button{white-space:normal;min-height:32px;}
+
+/* R5 standalone subtitle document; existing video subtitle groups untouched. */
+.subtitle-draft-panel{min-width:0;}
+#subtitleDraft>summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere;min-height:32px;}
+#subtitleDraft .vp-row{flex-wrap:wrap;gap:8px;}
+#subtitleDraft .vp-row label{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;}
+#subtitleDraft .subtitle-draft-cue{flex:1 1 220px;}
+#subtitleDraftCue{width:100%;min-width:0;max-width:100%;}
+#subtitleDraft :is(input,textarea){max-width:100%;box-sizing:border-box;}
+#subtitleDraftText{width:100%;resize:vertical;}
+#subtitleDraft .small-btn{min-height:32px;white-space:normal;overflow-wrap:anywhere;}
+#subtitleDraftName{overflow-wrap:anywhere;}
+#subtitleDraftDirty{font-weight:600;}
+#subtitleDraftHeading:focus-visible{outline:2px solid currentColor;outline-offset:3px;}

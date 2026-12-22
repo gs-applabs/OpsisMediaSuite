@@ -555,6 +555,35 @@
           <div><h2 id="subtitleCenterHeading">Κέντρο υποτίτλων</h2><p class="hint" id="subtitleCenterSourceLabel">Ενεργή πηγή βίντεο</p><p id="subtitleCenterSource" role="status">Δεν έχει επιλεγεί ενεργό βίντεο</p></div>
           <button type="button" class="small-btn" id="subtitleBackVideo">Επιστροφή στο βίντεο</button>
         </div>
+        <div class="panel subtitle-draft-panel">
+          <details id="subtitleDraft">
+            <summary><span id="subtitleDraftHeading">Αυτόνομος επεξεργαστής υποτίτλων</span></summary>
+            <p class="hint" id="subtitleDraftHint"></p>
+            <div class="vp-bar vp-row subtitle-draft-actions">
+              <button type="button" class="small-btn" id="subtitleDraftNew">Νέο έγγραφο</button>
+              <button type="button" class="small-btn" id="subtitleDraftOpen" data-i18n="vp.subLoad">Φόρτωση αρχείου…</button>
+              <span id="subtitleDraftName" class="hint"></span><span id="subtitleDraftDirty" class="hint" role="status"></span>
+            </div>
+            <div class="vp-bar vp-row">
+              <label><span data-i18n="vp.subCuePage">Σελίδα</span><select id="subtitleDraftPage" disabled></select></label>
+              <label class="subtitle-draft-cue"><span data-i18n="vp.cueLine">Φράση</span><select id="subtitleDraftCue" disabled></select></label>
+              <button type="button" class="small-btn" id="subtitleDraftAdd">Προσθήκη φράσης</button>
+              <button type="button" class="small-btn" id="subtitleDraftDelete" disabled>Διαγραφή φράσης</button>
+            </div>
+            <div class="vp-bar vp-row">
+              <label><span data-i18n="vp.startSeconds">Έναρξη (δ)</span><input id="subtitleDraftStart" type="number" min="0" step="0.001"></label>
+              <label><span data-i18n="vp.endSeconds">Λήξη (δ)</span><input id="subtitleDraftEnd" type="number" min="0" step="0.001"></label>
+            </div>
+            <div class="vp-field"><label for="subtitleDraftText" data-i18n="vp.subCueText">Κείμενο</label><textarea id="subtitleDraftText" rows="4" maxlength="4000"></textarea></div>
+            <div class="vp-bar vp-row subtitle-draft-actions">
+              <button type="button" class="small-btn" id="subtitleDraftApply" data-i18n="vp.applyCueEdit">Εφαρμογή αλλαγής</button>
+              <button type="button" class="small-btn" id="subtitleDraftUndo" data-i18n="vp.undoLastEdit" disabled>Αναίρεση τελευταίας αλλαγής</button>
+              <span id="subtitleDraftSaveLabel"></span>
+              <button type="button" class="small-btn" id="subtitleDraftSrt" disabled>SRT</button><button type="button" class="small-btn" id="subtitleDraftVtt" disabled>VTT</button>
+            </div>
+            <p id="subtitleDraftStatus" role="status" class="hint"></p>
+          </details>
+        </div>
         <div class="panel subtitle-center-body vp-setting-body" id="subtitleCenterBody">
 <div class="opt-box" role="group" aria-labelledby="optTitleSubChoose6"><h4 class="opt-title" id="optTitleSubChoose6" data-i18n="box.subChoose">Επιλογή υποτίτλων</h4>
 <div class="vp-bar vp-row">

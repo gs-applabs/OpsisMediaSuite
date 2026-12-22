@@ -2518,6 +2518,99 @@ window.addEventListener('waveframe:video-media-state',syncSubtitleCenter);
 window.addEventListener('waveframe:tab-selected',e=>{if(e.detail==='subtitles')syncSubtitleCenter();});
 document.addEventListener('waveframe:language-changed',syncSubtitleCenter);
 syncSubtitleCenter();
+// Independent document only: the existing video subtitle track, clock and
+// decoder are not read or modified. Native dialogs remain the only file IO.
+(function initStandaloneSubtitleDraft(){
+ const V=WaveframeVp,$=id=>document.getElementById('subtitleDraft'+id),PAGE=200,MAX_BYTES=5*1024*1024;
+ let entries=[],saved=entries,undo=null,index=-1,name='',busy=false,adding=true,fieldDirty=false;
+ const labels=()=>OpsisFeatureGuide.subtitleDraftUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ const fields=[$('Start'),$('End'),$('Text')];
+ function status(value){$('Status').textContent=value;}
+ function state(){
+  $('Name').textContent=(name||labels().newDoc)+' · '+entries.length;
+  $('Dirty').textContent=entries!==saved||fieldDirty?labels().dirty:'';
+  for(const id of ['New','Open','Add','Apply'])$(id).disabled=busy;
+  $('Delete').disabled=busy||adding||index<0;
+  $('Undo').disabled=busy||!undo;
+  $('Srt').disabled=$('Vtt').disabled=busy||!entries.length||fieldDirty;
+  $('Page').disabled=busy||entries.length<=PAGE||fieldDirty;
+  $('Cue').disabled=busy||!entries.length||fieldDirty;
+  for(const field of fields)field.disabled=busy;
+ }
+ function syncLabels(){
+  const l=labels();
+  for(const [id,key] of [['Heading','title'],['Hint','hint'],['New','newDoc'],['Add','add'],['Delete','remove'],['SaveLabel','save']])$(id).textContent=l[key];
+  state();
+ }
+ function fillFields(){
+  const cue=entries[index],start=adding?Math.min(3599997,Math.max(0,entries.at(-1)?.end||0)):cue?.start;
+  $('Start').value=String(start??0);$('End').value=String(adding?start+2:cue?.end??2);$('Text').value=adding?'':cue?.text||'';
+  fieldDirty=false;
+ }
+ function render(){
+  const page=Math.floor(Math.max(0,index)/PAGE),pages=$('Page'),list=$('Cue');
+  pages.replaceChildren();list.replaceChildren();
+  for(let i=0;i<Math.ceil(entries.length/PAGE);i++){
+   const option=document.createElement('option');option.value=String(i);option.textContent=(i*PAGE+1)+'–'+Math.min((i+1)*PAGE,entries.length);pages.append(option);
+  }
+  pages.value=String(page);
+  for(let i=page*PAGE;i<Math.min(entries.length,(page+1)*PAGE);i++){
+   const c=entries[i],o=document.createElement('option');o.value=String(i);
+   o.textContent=(i+1)+' · '+V.clock(c.start*1000)+' · '+c.text.replace(/<[^>]*>/g,'').slice(0,100);list.append(o);
+  }
+  list.value=adding?'':String(index);fillFields();state();
+ }
+ async function discardAllowed(){return entries===saved&&!fieldDirty||await showConfirmDialog(labels().title,labels().discard);}
+ function replaceDocument(next,title){
+  entries=next;saved=entries;undo=null;name=title;index=entries.length?0:-1;adding=index<0;status('');render();
+ }
+ async function replace(open){
+  if(busy)return;busy=true;state();
+  try{
+   if(!await discardAllowed())return;
+   if(!open){replaceDocument([],'');return;}
+   const source=await window.waveframe.vpPickSub();
+   if(!source)return;
+   if(!['srt','vtt','ass','ssa','ttml','dfxp'].includes(source.ext)){status(t('vpm.chooseFps'));return;}
+   const parsed=V.subtitleToVtt(source.text,source.ext,0,1);
+   if(!parsed.cues){status(t('vp.subEmpty'));return;}
+   replaceDocument(parsed.entries,source.name);
+  }catch{status(t('vpm.subSaveFailed'));}finally{busy=false;state();}
+ }
+ function change(action){
+  if(busy)return;
+  const start=$('Start').value,end=$('End').value;
+  const next=V.subtitleDraftChange(entries,action,index,start!==''&&end!==''?{start:Number(start),end:Number(end),text:$('Text').value}:null);
+  const text=next?.entries.length?V.exportSubtitles(next.entries,'vtt'):'';
+  if(!next||(next.entries.length&&(!text||new TextEncoder().encode(text).length>MAX_BYTES))){status(t('vpm.invalidCue'));return;}
+  undo={entries,index,adding};entries=next.entries;index=next.index;adding=index<0;status('');render();
+ }
+ async function save(format){
+  if(busy||fieldDirty||!entries.length)return;
+  const snapshot=entries,text=V.exportSubtitles(snapshot,format);
+  if(!text||new TextEncoder().encode(text).length>MAX_BYTES){status(t('vpm.subSaveFailed'));return;}
+  busy=true;state();
+  try{
+   const result=await window.waveframe.vpSaveSub({format,text,name:name||'subtitle'});
+   if(result?.ok){saved=snapshot;status(t('vpm.syncedSaved'));}
+   else if(!result?.canceled)status(t('vpm.subSaveFailed'));
+  }catch{status(t('vpm.subSaveFailed'));}finally{busy=false;state();}
+ }
+ for(const field of fields)field.addEventListener('input',()=>{fieldDirty=true;state();});
+ $('New').addEventListener('click',()=>replace(false));$('Open').addEventListener('click',()=>replace(true));
+ $('Add').addEventListener('click',async()=>{
+  if(busy)return;if(fieldDirty){busy=true;state();const yes=await showConfirmDialog(labels().title,labels().discard);busy=false;if(!yes){state();return;}}
+  adding=true;index=entries.length?entries.length-1:-1;status('');render();$('Text').focus();
+ });
+ $('Page').addEventListener('change',()=>{index=Number($('Page').value)*PAGE;adding=false;render();});
+ $('Cue').addEventListener('change',()=>{if($('Cue').value==='')return;index=Number($('Cue').value);adding=false;fillFields();state();});
+ $('Apply').addEventListener('click',()=>change(adding?'add':'edit'));
+ $('Delete').addEventListener('click',()=>change('delete'));
+ $('Undo').addEventListener('click',()=>{if(!undo||busy)return;({entries,index,adding}=undo);undo=null;status('');render();});
+ $('Srt').addEventListener('click',()=>save('srt'));$('Vtt').addEventListener('click',()=>save('vtt'));
+ document.addEventListener('waveframe:language-changed',syncLabels);
+ syncLabels();render();
+})();
 const enhancerViewKey='waveframe.enhancerView',enhancerViewMode=document.getElementById('enhancerViewMode'),enhancerViewHint=document.getElementById('enhancerViewHint');
 let currentEnhancerView='advanced';
 function syncEnhancerViewLabels(){

@@ -1366,3 +1366,18 @@ test('subtitle centre reveal is shared by the finder and button, and synchronize
  doc.activeElement=query;assert.equal(set(false),false);assert.equal(panel.hidden,true);assert.equal(attrs['aria-expanded'],'false');assert.equal(focused,1);
  set(false);assert.equal(focused,1);
 });
+
+test('standalone subtitle draft revisions add, edit, delete without mutating source entries',()=>{
+ const original=V.subtitleToVtt('1\n00:00:02,000 --> 00:00:04,000\nOriginal\n','srt',0).entries;
+ const added=V.subtitleDraftChange(original,'add',-1,{start:0,end:1,text:'New'});
+ assert.equal(added.index,0);assert.equal(added.entries.length,2);assert.equal(added.entries[1],original[0]);
+ const edited=V.subtitleDraftChange(added.entries,'edit',0,{start:.1,end:1.2,text:'Edited'});
+ assert.equal(edited.entries[0].text,'Edited');assert.equal(added.entries[0].text,'New');
+ const deleted=V.subtitleDraftChange(edited.entries,'delete',0);
+ assert.deepEqual(deleted.entries,original);assert.equal(deleted.index,0);
+ assert.equal(V.subtitleDraftChange(original,'add',-1,{start:2,end:1,text:'Invalid'}),null);
+ assert.equal(V.subtitleDraftChange(original,'delete',99),null);
+ assert.equal(V.subtitleDraftChange(original,'invalid',0),null);
+ assert.equal(V.subtitleDraftChange(Array(V.LIMITS.cues).fill(original[0]),'add',0,{start:0,end:1,text:'x'}),null);
+ assert.equal(V.subtitleToVtt(V.exportSubtitles(edited.entries,'vtt'),'vtt',0).cues,2);
+});

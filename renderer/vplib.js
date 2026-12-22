@@ -238,6 +238,29 @@
     if(!text||text.includes('-->'))return null;
     return entries.map((c,i)=>i===index?{...c,start:Math.round(start*1000)/1000,end:Math.round(end*1000)/1000,text}:c);
   }
+  // Independent subtitle document: no media owner, no native track mutation.
+  // Immutable revisions allow a bounded one-step undo without a second parser.
+  function subtitleDraftChange(entries,action,index,patch){
+    if(!Array.isArray(entries)||entries.length>LIMITS.cues)return null;
+    if(action==='edit'){
+      const next=editCue(entries,index,patch);
+      return next?{entries:next,index}:null;
+    }
+    if(action==='delete'){
+      if(!Number.isInteger(index)||index<0||index>=entries.length)return null;
+      const next=entries.slice();next.splice(index,1);
+      return {entries:next,index:Math.min(index,next.length-1)};
+    }
+    if(action==='add'&&entries.length<LIMITS.cues){
+      const validated=editCue([{start:0,end:1,text:'',settings:''}],0,patch);
+      if(!validated)return null;
+      const cue=validated[0],next=entries.slice();
+      const position=next.findIndex(c=>c.start>cue.start);
+      const at=position<0?next.length:position;next.splice(at,0,cue);
+      return {entries:next,index:at};
+    }
+    return null;
+  }
   function exportSubtitles(entries,format='srt'){
     if(!['srt','vtt'].includes(format)||!Array.isArray(entries))return '';
     const out=format==='vtt'?['WEBVTT','']:[];
@@ -729,5 +752,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { samePlaybackScope,normalizeBookmarkLabel,renameBookmark,bookmarkNeighbor,clearFileBookmarks,nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { subtitleDraftChange, samePlaybackScope,normalizeBookmarkLabel,renameBookmark,bookmarkNeighbor,clearFileBookmarks,nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
