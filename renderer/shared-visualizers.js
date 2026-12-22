@@ -477,23 +477,36 @@ return {
    for(let i=0;i<target.length;i++)target[i]=input[Math.min(input.length-1,Math.floor(i*input.length/target.length))];
    return target;
   }
+  function drawRegion(mode,ctx,x,y,width,height,frequency,waveform,colors=defaultPalette,stereo=null){
+   if(!allModes.includes(mode)||!ctx||![x,y,width,height].every(Number.isFinite)||width<8||height<8)return false;
+   const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
+   if(previousMode!==mode){engine.reset();creative.reset();previousMode=mode;}
+   if(creativeIds.includes(mode)){
+    ctx.save();try{
+     ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
+     creative.draw(mode,ctx,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette?creativeAssets.find(a=>a.id===mode).palette:palette,stereo);
+    }finally{ctx.restore();}
+   }else{
+    // Native desktop host keeps its original frequency/waveform resolution.
+    const ff=frequency instanceof Uint8Array&&frequency.length>=64&&frequency.length<=4096?frequency:samples(frequency,f,0);
+    const tt=waveform instanceof Uint8Array&&waveform.length>=16&&waveform.length<=4096?waveform:samples(waveform,t,128);
+    engine.draw(mode,ctx,x,y,width,height,ff,tt,palette);
+   }
+   return true;
+  }
   return Object.freeze({
+   drawRegion,
    draw(mode,ctx,w,h,frequency,waveform,colors=defaultPalette,dpr=1,stereo=null){
     if(!allModes.includes(mode)||!ctx||!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return false;
     const scale=Number.isFinite(dpr)?Math.max(1,Math.min(4,dpr)):1;
     const width=w/scale,height=h/scale;
     ctx.clearRect(0,0,w,h);
     if(width<8||height<8)return false;
-    const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
     ctx.save();
     try{
      ctx.scale(scale,scale);
-     const ff=samples(frequency,f,0),tt=samples(waveform,t,128);
-     if(previousMode!==mode){engine.reset();creative.reset();previousMode=mode;}
-     if(creativeIds.includes(mode)) {ctx.beginPath();ctx.rect(0,0,width,height);ctx.clip();creative.draw(mode,ctx,width,height,ff,tt,palette===defaultPalette?creativeAssets.find(a=>a.id===mode).palette:palette,stereo);}
-     else engine.draw(mode,ctx,0,0,width,height,ff,tt,palette);
+     return drawRegion(mode,ctx,0,0,width,height,samples(frequency,f,0),samples(waveform,t,128),colors,stereo);
     }finally{ctx.restore();}
-    return true;
    },
    reset(){engine.reset();creative.reset();previousMode=null;}
   });

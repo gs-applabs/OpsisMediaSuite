@@ -721,3 +721,12 @@ test('visualizer picker previews are bounded, non-audible and reduced motion sto
  assert.ok(html.includes('aria-describedby="visPreviewNote"'));
  assert.ok(app.includes('drawVis=vis&&(visualDirty||!visualMotionQuery.matches)'));assert.ok(app.includes('if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual()'));
 });
+
+test('shared renderer region API preserves the desktop host canvas and all modes',()=>{
+ const S=require('../renderer/shared-visualizers'),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128),r=new Uint8Array(256).fill(180);
+ let saves=0,clears=0,translations=[],rectangles=[];
+ const grad={addColorStop(){}},ctx=new Proxy({save(){saves++},restore(){saves--},clearRect(){clears++},translate(x,y){translations.push([x,y])},rect(x,y,w,h){rectangles.push([x,y,w,h])},createLinearGradient(){return grad},createRadialGradient(){return grad}},{get(o,k){return k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+ const e=S.create();for(const mode of S.modes){translations=[];rectangles=[];assert.ok(e.drawRegion(mode,ctx,17,29,340,180,f,t,S.defaultPalette,[t,r]));assert.equal(saves,0);assert.deepEqual(translations[0],[17,29]);assert.deepEqual(rectangles[0],[17,29,340,180]);}
+ assert.equal(clears,0);
+ assert.equal(e.drawRegion('constructor',ctx,17,29,340,180,f,t),false);assert.equal(e.drawRegion('bars',ctx,Infinity,0,340,180,f,t),false);
+});
