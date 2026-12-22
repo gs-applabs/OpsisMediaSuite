@@ -1877,3 +1877,9 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 /* Shared paper preview remains readable in the photo inspector at narrow widths. */
 .ph-photo-paper-preview{display:block;max-width:100%;height:auto;margin:8px auto;border:1px solid var(--panel-border);border-radius:4px;background:#fff;}
 .ph-photo-paper-preview[hidden]{display:none;}
+
+/* Virtual copies: use existing theme tokens; keep controls readable in compact inspectors. */
+.photo-virtual-copies{min-width:0;margin-block:8px;padding:8px;border:1px solid var(--panel-border);border-radius:8px;}
+.ph-virtual-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:8px;}
+.ph-virtual-row :is(input,select){flex:1 1 140px;min-width:0;max-width:100%;}
+.ph-virtual-row :is(label,button),#phVirtualStatus{overflow-wrap:anywhere;white-space:normal;}

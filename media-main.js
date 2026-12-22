@@ -673,6 +673,7 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       // The buffer is already allocated for the renderer. The Buffer view
       // does not duplicate it; WebP can have EXIF after compressed pixels.
       const stillGranted=()=>trusted(e)&&!closing&&(batchToken===null?(imageGrants.has(f)||galleryGrants.has(f)):(photoBatch?.token===batchToken&&photoBatch.owner===e.sender.id&&photoBatch.sources.has(f)&&galleryGrants.has(f)));
+      const sourceKey=batchToken===null?createHash('sha256').update(JSON.stringify([process.platform==='win32'?f.toLowerCase():f,st.dev,st.ino,st.birthtimeMs])).update(Buffer.from(bytes)).digest('hex'):null;
       if(batchToken!==null||tiff){
         if(!stillGranted()||!Buffer.from(bytes,0,n).equals(header.subarray(0,n)))return null;
         const kind=extOf(f);
@@ -681,11 +682,12 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
         if(tiff&&!(batchToken!==null&&photoBatch.format==='copy')){
           const decoded=await decodeTiffImport(new Uint8Array(bytes),dimensions);
           if(!stillGranted())return null;
-          return decoded.error?decoded:{name:path.basename(f),bytes:decoded.bytes,importedFormat:'TIFF'};
+          return decoded.error?decoded:{name:path.basename(f),bytes:decoded.bytes,importedFormat:'TIFF',...(sourceKey?{sourceKey}:{})};
         }
         return {name:path.basename(f),bytes}; // no editor capture-date token eviction
       }
-      return {name:path.basename(f),bytes,created:Math.min(st.birthtimeMs||st.mtimeMs,st.mtimeMs),...issueCaptureDate(Buffer.from(bytes))};
+      if(!stillGranted())return null;
+      return {name:path.basename(f),bytes,sourceKey,created:Math.min(st.birthtimeMs||st.mtimeMs,st.mtimeMs),...issueCaptureDate(Buffer.from(bytes))};
     }catch(_){return null;}finally{try{if(handle)await handle.close();}catch{}imageReadBusy=false;}
   }
   ipcMain.handle('photo:read',(e,p,token=null)=>trusted(e)?readPhoto(e,p,token):null);
@@ -1775,6 +1777,16 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       await js("document.getElementById('phPhotoPrintPreview').click();1");
       check('photo print preview regenerates A3 portrait',await until("(()=>{const c=document.getElementById('phPhotoPaperPreview');return !c.hidden&&c.width===354&&c.height===500&&!document.getElementById('phOpen').disabled})()",10000));
       await js("(()=>{document.getElementById('phPdfPaper').value='A4';const o=document.getElementById('phPdfOrientation');o.value='auto';o.dispatchEvent(new Event('change'));document.getElementById('phPdfLayout').open=false;return 1})()");
+      await js("(()=>{document.getElementById('phVirtualCopies').open=true;const e=document.getElementById('ph_exposure');e.value='1';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));document.getElementById('phVirtualName').value='Native virtual copy';document.getElementById('phVirtualSave').click();return 1})()");
+      check('virtual copy persisted for actual photo',await js("(()=>{const r=WaveframePhoto.parseVirtualCopies(localStorage.getItem(WaveframePhoto.VIRTUAL_KEY));return r?.some(x=>x.name==='Native virtual copy'&&x.snapshot.params.exposure===1)})()"));
+      await js("(()=>{const e=document.getElementById('ph_exposure');e.value='0';e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));document.getElementById('phVirtualApply').click();return 1})()");
+      check('virtual copy restores actual photo edits without original writes',await js("document.getElementById('ph_exposure').value==='1'")&&fs.readFileSync(png).equals(originalPhotoBytes));
+      if(process.env.OPSIS_R5_PRINT_EVIDENCE){await js("document.getElementById('phVirtualCopies').scrollIntoView({block:'center',behavior:'instant'});1");await new Promise(r=>setTimeout(r,200));const image=await win.webContents.capturePage();check('real virtual copy screenshot',!image.isEmpty());if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-virtual-copies.png'),image.toPNG());}
+      await js("document.getElementById('phUndo').click();1");
+      check('virtual copy application is undoable',await js("document.getElementById('ph_exposure').value==='0'"));
+      await js("document.getElementById('phVirtualDelete').click();document.getElementById('inputModalOk').click();1");
+      await until("!document.getElementById('phVirtualName').disabled",3000);
+      await js("document.getElementById('phVirtualCopies').open=false;1");
       const badPhoto=path.join(dir,'oversized-photo.png'),badBytes=Buffer.from(originalPhotoBytes);badBytes.writeUInt32BE(100000,16);fs.writeFileSync(badPhoto,badBytes);approveImage(badPhoto);
       await js("WaveframePhotoUi.open("+JSON.stringify(badPhoto)+")");
       // Opening the preceding clean document schedules its first paint.

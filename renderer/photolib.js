@@ -826,6 +826,33 @@ SOFTWARE.
     const reserve=bytes*2+16*LIMITS.previewEdge*LIMITS.previewEdge+(previous?previous.width*previous.height*4:0);
     return exportBudget(w,h,params,maxEdge,reserve);
   }
+  // Virtual copies store canonical editing instructions, never an image or a path.
+  const MAX_VIRTUAL_COPIES=96, VIRTUAL_KEY='waveframe.photo.virtualCopies';
+  const VIRTUAL_CROPS=['none','free','1:1','4:3','3:2','16:9','3:4','2:3','9:16'];
+  function virtualSnapshot(params,cropKey){
+    if(!params||!VIRTUAL_CROPS.includes(cropKey))return null;
+    const o=clampParams(params);o.crop=null;
+    for(const [k,min,max,d] of [['anchorX',0,100,50],['anchorY',0,100,50],['freeW',1,100,100],['freeH',1,100,100]]){
+      const v=params[k]??d;if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)return null;o[k]=v;
+    }
+    o.redEyes=o.redEyes.map(({x,y,radius})=>({x,y,radius}));
+    return {params:o,cropKey};
+  }
+  function validVirtualCopies(rows){
+    if(!Array.isArray(rows)||rows.length>MAX_VIRTUAL_COPIES)return false;
+    const seen=new Set();
+    return rows.every(row=>{
+      if(!row||Object.keys(row).length!==3||!validRatingKey(row.source)||typeof row.name!=='string'||!row.name.trim()||row.name!==row.name.trim().normalize('NFC')||row.name.length>80||/[\u0000-\u001f\u007f]/.test(row.name))return false;
+      const snapshot=virtualSnapshot(row.snapshot?.params,row.snapshot?.cropKey);
+      if(!snapshot||JSON.stringify(snapshot)!==JSON.stringify(row.snapshot))return false;
+      const key=row.source+':'+row.name.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;
+    });
+  }
+  function parseVirtualCopies(raw){
+    if(raw===null)return [];
+    if(typeof raw!=='string'||raw.length>1024*1024)return null;
+    try{const rows=JSON.parse(raw);return validVirtualCopies(rows)?rows:null;}catch{return null;}
+  }
   const MAX_RECIPES=24;
   const recipeNameKey=name=>name.normalize('NFC').toLowerCase();
   function validRecipeLibrary(rows){
@@ -1094,5 +1121,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

@@ -956,3 +956,19 @@ test('photo paper preview uses the existing export path, no print or save and ex
  assert.match(js,/function schedule\(\)\{syncSlideshow\(\);syncPaperPreview\(\)/);
  assert.ok(read('index.html').includes('id="phPhotoPaperPreview"'));
 });
+
+test('virtual photo copies bind canonical complete edit snapshots to exact content keys',()=>{
+ const source='a'.repeat(64),snap=P.virtualSnapshot({...P.defaults(),exposure:1,rotate:90,anchorX:40,freeW:60,watermark:{text:'Test',position:'br',size:8,opacity:70,color:'#ffffff'}},'free');
+ const row={source,name:'Edit A',snapshot:snap},rows=[row];
+ assert.equal(snap.params.rotate,90);assert.equal(snap.params.freeW,60);assert.equal(snap.params.watermark.text,'Test');
+ assert.ok(P.validVirtualCopies(rows));assert.deepEqual(P.parseVirtualCopies(JSON.stringify(rows)),rows);
+ assert.equal(P.validVirtualCopies([row,{...row,name:'EDIT A'}]),false);
+ assert.equal(P.validVirtualCopies([{...row,source:'untrusted path'}]),false);
+ assert.equal(P.validVirtualCopies([{...row,snapshot:{...snap,params:{...snap.params,exposure:99}}}]),false);
+ assert.equal(P.validVirtualCopies([{...row,snapshot:{...snap,params:{...snap.params,path:'private.png'}}}]),false);
+ assert.equal(P.virtualSnapshot({...P.defaults(),freeW:0},'free'),null);
+ assert.equal(P.parseVirtualCopies('x'),null);
+ assert.equal(P.parseVirtualCopies(' '.repeat(1024*1024+1)),null);
+ const B=require('../renderer/backup'),storage=new Map(),api={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
+ assert.ok(B.persist(api,P.VIRTUAL_KEY,JSON.stringify(rows)));assert.equal(Object.hasOwn(B.collect(api),P.VIRTUAL_KEY),false);
+});
