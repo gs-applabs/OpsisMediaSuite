@@ -465,10 +465,23 @@ return out;})()`);out.push(...abChecks);
         await loadConverter();
         const panel = document.getElementById('vidPanel');
         const enc = await window.waveframe.vidEncoders();
-        return { panel: !!panel, presets: document.querySelectorAll('#vidPresets button').length, group: document.getElementById('vidPresets').getAttribute('role'), bar: document.getElementById('vidTrack').getAttribute('role'),
+        return { panel: !!panel, presets: [...document.querySelectorAll('#vidPresets button')].map(b=>b.dataset.preset), group: document.getElementById('vidPresets').getAttribute('role'), bar: document.getElementById('vidTrack').getAttribute('role'),
           labelled: [...panel.querySelectorAll('select, input[type=text], input[type=number]')].every((c) => c.id && document.querySelector('label[for="' + c.id + '"]')), ffmpeg: enc.ffmpeg, h264: enc.ffmpeg ? enc.summary.h264.best : null };
       })()`);
-      check('video card is built lazily with 8 presets, ARIA group/progressbar and labelled controls', vidUi.panel && vidUi.presets === 8 && vidUi.group === 'group' && vidUi.bar === 'progressbar' && vidUi.labelled, JSON.stringify(vidUi));
+      const expectedPresetIds=['youtube1080','youtube4k','webSmall','archiveH265','device','webm','gif','audioOnly','screenDetail','lowBandwidth','interlaced25','silentReview'].sort();
+      check('video card is built lazily with all 12 named presets, ARIA group/progressbar and labelled controls', vidUi.panel && JSON.stringify([...vidUi.presets].sort())===JSON.stringify(expectedPresetIds) && vidUi.group === 'group' && vidUi.bar === 'progressbar' && vidUi.labelled, JSON.stringify(vidUi));
+      // Exercise the real preset buttons and collected form values, not just the catalogue.
+      const creativeExpected={
+        screenDetail:{height:0,fps:0,rateMode:'crf',crf:16,speed:'slow',audioBitrate:192,deinterlace:false,removeAudio:false},
+        lowBandwidth:{height:360,fps:24,rateMode:'bitrate',bitrate:600,passes:1,audioBitrate:64,deinterlace:false,removeAudio:false},
+        interlaced25:{height:720,fps:25,rateMode:'crf',crf:20,deinterlace:true,removeAudio:false},
+        silentReview:{height:480,fps:25,rateMode:'crf',crf:25,deinterlace:false,removeAudio:true}
+      };
+      for(const [id,expected] of Object.entries(creativeExpected)){
+        const actual=await win.webContents.executeJavaScript(`(()=>{const id=${JSON.stringify(id)},buttons=[...document.querySelectorAll('#vidPresets button')],button=buttons.find(b=>b.dataset.preset===id);if(!button)return null;button.click();const raw=WaveframeVideoUi.collect();return {raw,selected:buttons.filter(b=>b.getAttribute('aria-pressed')==='true').map(b=>b.dataset.preset),label:button.textContent.trim()};})()`);
+        check('creative video preset actual controls '+id,!!actual&&actual.label.length>0&&actual.selected.length===1&&actual.selected[0]===id&&actual.raw.operation==='encode'&&actual.raw.codec==='h264'&&actual.raw.container==='mp4'&&Object.entries(expected).every(([key,value])=>actual.raw[key]===value),JSON.stringify(actual));
+      }
+      await win.webContents.executeJavaScript("WaveframeVideoUi.applyPreset('webSmall');true");
       check('encoder detection reports a best H.264 encoder', !ff || !!vidUi.h264, vidUi.h264 || 'no ffmpeg');
       if (ff) {
         const vsrc = path.join(dir, 'clip.mp4');
