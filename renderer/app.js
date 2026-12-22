@@ -704,8 +704,15 @@ class AudioEngine {
 
   // opts.tempo / opts.rate override the live tempo and the buffer's rate (the converter renders at tempo 1 and at the chosen sample rate).
   async renderOffline(buffer, opts = {}) {
+    // Optional explicit diagnostic snapshot, never applied to the live engine.
+    let state=this.state;
+    if(opts.effects!==undefined){
+      const p=OpsisFeatureGuide.captureEffects({...opts.effects,eqBands:opts.effects?.bands});
+      if(!p||!WaveframeBackup.validPreset(p))throw Error('invalid-offline-effects');
+      state={...p,eqBands:p.bands,masterEnabled:true,tempo:1};
+    }
     const rate = opts.rate || buffer.sampleRate;
-    const tempo = opts.tempo || this.state.tempo;
+    const tempo = opts.tempo || state.tempo;
     const frames = Math.ceil(buffer.duration / tempo * rate) + rate;
     if (!Number.isSafeInteger(frames) || frames < 1 || frames * 8 > 600 * 1024 * 1024) throw new Error('offline-render-too-large');
     const offline = new OfflineAudioContext(2, frames, rate);
@@ -714,7 +721,7 @@ class AudioEngine {
     src.buffer = buffer;
     src.playbackRate.value = tempo;
 
-    if (!this.state.masterEnabled) {
+    if (!state.masterEnabled) {
       src.connect(offline.destination);
       src.start();
       return offline.startRendering();
@@ -725,7 +732,7 @@ class AudioEngine {
       if (i === 0) f.type = 'lowshelf'; else if (i === EQ_FREQS.length - 1) f.type = 'highshelf'; else f.type = 'peaking';
       f.frequency.value = freq;
       f.Q.value = 1.4;
-      f.gain.value = this.state.eqBands[i];
+      f.gain.value = state.eqBands[i];
       return f;
     });
     for (let i = 0; i < eqNodes.length - 1; i++) eqNodes[i].connect(eqNodes[i + 1]);
@@ -733,48 +740,48 @@ class AudioEngine {
     const bassBoost = offline.createBiquadFilter();
     bassBoost.type = 'lowshelf';
     bassBoost.frequency.value = 90;
-    bassBoost.gain.value = this.state.bassBoost;
+    bassBoost.gain.value = state.bassBoost;
 
     const volBoost = offline.createGain();
-    volBoost.gain.value = Math.pow(10, this.state.volumeBoost / 20);
+    volBoost.gain.value = Math.pow(10, state.volumeBoost / 20);
 
     let chainEnd = volBoost;
     src.connect(eqNodes[0]);
     eqNodes[eqNodes.length - 1].connect(bassBoost);
-    const presence=offline.createBiquadFilter(), pp=WaveframeAudio.presenceParams(this.state.presence);presence.type='peaking';presence.frequency.value=pp.frequency;presence.Q.value=pp.q;presence.gain.value=pp.gain;
+    const presence=offline.createBiquadFilter(), pp=WaveframeAudio.presenceParams(state.presence);presence.type='peaking';presence.frequency.value=pp.frequency;presence.Q.value=pp.q;presence.gain.value=pp.gain;
     bassBoost.connect(presence);presence.connect(volBoost);
 
-    if (this.state.surround > 0) {
+    if (state.surround > 0) {
       const stereo = offline.createGain(); stereo.channelCount = 2; stereo.channelCountMode = 'explicit'; stereo.channelInterpretation = 'speakers';
       const split = offline.createChannelSplitter(2), merge = offline.createChannelMerger(2);
       const mid = offline.createGain(), side = offline.createGain(), invert = offline.createGain(), invertR = offline.createGain();
-      mid.gain.value=.5; side.gain.value=.5*(1+Math.max(0,Math.min(100,this.state.surround))/100*.6); invert.gain.value=-1; invertR.gain.value=-1;
+      mid.gain.value=.5; side.gain.value=.5*(1+Math.max(0,Math.min(100,state.surround))/100*.6); invert.gain.value=-1; invertR.gain.value=-1;
       chainEnd.connect(stereo); stereo.connect(split); split.connect(mid,0); split.connect(mid,1); split.connect(side,0); split.connect(invert,1); invert.connect(side);
       mid.connect(merge,0,0); mid.connect(merge,0,1); side.connect(merge,0,0); side.connect(invertR); invertR.connect(merge,0,1); chainEnd=merge;
     }
-    if(this.state.balance){const balance=offline.createStereoPanner();balance.pan.value=WaveframeAudio.balanceValue(this.state.balance);chainEnd.connect(balance);chainEnd=balance;}
-    if (this.state.compressor) {
+    if(state.balance){const balance=offline.createStereoPanner();balance.pan.value=WaveframeAudio.balanceValue(state.balance);chainEnd.connect(balance);chainEnd=balance;}
+    if (state.compressor) {
       const comp = offline.createDynamicsCompressor();
-      const cp=WaveframeAudio.compressorParams(this.state.compressorMode);for(const k of Object.keys(cp))comp[k].value=cp[k];
+      const cp=WaveframeAudio.compressorParams(state.compressorMode);for(const k of Object.keys(cp))comp[k].value=cp[k];
       chainEnd.connect(comp);
       chainEnd = comp;
     }
-    if (this.state.reverb) {
+    if (state.reverb) {
       const conv = offline.createConvolver();
       conv.buffer = this._makeImpulseResponse(2.2, 2.0,offline);
       const dry = offline.createGain(); dry.gain.value = 1;
-      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(this.state.reverbAmount,.28);
+      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(state.reverbAmount,.28);
       const sum = offline.createGain();
       chainEnd.connect(dry); dry.connect(sum);
       chainEnd.connect(conv); conv.connect(wet); wet.connect(sum);
       chainEnd = sum;
     }
-    if (this.state.exciter) {
+    if (state.exciter) {
       const shaper = offline.createWaveShaper();
       shaper.curve = this._makeSaturationCurve();
       shaper.oversample = '4x';
       const dry = offline.createGain(); dry.gain.value = 1;
-      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(this.state.exciterAmount,.35);
+      const wet = offline.createGain(); wet.gain.value = WaveframeAudio.effectMix(state.exciterAmount,.35);
       const sum = offline.createGain();
       chainEnd.connect(dry); dry.connect(sum);
       chainEnd.connect(shaper); shaper.connect(wet); wet.connect(sum);
@@ -3444,7 +3451,7 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
 // Two explicit, immutable session snapshots. Reuse the established preset
 // application path; no parallel audio graph, no change to the routing policy.
 const enhancerAB={A:null,B:null};
-let lastABAction=null;
+let lastABAction=null,abMeasureEpoch=0,abMeasureBusy=false,abMeasureError=false,abMeasured=null;
 function enhancerLabels(){return OpsisFeatureGuide.enhancerUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
 function syncEnhancerAB(){
  const labels=enhancerLabels();
@@ -3457,12 +3464,13 @@ function syncEnhancerAB(){
   capture.textContent=labels.capture;capture.setAttribute('aria-label',slot+' — '+labels.capture);
   apply.textContent=labels.apply;apply.setAttribute('aria-label',slot+' — '+labels.apply);apply.disabled=!enhancerAB[slot];
  }
+ syncABReference();
 }
 for(const slot of ['A','B']){
  document.querySelector('[data-ab-capture="'+slot+'"]').addEventListener('click',()=>{
   const snapshot=OpsisFeatureGuide.captureEffects(engine.state);
   if(!snapshot||!WaveframeBackup.validPreset(snapshot))return;
-  enhancerAB[slot]=snapshot;lastABAction={slot,kind:'captured'};syncEnhancerAB();
+  enhancerAB[slot]=snapshot;abMeasureEpoch++;abMeasured=null;abMeasureError=false;lastABAction={slot,kind:'captured'};syncEnhancerAB();
  });
  document.querySelector('[data-ab-apply="'+slot+'"]').addEventListener('click',()=>{
   const snapshot=enhancerAB[slot];
@@ -3470,6 +3478,49 @@ for(const slot of ['A','B']){
   applyUserPreset(snapshot);lastABAction={slot,kind:'applied'};syncEnhancerAB();
  });
 }
+function syncABReference(){
+ const $=id=>document.getElementById('enhancerAB'+id),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.abReferenceUi(lang),common=OpsisFeatureGuide.catalogUi(lang);
+ $('ReferenceTitle').textContent=ui.title;$('ReferenceNote').textContent=ui.note;$('Measure').textContent=ui.title;$('Measure').disabled=abMeasureBusy||!enhancerAB.A||!enhancerAB.B;
+ $('Measures').hidden=!abMeasured;
+ $('ReferenceStatus').textContent=abMeasureBusy?common.scanning:abMeasureError?common.error:abMeasured?'Δ LUFS = '+Math.abs(abMeasured.A.matched-abMeasured.B.matched).toFixed(2):'';
+ if(abMeasured)for(const slot of ['A','B'])for(const [id,k] of [['Original','lufs'],['Peak','peak'],['Attenuation','attenuation'],['Matched','matched']])$(slot+id).textContent=abMeasured[slot][k].toFixed(2);
+}
+async function runABReference(){
+ if(abMeasureBusy||!enhancerAB.A||!enhancerAB.B)return;
+ const epoch=abMeasureEpoch,snapshots={...enhancerAB};abMeasureBusy=true;abMeasureError=false;abMeasured=null;syncABReference();
+ try{
+  // Original bounded stereo reference: identical inputs, no device, no file,
+  // no microphone, no audible playback, no writes. Use the existing offline
+  // DSP and existing integrated LUFS / peak implementation.
+  const rate=48000,frames=rate*3,buffer=new AudioBuffer({length:frames,numberOfChannels:2,sampleRate:rate});
+  for(let ch=0;ch<2;ch++){
+   const data=buffer.getChannelData(ch);
+   for(let i=0;i<frames;i++){const t=i/rate,fade=Math.max(0,Math.min(1,t/.04,(3-t)/.04));data[i]=fade*(.065*Math.sin(2*Math.PI*80*t)+.055*Math.sin(2*Math.PI*440*t+ch*.3)+.035*Math.sin(2*Math.PI*3200*t+ch*.7))*(.8+.2*Math.sin(2*Math.PI*.7*t));}
+  }
+  const results={};
+  for(const slot of ['A','B']){
+   if(epoch!==abMeasureEpoch)return;
+   const rendered=await engine.renderOffline(buffer,{rate,tempo:1,effects:snapshots[slot]});
+   if(epoch!==abMeasureEpoch)return;
+   const channels=Array.from({length:rendered.numberOfChannels},(_,ch)=>rendered.getChannelData(ch));
+   results[slot]={channels,lufs:WaveframeAudio.integratedLufs(channels,rate),peak:WaveframeAudio.truePeakDb(channels)};
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+  const plan=OpsisFeatureGuide.abAttenuationPlan(results.A,results.B);if(!plan)throw Error('unmeasurable');
+  const measured={};
+  for(const slot of ['A','B']){
+   if(epoch!==abMeasureEpoch)return;
+   const r=results[slot],gain=WaveframeAudio.dbToLinear(plan[slot]);
+   const attenuated=r.channels.map(c=>Float32Array.from(c,v=>v*gain));
+   const matched=WaveframeAudio.integratedLufs(attenuated,rate),matchedPeak=WaveframeAudio.truePeakDb(attenuated);
+   if(!Number.isFinite(matched)||!Number.isFinite(matchedPeak)||matchedPeak>-.99)throw Error('unmeasurable');
+   measured[slot]={lufs:r.lufs,peak:r.peak,attenuation:plan[slot],matched,matchedPeak};
+  }
+  if(epoch===abMeasureEpoch)abMeasured=measured;
+ }catch{if(epoch===abMeasureEpoch)abMeasureError=true;}
+ finally{abMeasureBusy=false;syncABReference();}
+}
+document.getElementById('enhancerABMeasure').addEventListener('click',()=>void runABReference());
 document.addEventListener('waveframe:language-changed',syncEnhancerAB);
 syncEnhancerAB();
 // Share read-only device enumeration with FxSound detection; never request
@@ -5172,6 +5223,22 @@ window.__selfTest = async function () {
     engine.ensureGraph();
     check('first audio use allocates real graph and retains settings',!!engine.ctx&&!!engine.analyser&&engine.state.bassBoost===3);
     engine.setVolume(.8);engine.setBassBoost(0);
+    // Real offline diagnostic renders from the two actual captured presets,
+    // remeasure the equal-level output; never apply gain to live playback.
+    {
+      const old=engine.state.volumeBoost;
+      try{
+        engine.setVolumeBoostDb(0);document.querySelector('[data-ab-capture="A"]').click();
+        engine.setVolumeBoostDb(6);document.querySelector('[data-ab-capture="B"]').click();
+        engine.setVolumeBoostDb(old);
+        const before=JSON.stringify(engine.state);
+        await runABReference();
+        check('A/B actual offline renders measure distinct loudness',!!abMeasured&&abMeasured.B.lufs-abMeasured.A.lufs>4,JSON.stringify(abMeasured));
+        check('A/B actual remeasurement matches loudness without amplification',!!abMeasured&&Math.abs(abMeasured.A.matched-abMeasured.B.matched)<.15&&abMeasured.A.attenuation<=0&&abMeasured.B.attenuation<=0);
+        check('A/B diagnostic leaves live processing and output route unchanged',JSON.stringify(engine.state)===before);
+        check('A/B actual measured values appear in workbench',!document.getElementById('enhancerABMeasures').hidden&&document.getElementById('enhancerABBMatched').textContent!=='—');
+      }finally{engine.setVolumeBoostDb(old);}
+    }
     // Actual Chromium audio graph with different signed stereo levels.
     {
       const rate=48000,frames=rate/4,offline=new OfflineAudioContext(2,frames,rate);

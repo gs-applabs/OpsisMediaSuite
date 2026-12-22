@@ -386,6 +386,7 @@ function createWindow() {
           const sample=async phase=>{if(!profile)return;const {summarizeMetrics,aggregateSamples}=require('./resource-diagnostics.js');const rows=[];app.getAppMetrics();for(let i=0;i<5;i++){await new Promise(r=>setTimeout(r,1000));rows.push(summarizeMetrics(app.getAppMetrics()));}console.log('RESOURCE_PROFILE '+JSON.stringify({phase,...aggregateSamples(rows),scope:'Electron processes only; summed working sets may double-count shared pages'}));};
           await sample('startup-idle');
           const results = await win.webContents.executeJavaScript('window.__selfTest()');
+          if(process.env.OPSIS_R5_PRINT_EVIDENCE){const shown=await win.webContents.executeJavaScript("(()=>{showTab('enhance');const e=document.getElementById('enhancerABReference');OpsisSections.reveal(e);e.open=true;e.scrollIntoView({block:'center',behavior:'instant'});return !document.getElementById('enhancerABMeasures').hidden})()");if(shown){await new Promise(r=>setTimeout(r,200));const image=await win.webContents.capturePage();results.push({name:'real measured A/B reference screenshot',ok:!image.isEmpty()});if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'enhancer-ab-reference.png'),image.toPNG());}else results.push({name:'real measured A/B reference screenshot',ok:false});}
           results.push(...await suiteApi.selfTest());
           results.push(...await converterApi.selfTest());
           results.push(...await mediaApi.selfTest());

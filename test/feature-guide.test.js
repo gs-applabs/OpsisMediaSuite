@@ -201,9 +201,9 @@ test('seven metadata features are localized in every supported language with cur
  }
 });
 
-test('all 13 enhancer entries use requested language and retain LUFS prerequisites',()=>{
+test('all 14 enhancer entries use requested language and retain LUFS prerequisites',()=>{
  for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){
- const rows=guide.list(lang).filter(r=>r.tab==='enhance'&&!['enhancerViewMode','enhancerABTitle','enhancerSignalTitle','btnResetEq','btnResetBasicFx','btnResetAdvancedFx'].includes(r.target));assert.equal(rows.length,13);
+ const rows=guide.list(lang).filter(r=>r.tab==='enhance'&&!['enhancerViewMode','enhancerABTitle','enhancerSignalTitle','btnResetEq','btnResetBasicFx','btnResetAdvancedFx'].includes(r.target));assert.equal(rows.length,14);assert.ok(rows.some(r=>r.target==='enhancerDeviceProfiles'));
  for(const r of rows){assert.equal(r.descriptionLang,lang,lang+' '+r.target);assert.ok(r.title&&r.description);}
  const normalization=rows.find(r=>r.target==='swNormalize');assert.match(normalization.description,/32 Mi(?:B|o)/);assert.match(normalization.description,/10/);
  assert.ok(guide.list(lang,'AudioWorklet').some(r=>r.target==='experimentalWorklet'));
@@ -690,4 +690,12 @@ test('device DSP profiles validate exact local identities and never persist rout
  const B=require('../renderer/backup'),m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},key='waveframe.audio.outputProfiles';
  assert.ok(B.persist(storage,key,JSON.stringify(next)));assert.deepEqual(JSON.parse(B.readPreference(storage,key)),next);assert.equal(Object.hasOwn(B.collect(storage),key),false);assert.equal(B.persist(storage,key,JSON.stringify([{...next[0],key:'raw-device-id'}])),false);assert.ok(B.remove(storage,key));
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.deviceProfileUi(lang);assert.ok(Object.values(ui).every(x=>typeof x==='string'&&x.length));assert.ok(guide.list(lang,ui.title).some(x=>x.target==='enhancerDeviceProfiles'));}
+});
+
+test('A/B diagnostic attenuation targets lower measured loudness and estimated peak headroom',()=>{
+ assert.deepEqual(guide.abAttenuationPlan({lufs:-20,peak:-5},{lufs:-14,peak:-2}),{target:-20,A:0,B:-6});
+ assert.deepEqual(guide.abAttenuationPlan({lufs:-20,peak:1},{lufs:-21,peak:-5}),{target:-22,A:-2,B:-1});
+ assert.equal(guide.abAttenuationPlan({lufs:-Infinity,peak:-Infinity},{lufs:-20,peak:-3}),null);
+ assert.equal(guide.abAttenuationPlan({lufs:-20,peak:NaN},{lufs:-14,peak:-2}),null);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.abReferenceUi(lang)).every(x=>typeof x==='string'&&x.length));
 });

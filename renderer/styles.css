@@ -1914,3 +1914,5 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .enhancer-device-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-block:8px}
 .enhancer-device-controls select{flex:1 1 160px;min-width:0;max-width:100%}
 .enhancer-device-controls :is(label,button),#enhancerDeviceStatus{overflow-wrap:anywhere;white-space:normal}
+
+.enhancer-ab-measures:not([hidden]){display:grid;grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr));gap:6px;align-items:center;margin-block:8px;font-variant-numeric:tabular-nums}.enhancer-ab-measures :is(span,strong,output){min-width:0;overflow-wrap:anywhere;padding:4px 3px}.enhancer-ab-measures output{text-align:end;border:1px solid var(--panel-border);border-radius:5px}.enhancer-ab-measures strong{text-align:end}

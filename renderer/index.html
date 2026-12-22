@@ -364,6 +364,19 @@
               <div class="enhancer-ab-slot" data-ab-slot="B"><strong>B</strong><span data-ab-state></span><button type="button" class="small-btn" data-ab-capture="B"></button><button type="button" class="small-btn" data-ab-apply="B" disabled></button></div>
             </div>
             <p id="enhancerABNotice" class="hint"></p><p id="enhancerABStatus" class="hint" role="status"></p>
+            <details id="enhancerABReference" class="enhancer-device-profiles">
+              <summary id="enhancerABReferenceTitle">Μέτρηση αναφοράς A/B</summary>
+              <p id="enhancerABReferenceNote" class="hint"></p>
+              <button type="button" class="small-btn" id="enhancerABMeasure" disabled>Μέτρηση</button>
+              <div class="enhancer-ab-measures" id="enhancerABMeasures" hidden>
+                <div></div><strong>A</strong><strong>B</strong>
+                <span>LUFS</span><output id="enhancerABAOriginal">—</output><output id="enhancerABBOriginal">—</output>
+                <span>dBTP ≈</span><output id="enhancerABAPeak">—</output><output id="enhancerABBPeak">—</output>
+                <span>Δ dB</span><output id="enhancerABAAttenuation">—</output><output id="enhancerABBAttenuation">—</output>
+                <span>LUFS ↓</span><output id="enhancerABAMatched">—</output><output id="enhancerABBMatched">—</output>
+              </div>
+              <p id="enhancerABReferenceStatus" class="hint" role="status"></p>
+            </details>
             <details id="enhancerDeviceProfiles" class="enhancer-device-profiles">
               <summary id="enhancerDeviceTitle">Προφίλ συσκευών ήχου</summary>
               <p class="hint" id="enhancerDeviceNotice"></p>
