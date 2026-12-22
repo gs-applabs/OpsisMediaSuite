@@ -29,7 +29,7 @@
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
   let collage=null,photoPrinter=null,paperPreviewKey=null;
-  let sourceColorProfile=null;
+  let sourceColorProfile=null,proofProfile=null,proofName='',proofError=false,proofReading=null,proofEpoch=0;
   let virtualSource=null,virtualCopies=[],virtualAvailable=true,virtualBusy=false,virtualMessage='';
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map(),RATING_KEY='waveframe.photo.ratings';
@@ -86,7 +86,7 @@
     $('phRecipeGroupStatus').textContent=t(noGroups?'ph.recipeGroupNone':'ph.recipeGroupHint');
     $('phRecipeClear').disabled=locked||!sessionRecipe;
     $('phRecipeState').setAttribute('data-i18n',sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');$('phRecipeState').textContent=t(sessionRecipe?'ph.recipeReady':'ph.recipeEmpty');
-    syncRecipeLibrary();syncGalleryActions();syncVirtualCopies();
+    syncRecipeLibrary();syncGalleryActions();syncVirtualCopies();syncProof();
   }
   function recipeGroups(){return Object.keys(P.RECIPE_GROUPS).filter(g=>$('phRecipeGroup_'+g).checked);}
   function visibleGallery(){return P.galleryView(gallery,$('phGalleryQuery').value,$('phGallerySort').value,galleryRatings,Number($('phGalleryRatingFilter').value));}
@@ -596,7 +596,23 @@
     $('phFlipV').addEventListener('click', () => { params.flipV = !params.flipV; checkpoint(); schedule(); });
     $('phCrop').addEventListener('change', () => { cropKey = $('phCrop').value;syncCrop();checkpoint();schedule(); });
     for(const [id,key] of [['phCropX','anchorX'],['phCropY','anchorY'],['phFreeW','freeW'],['phFreeH','freeH']]){ $(id).addEventListener('input',()=>{params[key]=Number($(id).value);schedule();});$(id).addEventListener('change',checkpoint);}
-    $('phHistMode').addEventListener('change',schedule);$('phClipOverlay').addEventListener('change',schedule);syncCrop();
+    $('phHistMode').addEventListener('change',schedule);
+    $('phClipOverlay').addEventListener('change',()=>{if($('phClipOverlay').checked){$('phProofMode').value='off';proofReading=null;syncProof();}schedule();});
+    $('phProofMode').addEventListener('change',()=>{if($('phProofMode').value!=='off')$('phClipOverlay').checked=false;proofReading=null;syncProof();schedule();});
+    $('phProofClear').addEventListener('click',()=>{resetProof();syncProof();schedule();});
+    $('phProofFile').addEventListener('change',async()=>{
+      const file=$('phProofFile').files?.[0];$('phProofFile').value='';if(!file||!bmp||opening||busy||picking)return;
+      const epoch=++proofEpoch,source=bmp;proofError=false;
+      try{
+        if(file.size<132||file.size>P.ICC_LIMIT||!/\.(icc|icm)$/i.test(file.name))throw Error('profile');
+        const result=P.rgbMatrixProof(new Uint8Array(await file.arrayBuffer()));if(epoch!==proofEpoch||source!==bmp||opening||busy||picking)return;
+        if(!result)throw Error('profile');
+        proofProfile=result;proofName=file.name.replace(/[\u0000-\u001f\u007f]/g,'').slice(0,120);proofReading=null;
+        $('phProofMode').value='warning';$('phClipOverlay').checked=false;
+      }catch{if(epoch!==proofEpoch||source!==bmp)return;proofError=true;}
+      syncProof();schedule();
+    });
+    syncCrop();
     $('phUndo').addEventListener('click',()=>{if(orig)restore(history.undo());});$('phRedo').addEventListener('click',()=>{if(orig)restore(history.redo());});updateHistory();
     const cmp = $('phCompare');
     const up = () => setComparing(false);
@@ -702,10 +718,19 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');const free=[...$('phCrop').options].find(o=>o.value==='free');if(free)free.textContent=t('ph.cropFree');renderRecipeLibrary();syncActions();syncColorProfile();renderBatchReport();if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');const free=[...$('phCrop').options].find(o=>o.value==='free');if(free)free.textContent=t('ph.cropFree');renderRecipeLibrary();syncActions();syncColorProfile();syncProof();renderBatchReport();if(orig)schedule(); });
     syncDocumentControls();
   }
 
+  function resetProof(){++proofEpoch;proofProfile=null;proofName='';proofError=false;proofReading=null;$('phProofFile').value='';$('phProofMode').value='off';}
+  function syncProof(){
+    const ui=OpsisFeatureGuide.rgbProofUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')),locked=!bmp||opening||picking||busy;
+    $('phProofTitle').textContent=ui.title;$('phProofNote').textContent=ui.note;$('phProofFileLabel').textContent=ui.pick;$('phProofModeLabel').textContent=ui.mode;$('phProofClear').textContent=ui.clear;
+    for(const o of $('phProofMode').options)o.textContent=ui[o.value];
+    $('phProofFile').disabled=locked;$('phProofMode').disabled=locked||!proofProfile;$('phProofClear').disabled=locked||!proofProfile&&!proofError;
+    const out=$('phProofStatus');out.dataset.state=proofError?'invalid':!proofProfile?'empty':proofReading?'measured':'ready';
+    out.textContent=(proofError?ui.invalid+(proofName?' · ':''):'')+(proofProfile?proofName+' · ICC '+proofProfile.version+(proofReading?' · '+ui.outside+' '+proofReading.outside+'/'+proofReading.total+' ('+(proofReading.total?(100*proofReading.outside/proofReading.total).toFixed(1):'0.0')+'%)':''):'');
+  }
   function syncColorProfile(){
     const ui=OpsisFeatureGuide.photoProfileUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')),p=sourceColorProfile;
     const label=$('phColorProfileTitle'),out=$('phColorProfileStatus');label.textContent=ui.title;$('phColorProfileNote').textContent=ui.note;
@@ -734,7 +759,7 @@
   function releasePhoto(){
     stopSlideshow();++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;clearPhotoPaperPreview();
     bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;virtualSource=null;virtualMessage='';setSideBySide(false);
-    sourceColorProfile=null;captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
+    resetProof();sourceColorProfile=null;captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
     const hist=$('phHist');hist.getContext('2d').clearRect(0,0,hist.width,hist.height);
@@ -833,7 +858,7 @@
       }finally{c.width=0;c.height=0;}
       if(!guard())return;
       const previous=bmp;bmp=b;candidate=null;previous?.close();virtualSource=null;virtualMessage='';setSideBySide(false);
-      sourceColorProfile=OpsisFeatureGuide.validPhotoProfile(colorProfile)?colorProfile:null;
+      resetProof();sourceColorProfile=OpsisFeatureGuide.validPhotoProfile(colorProfile)?colorProfile:null;
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };
@@ -885,8 +910,14 @@
     // Measure real adjusted pixels before any diagnostic paint. The comparison
     // geometry can alias orig.data; never mark it. P.process owns its output.
     drawHist(out.data);
-    if(!comparing&&$('phClipOverlay').checked)P.markClipping(out.data);
-    const ctx=c.getContext('2d');ctx.putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
+    let pixels=out.data;proofReading=null;
+    const mode=$('phProofMode').value;
+    if(!comparing&&proofProfile&&mode!=='off'){
+      const diagnostic=P.renderRgbProof(out.data,proofProfile,mode);
+      if(diagnostic){pixels=diagnostic.data;proofReading={total:diagnostic.total,outside:diagnostic.outside};}
+    }else if(!comparing&&$('phClipOverlay').checked)P.markClipping(out.data);
+    syncProof();
+    const ctx=c.getContext('2d');ctx.putImageData(new ImageData(pixels, out.width, out.height), 0, 0);
     if(!comparing)P.drawWatermark(ctx,out.width,out.height,params.watermark);
     updateViewport();
     exportSize();

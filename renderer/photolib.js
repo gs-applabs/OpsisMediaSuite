@@ -618,6 +618,91 @@ SOFTWARE.
     return applyMasks(grain(sharpen(creative(clarity(cur,p.clarity),p),p.sharpen),p.grain,p.grainSize),p.masks);
   }
 
+  const ICC_LIMIT=1024*1024;
+  function inspectIccHeader(data){
+    if(!(data instanceof Uint8Array)||data.length<132||data.length>ICC_LIMIT)return null;
+    const v=new DataView(data.buffer,data.byteOffset,data.byteLength),sig=(p)=>String.fromCharCode(...data.subarray(p,p+4)),u=p=>v.getUint32(p);
+    const space=sig(16),pcs=sig(20),deviceClass=sig(12),major=data[8],minor=data[9]>>4;
+    if(u(0)!==data.length||sig(36)!=='acsp'||![2,4].includes(major)||minor>9||
+      !['scnr','mntr','prtr','link','spac','abst','nmcl'].includes(deviceClass)||
+      !['RGB ','GRAY','CMYK','CMY ','XYZ ','Lab ','Luv ','YCbr','Yxy ','HSV ','HLS '].includes(space)&&!(/^[2-9A-F]CLR$/.test(space))||
+      !['XYZ ','Lab '].includes(pcs)||u(64)>3)return null;
+    const tagCount=u(128),end=132+12*tagCount;if(!tagCount||tagCount>4096||end>data.length)return null;
+    const names=new Set(),ranges=[];
+    for(let i=0;i<tagCount;i++){
+      const p=132+i*12,key=sig(p),offset=u(p+4),length=u(p+8);
+      if(!/^[\x20-\x7e]{4}$/.test(key)||names.has(key)||offset%4||offset<end||length<8||offset+length>data.length)return null;
+      names.add(key);ranges.push([offset,offset+length]);
+    }
+    ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1]&&(ranges[i][0]!==ranges[i-1][0]||ranges[i][1]!==ranges[i-1][1]))return null;
+    return {status:'embedded',space:space.trim(),pcs:pcs.trim(),deviceClass,version:major+'.'+minor,bytes:data.length,tags:tagCount};
+  }
+  
+
+  // Matrix-only RGB gamut preview in the existing 8-bit sRGB working space.
+  // Reference: ICC registry https://registry.color.org/rgb-registry/icctransform
+  // Profile XYZ colorants are already adapted to the D50 PCS. The simulation
+  // clips continuous linear RGB coordinates, not paper/ink, black point or LUTs.
+  const SRGB_D50=[.4360747,.3850649,.1430804,.2225045,.7168786,.0606169,.0139322,.0971045,.7141733];
+  function inverse3(m){
+    const [a,b,c,d,e,f,g,h,i]=m,A=e*i-f*h,B=c*h-b*i,C=b*f-c*e,D=f*g-d*i,E=a*i-c*g,F=c*d-a*f,G=d*h-e*g,H=b*g-a*h,I=a*e-b*d,det=a*A+b*D+c*G;
+    return Number.isFinite(det)&&Math.abs(det)>.0001?[A,B,C,D,E,F,G,H,I].map(x=>x/det):null;
+  }
+  function multiply3(a,b){return Array.from({length:9},(_,i)=>{const r=Math.floor(i/3)*3,c=i%3;return a[r]*b[c]+a[r+1]*b[c+3]+a[r+2]*b[c+6];});}
+  const D50_INV=inverse3(SRGB_D50);
+  function rgbMatrixProof(data){
+    const header=inspectIccHeader(data);if(!header||header.space!=='RGB'||header.pcs!=='XYZ'||header.deviceClass!=='mntr')return null;
+    const v=new DataView(data.buffer,data.byteOffset,data.byteLength),sig=p=>String.fromCharCode(...data.subarray(p,p+4)),tags=new Map(),fixed=p=>v.getInt32(p)/65536;
+    for(let i=0;i<header.tags;i++){const p=132+i*12;tags.set(sig(p),{p:v.getUint32(p+4),n:v.getUint32(p+8)});}
+    // No LUT/MPE transforms, device links or alternate gamut mapping.
+    if([...tags.keys()].some(k=>/^(?:A2B|B2A|D2B|B2D)/.test(k)))return null;
+    function xyz(key){const t=tags.get(key);if(!t||t.n!==20||sig(t.p)!=='XYZ '||v.getUint32(t.p+4)!==0)return null;return [fixed(t.p+8),fixed(t.p+12),fixed(t.p+16)];}
+    function curve(key){
+      const t=tags.get(key);if(!t||t.n<12||v.getUint32(t.p+4)!==0)return false;const p=t.p,type=sig(p);
+      if(type==='curv'){
+        const n=v.getUint32(p+8);if(n>65536||12+2*n>t.n)return false;
+        if(n===0)return true;if(n===1)return v.getUint16(p+12)>0;
+        let last=-1;for(let i=0;i<n;i++){const x=v.getUint16(p+12+2*i);if(x<last)return false;last=x;}
+        return v.getUint16(p+12)<=328&&last>=65207;
+      }
+      if(type!=='para'||v.getUint16(p+10)!==0)return false;
+      const kind=v.getUint16(p+8),count=[1,3,4,5,7][kind];if(!count||12+count*4>t.n)return false;
+      const [g,a=1,b=0,c=0,d=0,e=0,f=0]=Array.from({length:count},(_,i)=>fixed(p+12+i*4));
+      if(g<=0||g>10||a<=0||a>10||Math.abs(b)>10||Math.abs(c)>10||Math.abs(e)>10||Math.abs(f)>10||d<0||d>1)return false;
+      const evalAt=x=>kind===0?x**g:kind===1?x>=-b/a?(a*x+b)**g:0:kind===2?x>=-b/a?(a*x+b)**g+c:c:kind===3?x>=d?(a*x+b)**g:c*x:x>=d?(a*x+b)**g+e:c*x+f;
+      let last=-1;for(let i=0;i<=256;i++){const x=evalAt(i/256);if(!Number.isFinite(x)||x<-.005||x>1.005||x<last-1e-6)return false;last=x;}
+      return Math.abs(evalAt(0))<=.005&&Math.abs(last-1)<=.005;
+    }
+    const columns=['rXYZ','gXYZ','bXYZ'].map(xyz),white=xyz('wtpt'),d50=[.9642,1,.8249];
+    if(columns.some(x=>!x)||!white||white.some((x,i)=>Math.abs(x-d50[i])>.015)||!['rTRC','gTRC','bTRC'].every(curve))return null;
+    const m=Array.from({length:9},(_,i)=>columns[i%3][Math.floor(i/3)]);
+    if(m.some(x=>!Number.isFinite(x)||x<-.001||x>1.5)||d50.some((x,i)=>Math.abs(x-m[i*3]-m[i*3+1]-m[i*3+2])>.015))return null;
+    const inv=inverse3(m);if(!inv)return null;
+    const toTarget=multiply3(inv,SRGB_D50),toSrgb=multiply3(D50_INV,m);
+    if([...toTarget,...toSrgb].some(x=>!Number.isFinite(x)||Math.abs(x)>100))return null;
+    return Object.freeze({toTarget:Object.freeze(toTarget),toSrgb:Object.freeze(toSrgb),version:header.version});
+  }
+  const SRGB_LINEAR=Object.freeze(Array.from({length:256},(_,i)=>{const x=i/255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4;}));
+  const unit=x=>Math.max(0,Math.min(1,x));
+  const srgbByte=x=>{x=unit(x);return Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055));};
+  function renderRgbProof(data,profile,mode='warning'){
+    if(!(data instanceof Uint8ClampedArray)||data.length%4||data.length>16000000||!['warning','simulate'].includes(mode)||
+      ![profile?.toTarget,profile?.toSrgb].every(m=>Array.isArray(m)&&m.length===9&&m.every(x=>Number.isFinite(x)&&Math.abs(x)<=100)))return null;
+    const out=new Uint8ClampedArray(data),a=profile.toTarget,b=profile.toSrgb;let total=0,outside=0;
+    for(let i=0;i<data.length;i+=4){
+      if(!data[i+3])continue;total++;
+      const r=SRGB_LINEAR[data[i]],g=SRGB_LINEAR[data[i+1]],bl=SRGB_LINEAR[data[i+2]];
+      const x=a[0]*r+a[1]*g+a[2]*bl,y=a[3]*r+a[4]*g+a[5]*bl,z=a[6]*r+a[7]*g+a[8]*bl;
+      if(Math.min(x,y,z)>=-.001&&Math.max(x,y,z)<=1.001)continue;
+      outside++;
+      if(mode==='warning'){out[i]=255;out[i+1]=0;out[i+2]=255;continue;}
+      const X=unit(x),Y=unit(y),Z=unit(z);
+      out[i]=srgbByte(b[0]*X+b[1]*Y+b[2]*Z);out[i+1]=srgbByte(b[3]*X+b[4]*Y+b[5]*Z);out[i+2]=srgbByte(b[6]*X+b[7]*Y+b[8]*Z);
+    }
+    return {data:out,total,outside};
+  }
+
   function histogram(data) {
     const bins = new Uint32Array(256);
     for (let i = 0; i < data.length; i += 4) bins[Math.round(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2])]++;
@@ -1121,5 +1206,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { ICC_LIMIT,inspectIccHeader,rgbMatrixProof,renderRgbProof,MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

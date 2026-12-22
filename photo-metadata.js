@@ -171,26 +171,7 @@ function attachCaptureDate(bytes, format, value) {
 // Read-only bounded ICC inspection; this validates the header and tag
 // extents, not a profile's transform, gamut, conformance or device accuracy.
 // No profile bytes or arbitrary description strings leave the parser.
-const ICC_LIMIT=1024*1024;
-function inspectIccHeader(data){
-  if(!(data instanceof Uint8Array)||data.length<132||data.length>ICC_LIMIT)return null;
-  const v=new DataView(data.buffer,data.byteOffset,data.byteLength),sig=(p)=>String.fromCharCode(...data.subarray(p,p+4)),u=p=>v.getUint32(p);
-  const space=sig(16),pcs=sig(20),deviceClass=sig(12),major=data[8],minor=data[9]>>4;
-  if(u(0)!==data.length||sig(36)!=='acsp'||![2,4].includes(major)||minor>9||
-    !['scnr','mntr','prtr','link','spac','abst','nmcl'].includes(deviceClass)||
-    !['RGB ','GRAY','CMYK','CMY ','XYZ ','Lab ','Luv ','YCbr','Yxy ','HSV ','HLS '].includes(space)&&!(/^[2-9A-F]CLR$/.test(space))||
-    !['XYZ ','Lab '].includes(pcs)||u(64)>3)return null;
-  const tagCount=u(128),end=132+12*tagCount;if(!tagCount||tagCount>4096||end>data.length)return null;
-  const names=new Set(),ranges=[];
-  for(let i=0;i<tagCount;i++){
-    const p=132+i*12,key=sig(p),offset=u(p+4),length=u(p+8);
-    if(!/^[\x20-\x7e]{4}$/.test(key)||names.has(key)||offset%4||offset<end||length<8||offset+length>data.length)return null;
-    names.add(key);ranges.push([offset,offset+length]);
-  }
-  ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
-  for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1]&&(ranges[i][0]!==ranges[i-1][0]||ranges[i][1]!==ranges[i-1][1]))return null;
-  return {status:'embedded',space:space.trim(),pcs:pcs.trim(),deviceClass,version:major+'.'+minor,bytes:data.length,tags:tagCount};
-}
+const {ICC_LIMIT,inspectIccHeader}=require('./renderer/photolib');
 function inspectColorProfile(data,inflate=bytes=>require('node:zlib').inflateSync(bytes,{maxOutputLength:ICC_LIMIT}),crc=bytes=>require('node:zlib').crc32(bytes)){
   const state=status=>({status}),unknown=()=>state('unknown'),invalid=()=>state('invalid');
   if(!(data instanceof Uint8Array)||data.length<8)return unknown();

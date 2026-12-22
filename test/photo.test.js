@@ -1027,3 +1027,24 @@ test('PNG iCCP uses real bounded decompression and CRC; explicit sRGB differs fr
  const bad=Buffer.from(tag);bad[bad.length-1]^=1;assert.equal(M.inspectColorProfile(Buffer.concat([header,bad,idat])).status,'invalid');
  const bomb=chunk('iCCP',Buffer.concat([Buffer.from('Reference\0\0'),z.deflateSync(Buffer.alloc(1048577))]));assert.equal(M.inspectColorProfile(Buffer.concat([header,bomb,idat])).status,'invalid');
 });
+
+test('bounded RGB matrix proof preserves pixels inside gamut, warns or simulates outside, and never mutates original',()=>{
+ function matrixFixture(narrow=false){
+ const S=[.4360747,.3850649,.1430804,.2225045,.7168786,.0606169,.0139322,.0971045,.7141733],mix=narrow?[.6,.2,.2,.2,.6,.2,.2,.2,.6]:[1,0,0,0,1,0,0,0,1];
+ const m=Array.from({length:9},(_,i)=>{const r=Math.floor(i/3)*3,c=i%3;return S[r]*mix[c]+S[r+1]*mix[c+3]+S[r+2]*mix[c+6];});
+ const bytes=new Uint8Array(308),v=new DataView(bytes.buffer),write=(p,s)=>{for(let i=0;i<s.length;i++)bytes[p+i]=s.charCodeAt(i);};
+ const fixed=(p,x)=>v.setInt32(p,Math.round(x*65536));v.setUint32(0,bytes.length);bytes[8]=4;bytes[9]=32;write(12,'mntr');write(16,'RGB ');write(20,'XYZ ');write(36,'acsp');v.setUint32(128,7);
+ const names=['rXYZ','gXYZ','bXYZ','wtpt','rTRC','gTRC','bTRC'];
+ names.forEach((key,i)=>{const p=132+i*12,offset=i<4?216+i*20:296;write(p,key);v.setUint32(p+4,offset);v.setUint32(p+8,i<4?20:12);if(i<4){write(offset,'XYZ ');const vals=i===3?[.9642,1,.8249]:[m[i],m[i+3],m[i+6]];vals.forEach((x,j)=>fixed(offset+8+4*j,x));}else write(offset,'curv');});
+ return bytes;
+}
+ const normal=P.rgbMatrixProof(matrixFixture()),narrow=P.rgbMatrixProof(matrixFixture(true));assert.ok(normal&&narrow);
+ const source=new Uint8ClampedArray([255,0,0,255,128,128,128,255,0,255,0,0,0,0,0,255,255,255,255,255]);
+ const before=Array.from(source),identity=P.renderRgbProof(source,normal,'simulate');assert.equal(identity.outside,0);assert.deepEqual(Array.from(identity.data),before);
+ const warn=P.renderRgbProof(source,narrow,'warning');assert.equal(warn.total,4);assert.equal(warn.outside,1);assert.deepEqual(Array.from(warn.data.slice(0,4)),[255,0,255,255]);
+ assert.deepEqual(Array.from(warn.data.slice(4)),before.slice(4));
+ const sim=P.renderRgbProof(source,narrow,'simulate');assert.equal(sim.outside,1);assert.ok(sim.data[0]<255&&sim.data[1]>0&&sim.data[2]>0);assert.deepEqual(Array.from(sim.data.slice(4)),before.slice(4));assert.deepEqual(Array.from(source),before);
+ for(const [offset,str] of [[12,'prtr'],[16,'CMYK'],[132,'A2B0'],[296,'oops']]){const bad=matrixFixture();for(let i=0;i<str.length;i++)bad[offset+i]=str.charCodeAt(i);assert.equal(P.rgbMatrixProof(bad),null);}
+ const singular=matrixFixture();singular.set(singular.slice(224,236),244);assert.equal(P.rgbMatrixProof(singular),null);
+ assert.equal(P.renderRgbProof(source,narrow,'bad'),null);assert.equal(P.renderRgbProof(new Uint8ClampedArray(16000004),narrow),null);
+});
