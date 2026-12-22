@@ -18,7 +18,7 @@ test('all guide destinations exist in actual markup or declared lazy controls',(
 test('Greek accent-insensitive and English cross-language search',()=>{assert.ok(guide.list('el','υποτιτλοι').some(x=>x.target==='vpSubTrack'));assert.ok(guide.list('de','metadata').some(x=>x.target==='metadataAuto'));assert.equal(guide.list('en','not-a-feature-123').length,0);});
 test('experimental capability includes prerequisites',()=>{const r=guide.list('en').find(x=>x.target==='metadataFingerprint');assert.match(r.description,/AcoustID key/);assert.match(r.title,/experimental/);});
 
-test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,171);assert.ok(rows.some(x=>x.target==='phCollageHeading'));assert.ok(rows.some(x=>x.target==='phGalleryPick'));assert.ok(rows.some(x=>x.target==='phRecipeCopy'));assert.ok(rows.some(x=>x.target==='phRecipeSaveNamed'));assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
+test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,172);assert.ok(rows.some(x=>x.target==='phCollageHeading'));assert.ok(rows.some(x=>x.target==='phGalleryPick'));assert.ok(rows.some(x=>x.target==='phRecipeCopy'));assert.ok(rows.some(x=>x.target==='phRecipeSaveNamed'));assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
 test('reuse translated tab names for search',()=>{assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).every(x=>x.tab==='video'));assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).length>0);});
 
 test('all 20 languages have explicit finder UI labels',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);assert.ok(Object.values(u).every(x=>typeof x==='string'&&x.length>0));if(lang!=='en')assert.notEqual(u.title,guide.ui('en').title);}});
@@ -260,7 +260,7 @@ test('interactive result highlighting uses text nodes and existing navigation ow
 
 test('finder favorites have stable ids for all baseline and R5 routes including tab-level routes',()=>{
  const rows=guide.list('en'),ids=rows.map(guide.finderId),d=guide.defaultFinderPreferences();
- assert.equal(new Set(ids).size,171);assert.ok(ids.includes('tab:converter'));assert.ok(ids.includes('tab:photo'));
+ assert.equal(new Set(ids).size,172);assert.ok(ids.includes('tab:converter'));assert.ok(ids.includes('tab:photo'));
  assert.ok(guide.validFinderPreferences(d));assert.equal(guide.validFinderPreferences({...d,favorites:['unknown']}),false);
  assert.equal(guide.validFinderPreferences({...d,favorites:[ids[0],ids[0]]}),false);
  assert.equal(guide.validFinderPreferences({...d,query:'private'}),false);
@@ -434,7 +434,7 @@ test('video toolbar localization and canonical ownership are retained',()=>{
 test('subtitle workspace moves all existing subtitle routes without changing favorite identity',()=>{
  const rows=guide.list('en'),subs=rows.filter(r=>r.tab==='subtitles'&&r.target.startsWith('vpSub'));
  assert.equal(subs.length,11);assert.ok(subs.every(r=>r.target.startsWith('vpSub')&&guide.finderId(r)===r.target));
- assert.equal(new Set(rows.map(guide.finderId)).size,171);
+ assert.equal(new Set(rows.map(guide.finderId)).size,172);
  assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'subtitles'),{tab:'subtitles',media:'video'});
  assert.ok(guide.validWorkspace({tab:'subtitles',media:'player'}));
  assert.ok(guide.list('de','Untertitelzentrum').every(r=>r.tab==='subtitles'));
@@ -532,7 +532,7 @@ test('Home restores a workspace without changing last media selection or finder 
  assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'home'),{tab:'home',media:'video'});
  assert.ok(guide.validWorkspace({tab:'home',media:'player'}));
  assert.deepEqual(guide.workspaceLinks('home','en').map(r=>r.target),['btnTogglePlaylist','vpChapters','convStart']);
- assert.equal(new Set(guide.list('en').map(guide.finderId)).size,171);
+ assert.equal(new Set(guide.list('en').map(guide.finderId)).size,172);
 });
 test('Home media projection bounds progress and never exposes non-image URL artwork',()=>{
  const m=guide.homeMediaModel({title:'Song',owner:'audio',playing:true,artist:'Artist',picture:'data:image/png;base64,abc'},{duration:60,position:30});
@@ -545,7 +545,7 @@ test('Home media projection bounds progress and never exposes non-image URL artw
 test('R5 search additions preserve the entire baseline identity set and use localized actual labels',()=>{
  const baseline=["btnTogglePlaylist","metadataAuto","metadataManual","metadataOnline","metadataFingerprint","playlistFolder","playlistDuplicates","playlistSearch","metadataCover","metadataInferDisplay","btnVisPicker","btnSleep","vpPasteUrl","btnUrl","btnMic","crossfade","vpImportM3u","vpSavePl","btnTestTone","mixedQueueMode","mixedVolume","playlistGroupField","playlistSaveView","metadataUndo","vpOpenFolder","mixedQueuePanel","playlistExport","playlistLyrics","swMasterEnable","fxSoundNotice","btnExportApo","eqRack","btnSavePreset","swNormalize","fxPresence","swCompressor","tempo","audioEndpointInventory","bassBoost","btnResetFx","experimentalWorklet","tab:converter","convFormat","convFromPlaylist","convTrimStart","convNorm","convOut","vidPresets","vidOperation","vidGamma","vidCodec","vidSubtitle","vidAudioCodec","vidOut","convNativeDsp","convStart","vidStart","vidOnlineAnalyze","vidOnlineDownload","vidYoutubePreview","vidSpotifyPreview","vidOtherPreview","vidYoutubeMatch","vidYoutubeQueue","vidYoutubeCancel","vidSourceMetadata","vidUseOnlineTags","vidCoverPick","vpChapters","vpCopyFrame","vpViewMode","vpPip","vpReveal","vpExportM3u","vpSort","vpGoTime","vpPlaybackStats","vpGPlay","vpCodecs","vpGpuDiagnostics","vpNative","vpBookmark","vpGPic","vpFx","vpResourceDiagnostics","vpOpen","vpSnap","vpNativeDecode","vpAudioDelay","vpNativeAudioTrack","vpCloseMedia","vpABExport","vpSleepVideo","vpReconnect","vpSubPreferredLanguage","vpSubTrack","vpSubOnlineToggle","vpSubAudit","vpSubAutoSync","vpSubEmbeddedList","vpSubEditor","vpSubImportBeside","vpSubBatchStart","vpSubSaveSrt","vpSubSize","phLook","phCancelExport","phSave","phAuto","phSliders","phCrop","phHistMode","phUndo","phOpen","phResize","phCloseMedia","phClipOverlay","phRecipeCopy","phRecipeSaveNamed","phGalleryPick","ph_dehaze","ph_grain","phHslBand","phKeepDate","phZoom","tab:photo","phCollageHeading","depsPanel","btnBackupExport","btnShowTutorial","swNotifyUpdates","langTrack","skinGrid","bgGrid","swAutostart","swTrackNotif","btnOpenHelp","btnOpenFamily","layoutSeg","btnStyleSeg","accentColorPicker","hueModeSeg","btnBackupImport","btnMediaFlyout"],added=["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","videoQuickTitle","subtitleCenterHeading","phGalleryView","phGalleryRatingDistribution","conversionCenterTitle","visualTreatmentSeg","workspaceContextToggle"];
  const rows=guide.list('en'),ids=rows.map(guide.finderId);
- assert.equal(ids.length,171);assert.equal(new Set(ids).size,171);
+ assert.equal(ids.length,172);assert.equal(new Set(ids).size,172);
  for(const id of [...baseline,...added])assert.ok(ids.includes(id),id);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
   const localized=guide.list(lang);
@@ -679,4 +679,15 @@ test('stereo meter is a passive two-channel measurement branch and interpolation
  assert.equal(guide.interSampleEstimate([0,NaN]),null);assert.equal(guide.interSampleEstimate([]),null);assert.equal(guide.interSampleEstimate(new Float32Array(4097)),null);
  assert.equal(guide.interSampleEstimate([1]).interpolated,false);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.stereoMeterUi(lang)).every(x=>typeof x==='string'&&x.length));
+});
+
+test('device DSP profiles validate exact local identities and never persist route or playback state',()=>{
+ const rows=guide.outputProfileCandidates([{kind:'audiooutput',deviceId:'default',label:'Default'},{kind:'audiooutput',deviceId:'communications',label:'Communications'},{kind:'audioinput',deviceId:'mic',label:'Mic'},{kind:'audiooutput',deviceId:'a',label:'Speakers'},{kind:'audiooutput',deviceId:'a',label:'Duplicate'},{kind:'audiooutput',deviceId:'b',label:''},{kind:'audiooutput',deviceId:'c',label:'Headphones'}]);
+ assert.deepEqual(rows,[{id:'c',label:'Headphones'},{id:'a',label:'Speakers'}]);
+ const state={eqBands:Array(10).fill(0),bassBoost:2,volumeBoost:1,presence:20,balance:-10,surround:30,compressorMode:'night',reverbAmount:50,exciterAmount:40,compressor:true,reverb:false,exciter:true,volume:.8,tempo:1.25,routeBypass:true,masterEnabled:false};
+ const id='a'.repeat(64),next=guide.storeOutputProfile([],id,state);assert.ok(guide.validOutputProfiles(next));assert.equal(next[0].snapshot.bassBoost,2);assert.equal(Object.hasOwn(next[0].snapshot,'volume'),false);assert.equal(Object.hasOwn(next[0].snapshot,'routeBypass'),false);
+ assert.equal(guide.storeOutputProfile(next,id,{...state,bassBoost:4}).length,1);assert.equal(guide.validOutputProfiles([...next,...next]),false);assert.equal(guide.validOutputProfiles([{...next[0],label:'Private'}]),false);assert.equal(guide.validOutputProfiles([{...next[0],snapshot:{...next[0].snapshot,volume:1}}]),false);assert.equal(guide.storeOutputProfile([],id,{...state,bassBoost:90}),null);
+ const B=require('../renderer/backup'),m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)},key='waveframe.audio.outputProfiles';
+ assert.ok(B.persist(storage,key,JSON.stringify(next)));assert.deepEqual(JSON.parse(B.readPreference(storage,key)),next);assert.equal(Object.hasOwn(B.collect(storage),key),false);assert.equal(B.persist(storage,key,JSON.stringify([{...next[0],key:'raw-device-id'}])),false);assert.ok(B.remove(storage,key));
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.deviceProfileUi(lang);assert.ok(Object.values(ui).every(x=>typeof x==='string'&&x.length));assert.ok(guide.list(lang,ui.title).some(x=>x.target==='enhancerDeviceProfiles'));}
 });

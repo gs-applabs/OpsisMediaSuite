@@ -3472,6 +3472,71 @@ for(const slot of ['A','B']){
 }
 document.addEventListener('waveframe:language-changed',syncEnhancerAB);
 syncEnhancerAB();
+// Share read-only device enumeration with FxSound detection; never request
+// microphone access, assign sinkId, or start sound to discover a device.
+let audioDeviceQuery=null;
+function readAudioDevices(){
+ if(audioDeviceQuery)return audioDeviceQuery;
+ audioDeviceQuery=Promise.resolve().then(()=>navigator.mediaDevices?.enumerateDevices?.()||[]).catch(()=>[]).finally(()=>{audioDeviceQuery=null;});
+ return audioDeviceQuery;
+}
+(function mountOutputProfiles(){
+ const $=id=>document.getElementById('enhancerDevice'+id),key='waveframe.audio.outputProfiles';
+ let profiles=[],available=true,devices=[],selected='',epoch=0,busy=false,message='',opened=false;
+ try{const raw=localStorage.getItem(key);if(raw!==null){const value=JSON.parse(raw);available=OpsisFeatureGuide.validOutputProfiles(value);profiles=available?value:[];}}catch{available=false;}
+ const labels=()=>OpsisFeatureGuide.deviceProfileUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ function render(){
+  const l=labels(),ab=enhancerLabels(),select=$('Select'),row=profiles.find(r=>r.key===selected);
+  $('Title').textContent=l.title;$('Label').textContent=l.device;$('Notice').textContent=l.notice;
+  $('Refresh').textContent=OpsisFeatureGuide.catalogUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).refresh;
+  $('Save').textContent=ab.capture;$('Apply').textContent=ab.apply;$('Delete').textContent=t('vp.remove');$('Clear').textContent=t('vp.clear');
+  const signature=JSON.stringify([l.choose,devices.map(r=>[r.key,r.label])]);
+  if(select.dataset.signature!==signature){select.dataset.signature=signature;select.replaceChildren(new Option(l.choose,''));for(const d of devices)select.add(new Option(d.label,d.key));}
+  select.value=selected;const locked=busy||!available||!WaveframeBackup.canPersist(key),present=devices.some(d=>d.key===selected);
+  $('Refresh').disabled=busy;select.disabled=busy||!devices.length;
+  $('Save').disabled=locked||!present||(!row&&profiles.length>=32);$('Apply').disabled=locked||!present||!row;$('Delete').disabled=locked||!present||!row;$('Clear').disabled=busy||(available&&!profiles.length);
+  $('Status').textContent=(message?l[message]:!available?l.error:busy?l.scanning:!opened?l.choose:!devices.length?l.empty:row?ab.captured:l.choose)+' · '+profiles.length+'/32';
+ }
+ async function list(){
+  const candidates=OpsisFeatureGuide.outputProfileCandidates(await readAudioDevices());
+  if(!globalThis.crypto?.subtle)return [];
+  const rows=await Promise.all(candidates.map(async d=>{
+   const bytes=new TextEncoder().encode(d.id),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+   return {key:Array.from(digest,v=>v.toString(16).padStart(2,'0')).join(''),label:d.label};
+  }));
+  // Exclude duplicate labels rather than imply an ambiguous hardware identity.
+  const counts=new Map();for(const r of rows)counts.set(r.label,(counts.get(r.label)||0)+1);
+  return rows.filter(r=>counts.get(r.label)===1);
+ }
+ function persist(next){
+  if(!available||!OpsisFeatureGuide.validOutputProfiles(next)||!WaveframeBackup.persist(localStorage,key,JSON.stringify(next)))return false;
+  profiles=next;return true;
+ }
+ async function perform(kind){
+  if(busy)return;busy=true;message='';opened=true;const revision=++epoch,old=selected;render();
+  try{
+   const current=await list();if(revision!==epoch)return;
+   devices=current;selected=current.some(r=>r.key===old)?old:'';
+   if(kind==='refresh')return;
+   if(!selected||!available||!WaveframeBackup.canPersist(key)){message='empty';return;}
+   const row=profiles.find(r=>r.key===selected);
+   if(kind==='save'){
+    const next=OpsisFeatureGuide.storeOutputProfile(profiles,selected,engine.state);
+    message=next&&persist(next)?'saved':'error';
+   }else if(kind==='apply'&&row){
+    // No OS output switch, no auto-application, no change to volume/routing.
+    applyUserPreset(row.snapshot);message='applied';
+   }else if(kind==='delete'&&row){
+    if(await showConfirmDialog(labels().title,t('vp.remove'))&&revision===epoch)message=persist(profiles.filter(r=>r.key!==selected))?'removed':'error';
+   }
+  }catch{message='error';}finally{busy=false;render();}
+ }
+ $('Select').addEventListener('change',()=>{selected=$('Select').value;message='';render();});
+ for(const [id,kind] of [['Refresh','refresh'],['Save','save'],['Apply','apply'],['Delete','delete']])$(id).addEventListener('click',()=>{if(!$(id).disabled)void perform(kind);});
+ $('Clear').addEventListener('click',async()=>{if(busy)return;busy=true;render();try{if(await showConfirmDialog(labels().title,t('vp.clear'))){if(WaveframeBackup.remove(localStorage,key)){profiles=[];available=true;message='removed';}else message='error';}}finally{busy=false;render();}});
+ navigator.mediaDevices?.addEventListener('devicechange',()=>{epoch++;devices=[];selected='';message='changed';render();});
+ document.addEventListener('waveframe:language-changed',render);render();
+})();
 // User-selected live DSP policy. Never switch OS devices or alter export settings.
 (() => {
   const panel=document.getElementById('fxSoundNotice'),status=document.getElementById('fxSoundStatus'),bypass=document.getElementById('fxSoundBypass'),select=document.getElementById('fxSoundMode');
@@ -3492,7 +3557,7 @@ syncEnhancerAB();
   }
   function change(){mode=select.value;WaveframeBackup.persist(localStorage,'waveframe.fxSoundMode',mode);show();refreshDetection();}
   async function devices(){
-    const n=++revision;const list=await navigator.mediaDevices?.enumerateDevices().catch(()=>[])||[];
+    const n=++revision;const list=await readAudioDevices();
     if(n!==revision)return;
     deviceSeen=list.some(d=>d.kind==='audiooutput'&&/fxsound/i.test(d.label));
     route=list.some(d=>d.kind==='audiooutput'&&d.deviceId==='default'&&/fxsound/i.test(d.label));show();
