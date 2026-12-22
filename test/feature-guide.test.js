@@ -587,3 +587,31 @@ test('standalone subtitle editor is a localized non-action search destination',(
   assert.equal(row.title,labels.title);assert.equal(row.titleLang,lang);assert.ok(guide.list(lang,labels.title).some(r=>r.target===row.target));
  }
 });
+
+
+function exerciseSharedVisualizers(S){
+ let saves=0,draws=0;
+ const finite=(...args)=>{if(args.some(x=>typeof x==='number'&&!Number.isFinite(x)))throw Error('Nonfinite coordinate');draws++;};
+ const gradient={addColorStop(offset,color){finite(offset);if(typeof color!=='string')throw Error('Invalid color');}};
+ const ctx=new Proxy({save(){saves++;},restore(){if(--saves<0)throw Error('Restore underflow');},createLinearGradient(...args){finite(...args);return gradient;},createRadialGradient(...args){finite(...args);return gradient;},arc(x,y,r,...args){if(r<0)throw Error('Negative radius');finite(x,y,r,...args);}},{
+  get(o,k){return k in o?o[k]:finite;},set(o,k,v){if(typeof v==='number'&&!Number.isFinite(v))throw Error('Invalid property '+String(k));o[k]=v;return true;}
+ });
+ const engine=S.create();let cases=0;
+ for(const mode of S.modes)for(const [w,h,dpr] of [[320,180,1],[1440,900,2],[32,24,1],[128,96,4]])for(const n of [0,16,1024]){
+  const freq=new Uint8Array(n).fill(200),wave=new Uint8Array(n).fill(128);
+  if(!engine.draw(mode,ctx,w,h,freq,wave,['#111111','#ffffff'],dpr))throw Error(mode+' did not draw');
+  if(saves!==0)throw Error('Unbalanced context');
+  cases++;
+ }
+ engine.reset();
+ if(engine.draw('constructor',ctx,100,100)||engine.draw('bars',ctx,1,1))throw Error('Invalid mode or size accepted');
+ return {cases,draws};
+}
+
+test('shared Spectrum visualizer adapter exercises all 20 modes with bounded dimensions and sample buffers',()=>{
+ const S=require('../renderer/shared-visualizers');assert.equal(S.modes.length,20);assert.equal(new Set(S.modes).size,20);assert.equal(exerciseSharedVisualizers(S).cases,240);
+ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8');
+ const producer=source.slice(source.indexOf('// Canvas visualizers adapted'),source.indexOf('\n }\n const modes=') );
+ const bytes=Buffer.from(producer);assert.equal(crypto.createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex'),'9e05523fc42bddfa35515481f5a53f6d66ff5637');
+});
