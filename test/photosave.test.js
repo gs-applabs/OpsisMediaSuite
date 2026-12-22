@@ -286,3 +286,22 @@ test('shared printer picker restores only exact reinstalled queue and refreshes 
  f.respond({ok:true,printers:[{name:'Office',displayName:'HP Office'}]});await p.reload();assert.equal(p.available(),true);assert.equal(p.request().device,'Office');
  const n=f.calls();f.windowEvents.focus();assert.equal(f.calls(),n);f.details.open=true;f.windowEvents.focus();await Promise.resolve();assert.equal(f.calls(),n+1);
 });
+
+test('printer removal during export lock performs one deferred discovery after owner unlock',async()=>{
+ const f=printerPickerFixture(fs.readFileSync(path.join(__dirname,'..','renderer','print-devices.js'),'utf8')),p=f.picker;
+ await p.reload();f.select('Office');f.lock(true);const before=f.calls();
+ p.removed();assert.equal(f.calls(),before);assert.equal(p.available(),false);assert.equal(p.request().device,'Office');
+ f.respond({ok:true,printers:[{name:'PDF'}]});f.lock(false);p.sync();p.sync();p.sync();
+ await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(f.calls(),before+1);assert.equal(p.available(),false);assert.equal(p.request().device,'Office');
+ assert.equal(f.controls.PrinterStatus.dataset.state,'removed');
+ f.select('unknown');assert.equal(p.request().device,'Office');assert.equal(p.available(),false);
+ f.select('PDF');assert.equal(p.request().device,'PDF');assert.equal(p.available(),true);
+});
+test('focus refresh during export waits for unlock without redirecting destination',async()=>{
+ const f=printerPickerFixture(fs.readFileSync(path.join(__dirname,'..','renderer','print-devices.js'),'utf8')),p=f.picker;
+ await p.reload();f.select('Office');f.details.open=true;f.lock(true);const n=f.calls();
+ f.windowEvents.focus();f.windowEvents.focus();assert.equal(f.calls(),n);assert.equal(p.available(),false);
+ f.lock(false);p.sync();await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ assert.equal(f.calls(),n+1);assert.equal(p.request().device,'Office');assert.equal(p.available(),true);
+});

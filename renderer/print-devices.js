@@ -29,7 +29,7 @@
  }
  function mount({prefix,api,labels,locked,onChange=()=>{}}){
   const $=suffix=>document.getElementById(prefix+suffix),select=$('Printer'),refresh=$('PrintersRefresh'),status=$('PrinterStatus'),copies=$('PrintCopies');
-  let printers=[],state='idle',busy=false,stale=false,choice='',labelSignature='';
+  let printers=[],state='idle',busy=false,stale=false,pending=false,scheduled=false,choice='',labelSignature='';
   function validCopies(){return !choice||copies.value!==''&&Number.isInteger(Number(copies.value))&&Number(copies.value)>=1&&Number(copies.value)<=20;}
   function sync(){
    const l=labels();
@@ -53,10 +53,17 @@
    copies.setAttribute('aria-invalid',String(!validCopies()));
    const disabled=locked()||busy;
    select.disabled=disabled;refresh.disabled=disabled;copies.disabled=disabled||!choice||stale||state==='error';
+   // An error may arrive while Photo/Collage still owns the export lock.
+   // Defer one fresh discovery until the existing owner unlocks, never print.
+   if(pending&&!disabled&&!scheduled){
+    scheduled=true;
+    Promise.resolve().then(()=>{scheduled=false;if(pending&&!busy&&!locked())void reload();});
+   }
   }
   async function reload(){
-   if(busy||locked())return false;
-   busy=true;state='loading';sync();onChange();
+   if(busy)return false;
+   if(locked()){pending=true;return false;}
+   pending=false;busy=true;state='loading';sync();onChange();
    try{
     const r=await api.photoPrinters();
     if(!r?.ok){printers=[];state='error';}
@@ -72,7 +79,11 @@
    }
    return state==='ready';
   }
-  select.addEventListener('change',()=>{choice=selection(select.value,printers).ok?select.value:'';stale=false;select.value=choice;sync();onChange();});
+  select.addEventListener('change',()=>{
+   // Unknown or disabled values must never become an implicit system-dialog choice.
+   if(locked()||busy||!selection(select.value,printers).ok){select.value=choice;return;}
+   choice=select.value;stale=false;select.value=choice;sync();onChange();
+  });
   copies.addEventListener('input',()=>{sync();onChange();});
   copies.addEventListener('change',()=>{sync();onChange();});
   refresh.addEventListener('click',reload);
@@ -83,7 +94,7 @@
   globalThis.addEventListener?.('focus',()=>{if(details?.open&&select.getClientRects().length)reload();});
   document.addEventListener('waveframe:language-changed',sync);
   sync();if(details?.open)reload();
-  return Object.freeze({sync,reload,available:()=>!busy&&!stale&&validCopies()&&(!choice||state==='ready'&&selection(choice,printers).ok)&&(state!=='ready'||printers.length>0),request:()=>({device:choice||null,copies:choice?Number(copies.value):1}),removed:()=>{stale=true;sync();reload();}});
+  return Object.freeze({sync,reload,available:()=>!busy&&!pending&&!stale&&validCopies()&&(!choice||state==='ready'&&selection(choice,printers).ok)&&(state!=='ready'||printers.length>0),request:()=>({device:choice||null,copies:choice?Number(copies.value):1}),removed:()=>{stale=true;pending=true;sync();if(!locked()&&!busy)void reload();}});
  }
  return {MAX_PRINTERS,validName,normalizePrinters,parseDefaultPrinter,selection,mount};
 });
