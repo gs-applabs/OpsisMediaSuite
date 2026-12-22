@@ -6,3 +6,6 @@
 *.bmp -text
 *.webm -text
 *.mp4 -text
+
+# Preserve the pinned Spectrum producer body byte for byte.
+/renderer/shared-visualizers.js text eol=lf

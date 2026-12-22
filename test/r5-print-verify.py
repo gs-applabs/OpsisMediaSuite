@@ -12,10 +12,10 @@ def inspect(file,case):
         if len(doc)!=1: raise ValueError(f'{file.name}: {len(doc)} pages')
         page=doc[0]
         mm=[page.rect.width*25.4/72,page.rect.height*25.4/72]
-        if max(abs(a-b) for a,b in zip(mm,[case['width'],case['height']]))>2:
-            raise ValueError(f'{file.name}: incorrect paper {mm}')
         pix=page.get_pixmap(matrix=fitz.Matrix(1.5,1.5),colorspace=fitz.csRGB,alpha=False)
         pix.save(root/(file.stem+'.png'))
+        if max(abs(a-b) for a,b in zip(mm,[case['width'],case['height']]))>2:
+            raise ValueError(f'{file.name}: incorrect paper {mm}')
         data=pix.samples; stride=pix.stride
         # Locate real saturated artwork, ignoring paper and neutral text.
         xmin,ymin,xmax,ymax=pix.width,pix.height,-1,-1

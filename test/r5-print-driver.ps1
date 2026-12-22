@@ -10,7 +10,9 @@ function Remove-TestQueues {
     $name="$prefix-$orientation"
     $port=Join-Path $root "microsoft-$orientation.pdf"
     if(Get-Printer -Name $name -ErrorAction SilentlyContinue){Remove-Printer -Name $name}
-    if(Get-PrinterPort -Name $port -ErrorAction SilentlyContinue){Remove-PrinterPort -Name $port}
+    $portObject=Get-PrinterPort | Where-Object {$_.Name -eq $port}
+    if($portObject){Remove-PrinterPort -InputObject $portObject}
+    if(Get-PrinterPort | Where-Object {$_.Name -eq $port}){throw "Test port still exists: $port"}
   }
 }
 if($Mode -eq 'cleanup'){Remove-TestQueues;exit 0}
@@ -25,9 +27,13 @@ try{
     if(Test-Path -LiteralPath $port){throw "Existing evidence file: $port"}
     Add-PrinterPort -Name $port
     Add-Printer -Name $name -DriverName $driver -PortName $port
+    # Set only the temporary queue's default paper; do not touch user's default printer.
+    Set-PrintConfiguration -PrinterName $name -PaperSize A3
+    $configuration=Get-PrintConfiguration -PrinterName $name
+    if([string]$configuration.PaperSize -ne 'A3'){throw "Driver did not accept A3 for $name"}
     $queue=Get-Printer -Name $name
     if($queue.DriverName -ne $driver -or $queue.PortName -ne $port){throw 'Unexpected printer binding'}
-    $status.queues+=@{name=$name;driver=$queue.DriverName;port=$queue.PortName}
+    $status.queues+=@{name=$name;driver=$queue.DriverName;port=$queue.PortName;paper=[string]$configuration.PaperSize}
   }
   $status.status='available'
   foreach($orientation in $orientations){

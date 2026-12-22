@@ -611,7 +611,7 @@ function exerciseSharedVisualizers(S){
 test('shared Spectrum visualizer adapter exercises all 20 modes with bounded dimensions and sample buffers',()=>{
  const S=require('../renderer/shared-visualizers');assert.equal(S.modes.length,20);assert.equal(new Set(S.modes).size,20);assert.equal(exerciseSharedVisualizers(S).cases,240);
  const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
- const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8');
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8').replace(/\r\n/g,'\n');
  const producer=source.slice(source.indexOf('// Canvas visualizers adapted'),source.indexOf('\n }\n const modes=') );
  const bytes=Buffer.from(producer);assert.equal(crypto.createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex'),'9e05523fc42bddfa35515481f5a53f6d66ff5637');
 });

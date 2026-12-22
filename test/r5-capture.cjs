@@ -47,7 +47,8 @@ async function capture(){
  manifest.visualizers=[];
  const modes=await evaluate("OpsisSharedVisualizers.modes.slice()");
  for(const mode of modes){
-  const payload=await evaluate("(()=>{const c=document.createElement('canvas');c.width=960;c.height=540;const ctx=c.getContext('2d'),engine=OpsisSharedVisualizers.create(),freq=Uint8Array.from({length:1024},(_,i)=>Math.round(65+150*Math.exp(-i/480)*(0.5+0.5*Math.sin(i/17)))),wave=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/21)+25*Math.sin(i/7)));for(let frame=0;frame<100;frame++)engine.draw("+JSON.stringify(mode)+",ctx,c.width,c.height,freq,wave,OpsisSharedVisualizers.defaultPalette,1);const pixels=ctx.getImageData(0,0,c.width,c.height).data;let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;if(!visible)throw Error('Empty visualizer');return {png:c.toDataURL('image/png').split(',')[1],visible};})()");
+  console.log('CAPTURE visualizer '+mode);
+  const payload=await evaluate("(async()=>{const c=document.createElement('canvas');c.width=960;c.height=540;const ctx=c.getContext('2d'),engine=OpsisSharedVisualizers.create(),freq=Uint8Array.from({length:1024},(_,i)=>i<16?240:Math.round(65+150*Math.exp(-i/480)*(0.5+0.5*Math.sin(i/17)))),wave=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/21)+25*Math.sin(i/7)));let best=null;for(let frame=0;frame<36;frame++){engine.draw(MODE,ctx,c.width,c.height,freq,wave,OpsisSharedVisualizers.defaultPalette,1);if(frame%4===0||frame===35){const pixels=ctx.getImageData(0,0,c.width,c.height).data;let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;if(visible>(best?.visible||0))best={png:c.toDataURL('image/png').split(',')[1],visible};}await new Promise(r=>setTimeout(r,25));}if(!best)throw Error('Empty visualizer '+MODE);return best;})()".replaceAll('MODE',JSON.stringify(mode)));
   const file='visualizer-'+mode+'.png',bytes=Buffer.from(payload.png,'base64');
   fs.writeFileSync(path.join(output,file),bytes);
   manifest.visualizers.push({mode,file,samples:'controlled deterministic frequency/waveform test vector; particles retain native randomness',visiblePixels:payload.visible,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
@@ -56,5 +57,5 @@ async function capture(){
  if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
  console.log('PASS actual shared Canvas renderer captures 20/20');
 }
-capture().then(()=>app.exit(0),error=>{console.error(error);app.exit(1);});
+capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();

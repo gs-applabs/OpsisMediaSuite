@@ -81,12 +81,13 @@ jobs:
           $env:OPSIS_R5_CAPTURE_DIR = Join-Path $env:RUNNER_TEMP 'r5-captures'
           $env:WAVEFRAME_USER_DATA = Join-Path $env:RUNNER_TEMP 'r5-capture-isolated-profile'
           $env:WAVEFRAME_NO_SPLASH = '1'
+          New-Item -ItemType Directory -Force -Path $env:OPSIS_R5_CAPTURE_DIR | Out-Null
           try {
             Add-Content -LiteralPath 'main.js' -Value "`nrequire('./test/r5-capture.cjs');" -Encoding utf8
             $exe = (Resolve-Path node_modules/electron/dist/electron.exe).Path
-            $p = Start-Process -FilePath $exe -ArgumentList '.', '--disable-features=CalculateNativeWinOcclusion' -PassThru
+            $p = Start-Process -FilePath $exe -ArgumentList '.', '--disable-features=CalculateNativeWinOcclusion' -RedirectStandardOutput (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stdout.log') -RedirectStandardError (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stderr.log') -PassThru
             if (!$p.WaitForExit(260000)) { Stop-Process -Id $p.Id -Force; throw 'Capture timed out' }
-            if ($p.ExitCode -ne 0) { throw "Electron capture failed: $($p.ExitCode)" }
+            if ($p.ExitCode -ne 0) { Get-Content (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stderr.log') -Tail 30; throw "Electron capture failed: $($p.ExitCode)" }
           } finally {
             git restore -- main.js
           }

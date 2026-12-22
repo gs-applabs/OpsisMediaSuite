@@ -786,7 +786,33 @@ function init({ getMainWin, resolveFfmpegPath }) {
         if(print){
           const printers=await wc.getPrintersAsync();
           if(!printers.length||testDevice!==null&&!printers.some(p=>p.name===testDevice))return {ok:false,code:'no-printer'};
-          return await new Promise(resolve=>wc.print({silent:testDevice!==null,...(testDevice!==null?{deviceName:testDevice}:{}),printBackground:true,pageSize:{width:Math.round(width*1000),height:Math.round(height*1000)},margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));
+          const named=['A3','A4','A5','A6','Legal','Letter','Tabloid'].includes(layout.paper);
+          const pageSize=named?layout.paper:{width:Math.round(Math.min(width,height)*1000),height:Math.round(Math.max(width,height)*1000)};
+          const submitted=await new Promise(resolve=>wc.print({silent:testDevice!==null,...(testDevice!==null?{deviceName:testDevice}:{}),printBackground:true,landscape,pageSize,margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));
+          // A spool submission callback is not evidence that the file finished.
+          // Keep the isolated test window alive until that exact PDF is complete.
+          if(submitted.ok&&testDevice!==null){
+            const orientation=testDevice.endsWith('-landscape')?'landscape':'portrait';
+            const output=path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'microsoft-'+orientation+'.pdf');
+            const deadline=Date.now()+90000;
+            let previous=0;
+            while(Date.now()<deadline){
+              try{
+                const stat=fs.statSync(output);
+                if(stat.size>0&&stat.size<=MAX_SAVE_BYTES&&stat.size===previous){
+                  const fd=fs.openSync(output,'r');
+                  try{
+                    const tail=Buffer.alloc(Math.min(stat.size,2048));fs.readSync(fd,tail,0,tail.length,stat.size-tail.length);
+                    if(/%%EOF\s*$/.test(tail.toString('latin1')))return submitted;
+                  }finally{fs.closeSync(fd);}
+                }
+                previous=stat.size;
+              }catch{}
+              await new Promise(resolve=>setTimeout(resolve,500));
+            }
+            return {ok:false,code:'spool-output-timeout'};
+          }
+          return submitted;
         }
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
