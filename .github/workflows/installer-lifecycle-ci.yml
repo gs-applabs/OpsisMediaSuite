@@ -2,7 +2,7 @@ name: Installer lifecycle CI (test only)
 on:
   push:
     branches: ['chatgpt/r41-media-source-closure']
-    paths: ['.github/workflows/installer-lifecycle-ci.yml']
+    paths: ['.github/workflows/installer-lifecycle-ci.yml','package.json','package-lock.json']
   pull_request:
     paths: ['.github/workflows/installer-lifecycle-ci.yml','test/build-installer-ci.js','test/installer-lifecycle.ps1','docs/PHYSICAL-AUDIO-ACCEPTANCE-EL.md','native-host.js','test/trace-scan.js','test/trace-approvals.json','package.json','package-lock.json','renderer/**','main.js','preload.js','native-player/**','windows-desktop/**','taskbar-widget.js','conv-*.js','media-main.js','installer/**','music-tags.js','music-library.js','m3u.js','decode-text.js','photo-metadata.js','local-media-policy.js','atomic-write.js','.github/scripts/ensure-ffmpeg.ps1']
   workflow_dispatch:

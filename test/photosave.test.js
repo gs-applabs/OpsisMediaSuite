@@ -11,10 +11,24 @@ const trustedPage=pathToFileURL(path.join(__dirname,'..','renderer','index.html'
 const makeSender=()=>({mainFrame:{url:trustedPage}});
 
 const handlers = {};
-let target = '',openTarget=null;
+let target = '',openTarget=null,printFixture=null;
+class PrintWindowStub{
+ constructor(){
+  if(!printFixture)throw Error('No fake print fixture configured');
+  const f=printFixture;this.closed=false;
+  this.webContents={setWindowOpenHandler(){},on(){},session:{setPermissionRequestHandler(){},setPermissionCheckHandler(){}},
+   executeJavaScript:async()=>[120,80],getPrintersAsync:async()=>f.printers.slice(),
+   print:(options,callback)=>{f.submissions.push(options);callback(true);}
+  };
+ }
+ async loadURL(){}
+ isDestroyed(){return this.closed;}
+ destroy(){this.closed=true;}
+}
 const stub = {
+  BrowserWindow:PrintWindowStub,
   ipcMain: { handle: (ch, fn) => { handlers[ch] = fn; }, on() {} },
-  dialog: { showSaveDialog: async () => ({ canceled: false, filePath: target }), showOpenDialog: async () => openTarget?({canceled:false,filePaths:Array.isArray(openTarget)?openTarget:[openTarget]}):({canceled:true}) },
+  dialog: { showMessageBox:async(_owner,options)=>{if(!printFixture)throw Error('No fake confirmation');printFixture.prompts.push(options);return printFixture.confirm();}, showSaveDialog: async () => ({ canceled: false, filePath: target }), showOpenDialog: async () => openTarget?({canceled:false,filePaths:Array.isArray(openTarget)?openTarget:[openTarget]}):({canceled:true}) },
   protocol: { handle() {}, registerSchemesAsPrivileged() {} },
   net: {},
   app: { getPath: () => os.tmpdir(), once() {} },
@@ -200,4 +214,30 @@ test('two trusted print pickers coalesce only in-flight OS enumeration',async()=
  await Promise.resolve();assert.equal(calls,1);resolve([{name:'Installed'}]);
  assert.deepEqual(await a,await b);
  sender.getPrintersAsync=async()=>[{name:'New'}];assert.equal((await list(e)).printers[0].name,'New');
+});
+
+test('direct print targets exact freshly installed printer only after native confirmation',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const print=handlers['photo:collage-print'];
+ // Header-only mock fixture: fake decoder returns dimensions; no physical output.
+ const bytes=new Uint8Array([255,216,255,192,0,7,8,0,80,0,120,255,217]);
+ const req={bytes,device:'Office queue',copies:3,options:{paper:'A3',orientation:'landscape',margin:12,fit:'contain'},lang:'en'};
+ const fixture=()=>({printers:[{name:'Office queue',displayName:'HP Office',isDefault:false},{name:'Default queue',isDefault:true}],prompts:[],submissions:[],confirm:async()=>({response:1})});
+ try{
+  printFixture=fixture();assert.equal((await print(e,req)).ok,true);
+  assert.equal(printFixture.prompts.length,1);assert.match(printFixture.prompts[0].detail,/Office queue/);assert.match(printFixture.prompts[0].detail,/Copies: 3/);
+  assert.equal(printFixture.prompts[0].defaultId,0);assert.equal(printFixture.prompts[0].cancelId,0);
+  assert.deepEqual(printFixture.submissions,[{silent:true,deviceName:'Office queue',copies:3,printBackground:true,landscape:true,pageSize:'A3',margins:{marginType:'none'}}]);
+  printFixture=fixture();printFixture.confirm=async()=>({response:0});
+  assert.equal((await print(e,req)).canceled,true);assert.equal(printFixture.submissions.length,0);
+  printFixture=fixture();printFixture.confirm=async()=>{printFixture.printers=[{name:'Default queue'}];return {response:1};};
+  assert.deepEqual(await print(e,req),{ok:false,code:'no-printer'});assert.equal(printFixture.submissions.length,0);
+  printFixture=fixture();assert.deepEqual(await print(e,{...req,device:'HP Office'}),{ok:false,code:'no-printer'});assert.equal(printFixture.prompts.length,0);
+  printFixture=fixture();printFixture.confirm=async()=>{sender.mainFrame.url='https://invalid.example';return {response:1};};
+  assert.equal((await print(e,req)).canceled,true);assert.equal(printFixture.submissions.length,0);
+  sender.mainFrame.url=trustedPage;
+  printFixture=fixture();assert.equal((await print(e,{...req,device:null,copies:1})).ok,true);
+  assert.equal(printFixture.prompts.length,0);assert.equal(printFixture.submissions[0].silent,false);assert.equal('deviceName' in printFixture.submissions[0],false);
+ }finally{printFixture=null;}
 });

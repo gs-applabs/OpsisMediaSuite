@@ -160,6 +160,7 @@
     },
     "@electron/universal": {
       "minimatch": "11.0.10"
-    }
+    },
+    "plist": "5.0.1"
   }
 }
