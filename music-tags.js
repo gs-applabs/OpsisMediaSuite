@@ -10,6 +10,15 @@ function syncRead(b){if(b.length!==4||b.some(x=>x>127))throw Error('invalid sync
 function syncWrite(n){return Buffer.from([(n>>>21)&127,(n>>>14)&127,(n>>>7)&127,n&127]);}
 function infer(file){const parts=path.basename(file,path.extname(file)).split(' - ');return parts.length===2&&parts.every(x=>x.trim())?{artist:parts[0].trim(),title:parts[1].trim()}:{};}
 function clean(values){const out={};for(const k of Object.keys(fields)){const v=values?.[k];if(typeof v==='string'&&v.trim()&&v.length<=250&&!/[\u0000-\u001f\u007f]/.test(v)&&(k!=='year'||/^\d{4}$/.test(v.trim())))out[k]=v.trim();}return out;}
+// Preview common missing fields only; the format-specific writer still owns
+// native-frame checks and can reject or skip a proposed addition.
+function selectedTagPreview(values,metadata){
+ const add={},keep=[];
+ for(const [key,value] of Object.entries(clean(values))){
+  if(metadata?.common?.[key])keep.push(key);else add[key]=value;
+ }
+ return {add,keep};
+}
 // Read-only recovery of Greek text mislabelled as Latin-1/Windows-1252 in ID3.
  // Keep original tags untouched. Ambiguous legacy Greek code-page guessing is
  // deliberately excluded from automatic display/lookup; it needs explicit review.
@@ -314,7 +323,7 @@ async function readMp4(h,stat,values,common,cover){
  patch.bytes=prefix;patch.expectedSize=stat.size+patch.suffix.length;
  return {skip:prefix.length,patch};
 }
-async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,stagedOutput=false}={}){
+async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,stagedOutput=false,expectedIdentity=null}={}){
  const cover=inputCover?validateCover(inputCover):null;if(inputCover&&!cover)throw Error('invalid cover');
  const checkCancelled=()=>{if(cancelled())throw Object.assign(Error('cancelled'),{code:'cancelled'});};checkCancelled();
  const ext=path.extname(file).toLowerCase();if(!path.isAbsolute(file)||!['.mp3','.flac','.wav','.m4a','.ogg','.opus','.wma'].includes(ext)||/^(\\\\|\/\/)/.test(file))throw Error('unsupported local audio format');
@@ -323,8 +332,11 @@ async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,s
  // resolveLocal inspects every component and rejects symlinks/UNC/ADS.
  // Use its real path rather than confusing legitimate 8.3 aliases with redirects.
  file=canonical;
+ const previewCurrent=()=>expectedIdentity===null||require('./media-stream').mediaIdentitySync(file)===expectedIdentity;
+ if(!previewCurrent())throw Error('file changed since preview');
  const stat=await fs.lstat(file);if(!stat.isFile()||stat.nlink!==1||stat.size>maxFile||stat.size<10)throw Error('unsupported file');
  if(localPath(file)!==file)throw Error('redirected path');
+ if(!previewCurrent())throw Error('file changed since preview');
  const mm=await import('music-metadata');const meta=await mm.parseFile(file,{duration:false,skipCovers:!cover});
  if(ext==='.mp3'&&!/layer 3/i.test(meta.format.codec||''))throw Error('not verified MP3');if(ext==='.flac'&&!/FLAC/i.test(meta.format.codec||'')&&meta.format.container!=='FLAC')throw Error('not verified FLAC');
  const h=await fs.open(file,'r');let header,body,skip,patch;
@@ -342,7 +354,7 @@ async function complete(file,values,{cover:inputCover=null,cancelled=()=>false,s
   const check=await mm.parseFile(tmp,{duration:false,skipCovers:!patch.coverApplied});
   if(patch.coverApplied&&!check.common.picture?.some(p=>Buffer.from(p.data).equals(cover.data)))throw Error('cover verification failed');
   for(const [k,v] of Object.entries(patch.applied))if(Array.isArray(check.common[k])?!check.common[k].includes(v):String(check.common[k])!==v)throw Error('tag verification failed: '+k);
-  const same=async()=>{if(localPath(file)!==file)throw Error('redirected path');const s=await fs.lstat(file);if(s.size!==stat.size||s.mtimeMs!==stat.mtimeMs||s.ino!==stat.ino||s.dev!==stat.dev||s.nlink!==1||!s.isFile()||s.isSymbolicLink())throw Error('file changed during operation');};
+  const same=async()=>{if(!previewCurrent())throw Error('file changed since preview');if(localPath(file)!==file)throw Error('redirected path');const s=await fs.lstat(file);if(s.size!==stat.size||s.mtimeMs!==stat.mtimeMs||s.ino!==stat.ino||s.dev!==stat.dev||s.nlink!==1||!s.isFile()||s.isSymbolicLink())throw Error('file changed during operation');};
   checkCancelled();await same();
   // Internal unpublished converter output only: no user source backup needed.
   if(!stagedOutput){await fs.copyFile(file,backup,F.constants.COPYFILE_EXCL);await same();}checkCancelled();
@@ -355,4 +367,4 @@ function lyricsText(common){
  const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
  return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
 }
-module.exports={lyricsText,readLocalCover,infer,clean,readTrackText,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+module.exports={selectedTagPreview,lyricsText,readLocalCover,infer,clean,readTrackText,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

@@ -279,6 +279,22 @@
           <section id="playlistTrackInspector" class="playlist-track-inspector" aria-labelledby="playlistTrackInspectorTitle" hidden>
             <header><h3 id="playlistTrackInspectorTitle">Πληροφορίες τραγουδιού</h3><button type="button" class="small-btn" id="playlistTrackInspectorClose">×</button></header>
             <dl id="playlistTrackInspectorFields"></dl>
+            <button type="button" class="small-btn" id="trackMetadataEdit" data-i18n="pld.editTags" aria-expanded="false" aria-controls="trackMetadataForm" hidden>Συμπλήρωση ετικετών</button>
+            <form id="trackMetadataForm" class="track-metadata-form" hidden>
+              <p id="trackMetadataHint" class="hint">Επίλεξε το ίδιο αρχείο για επιβεβαίωση. Συμπληρώνονται μόνο κενές ετικέτες.</p>
+              <div class="track-metadata-fields">
+                <label><span data-i18n="tag.title">Τίτλος</span><input name="title" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.artist">Καλλιτέχνης</span><input name="artist" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.album">Άλμπουμ</span><input name="album" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.genre">Είδος</span><input name="genre" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.year">Έτος</span><input name="year" maxlength="4" pattern="[0-9]{4}" inputmode="numeric" type="text"></label>
+                <label><span data-i18n="tag.albumartist">Καλλιτέχνης άλμπουμ</span><input name="albumartist" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.composer">Συνθέτης</span><input name="composer" maxlength="250" type="text"></label>
+                <label><span data-i18n="tag.lyricist">Στιχουργός</span><input name="lyricist" maxlength="250" type="text"></label>
+              </div>
+              <p class="hint" data-i18n="tag.blankSkips">Κενό = παράλειψη</p>
+              <div class="track-metadata-actions"><button type="submit" class="small-btn" id="trackMetadataReview">Προεπισκόπηση και αποθήκευση</button><button type="button" class="small-btn" id="trackMetadataDismiss" data-i18n="pld.cancel">Ακύρωση</button></div>
+            </form>
           </section>
           <p id="playlistNoMatch" class="empty-hint" hidden role="status">Δεν βρέθηκαν τραγούδια</p>
           <p class="empty-hint" id="playlistEmptyHint" data-i18n="player.playlistEmpty">Η playlist είναι άδεια. Πρόσθεσε αρχεία ή σύρε τα εδώ.</p>

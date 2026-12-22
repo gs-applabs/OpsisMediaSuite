@@ -858,14 +858,34 @@ function createWindow() {
   win.once('closed',()=>{metadataCancelled=true;});
   ipcMain.handle('metadata:cancel',e=>{if(!fromMain(e)||!metadataBusy)return false;metadataCancelled=true;return true;});
   ipcMain.handle('metadata:complete',async(event,mode,values)=>{
-    if(!fromMain(event)||metadataBusy||!['auto','manual','online','fingerprint','cover','legacy'].includes(mode))return {error:'busy or denied'};
+    if(!fromMain(event)||metadataBusy||!['auto','manual','selectedManual','online','fingerprint','cover','legacy'].includes(mode))return {error:'busy or denied'};
     metadataBusy=true;metadataCancelled=false;
     try{
       const tags=require('./music-tags');
       const formats=mode==='legacy'?['mp3']:mode==='fingerprint'?['mp3','flac']:mode==='cover'?['mp3','flac','wav','m4a','ogg','opus']:['mp3','flac','wav','m4a','ogg','opus','wma'];
-      const picked=await dialog.showOpenDialog(win,{title:'Select '+formats.join(' / ').toUpperCase()+' files',properties:mode==='auto'?['openFile','multiSelections']:['openFile'],filters:[{name:formats.join(' / ').toUpperCase(),extensions:formats}]});
+      // Renderer-provided path is a selection hint, not a write grant.
+      const selectedMode=mode==='selectedManual';
+      const selected=selectedMode&&typeof values?.selectedPath==='string'&&values.selectedPath.length<=4096?localPath(values.selectedPath):null;
+      const proposed=selectedMode?tags.clean(values?.tags):null;
+      if(selectedMode&&(!selected||!formats.includes(path.extname(selected).slice(1).toLowerCase())||!Object.keys(proposed).length))return {error:'No supported local track or usable tag values'};
+      const picked=await dialog.showOpenDialog(win,{title:'Select '+formats.join(' / ').toUpperCase()+' files',properties:mode==='auto'?['openFile','multiSelections']:['openFile'],...(selectedMode?{defaultPath:selected}:{}),filters:[{name:formats.join(' / ').toUpperCase(),extensions:formats}]});
       if(picked.canceled||metadataCancelled||win.isDestroyed())return {cancelled:true};
       if(picked.filePaths.length>50)return {error:'Maximum 50 files per batch'};
+      if(selectedMode){
+        if(picked.filePaths.length!==1||localPath(picked.filePaths[0])!==selected)return {error:'Select the exact inspected track / Επιλέξτε το ίδιο τραγούδι'};
+        const {mediaIdentitySync}=require('./media-stream'),expected=mediaIdentitySync(selected);
+        const allowed=()=>!!expected&&fromMain(event)&&!metadataCancelled&&!win.isDestroyed()&&localPath(selected)===selected&&mediaIdentitySync(selected)===expected;
+        const metadata=await tags.readStableTrackMetadata(selected,{skipCovers:true,singleLink:true,allowed});
+        if(!metadata||!allowed())return {error:'Unsupported or changed local file'};
+        const preview=tags.selectedTagPreview(proposed,metadata);
+        if(!Object.keys(preview.add).length)return {error:'The proposed tags already exist / Οι προτεινόμενες ετικέτες υπάρχουν'};
+        const detail=[path.basename(selected),...Object.entries(preview.add).map(([k,v])=>k+' = '+v),
+          ...(preview.keep.length?['Existing fields kept: '+preview.keep.join(', ')]:[]),
+          'Only missing tags in supported layouts are added; existing frames and audio remain untouched. Original backup retained.'].join('\n');
+        const confirm=await dialog.showMessageBox(win,{type:'question',message:'Review missing tags / Έλεγχος νέων ετικετών',detail,buttons:['Cancel / Ακύρωση','Complete tags / Συμπλήρωση'],defaultId:0,cancelId:0,noLink:true});
+        if(confirm.response!==1||!allowed())return {cancelled:true};
+        return tagsWritten([{file:selected,...await tags.complete(selected,preview.add,{expectedIdentity:expected,cancelled:()=>!allowed()})}]);
+      }
       if(mode==='legacy'){
         const file=localPath(picked.filePaths[0]);
         if(!file||path.extname(file).toLowerCase()!=='.mp3')return {error:'Unsupported local MP3'};

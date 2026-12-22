@@ -1794,3 +1794,13 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 #tab-enhance :is(#btnResetEq,#btnResetBasicFx,#btnResetAdvancedFx,#btnResetFx){white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:32px;}
 #tab-enhance :is(.eq-band-reset,.enhancer-control-reset){min-width:28px;min-height:28px;padding:3px 6px;flex-shrink:0;font-size:15px;}
 #tab-enhance :is(.eq-band-reset,.enhancer-control-reset):focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+
+/* Selected-track tag completion: separate draft, original inspector retained. */
+#trackMetadataEdit[hidden],#trackMetadataForm[hidden]{display:none;}
+#trackMetadataEdit{margin-top:8px;white-space:normal;}
+.track-metadata-form{margin-top:8px;border-top:1px solid var(--panel-border);padding-top:8px;min-width:0;}
+.track-metadata-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:7px;}
+.track-metadata-fields label{display:grid;gap:4px;min-width:0;font-size:.8rem;overflow-wrap:anywhere;}
+.track-metadata-fields input{width:100%;min-width:0;box-sizing:border-box;}
+.track-metadata-actions{display:flex;flex-wrap:wrap;gap:6px;}
+.track-metadata-actions button{white-space:normal;min-height:32px;}

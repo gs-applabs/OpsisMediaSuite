@@ -247,3 +247,29 @@ test('shared metadata read refuses stale sender or replaced local file across bo
  const wrong=path.join(dir,'sample.txt');await fs.writeFile(wrong,'not media');
  assert.equal(await readStableTrackMetadata(wrong,{loadParser:async()=>parser}),null);
 });
+
+test('selected-track preview adds only missing common tags and filters invalid values',()=>{
+ const {selectedTagPreview}=require('../music-tags');
+ const original={common:{title:'Existing',genre:['Rock'],year:1990}},proposed={title:'New',genre:'Jazz',year:'2000',artist:'Artist',album:' Album ',extra:'x',composer:'bad\nname'};
+ assert.deepEqual(selectedTagPreview(proposed,original),{add:{artist:'Artist',album:'Album'},keep:['title','genre','year']});
+ assert.equal(original.common.title,'Existing');assert.equal(proposed.title,'New');
+ assert.deepEqual(selectedTagPreview({title:'No'},{common:{title:'Existing'}}),{add:{},keep:['title']});
+});
+test('selected-track writer rejects stale preview identity and preserves the exact original bytes',async t=>{
+ const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+ const {complete}=require('../music-tags'),{mediaIdentitySync}=require('../media-stream');
+ const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'opsis-stale-tags-')));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'track.mp3');await fs.writeFile(file,Buffer.alloc(64,7));
+ const expected=mediaIdentitySync(file);await fs.appendFile(file,Buffer.from([1,2,3]));
+ const bytes=await fs.readFile(file);
+ await assert.rejects(complete(file,{title:'Title'},{expectedIdentity:expected}),/file changed since preview/);
+ assert.deepEqual(await fs.readFile(file),bytes);assert.deepEqual(await fs.readdir(dir),['track.mp3']);
+});
+test('selected-track completion still requires same-file native selection, approval and identity',()=>{
+ const fs=require('node:fs'),path=require('node:path'),main=fs.readFileSync(path.join(__dirname,'../main.js'),'utf8');
+ const block=main.slice(main.indexOf('if(selectedMode){'),main.indexOf("if(mode==='legacy'){",main.indexOf('if(selectedMode){')));
+ assert.ok(block.includes('localPath(picked.filePaths[0])!==selected'));
+ assert.ok(block.includes('tags.readStableTrackMetadata(selected'));
+ assert.ok(block.includes('confirm.response!==1||!allowed()'));
+ assert.ok(block.includes('expectedIdentity:expected'));
+});
