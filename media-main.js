@@ -758,14 +758,25 @@ function init({ getMainWin, resolveFfmpegPath }) {
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
   const PrintDevices=require('./renderer/print-devices');
-  let printerDiscoveryBusy=false;
+  // Two visible printer pickers can share one in-flight OS query. Results
+  // are not cached across requests; a bounded wait protects the renderer.
+  let printerDiscovery=null;
   ipcMain.handle('photo:printers',async(e)=>{
-    if(!trusted(e)||printerDiscoveryBusy)return {ok:false,printers:[]};
-    printerDiscoveryBusy=true;
-    try{
-      const printers=PrintDevices.normalizePrinters(await e.sender.getPrintersAsync());
-      return trusted(e)?{ok:true,printers}:{ok:false,printers:[]};
-    }catch{return {ok:false,printers:[]};}finally{printerDiscoveryBusy=false;}
+    const failure={ok:false,printers:[]};
+    if(!trusted(e))return failure;
+    if(!printerDiscovery){
+      const owner=e.sender;
+      let timer;
+      const task=Promise.race([
+        Promise.resolve().then(()=>owner.getPrintersAsync()).then(raw=>({ok:true,printers:PrintDevices.normalizePrinters(raw)})).catch(()=>failure),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(failure),10000);})
+      ]).finally(()=>{clearTimeout(timer);if(printerDiscovery?.task===task)printerDiscovery=null;});
+      printerDiscovery={owner,task};
+    }
+    const current=printerDiscovery;
+    if(current.owner!==e.sender)return failure;
+    const result=await current.task;
+    return trusted(e)?result:failure;
   });
   async function createPhotoPdf(bytes,options={},print=false,testDevice=null,userJob=null){
     // Only the existing isolated native self-test may bypass the print dialog.
@@ -1927,6 +1938,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
               if(device){
                 const listed=await js("window.waveframe.photoPrinters()");
                 check('installed printer enumeration includes actual '+orientation+' Windows queue',listed?.ok===true&&listed.printers.some(p=>p.name===device));
+                if(orientation==='portrait'){
+                  const pickerState=await js("(async()=>{const target=document.getElementById('phCollagePrinter'),details=target.closest('details');for(let p=target.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;document.getElementById('phCollagePrintersRefresh').click();for(let i=0;i<80&&document.getElementById('phCollagePrinterStatus').dataset.state!=='ready';i++)await new Promise(r=>setTimeout(r,100));return {names:[...target.options].map(o=>o.value),state:document.getElementById('phCollagePrinterStatus').dataset.state};})()");
+                  check('collage printer picker displays actual installed Windows queue',pickerState?.state==='ready'&&pickerState.names.includes(device));
+                }
               }
               if(device){
                 const result=await createPhotoPdf(bytes,options,true,device);

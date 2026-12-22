@@ -37,7 +37,7 @@ r5Entries.push(['player','playlistDockMode','Θέση λίστας','Playlist do
 r5Entries.push(['photo','phPhotoPrinter','Εκτυπωτές φωτογραφιών','Photo printers','Επιλογή εγκατεστημένου εκτυπωτή ή του διαλόγου συστήματος για την επεξεργασμένη φωτογραφία.','Choose an installed printer or the system print dialog for the edited photograph.'],['photo','phCollagePrinter','Εκτυπωτές κολάζ','Collage printers','Εντοπισμός εγκατεστημένων εκτυπωτών και εκτύπωση κολάζ με επιβεβαίωση.','Discover installed printers and print collages with confirmation.']);
 entries.push(...r5Entries);
 const r5Titles=Object.freeze({
- phPhotoPrinter:lang=>printerUi(lang).title+' · '+(lang==='el'?'Photo Studio':'Photo Studio'),
+ phPhotoPrinter:lang=>printerUi(lang).title+' · Photo Studio',
  phCollagePrinter:lang=>printerUi(lang).title+' · Collage Studio',
  playlistDockMode:lang=>playlistDockUi(lang).title,
  subtitleDraftHeading:lang=>subtitleDraftUi(lang).title,

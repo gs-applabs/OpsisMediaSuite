@@ -191,3 +191,13 @@ test('print IPC rejects unbounded copies and invalid explicit devices before dec
   assert.deepEqual(await handlers['photo:collage-print'](e,{...req,bytes:new Uint8Array([255,216,255,217])}),{ok:false});
  }
 });
+
+test('two trusted print pickers coalesce only in-flight OS enumeration',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};let resolve,calls=0;
+ sender.getPrintersAsync=()=>{calls++;return new Promise(r=>resolve=r);};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const list=handlers['photo:printers'],a=list(e),b=list(e);
+ await Promise.resolve();assert.equal(calls,1);resolve([{name:'Installed'}]);
+ assert.deepEqual(await a,await b);
+ sender.getPrintersAsync=async()=>[{name:'New'}];assert.equal((await list(e)).printers[0].name,'New');
+});

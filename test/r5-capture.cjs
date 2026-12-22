@@ -60,6 +60,21 @@ async function capture(){
  }finally{win.webContents.setZoomFactor(originalZoom);await evaluate("setPlaylistDrawer(false);setPlaylistDock('bottom',360,true)").catch(()=>{});}
  if(manifest.docks.length!==6)throw Error('Incomplete docking evidence');
  console.log('PASS actual docking screenshots 6/6');
+ manifest.printers=[];
+ await evaluate("(async()=>{applyLayout('default');setLanguage('el');showTab('photo');await loadPhoto();})()");
+ for(const prefix of ['phPhoto','phCollage']){
+  const state=await evaluate("(async()=>{const prefix="+JSON.stringify(prefix)+",select=document.getElementById(prefix+'Printer'),status=document.getElementById(prefix+'PrinterStatus');OpsisSections.reveal(select);for(let p=select.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;document.getElementById(prefix+'PrintersRefresh').click();for(let i=0;i<110&&status.dataset.state!=='ready'&&status.dataset.state!=='error';i++)await new Promise(r=>setTimeout(r,100));select.scrollIntoView({block:'center',behavior:'instant'});return {state:status.dataset.state,names:[...select.options].map(o=>o.value),visible:select.getClientRects().length>0};})()");
+  if(!state.visible||!['ready','error'].includes(state.state)||state.names[0]!=='')throw Error('Printer picker state '+JSON.stringify(state));
+  const queueNames=[process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].filter(Boolean);
+  if(queueNames.length&&(!queueNames.every(n=>state.names.includes(n))||state.state!=='ready'))throw Error('Actual Windows queue absent in picker '+prefix);
+  await delay(350);
+  const img=await win.webContents.capturePage(),file='printers-'+prefix+'.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty printer capture');
+  fs.writeFileSync(path.join(output,file),bytes);
+  manifest.printers.push({prefix,file,state:state.state,installedCount:state.names.length-1,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+ }
+ if(manifest.printers.length!==2)throw Error('Incomplete printer screenshots');
+ console.log('PASS actual printer picker screenshots 2/2');
  // Actual shared Canvas renderer, driven by controlled test samples.
  // No claim that these samples are recordings of real music.
  manifest.visualizers=[];
@@ -74,7 +89,7 @@ async function capture(){
  }
  if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
  console.log('PASS actual shared Canvas renderer captures 20/20');
- fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length},null,2));
+ fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length},null,2));
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();

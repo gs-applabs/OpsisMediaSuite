@@ -1,5 +1,8 @@
 name: R16.9 dependency security resolution (test only)
 on:
+  push:
+    branches: ['chatgpt/r41-media-source-closure']
+    paths: ['.github/workflows/r16-9-dependency-resolution.yml']
   pull_request:
     paths:
       - '.github/workflows/r16-9-dependency-resolution.yml'
@@ -14,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -24,7 +27,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item package-lock.json "$env:RUNNER_TEMP/opsis-before-lock.json"
-          node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.overrides={...p.overrides,'cross-spawn':'7.1.2','semver@7':'7.8.6',tar:'8.0.5','app-builder-lib':{...p.overrides?.['app-builder-lib'],minimatch:'11.0.10'},'@electron/universal':{...p.overrides?.['@electron/universal'],minimatch:'11.0.10'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+          node -e "const fs=require('node:fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.overrides={...p.overrides,'cross-spawn':'7.1.2','semver@7':'7.8.6',tar:'8.0.5',plist:'5.0.1','app-builder-lib':{...p.overrides?.['app-builder-lib'],minimatch:'11.0.10'},'@electron/universal':{...p.overrides?.['@electron/universal'],minimatch:'11.0.10'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
           if ($LASTEXITCODE) { throw 'manifest edit failed' }
           npm install --package-lock-only --ignore-scripts --no-audit --fund=false --registry=https://registry.npmjs.org
           if ($LASTEXITCODE) { throw 'npm lock resolution failed' }
@@ -49,6 +52,7 @@ jobs:
           for(const [k,v] of Object.entries(after.packages)){
             if(k.endsWith('/semver'))assert.equal(v.version,({5:'5.7.3',6:'6.3.2',7:'7.8.6'})[Number(v.version.split('.')[0])],k);
             if(k.endsWith('/tar'))assert.equal(v.version,'8.0.5');
+            if(k.endsWith('/plist'))assert.equal(v.version,'5.0.1');
             if(k.endsWith('/cross-spawn'))assert.equal(v.version,'7.1.2');
             if(k.endsWith('/minimatch')){const major=Number(v.version.split('.')[0]);assert.ok(major<7||major===11&&v.version==='11.0.10',k+' '+v.version);}
           }
@@ -78,6 +82,13 @@ jobs:
             assert.equal(new m.Minimatch('!**/*.exe').match('renderer/app.js'),true);
             assert.equal(new m.Minimatch('**/*.exe').match('renderer/app.js'),false);
             console.log('PASS minimatch API '+owner);
+          }
+          for(const owner of ['app-builder-lib','@electron/osx-sign','@electron/universal']){
+            const r=createRequire(path.resolve('node_modules',owner,'package.json')),plist=r('plist');
+            assert.equal(typeof plist.parse,'function');assert.equal(typeof plist.build,'function');
+            const fixture={CFBundleIdentifier:'org.gs.applabs.opsismediasuite',CFBundleVersion:'3.1.1'};
+            assert.deepEqual(plist.parse(plist.build(fixture)),fixture);
+            console.log('PASS patched plist API '+owner);
           }
           for(const [owner,expected] of [['app-builder-lib','7.8.6'],['tiny-async-pool','5.7.3']]){
             const r=createRequire(path.resolve('node_modules',owner,'package.json')),semver=r('semver');

@@ -32,10 +32,12 @@ jobs:
       - name: Dependency audit (production and development)
         run: npm audit --audit-level=high
       - name: FFmpeg for actual conversion tests
+        if: always() && steps.install.outcome == 'success'
         id: ffmpeg
         shell: pwsh
         run: ./.github/scripts/ensure-ffmpeg.ps1
       - name: Build native DSP test adapter
+        if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success'
         id: dsp
         shell: pwsh
         run: |
@@ -45,12 +47,13 @@ jobs:
           if ($LASTEXITCODE) { throw 'native DSP build failed' }
           if (-not (Test-Path native-dsp-build/Release/opsis_dsp_pcm.exe)) { throw 'adapter missing' }
       - name: Full unit, security, locale and real conversion suite
+        if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'
         shell: pwsh
         run: |
           npm test 2>&1 | Tee-Object -FilePath r5-unit.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Queue migration and three isolated process restarts
-        if: always() && steps.install.outcome == 'success'
+        if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success'
         run: node test/queue-restart.js
       - name: Set up isolated Microsoft Print to PDF queues (never the default printer)
         id: print_setup
@@ -75,10 +78,6 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python test/r5-print-verify.py "$env:RUNNER_TEMP/r5-print-evidence"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Remove isolated print queues
-        if: always() && steps.print_setup.outcome != 'skipped'
-        shell: pwsh
-        run: ./test/r5-print-driver.ps1 -Mode cleanup
       - name: Capture actual application workspaces and visualizers
         if: always() && steps.install.outcome == 'success'
         shell: pwsh
@@ -96,6 +95,10 @@ jobs:
           } finally {
             git restore -- main.js
           }
+      - name: Remove isolated print queues
+        if: always() && steps.print_setup.outcome != 'skipped'
+        shell: pwsh
+        run: ./test/r5-print-driver.ps1 -Mode cleanup
       - name: Upload exact-run logs and real screenshots (no publication)
         if: always()
         uses: actions/upload-artifact@v4
