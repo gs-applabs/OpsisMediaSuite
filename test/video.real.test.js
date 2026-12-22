@@ -239,10 +239,25 @@ test('real noise reduction lowers the noise of a noisy recording', { skip }, asy
 
 test('four creative encoding profiles produce actual decodable H264 outputs without touching the input',{skip},async()=>{
  const encoder=sw264();assert.ok(encoder,'software H264 encoder required');const before=fs.readFileSync(SRC);
- for(const preset of ['screenDetail','lowBandwidth','interlaced25','silentReview']){
-  const r=await encode({preset,suffix:'-'+preset},new Set([encoder]));const {info,dec}=await check(r.output);
+ const evidence=process.env.OPSIS_R5_CREATIVE_ENCODE_EVIDENCE;
+ const crypto=require('node:crypto'),digest=b=>crypto.createHash('sha256').update(b).digest('hex'),records=[];
+ // Actual interlaced moving video, not merely a progressive clip with a filter enabled.
+ const interlaced=path.join(dir,'interlaced-fixture.mkv');
+ ff(['-i',SRC,'-map','0:v:0','-map','0:a:0','-vf','fps=50,tinterlace=mode=interleave_top','-c:v','mpeg2video','-flags','+ilme+ildct','-top','1','-q:v','3','-c:a','copy',interlaced]);
+ const interlacedBefore=fs.readFileSync(interlaced);
+ if(evidence){fs.mkdirSync(evidence,{recursive:true});fs.copyFileSync(SRC,path.join(evidence,'source.mp4'));fs.copyFileSync(interlaced,path.join(evidence,'source-interlaced.mkv'));}
+ for(const preset of Object.keys(V.CREATIVE_PRESETS)){
+  const input=preset==='interlaced25'?interlaced:SRC,config=V.validateOptions({preset});
+  assert.ok(config.ok);const r=await encode({preset,suffix:'-'+preset},new Set([encoder]),input),{info,dec}=await check(r.output);
   assert.equal(info.video.codec,'h264');assert.ok(info.video.height<=360);assert.ok(Math.abs(dec.decodedSeconds-3)<.4);
+  assert.ok(Math.abs(info.video.fps-(preset==='lowBandwidth'?24:25))<.1);
   assert.equal(info.audio.length,preset==='silentReview'?0:1);assert.ok(fs.statSync(r.output).size>0);
+  if(evidence){
+   const file='encode-'+preset+'.mp4',frame='encode-'+preset+'.png',clip=path.join(evidence,file),image=path.join(evidence,frame);
+   fs.copyFileSync(r.output,clip);ff(['-ss','0.5','-i',clip,'-frames:v','1','-vf','scale=480:-2','-threads','1',image]);
+   records.push({id:preset,config:V.CREATIVE_PRESETS[preset],source:preset==='interlaced25'?'source-interlaced.mkv':'source.mp4',file,frame,sha256:digest(fs.readFileSync(clip)),frameSha256:digest(fs.readFileSync(image)),bytes:fs.statSync(clip).size,video:info.video,audioStreams:info.audio.length,decodedSeconds:dec.decodedSeconds});
+  }
  }
- assert.deepEqual(fs.readFileSync(SRC),before);
+ assert.deepEqual(fs.readFileSync(SRC),before);assert.deepEqual(fs.readFileSync(interlaced),interlacedBefore);
+ if(evidence)fs.writeFileSync(path.join(evidence,'manifest.json'),JSON.stringify({commit:process.env.GITHUB_SHA||null,source:'Original generated FFmpeg test signal, not real user footage',sourceSha256:digest(before),interlacedSha256:digest(interlacedBefore),records},null,2));
 });

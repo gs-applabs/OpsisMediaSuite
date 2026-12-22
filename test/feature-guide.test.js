@@ -732,3 +732,12 @@ test('shared renderer region API preserves the desktop host canvas and all modes
 });
 
 test('all 14 new creative recipe labels and photo preview labels are available in 20 locales',()=>{assert.equal(guide.creativeRecipeIds.length,14);assert.equal(new Set(guide.creativeRecipeIds).size,14);for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])for(const key of [...guide.creativeRecipeIds,'lookPreview','originalColor','selectedLook','lookNote'])assert.ok(guide.creativeRecipeLabel(key,lang));assert.equal(guide.creativeRecipeLabel('constructor','en'),null);});
+
+test('creative inventory has exactly 20 unique production-owner recipes without counting baseline modes',()=>{
+ const S=require('../renderer/shared-visualizers'),P=require('../renderer/photolib'),C=require('../renderer/collage'),V=require('../renderer/vidlib');
+ const visualizers=S.creativeAssets.map(a=>a.id),recipes=[...Object.keys(P.CREATIVE_LOOKS),...Object.keys(C.CREATIVE_TEMPLATES),...Object.keys(V.CREATIVE_PRESETS)];
+ assert.equal(visualizers.length,6);assert.equal(recipes.length,14);assert.deepEqual([...guide.creativeRecipeIds].sort(),recipes.sort());
+ assert.equal(new Set([...visualizers,...recipes]).size,20);
+ assert.ok(visualizers.every(id=>!S.baselineModes.includes(id)));
+ assert.equal(Object.keys(V.PRESETS).length,12);
+});

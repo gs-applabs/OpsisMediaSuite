@@ -49,6 +49,8 @@ jobs:
       - name: Full unit, security, locale and real conversion suite
         if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'
         shell: pwsh
+        env:
+          OPSIS_R5_CREATIVE_ENCODE_EVIDENCE: ${{ runner.temp }}/r5-creative-encoding
         run: |
           npm test 2>&1 | Tee-Object -FilePath r5-unit.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -83,6 +85,7 @@ jobs:
         shell: pwsh
         run: |
           $env:OPSIS_R5_CAPTURE_DIR = Join-Path $env:RUNNER_TEMP 'r5-captures'
+          $env:OPSIS_R5_CREATIVE_ENCODE_EVIDENCE = Join-Path $env:RUNNER_TEMP 'r5-creative-encoding'
           $env:WAVEFRAME_USER_DATA = Join-Path $env:RUNNER_TEMP 'r5-capture-isolated-profile'
           $env:WAVEFRAME_NO_SPLASH = '1'
           New-Item -ItemType Directory -Force -Path $env:OPSIS_R5_CAPTURE_DIR | Out-Null
@@ -109,5 +112,6 @@ jobs:
             r5-electron.log
             ${{ runner.temp }}/r5-captures/
             ${{ runner.temp }}/r5-print-evidence/
+            ${{ runner.temp }}/r5-creative-encoding/
           if-no-files-found: warn
           retention-days: 14

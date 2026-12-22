@@ -1628,6 +1628,8 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
           if(typeof frame==='string')frames.push(frame);
           if(process.env.OPSIS_R5_PRINT_EVIDENCE&&typeof frame==='string')fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-look-'+id+'.png'),Buffer.from(frame.split(',')[1],'base64'));
         }
+        check('all six actual look previews are distinct',new Set(frames).size===6);
+        if(process.env.OPSIS_R5_PRINT_EVIDENCE){const originalFrame=await js("document.getElementById('phLookBefore').toDataURL('image/png')");if(typeof originalFrame==='string'&&originalFrame.startsWith('data:image/png;base64,'))fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-look-original.png'),Buffer.from(originalFrame.split(',')[1],'base64'));}
         check('creative preview does not edit current photo or original',frames.length===6&&await js("document.getElementById('phUndo').disabled&&document.getElementById('ph_exposure').value==='0'")&&fs.readFileSync(png).equals(original));
         if(process.env.OPSIS_R5_PRINT_EVIDENCE){await js("document.getElementById('phLookPreviewPanel').scrollIntoView({block:'center',behavior:'instant'});1");await new Promise(r=>setTimeout(r,150));const image=await win.webContents.capturePage();check('actual photo look preview screenshot',!image.isEmpty());if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-look-preview.png'),image.toPNG());}
         await js("(()=>{document.getElementById('phLookPreviewPanel').open=false;document.getElementById('phLook').value='neutral';return 1})()");

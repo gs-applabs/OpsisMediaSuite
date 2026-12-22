@@ -1,6 +1,6 @@
 'use strict';
 // Candidate-only harness, loaded from the actual main entrypoint in CI.
-const {app,BrowserWindow}=require('electron');
+const {app,BrowserWindow,nativeImage}=require('electron');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const output=process.env.OPSIS_R5_CAPTURE_DIR;
@@ -156,6 +156,52 @@ async function capture(){
  const region=await evaluate("(()=>{const c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d');g.fillStyle='#123456';g.fillRect(0,0,640,360);const e=OpsisSharedVisualizers.create(),f=new Uint8Array(512).fill(220),t=new Uint8Array(256).fill(128);for(const mode of OpsisSharedVisualizers.modes)e.drawRegion(mode,g,40,50,550,250,f,t);return [...g.getImageData(2,2,1,1).data].join(',')==='18,52,86,255'})()");
  if(!region)throw Error('Shared region renderer changed unrelated desktop pixels');
  console.log('PASS real Canvas region isolation and complete visualizer atlas');
+
+ // Exact source-driven inventory. Use only actual renderer/test outputs.
+ // This is a feasibility/evidence pack, not an installed acceptance verdict.
+ if(process.env.OPSIS_R5_CREATIVE_ENCODE_EVIDENCE){
+  const photoRoot=process.env.OPSIS_R5_PRINT_EVIDENCE,encodeRoot=process.env.OPSIS_R5_CREATIVE_ENCODE_EVIDENCE;
+  if(!photoRoot)throw Error('Missing native creative photo evidence root');
+  const S=require('../renderer/shared-visualizers'),P=require('../renderer/photolib'),C=require('../renderer/collage'),V=require('../renderer/vidlib'),G=require('../renderer/feature-guide');
+  const encoding=JSON.parse(fs.readFileSync(path.join(encodeRoot,'manifest.json'),'utf8'));
+  if(encoding.commit!==manifest.commit||encoding.records.length!==4)throw Error('Encoding evidence does not belong to exact run');
+  const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+  for(const [name,sha] of [['source.mp4',encoding.sourceSha256],['source-interlaced.mkv',encoding.interlacedSha256]])if(digest(fs.readFileSync(path.join(encodeRoot,name)))!==sha)throw Error('Source fixture changed '+name);
+  const assets=[],thumbs=[];
+  function append(id,category,recipe,root,file,relativePath,extra={}){
+   if(!/^[A-Za-z][A-Za-z0-9]+$/.test(id)||assets.some(a=>a.id===id))throw Error('Invalid or duplicate creative ID '+id);
+   const full=path.join(root,file),bytes=fs.readFileSync(full);
+   if(bytes.length<24||bytes.length>20*1024*1024||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw Error('Missing actual PNG '+file);
+   const image=nativeImage.createFromPath(full),size=image.getSize();if(image.isEmpty()||!size.width||!size.height)throw Error('Empty image '+file);
+   const scale=Math.min(1,400/size.width,240/size.height),small=image.resize({width:Math.max(1,Math.round(size.width*scale)),height:Math.max(1,Math.round(size.height*scale)),quality:'best'});
+   const label=G.creativeRecipeLabel(id,'en')||S.creativeAssets.find(a=>a.id===id)?.label;if(!label)throw Error('Missing label '+id);
+   assets.push({id,category,version:1,label,source:'GS App Labs original procedural recipe',license:'MIT',recipe,preview:{file:relativePath,sha256:digest(bytes),width:size.width,height:size.height},...extra});
+   thumbs.push({id,category,label,src:small.toDataURL(),width:small.getSize().width,height:small.getSize().height});
+  }
+  for(const a of S.creativeAssets){
+   const recorded=manifest.visualizers.find(v=>v.mode===a.id);if(!recorded||recorded.visiblePixels<=0)throw Error('Missing renderer capture '+a.id);
+   append(a.id,'visualizer',a,output,recorded.file,'r5-captures/'+recorded.file);
+   if(assets.at(-1).preview.sha256!==recorded.sha256)throw Error('Visualizer hash mismatch');
+  }
+  for(const [id,recipe] of Object.entries(P.CREATIVE_LOOKS))append(id,'photo',recipe,photoRoot,'photo-look-'+id+'.png','r5-print-evidence/photo-look-'+id+'.png');
+  for(const [id,recipe] of Object.entries(C.CREATIVE_TEMPLATES))append(id,'collage',recipe,photoRoot,'collage-template-'+id+'.png','r5-print-evidence/collage-template-'+id+'.png');
+  for(const [id,recipe] of Object.entries(V.CREATIVE_PRESETS)){
+   const record=encoding.records.find(x=>x.id===id);
+   if(!record||record.file!=='encode-'+id+'.mp4'||record.frame!=='encode-'+id+'.png'||record.video?.codec!=='h264'||record.decodedSeconds<2.6||record.decodedSeconds>3.4||JSON.stringify(record.config)!==JSON.stringify(recipe)||digest(fs.readFileSync(path.join(encodeRoot,record.file)))!==record.sha256)throw Error('Invalid encoding evidence '+id);
+   append(id,'encoding',recipe,encodeRoot,record.frame,'r5-creative-encoding/'+record.frame,{output:{file:'r5-creative-encoding/'+record.file,sha256:record.sha256,bytes:record.bytes,video:record.video,audioStreams:record.audioStreams,decodedSeconds:record.decodedSeconds}});
+   if(assets.at(-1).preview.sha256!==record.frameSha256)throw Error('Encoded frame hash mismatch '+id);
+  }
+  const counts=Object.fromEntries(['visualizer','photo','collage','encoding'].map(category=>[category,assets.filter(a=>a.category===category).length]));
+  if(assets.length!==20||JSON.stringify(counts)!==JSON.stringify({visualizer:6,photo:6,collage:4,encoding:4})||G.creativeRecipeIds.some(id=>!assets.some(a=>a.id===id)))throw Error('Creative evidence inventory incomplete');
+  const photoReference=path.join(photoRoot,'photo-look-original.png'),original=fs.readFileSync(photoReference);
+  if(new Set(assets.filter(a=>a.category==='photo').map(a=>a.preview.sha256)).size!==6)throw Error('Duplicate photo look output');
+  const atlas=await evaluate("(async()=>{const items="+JSON.stringify(thumbs)+",canvas=document.createElement('canvas'),margin=28,cols=6,tw=244,th=182,rows=['visualizer','photo','collage','encoding'];canvas.width=margin*2+cols*tw;canvas.height=124+rows.length*(th+46)+margin;const g=canvas.getContext('2d');g.fillStyle='#101722';g.fillRect(0,0,canvas.width,canvas.height);g.fillStyle='#edf4ff';g.font='600 42px sans-serif';g.fillText('OPSIS Media Suite — R5 creative collection',margin,54);g.fillStyle='#a8b9cf';g.font='18px sans-serif';g.fillText('20 actual renderer / encoder outputs · original controlled fixtures · source feasibility, not installed acceptance',margin,87);for(let row=0;row<rows.length;row++){const y=124+row*(th+46);g.fillStyle='#d3e2f5';g.font='600 22px sans-serif';g.fillText(({visualizer:'Music visualizers',photo:'Photo color looks',collage:'Collage templates',encoding:'Actual encoded video frames'})[rows[row]],margin,y+24);for(const [i,tile] of items.filter(x=>x.category===rows[row]).entries()){const x=margin+i*tw,top=y+40;g.fillStyle='#1b2635';g.fillRect(x+4,top,tw-10,th-6);const im=new Image();im.src=tile.src;await im.decode();const scale=Math.min((tw-24)/im.width,138/im.height),w=im.width*scale,h=im.height*scale;g.drawImage(im,x+(tw-w)/2,top+7+(138-h)/2,w,h);g.fillStyle='#edf4ff';g.font='600 16px sans-serif';g.fillText(tile.label,x+12,top+162,tw-26);}}return canvas.toDataURL('image/png').split(',')[1]})()");
+  const image=Buffer.from(atlas,'base64');fs.writeFileSync(path.join(output,'creative-collection-atlas.png'),image);
+  const collection={schema:1,commit:manifest.commit,status:'SOURCE_FEASIBILITY_EVIDENCE_ONLY',counts,photoReference:{file:'r5-print-evidence/photo-look-original.png',sha256:digest(original)},atlas:{file:'r5-captures/creative-collection-atlas.png',sha256:digest(image)},assets,limitations:['Actual controlled test fixtures, not a physical or installed release test','Both-host installed visualizer parity and human visual review remain separate gates']};
+  fs.writeFileSync(path.join(output,'creative-collection-manifest.json'),JSON.stringify(collection,null,2));manifest.creativeCollection={file:'creative-collection-manifest.json',counts,total:assets.length,atlas:collection.atlas.file};
+  console.log('PASS actual creative feasibility evidence: 6 visualizers + 6 photo looks + 4 collage templates + 4 decoded video outputs = 20');
+ }
+
  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
  fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,visualizerPickerScreenshots:manifest.visualizerPicker.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length,selectedPrinterScreenshots:manifest.selectedPrinters.length,selectedPrinterEvidence:isolatedQueues.length?'captured':'blocked-no-isolated-queues',appearanceScreenshots:manifest.appearances.length,skinsCovered:new Set(manifest.appearances.map(x=>x.skin)).size,localesCovered:new Set(manifest.appearances.map(x=>x.lang)).size},null,2));
 }
