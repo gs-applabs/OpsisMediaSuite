@@ -3,15 +3,24 @@
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.OpsisPrintDevices=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  const MAX_PRINTERS=256;
  const validName=v=>typeof v==='string'&&v.length>=1&&v.length<=512&&v.trim().length>0&&!/[\u0000-\u001f\u007f-\u009f]/.test(v);
- function normalizePrinters(raw){
+ function normalizePrinters(raw,defaultName=null){
   if(!Array.isArray(raw))return [];
   const seen=new Set(),out=[];
   for(const p of raw.slice(0,4096)){
    if(!p||!validName(p.name)||seen.has(p.name))continue;
    seen.add(p.name);
-   out.push({name:p.name,displayName:validName(p.displayName)?p.displayName:p.name,isDefault:p.isDefault===true});
+   out.push({name:p.name,displayName:validName(p.displayName)?p.displayName:p.name,isDefault:validName(defaultName)?p.name===defaultName:p.isDefault===true});
   }
   return out.sort((a,b)=>Number(b.isDefault)-Number(a.isDefault)||a.displayName.localeCompare(b.displayName)||a.name.localeCompare(b.name)).slice(0,MAX_PRINTERS);
+ }
+ function parseDefaultPrinter(raw,platform){
+  if(typeof raw!=='string'||raw.length>4096)return null;
+  let value=raw.replace(/^\uFEFF/,'').trim();
+  if(platform!=='win32'){
+   const match=/^system default destination: (.+)$/i.exec(value);
+   value=match?.[1]||'';
+  }
+  return validName(value)?value:null;
  }
  function selection(value,printers){
   if(value==='')return {ok:true,device:null};
@@ -67,5 +76,5 @@
   sync();if(details?.open)reload();
   return Object.freeze({sync,reload,available:()=>!busy&&!stale&&validCopies()&&(state!=='ready'||printers.length>0),request:()=>({device:choice||null,copies:choice?Number(copies.value):1}),removed:()=>{stale=true;sync();reload();}});
  }
- return {MAX_PRINTERS,validName,normalizePrinters,selection,mount};
+ return {MAX_PRINTERS,validName,normalizePrinters,parseDefaultPrinter,selection,mount};
 });

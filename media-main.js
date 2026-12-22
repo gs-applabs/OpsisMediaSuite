@@ -81,7 +81,20 @@ function siblingSubtitles(video,languages=['el','en']) {
   return out;
 }
 
-function init({ getMainWin, resolveFfmpegPath }) {
+// Electron 36+ removed PrinterInfo.isDefault/status. Resolve the real default
+// independently from the OS, using only fixed executable paths and commands.
+// If unavailable, do not invent a default or an online/offline state.
+async function readSystemDefaultPrinter(){
+  if(!['win32','linux','darwin'].includes(process.platform))return null;
+  const windows=process.platform==='win32';
+  const exe=windows?path.join(process.env.SystemRoot||'C:\\Windows','System32','WindowsPowerShell','v1.0','powershell.exe'):'/usr/bin/lpstat';
+  const args=windows?['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-CimInstance -ClassName Win32_Printer -Filter "Default = TRUE" | Select-Object -First 1 -ExpandProperty Name']:['-d'];
+  try{
+    const raw=await new Promise((resolve,reject)=>require('node:child_process').execFile(exe,args,{encoding:'utf8',windowsHide:true,timeout:4000,maxBuffer:16384,...(!windows?{env:{...process.env,LC_ALL:'C',LANG:'C'}}:{})},(err,stdout)=>err?reject(err):resolve(stdout)));
+    return require('./renderer/print-devices').parseDefaultPrinter(raw,process.platform);
+  }catch{return null;}
+}
+function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSystemDefaultPrinter }) {
   let closing=false;
   app.once('before-quit',()=>{closing=true;});
   const trusted = (e) => { const w = getMainWin(); return !closing && !!w && !w.isDestroyed() && e.sender === w.webContents && !!e.senderFrame && e.senderFrame === w.webContents.mainFrame && isMainPage(e.senderFrame.url,app.isPackaged); };
@@ -768,7 +781,8 @@ function init({ getMainWin, resolveFfmpegPath }) {
       const owner=e.sender;
       let timer;
       const task=Promise.race([
-        Promise.resolve().then(()=>owner.getPrintersAsync()).then(raw=>({ok:true,printers:PrintDevices.normalizePrinters(raw)})).catch(()=>failure),
+        Promise.all([Promise.resolve().then(()=>owner.getPrintersAsync()),Promise.resolve().then(()=>getSystemDefaultPrinter()).catch(()=>null)])
+          .then(([raw,defaultName])=>({ok:true,printers:PrintDevices.normalizePrinters(raw,defaultName)})).catch(()=>failure),
         new Promise(resolve=>{timer=setTimeout(()=>resolve(failure),10000);})
       ]).finally(()=>{clearTimeout(timer);if(printerDiscovery?.task===task)printerDiscovery=null;});
       printerDiscovery={owner,task};

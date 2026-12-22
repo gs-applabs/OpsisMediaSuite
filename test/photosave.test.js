@@ -180,7 +180,7 @@ test('TIFF drop accepts only bounded bytes from the trusted frame and never gran
 test('installed printers enumeration is frame-bound, minimal and fresh',async()=>{
  const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
  let calls=0;sender.getPrintersAsync=async()=>{calls++;return [{name:'Office',displayName:'HP Office',isDefault:true,options:{private:'not exposed'}},{name:'Microsoft Print to PDF'},{name:'Office'},{name:'bad\nname'}];};
- M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null,getSystemDefaultPrinter:async()=>null});
  const list=handlers['photo:printers'];
  assert.deepEqual(await list({sender,senderFrame:{}}),{ok:false,printers:[]});assert.equal(calls,0);
  const result=await list(e);assert.equal(result.ok,true);assert.equal(result.printers.length,2);
@@ -209,7 +209,7 @@ test('print IPC rejects unbounded copies and invalid explicit devices before dec
 test('two trusted print pickers coalesce only in-flight OS enumeration',async()=>{
  const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};let resolve,calls=0;
  sender.getPrintersAsync=()=>{calls++;return new Promise(r=>resolve=r);};
- M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null,getSystemDefaultPrinter:async()=>null});
  const list=handlers['photo:printers'],a=list(e),b=list(e);
  await Promise.resolve();assert.equal(calls,1);resolve([{name:'Installed'}]);
  assert.deepEqual(await a,await b);
@@ -240,4 +240,18 @@ test('direct print targets exact freshly installed printer only after native con
   printFixture=fixture();assert.equal((await print(e,{...req,device:null,copies:1})).ok,true);
   assert.equal(printFixture.prompts.length,0);assert.equal(printFixture.submissions[0].silent,false);assert.equal('deviceName' in printFixture.submissions[0],false);
  }finally{printFixture=null;}
+});
+
+test('current Electron printer list uses an exact independently resolved OS default',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
+ sender.getPrintersAsync=async()=>[{name:'PDF',displayName:'Virtual'},{name:'Office',displayName:'HP printer'}];
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null,getSystemDefaultPrinter:async()=>'Office'});
+ const r=await handlers['photo:printers'](e);
+ assert.equal(r.ok,true);assert.equal(r.printers[0].name,'Office');assert.equal(r.printers[0].isDefault,true);assert.equal(r.printers[1].isDefault,false);
+ const P=require('../renderer/print-devices');
+ assert.equal(P.parseDefaultPrinter('Office\r\n','win32'),'Office');
+ assert.equal(P.parseDefaultPrinter('system default destination: Office\n','linux'),'Office');
+ assert.equal(P.parseDefaultPrinter('no system default destination','linux'),null);
+ assert.equal(P.parseDefaultPrinter('Office\nOther','win32'),null);
+ assert.equal(P.normalizePrinters([{name:'PDF'},{name:'Office'}],'missing').some(p=>p.isDefault),false);
 });
