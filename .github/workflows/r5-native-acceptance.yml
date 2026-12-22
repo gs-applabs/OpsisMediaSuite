@@ -47,6 +47,11 @@ jobs:
         run: |
           npm test 2>&1 | Tee-Object -FilePath r5-unit.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Set up isolated Microsoft Print to PDF queues (never the default printer)
+        id: print_setup
+        if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'
+        shell: pwsh
+        run: ./test/r5-print-driver.ps1 -Mode setup
       - name: Electron self-test with real renderer
         if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'
         shell: pwsh
@@ -57,7 +62,19 @@ jobs:
         run: |
           npm run selftest 2>&1 | Tee-Object -FilePath r5-electron.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-      - name: Capture actual application workspaces (48 screenshots)
+      - name: Render and compare actual Microsoft and Chromium PDF output
+        if: always() && steps.print_setup.outcome == 'success'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check PyMuPDF==1.26.5
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python test/r5-print-verify.py "$env:RUNNER_TEMP/r5-print-evidence"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Remove isolated print queues
+        if: always() && steps.print_setup.outcome != 'skipped'
+        shell: pwsh
+        run: ./test/r5-print-driver.ps1 -Mode cleanup
+      - name: Capture actual application workspaces and visualizers
         if: always() && steps.install.outcome == 'success'
         shell: pwsh
         run: |
@@ -82,5 +99,6 @@ jobs:
             r5-unit.log
             r5-electron.log
             ${{ runner.temp }}/r5-captures/
+            ${{ runner.temp }}/r5-print-evidence/
           if-no-files-found: warn
           retention-days: 14

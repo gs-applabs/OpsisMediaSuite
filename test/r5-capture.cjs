@@ -42,6 +42,19 @@ async function capture(){
  }
  if(manifest.captures.length!==48)throw Error('Incomplete matrix');
  console.log('PASS real Electron screenshots '+manifest.captures.length+'/48');
+ // Actual shared Canvas renderer, driven by controlled test samples.
+ // No claim that these samples are recordings of real music.
+ manifest.visualizers=[];
+ const modes=await evaluate("OpsisSharedVisualizers.modes.slice()");
+ for(const mode of modes){
+  const payload=await evaluate("(()=>{const c=document.createElement('canvas');c.width=960;c.height=540;const ctx=c.getContext('2d'),engine=OpsisSharedVisualizers.create(),freq=Uint8Array.from({length:1024},(_,i)=>Math.round(65+150*Math.exp(-i/480)*(0.5+0.5*Math.sin(i/17)))),wave=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/21)+25*Math.sin(i/7)));for(let frame=0;frame<100;frame++)engine.draw("+JSON.stringify(mode)+",ctx,c.width,c.height,freq,wave,OpsisSharedVisualizers.defaultPalette,1);const pixels=ctx.getImageData(0,0,c.width,c.height).data;let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;if(!visible)throw Error('Empty visualizer');return {png:c.toDataURL('image/png').split(',')[1],visible};})()");
+  const file='visualizer-'+mode+'.png',bytes=Buffer.from(payload.png,'base64');
+  fs.writeFileSync(path.join(output,file),bytes);
+  manifest.visualizers.push({mode,file,samples:'controlled deterministic frequency/waveform test vector; particles retain native randomness',visiblePixels:payload.visible,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+ }
+ if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
+ console.log('PASS actual shared Canvas renderer captures 20/20');
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();

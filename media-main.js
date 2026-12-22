@@ -757,7 +757,9 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Buffer.isBuffer(pdf)||pdf.subarray(0,5).toString()!=='%PDF-')return 0;
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
-  async function createPhotoPdf(bytes,options={},print=false){
+  async function createPhotoPdf(bytes,options={},print=false,testDevice=null){
+    // Only the existing isolated native self-test may bypass the print dialog.
+    if(testDevice!==null&&(!print||process.env.WAVEFRAME_SELFTEST!=='1'||process.platform!=='win32'||![process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].includes(testDevice)||!/^OPSIS-R5-PDF-[0-9]+-[0-9]+-(portrait|landscape)$/.test(testDevice)))return null;
     const P=require('./renderer/photolib');
     if(!Buffer.isBuffer(bytes)||bytes.length<4||bytes.length>8*1024*1024||bytes[0]!==255||bytes[1]!==216)return null;
     const d=P.headerSize(bytes.subarray(0,1024*1024));
@@ -781,7 +783,11 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const source='data:image/jpeg;base64,'+bytes.toString('base64');
         const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
         if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
-        if(print){const printers=await wc.getPrintersAsync();if(!printers.length)return {ok:false,code:'no-printer'};return await new Promise(resolve=>wc.print({silent:false,printBackground:true,pageSize:{width:Math.round(width*1000),height:Math.round(height*1000)},margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));}
+        if(print){
+          const printers=await wc.getPrintersAsync();
+          if(!printers.length||testDevice!==null&&!printers.some(p=>p.name===testDevice))return {ok:false,code:'no-printer'};
+          return await new Promise(resolve=>wc.print({silent:testDevice!==null,...(testDevice!==null?{deviceName:testDevice}:{}),printBackground:true,pageSize:{width:Math.round(width*1000),height:Math.round(height*1000)},margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));
+        }
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
@@ -1849,7 +1855,32 @@ function init({ getMainWin, resolveFfmpegPath }) {
       for(const format of ['png','jpeg','webp','pdf']){
         const actual=await js("(async()=>{const r=await WaveframePhotoUi.encodeCollage(4096,"+JSON.stringify(format)+",92);const bytes=new Uint8Array(r.bytes),d=WaveframePhoto.headerSize(bytes.subarray(0,1048576));const im=await createImageBitmap(new Blob([r.bytes],{type:'image/'+r.format}));try{return {d,format:r.format,w:im.width,h:im.height,pdf:"+JSON.stringify(format)+"==='pdf'?Array.from(bytes):null}}finally{im.close()}})()");
         check('collage actual original-source 4096 export '+format,actual?.d?.width===4096&&actual?.d?.height===2304&&actual?.w===4096&&actual?.h===2304&&actual?.format===(format==='pdf'?'jpeg':format));
-        if(format==='pdf'){const bytes=Buffer.from(actual?.pdf||[]);check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(bytes))===1);for(const paper of ['A3','Legal','4x6'])check('advanced A3 actual PDF '+paper+' single page',pdfPageCount(await createPhotoPdf(bytes,{paper,orientation:'portrait',margin:5,fit:'contain'}))===1);}
+        if(format==='pdf'){
+          const bytes=Buffer.from(actual?.pdf||[]);
+          check('collage actual PDF A4 single page',pdfPageCount(await createPhotoPdf(bytes))===1);
+          for(const paper of ['A3','Legal','4x6'])check('advanced A3 actual PDF '+paper+' single page',pdfPageCount(await createPhotoPdf(bytes,{paper,orientation:'portrait',margin:5,fit:'contain'}))===1);
+          const evidence=process.env.OPSIS_R5_PRINT_EVIDENCE;
+          if(evidence&&process.env.WAVEFRAME_SELFTEST==='1'){
+            const folder=path.resolve(evidence);
+            fs.mkdirSync(folder,{recursive:true});
+            const P=require('./renderer/photolib'),cases=[];
+            for(const orientation of ['portrait','landscape']){
+              const options={paper:'A3',orientation,margin:12,fit:'contain'};
+              const layout=P.pdfLayout(actual.w,actual.h,options),reference=await createPhotoPdf(bytes,options);
+              const row={orientation,reference:'chromium-'+orientation+'.pdf',driver:'microsoft-'+orientation+'.pdf',width:layout.width,height:layout.height,margin:layout.margin,source:[actual.w,actual.h],submission:'blocked-no-driver'};
+              check('A3 '+orientation+' reference PDF is one page',pdfPageCount(reference)===1);
+              if(reference)fs.writeFileSync(path.join(folder,row.reference),reference,{flag:'wx'});
+              const device=orientation==='portrait'?process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT:process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE;
+              if(device){
+                const result=await createPhotoPdf(bytes,options,true,device);
+                row.submission=result?.ok?'submitted':'failed';
+                check('Microsoft Print to PDF '+orientation+' isolated queue accepted actual collage',result?.ok===true);
+              }else console.log('PRINT_DRIVER_BLOCKED '+orientation+' — no isolated Microsoft queue');
+              cases.push(row);
+              fs.writeFileSync(path.join(folder,'print-cases.json'),JSON.stringify({commit:process.env.GITHUB_SHA||null,cases},null,2));
+            }
+          }
+        }
       }
       await js("(()=>{const q=document.getElementById('phCollageShape');q.value='circle';q.dispatchEvent(new Event('change'));return 1})()");
       check('advanced collage non-rectangular mask removes corner pixels',await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&document.getElementById('phCollageShape').value==='circle'&&Array.from(document.getElementById('phCollageCanvas').getContext('2d').getImageData(810,15,1,1).data).join(',')==='255,0,0,255'",10000));
