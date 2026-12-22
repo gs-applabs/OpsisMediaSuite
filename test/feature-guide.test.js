@@ -745,7 +745,7 @@ test('creative inventory has exactly 24 unique production-owner recipes without 
 
 test('cinematic remasters preserve all existing mode IDs and fall back without WebGL2',()=>{
  const S=require('../renderer/shared-visualizers');
- assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','particles','starfield','fireworks','rain','bubbles']);
+ assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery','particles','starfield','fireworks','rain','bubbles','spiral','ribbon','pulseRings','gridWave','vortex','sunburst','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit']);
  assert.ok(S.cinematicModes.slice(0,3).every(id=>S.baselineModes.includes(id))&&S.cinematicModes.slice(3,7).every(id=>S.creativeAssets.some(a=>a.id===id))&&S.cinematicModes.slice(7).every(id=>S.modes.includes(id)));
  assert.equal(S.modes.length,30);
  const e=S.create(),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
@@ -755,7 +755,7 @@ test('cinematic remasters preserve all existing mode IDs and fall back without W
 });
 
 
-test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,20);assert.equal(S.modes.length,30);});
+test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,30);assert.equal(S.modes.length,30);});
 
 test('four added physical-inspired modes keep short custom palettes and bounded CPU fallback',()=>{
  const S=require('../renderer/shared-visualizers'),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
@@ -775,4 +775,14 @@ test('shared GLSL uses portable identifiers and leaves fallback diagnostics boun
  const S=require('../renderer/shared-visualizers'),r=S.create();
  assert.deepEqual(r.diagnostics(),{backend:'legacy-canvas',reason:null});
  assert.ok(Object.isFrozen(r.diagnostics()));
+});
+
+
+test('stereo raster uses paired observed samples only and clears old trace on missing stereo',()=>{
+ const S=require('../renderer/shared-visualizers'),target=new Uint8Array(65536),l=Uint8Array.from({length:256},(_,i)=>Math.round(128+75*Math.sin(i/13))),r=Uint8Array.from({length:256},(_,i)=>Math.round(128+65*Math.cos(i/11)));
+ assert.ok(S.rasterStereo([l,r],target));const paired=target.slice();assert.ok(paired.some(x=>x>0));
+ assert.ok(S.rasterStereo([r,l],target));assert.notDeepEqual(target,paired);
+ assert.equal(S.rasterStereo(null,target),false);assert.ok(target.every(x=>x===0));
+ assert.equal(S.rasterStereo([l],target),false);assert.equal(S.rasterStereo([l,new Uint8Array(0)],target),false);
+ assert.equal(S.rasterStereo([l,r],new Uint8Array(1)),false);
 });
