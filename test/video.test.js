@@ -272,3 +272,15 @@ test('encoder listing separates audio from video and ignores FFmpeg legends',()=
  for(const [format,expected] of [['mp3','libmp3lame'],['aac','aac'],['ogg','libvorbis'],['opus','libopus'],['flac','flac']])
    assert.equal(C.audioEncoder({format}),expected);
 });
+
+test('timeline uses the existing A-B contract and actual media duration',()=>{
+ const VP=require('../renderer/vplib');
+ const ab=VP.timelineRange('0:01.250','3,500',10);
+ assert.deepEqual(ab,{stage:'loop',a:1.25,b:3.5});
+ assert.deepEqual(VP.exportAB(ab,10),{start:1.25,end:3.5});
+ const m=VP.timelineModel(10,2,ab,[{start:0},{start:5},{start:11},{start:-1},{}]);
+ assert.equal(m.percent,20);assert.equal(m.a,12.5);assert.equal(m.b,35);assert.deepEqual(m.markers,[{time:0,percent:0},{time:5,percent:50}]);
+ assert.equal(VP.timelineRange('3','1',10),null);assert.equal(VP.timelineRange('0','0.1',10),null);assert.equal(VP.timelineRange('1','11',10),null);assert.equal(VP.timelineRange('','5',10),null);assert.equal(VP.timelineRange('1','5',Infinity),null);
+ assert.equal(VP.timelineModel(Infinity,1,ab),null);assert.equal(VP.timelineModel(10,20,{stage:'off'},[]).percent,100);
+ assert.equal(VP.timelineModel(10,0,{stage:'a',a:2},[]).a,20);
+});

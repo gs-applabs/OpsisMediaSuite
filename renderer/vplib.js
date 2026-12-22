@@ -601,6 +601,21 @@
     const start=Math.round(state.a*1000)/1000,end=Math.round(state.b*1000)/1000;
     return end>start?{start,end}:null;
   }
+  // One model for the existing loop engine and the visual timeline.
+  function timelineModel(duration,position,state,chapterRows=[]){
+    if(!Number.isFinite(duration)||duration<=0)return null;
+    const percent=n=>Math.max(0,Math.min(100,n/duration*100));
+    const a=state?.stage!=='off'&&Number.isFinite(state?.a)&&state.a>=0&&state.a<=duration?state.a:null;
+    const range=exportAB(state,duration);
+    const markers=Array.isArray(chapterRows)?chapterRows.slice(0,256).filter(r=>Number.isFinite(r?.start)&&r.start>=0&&r.start<=duration).map(r=>({time:r.start,percent:percent(r.start)})):[];
+    return {duration,position:Math.max(0,Math.min(duration,Number.isFinite(position)?position:0)),percent:percent(Number.isFinite(position)?position:0),a:a===null?null:percent(a),b:range?percent(range.end):null,range,markers};
+  }
+  function timelineRange(start,end,duration){
+    const a=parseSeekTime(start),b=parseSeekTime(end);
+    if(a===null||b===null)return null;
+    const state={stage:'loop',a,b};
+    return exportAB(state,duration)?state:null;
+  }
   function abStep(state, nowSec) {
     if (!state || state.stage === 'off') return { stage: 'a', a: nowSec, b: 0 };
     if (state.stage === 'a') return nowSec > state.a + 0.2 ? { stage: 'loop', a: state.a, b: nowSec } : state;
@@ -752,5 +767,5 @@
     const p={brightness:Math.floor(value/65536),contrast:(value>>8)&255,saturation:value&255};
     return packPictureAdjust(p)===value?p:null;
   }
-  return { subtitleDraftChange, samePlaybackScope,normalizeBookmarkLabel,renameBookmark,bookmarkNeighbor,clearFileBookmarks,nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
+  return { subtitleDraftChange, samePlaybackScope,normalizeBookmarkLabel,renameBookmark,bookmarkNeighbor,clearFileBookmarks,nativeTrackPreference,restoreNativeTrack,nativeTrackRestoreStep,nativeAudioTrackPreference,nativeAudioTrackRestoreStep,styledSubtitle,embeddedSubtitleContainer,cuePreviewTime,parkedOccurrence,validSavedLists,savedListPlan,validMixedId,playlistPermutation,ambiguousLocal,streamKind,sourceSelection,mixedPlaylistPaths,admittedOrder,mixedReorder,queuePermutation,validMixedSnapshot,mixedSnapshot,mixedProjection,mixedOrder,mixedRows,removeMixedSlot,mixedBatchOrder,localSelection,nativeAudioState,playbackPositionMs,handoffResumeMs,subtitleEditorSource,playbackEndDecision,nativeViews,nativeViewCode,sameNativeSubtitle,nativeSubtitlePlan,nativeSubtitlePayload,nativeQueueLost,packPictureAdjust,unpackPictureAdjust,audioDecodeState,nativeShortcut,releaseInfo,releaseScore,ttmlSeconds,editCue, twoPointSync, exportSubtitles, subtitleLanguages, preferredSubtitle, nextIndex, pictureCss, abStep, exportAB, timelineModel, timelineRange, videoSleepMinutes, VIDEO, AUDIO, SPEEDS, LIMITS, extOf, kindOf, titleOf, isUrl, mediaUrl, clock, clipboardUrl, streamRetryDelay, reorderPlaylist, parseSeekTime, displayTime, vttTime, srtToVtt, assToSrt, subtitleToVtt, resumeAction, resumeUpdate, musicResumeState, musicResumeSave, musicResumeLeave, pushRecent, addBookmark, sortedBookmarks, limitResume, playable };
 });
