@@ -99,7 +99,8 @@
         <div class="visualizer-tabs">
           <button class="pill-btn" id="btnVisPicker">🎨 <span data-i18n="player.visualization">Οπτικοποίηση</span></button>
         </div>
-        <div class="vis-picker-grid dep-hidden" id="visPickerGrid"></div>
+        <p class="hint dep-hidden vis-preview-note" id="visPreviewNote">Στατικές προεπισκοπήσεις από δοκιμαστικό σήμα.</p>
+        <div class="vis-picker-grid dep-hidden" id="visPickerGrid" aria-describedby="visPreviewNote"></div>
         <div class="visualizer-wrap" id="visualizerWrap">
           <canvas id="visualizer" width="900" height="200"></canvas>
           <button type="button" class="stage-full" id="visFull" data-i18n-aria="vp.fullscreen" data-i18n-title="vp.fullscreen" aria-label="Πλήρης οθόνη" title="Πλήρης οθόνη">⛶</button>

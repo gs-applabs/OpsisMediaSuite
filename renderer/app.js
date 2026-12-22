@@ -4902,7 +4902,9 @@ function modeLabel(mode) {
   const i=OpsisSharedVisualizers.creativeAssets.findIndex(a=>a.id===mode.key);if(i>=0)return (creativeVisualizerLabels[document.documentElement.lang]||creativeVisualizerLabels.en)[i];
   return visualizerLabels[document.documentElement.lang]?.[mode.key] || mode.label;
 }
+const visualizerPreviewLabels={"el":"Στατικές προεπισκοπήσεις από δοκιμαστικό σήμα.","en":"Static previews from a test signal.","fr":"Aperçus statiques à partir d’un signal de test.","de":"Statische Vorschauen mit Testsignal.","es":"Vistas estáticas con una señal de prueba.","it":"Anteprime statiche da un segnale di prova.","pt":"Pré-visualizações estáticas de um sinal de teste.","ru":"Статические эскизы тестового сигнала.","tr":"Test sinyalinden statik önizlemeler.","pl":"Statyczne podglądy sygnału testowego.","nl":"Statische voorbeelden van een testsignaal.","sv":"Statiska förhandsvisningar från en testsignal.","da":"Statiske forhåndsvisninger fra et testsignal.","no":"Statiske forhåndsvisninger fra et testsignal.","fi":"Staattiset esikatselut testisignaalista.","cs":"Statické náhledy z testovacího signálu.","sk":"Statické náhľady z testovacieho signálu.","hu":"Statikus előnézetek tesztjelből.","ro":"Previzualizări statice dintr-un semnal de test.","uk":"Статичні ескізи тестового сигналу."};
 function refreshModeLabels() {
+  document.getElementById('visPreviewNote').textContent=visualizerPreviewLabels[document.documentElement.lang]||visualizerPreviewLabels.en;
   for (const [index,mode] of VIS_MODES.entries()) {
     visPickerGrid.children[index].lastElementChild.textContent = modeLabel(mode);
   }
@@ -4930,24 +4932,62 @@ function syncVisualizerSelection() {
 }
 btnVisPicker.setAttribute('aria-controls', visPickerGrid.id);
 btnVisPicker.setAttribute('aria-expanded', String(!visPickerGrid.classList.contains('dep-hidden')));
-function populateCreativePreviews(){
- if(visPickerGrid.dataset.creativePreviews==='ready')return;
- const f=new Uint8Array(1024),l=new Uint8Array(1024),r=new Uint8Array(1024);
- for(let i=0;i<1024;i++){l[i]=Math.round(128+75*Math.sin(i/21));r[i]=Math.round(128+65*Math.cos(i/19));}
- for(const asset of OpsisSharedVisualizers.creativeAssets){
-  const card=visPickerGrid.querySelector('[data-mode="'+asset.id+'"]');if(!card)continue;
-  const c=document.createElement('canvas');c.width=192;c.height=108;c.className='vis-card-preview';c.setAttribute('aria-hidden','true');
-  const g=c.getContext('2d'),preview=OpsisSharedVisualizers.create();if(!g)continue;
-  for(let frame=0;frame<32;frame++){for(let i=0;i<1024;i++)f[i]=Math.round(35+200*Math.exp(-i/650)*(.52+.48*Math.sin(i/34+frame*.15)));preview.draw(asset.id,g,192,108,f,l,OpsisSharedVisualizers.defaultPalette,1,[l,r]);}
-  card.firstElementChild.replaceWith(c);
- }
- visPickerGrid.dataset.creativePreviews='ready';
+// Static thumbnail gallery, drawn by the production renderer on demand.
+// One pending frame at most, one bounded thumbnail per frame. Album Art
+// keeps its original icon, and no demo samples ever reach playback.
+let visPreviewFrame=0;
+const visPreviewFailures=new Set();
+function stopVisualizerPreviews(){
+ if(visPreviewFrame)cancelAnimationFrame(visPreviewFrame);visPreviewFrame=0;
 }
-btnVisPicker.addEventListener('click', () => {
-  const hidden = visPickerGrid.classList.toggle('dep-hidden');
-  btnVisPicker.setAttribute('aria-expanded', String(!hidden));
-  if (!hidden){populateCreativePreviews();visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});}
-});
+function previewPickerVisible(){return !document.hidden&&!visPickerGrid.classList.contains('dep-hidden')&&visPickerGrid.getClientRects().length>0;}
+function renderVisualizerThumbnail(mode){
+ const c=document.createElement('canvas');c.width=192;c.height=108;const g=c.getContext('2d',{willReadFrequently:true});if(!g)return null;
+ const renderer=OpsisSharedVisualizers.create(),f=new Uint8Array(1024),l=new Uint8Array(1024),r=new Uint8Array(1024);
+ for(let i=0;i<1024;i++){l[i]=Math.round(128+75*Math.sin(i/21)+18*Math.sin(i/7));r[i]=Math.round(128+65*Math.cos(i/19));}
+ let best=null,visible=0;
+ try{
+  for(let frame=0;frame<32;frame++){
+   for(let i=0;i<1024;i++)f[i]=i<16?240:Math.round(45+190*Math.exp(-i/650)*(.52+.48*Math.sin(i/34+frame*.15)));
+   renderer.draw(mode,g,c.width,c.height,f,l,OpsisSharedVisualizers.defaultPalette,1,[l,r]);
+   if(frame%6!==5&&frame!==31)continue;
+   const pixels=g.getImageData(0,0,c.width,c.height),data=pixels.data;let count=0;for(let i=3;i<data.length;i+=4)if(data[i])count++;
+   if(count>visible){visible=count;best=pixels;}
+  }
+  if(!best)return null;
+  g.putImageData(best,0,0);return {url:c.toDataURL('image/png'),visible};
+ }finally{renderer.reset();c.width=0;c.height=0;}
+}
+function scheduleVisualizerPreviews(){
+ if(visPreviewFrame||!previewPickerVisible())return;
+ const pending=Array.from(visPickerGrid.children).find(c=>c.dataset.mode!=='none'&&c.dataset.preview!=='ready'&&!visPreviewFailures.has(c.dataset.mode));
+ if(!pending){
+  visPickerGrid.dataset.previewState=visPreviewFailures.size?'partial':'ready';return;
+ }
+ visPickerGrid.dataset.previewState='loading';
+ visPreviewFrame=requestAnimationFrame(()=>{
+  visPreviewFrame=0;if(!previewPickerVisible())return;
+  try{
+   const result=renderVisualizerThumbnail(pending.dataset.mode);
+   if(!result)throw Error('empty-preview');
+   const img=document.createElement('img');img.className='vis-card-preview';img.src=result.url;img.alt='';img.setAttribute('aria-hidden','true');
+   pending.firstElementChild.replaceWith(img);pending.dataset.preview='ready';pending.dataset.visiblePixels=String(result.visible);
+  }catch{visPreviewFailures.add(pending.dataset.mode);}
+  scheduleVisualizerPreviews();
+ });
+}
+function syncVisualizerPreviewVisibility(){
+ if(previewPickerVisible())scheduleVisualizerPreviews();else stopVisualizerPreviews();
+}
+function setVisualizerPickerOpen(open){
+ visPickerGrid.classList.toggle('dep-hidden',!open);document.getElementById('visPreviewNote').classList.toggle('dep-hidden',!open);
+ btnVisPicker.setAttribute('aria-expanded',String(open));
+ if(open){visPreviewFailures.clear();scheduleVisualizerPreviews();visPickerGrid.querySelector('[aria-pressed="true"]')?.scrollIntoView({block:'nearest'});}
+ else stopVisualizerPreviews();
+}
+btnVisPicker.addEventListener('click',()=>setVisualizerPickerOpen(visPickerGrid.classList.contains('dep-hidden')));
+document.addEventListener('visibilitychange',syncVisualizerPreviewVisibility);
+window.addEventListener('waveframe:tab-selected',syncVisualizerPreviewVisibility);
 visPickerGrid.addEventListener('keydown', e => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   const cards = [...visPickerGrid.children];
@@ -4964,8 +5004,7 @@ visPickerGrid.addEventListener('keydown', e => {
   }
   if (e.key !== 'Escape') return;
   e.stopPropagation();
-  visPickerGrid.classList.add('dep-hidden');
-  btnVisPicker.setAttribute('aria-expanded','false');
+  setVisualizerPickerOpen(false);
   btnVisPicker.focus();
 });
 
@@ -5036,6 +5075,7 @@ function updateMiniMeter(active,now) {
 }
 const tabPlayerEl = document.getElementById('tab-player');
 let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
+const visualMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
 const enhanceTabEl=document.getElementById('tab-enhance');
 function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):commonMediaStageVisible('player'))&&visMode!=='none';}
 function visibleMeter(){return meterBars.length>0&&enhanceTabEl.classList.contains('active')&&!document.body.classList.contains('mini-mode');}
@@ -5051,14 +5091,16 @@ function renderLoop(now=performance.now()){
   const active=audioVisualActive(),vis=visibleVisualizer(),meter=visibleMeter();
   if(!vis&&!meter)return;
   if(visualDirty||(active&&now-lastVisualFrame>=32)){
+    const drawVis=vis&&(visualDirty||!visualMotionQuery.matches);
     lastVisualFrame=now;visualDirty=false;
-    if(active&&engine.analyser&&vis){engine.analyser.getByteFrequencyData(freqData);engine.analyser.getByteTimeDomainData(timeData);}
+    if(active&&engine.analyser&&drawVis){engine.analyser.getByteFrequencyData(freqData);engine.analyser.getByteTimeDomainData(timeData);}
     else{freqData.fill(0);timeData.fill(128);}
-    if(vis){if(!active)sharedVisualizer.reset();let stereo=null;if(active&&visMode==='stereoConstellation'&&engine.stereoMeter){engine.stereoMeter.left.getByteTimeDomainData(visualStereo[0]);engine.stereoMeter.right.getByteTimeDomainData(visualStereo[1]);stereo=visualStereo;}sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio,stereo);}
+    if(drawVis){if(!active)sharedVisualizer.reset();let stereo=null;if(active&&visMode==='stereoConstellation'&&engine.stereoMeter){engine.stereoMeter.left.getByteTimeDomainData(visualStereo[0]);engine.stereoMeter.right.getByteTimeDomainData(visualStereo[1]);stereo=visualStereo;}sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio,stereo);}
     if(meter)updateMiniMeter(active,now);
   }
-  if(active)scheduleVisual();
+  if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual();
 }
+visualMotionQuery.addEventListener('change',invalidateVisual);
 for(const ev of ['waveframe:audio-activity','waveframe:visual-changed'])window.addEventListener(ev,invalidateVisual);
 document.addEventListener('visibilitychange',invalidateVisual);
 const visualObserver=new MutationObserver(invalidateVisual);

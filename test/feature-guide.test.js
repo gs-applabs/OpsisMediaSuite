@@ -712,3 +712,12 @@ test('new visualizer recipes have stable IDs, bounded palettes and distinct fram
  assert.ok(e.draw(a.id,ctx,960,540,f,t,S.defaultPalette,1,[t,r]));assert.ok(cmds.length>15);assert.ok(cmds.length<15000);frames.set(a.id,JSON.stringify(cmds));}
  assert.equal(new Set(frames.values()).size,6);
 });
+
+test('visualizer picker previews are bounded, non-audible and reduced motion stops continuous visualizer rendering',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'..','renderer','app.js'),'utf8'),html=fs.readFileSync(path.join(__dirname,'..','renderer','index.html'),'utf8');
+ const block=app.slice(app.indexOf('function renderVisualizerThumbnail('),app.indexOf("visPickerGrid.addEventListener('keydown'"));
+ for(const fragment of ["c.width=192;c.height=108","frame<32","renderer.draw(mode","c.toDataURL('image/png')","renderer.reset();c.width=0;c.height=0","if(visPreviewFrame||!previewPickerVisible())return","visPreviewFrame=requestAnimationFrame","else stopVisualizerPreviews()","c.dataset.mode!=='none'"])assert.ok(block.includes(fragment),fragment);
+ assert.ok(!block.includes('AudioContext')&&!block.includes('engine.analyser')&&!block.includes('getUserMedia'));
+ assert.ok(html.includes('aria-describedby="visPreviewNote"'));
+ assert.ok(app.includes('drawVis=vis&&(visualDirty||!visualMotionQuery.matches)'));assert.ok(app.includes('if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual()'));
+});

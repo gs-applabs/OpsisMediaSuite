@@ -126,8 +126,31 @@ async function capture(){
   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
  }
  if(manifest.visualizers.length!==26)throw Error('Incomplete visualizer capture set');
- console.log('PASS actual shared Canvas renderer captures 20/20');
- fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length,selectedPrinterScreenshots:manifest.selectedPrinters.length,selectedPrinterEvidence:isolatedQueues.length?'captured':'blocked-no-isolated-queues',appearanceScreenshots:manifest.appearances.length,skinsCovered:new Set(manifest.appearances.map(x=>x.skin)).size,localesCovered:new Set(manifest.appearances.map(x=>x.lang)).size},null,2));
+ console.log('PASS actual shared Canvas renderer captures 26/26');
+ // Actual in-app picker: check the complete set of rendered thumbnails and
+ // selection/persistence; retain the Album Art icon, no extra live canvas.
+ await evaluate("(()=>{showTab('player');setLanguage('en');applySkin('midnight');applyLayout('default');setVisualizerPickerOpen(true);return 1})()");
+ let picker=null;
+ for(let attempt=0;attempt<120;attempt++){
+  picker=await evaluate("(()=>{const g=document.getElementById('visPickerGrid');return {state:g.dataset.previewState,ready:g.querySelectorAll('button[data-preview=ready] img.vis-card-preview').length,items:g.children.length,visible:[...g.querySelectorAll('button[data-preview=ready]')].every(b=>Number(b.dataset.visiblePixels)>0),images:[...g.querySelectorAll('img.vis-card-preview')].every(i=>i.complete&&i.naturalWidth===192),note:!document.getElementById('visPreviewNote').classList.contains('dep-hidden'),live:document.querySelectorAll('#visualizer').length}})()");
+  if(picker.state==='ready'&&picker.images)break;
+  if(picker.state==='partial')await evaluate("setVisualizerPickerOpen(false);setVisualizerPickerOpen(true);1");
+  await delay(100);
+ }
+ if(picker?.state!=='ready'||picker.ready!==26||picker.items!==27||!picker.visible||!picker.images||!picker.note||picker.live!==1)throw Error('Incomplete actual visualizer picker '+JSON.stringify(picker));
+ manifest.visualizerPicker=[];
+ for(const page of ['baseline','new']){
+  await evaluate("(()=>{const g=document.getElementById('visPickerGrid');g.scrollTop="+(page==='baseline'?"0":"g.scrollHeight")+";g.scrollIntoView({block:'nearest',behavior:'instant'});return 1})()");
+  await delay(120);
+  const image=await win.webContents.capturePage(),name='visualizer-picker-'+page+'.png',bytes=image.toPNG();
+  if(image.isEmpty())throw Error('Empty visualizer picker capture');
+  fs.writeFileSync(path.join(output,name),bytes);manifest.visualizerPicker.push({page,file:name,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+ }
+ const selected=await evaluate("(()=>{const g=document.getElementById('visPickerGrid'),card=g.querySelector('[data-mode=waterfall]');card.click();const ok=card.getAttribute('aria-pressed')==='true'&&WaveframeBackup.readPreference(localStorage,'waveframe.visMode')==='waterfall'&&document.querySelectorAll('#visualizer').length===1;setVisualizerPickerOpen(false);return ok&&!visPreviewFrame})()");
+ if(!selected)throw Error('Visualizer picker selection/teardown failed');
+ console.log('PASS actual picker: 26 rendered thumbnails, one Album Art entry, one live canvas, persistence and close lifecycle');
+ fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+ fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,visualizerPickerScreenshots:manifest.visualizerPicker.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length,selectedPrinterScreenshots:manifest.selectedPrinters.length,selectedPrinterEvidence:isolatedQueues.length?'captured':'blocked-no-isolated-queues',appearanceScreenshots:manifest.appearances.length,skinsCovered:new Set(manifest.appearances.map(x=>x.skin)).size,localesCovered:new Set(manifest.appearances.map(x=>x.lang)).size},null,2));
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();
