@@ -342,6 +342,7 @@
             <div class="panel">
               <div class="panel-header-row">
                 <h2 data-i18n="enhance.eq">10-Ζωνών Ισοσταθμιστής</h2>
+                <button type="button" class="small-btn" id="btnResetEq">Επαναφορά EQ</button>
                 <div class="segmented" id="eqViewSeg">
                   <button class="seg-btn active" data-eq-view="sliders" data-i18n="enhance.eqSliders">Sliders</button>
                   <button class="seg-btn" data-eq-view="curve" data-i18n="enhance.eqCurve">Καμπύλη</button>
@@ -353,7 +354,7 @@
             <div class="panel">
               <div class="panel-header-row">
                 <h2 data-i18n="enhance.fxTitle">Εφέ Ενίσχυσης</h2>
-                <button id="btnResetFx" class="small-btn" data-i18n="enhance.reset">Επαναφορά</button>
+                <div class="enhancer-reset-actions"><button type="button" id="btnResetBasicFx" class="small-btn">Επαναφορά βασικών εφέ</button><button type="button" id="btnResetFx" class="small-btn">Επαναφορά όλων των εφέ</button></div>
               </div>
               <div class="knob-row">
                 <div class="knob-card">
@@ -374,7 +375,7 @@
               </div>
             </div>
             <div class="panel">
-              <h2 data-i18n="enhance.advanced">Προηγμένα Εφέ</h2>
+              <div class="panel-header-row"><h2 data-i18n="enhance.advanced">Προηγμένα Εφέ</h2><button type="button" id="btnResetAdvancedFx" class="small-btn">Επαναφορά προηγμένων εφέ</button></div>
               <div class="switch-row"><label for="fxPresence" data-i18n="enhance.voicePresence">Καθαρότητα φωνής</label><input id="fxPresence" type="range" min="0" max="100" step="1" value="0"><output id="fxPresenceValue" for="fxPresence">0.0 dB</output></div>
               <div class="switch-row"><label for="fxBalance" data-i18n="ui.balance">Ισορροπία καναλιών</label><input id="fxBalance" type="range" min="-100" max="100" step="1" value="0"><output id="fxBalanceValue" for="fxBalance">0</output></div>
               <div class="switch-row">

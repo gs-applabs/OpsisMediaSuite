@@ -1408,11 +1408,14 @@ EQ_FREQS.forEach((freq, i) => {
     val.textContent = db.toFixed(1);
     activePresetKey = null;
     highlightActivePreset();
+    if(!eqCurveCanvas.classList.contains('dep-hidden'))drawEqCurve();
   });
   const label = document.createElement('span');
   label.className = 'band-freq';
   label.textContent = freq >= 1000 ? `${freq / 1000}k` : `${freq}`;
-  wrap.appendChild(val); wrap.appendChild(input); wrap.appendChild(label);
+  const reset=document.createElement('button');reset.type='button';reset.className='small-btn eq-band-reset';reset.dataset.eqReset=String(i);reset.textContent='↺';
+  reset.addEventListener('click',()=>{if(engine.state.eqBands[i]!==0){input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));}if(!eqCurveCanvas.classList.contains('dep-hidden'))drawEqCurve();});
+  wrap.appendChild(val); wrap.appendChild(input); wrap.appendChild(label);wrap.appendChild(reset);
   els.eqRack.appendChild(wrap);
   wrap._input = input; wrap._val = val;
 });
@@ -1535,6 +1538,7 @@ function renderPresetGrid() {
       setEqUi(preset.bands);
       activePresetKey = preset.key;
       highlightActivePreset();
+      if(!eqCurveCanvas.classList.contains('dep-hidden'))drawEqCurve();
     });
     card._key = preset.key;
     els.presetGrid.appendChild(card);
@@ -3262,7 +3266,7 @@ els.btnResetFx.addEventListener('click', () => {
   els.surround.value = '0'; els.surroundVal.textContent = '0%'; setKnobPct(els.knobSurround, 0);
   els.volBoost.value = '0'; els.volBoostVal.textContent = '0 dB'; setKnobPct(els.knobVolBoost, 0);
   for (const sw of [els.swCompressor, els.swReverb, els.swExciter]) sw.classList.remove('active');
-  activePresetKey = null;
+  // Resetting effects must not invalidate an unchanged EQ preset.
 });
 wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.masterEnabled);
 // Two explicit, immutable session snapshots. Reuse the established preset
@@ -3402,6 +3406,48 @@ els.tempo.addEventListener('input', () => {
   engine.setTempo(rate);
   els.tempoVal.textContent = `${rate.toFixed(2)}x`;
 });
+/* Scoped reset controls reuse the real input/switch handlers exactly once. */
+const resetControlLabels={bassBoost:'enhance.bassBoost',surround:'enhance.surround',volBoost:'enhance.volBoost',fxPresence:'enhance.voicePresence',fxBalance:'ui.balance',fxCompressorMode:'enhance.compressor',swCompressor:'enhance.compressor',swReverb:'enhance.reverb',fx_reverbAmount:'enhance.reverb',swExciter:'enhance.exciter',fx_exciterAmount:'enhance.exciter',tempo:'enhance.tempo',swPreservePitch:'enhance.preservePitch',swNormalize:'enhance.normalize'};
+function resetEnhancerScope(scope){
+ for(const [id,value] of OpsisFeatureGuide.enhancerResetPlan(scope)){
+  const input=document.getElementById(id);
+  if(!input||input.disabled)continue;
+  if(typeof value==='boolean'){
+   if(input.classList.contains('active')!==value)input.click();
+  }else if(input.value!==String(value)){
+   input.value=String(value);input.dispatchEvent(new Event(input.tagName==='SELECT'?'change':'input',{bubbles:true}));
+  }
+ }
+}
+for(const id of Object.keys(resetControlLabels)){
+ const input=document.getElementById(id),button=document.createElement('button');
+ button.type='button';button.className='small-btn enhancer-control-reset';button.dataset.resetControl=id;button.textContent='↺';
+ button.addEventListener('click',()=>resetEnhancerScope(id));
+ // Never nest the new button inside a wrapping label (pitch).
+ const parent=input.closest('label');
+ if(parent){parent.insertAdjacentElement('afterend',button);}else input.insertAdjacentElement('afterend',button);
+}
+document.getElementById('btnResetEq').addEventListener('click',()=>{
+ const bands=Array(EQ_FREQS.length).fill(0);
+ if(engine.state.eqBands.some(db=>db!==0))engine.applyEqBands(bands);
+ setEqUi(bands);activePresetKey='flat';highlightActivePreset();
+ if(!eqCurveCanvas.classList.contains('dep-hidden'))drawEqCurve();
+});
+document.getElementById('btnResetBasicFx').addEventListener('click',()=>resetEnhancerScope('basic'));
+document.getElementById('btnResetAdvancedFx').addEventListener('click',()=>resetEnhancerScope('advanced'));
+function syncEnhancerResetLabels(){
+ const lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),labels=OpsisFeatureGuide.enhancerResetUi(lang);
+ for(const [id,key] of [['btnResetEq','eq'],['btnResetBasicFx','basic'],['btnResetAdvancedFx','advanced'],['btnResetFx','all']])document.getElementById(id).textContent=labels[key];
+ for(const button of document.querySelectorAll('[data-reset-control]')){
+  const id=button.dataset.resetControl,label=labels.reset+' — '+t(resetControlLabels[id])+(id.endsWith('Amount')?' (%)':id==='fxCompressorMode'?' — '+t('ui.mode'):'');
+  button.title=label;button.setAttribute('aria-label',label);
+ }
+ for(const button of document.querySelectorAll('[data-eq-reset]')){
+  const label=labels.reset+' — '+EQ_FREQS[Number(button.dataset.eqReset)]+' Hz';
+  button.title=label;button.setAttribute('aria-label',label);
+ }
+}
+document.addEventListener('waveframe:language-changed',syncEnhancerResetLabels);syncEnhancerResetLabels();
 
 /* ---- settings: language carousel ---- */
 const langCarousel = document.getElementById('langCarousel');
@@ -5470,6 +5516,18 @@ window.__selfTest = async function () {
     check('master bypass releases all three optional processors and retains preferences',!engine.compressorNode&&!engine.reverbNode&&!engine.exciterNode&&engine.state.compressor&&engine.state.reverb&&engine.state.exciter);
     engine.setMasterEnable(true);
     check('master re-enable restores only selected effects',!!engine.compressorNode&&!!engine.reverbNode?.buffer&&!!engine.exciterNode?.curve);
+    const setRange=(id,value)=>{const input=document.getElementById(id);input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));};
+    const band=els.eqRack.children[3]._input;band.value='4';band.dispatchEvent(new Event('input'));
+    const band2=els.eqRack.children[4]._input;band2.value='2';band2.dispatchEvent(new Event('input'));
+    document.querySelector('[data-eq-reset="3"]').click();
+    check('individual EQ reset preserves other bands and active effects',engine.state.eqBands[3]===0&&engine.state.eqBands[4]===2&&engine.state.reverb);
+    setRange('bassBoost',5);setRange('surround',25);setRange('volBoost',3);setRange('fxPresence',30);
+    document.getElementById('btnResetBasicFx').click();
+    check('basic scoped reset preserves advanced effects and EQ',engine.state.bassBoost===0&&engine.state.surround===0&&engine.state.volumeBoost===0&&engine.state.presence===30&&engine.state.eqBands[4]===2&&engine.state.reverb);
+    setRange('bassBoost',4);document.getElementById('btnResetAdvancedFx').click();
+    check('advanced scoped reset preserves EQ and basic effects',engine.state.presence===0&&!engine.state.compressor&&!engine.state.reverb&&!engine.state.exciter&&engine.state.bassBoost===4&&engine.state.eqBands[4]===2);
+    document.getElementById('btnResetEq').click();
+    check('EQ category reset preserves basic effects and highlights flat preset',engine.state.eqBands.every(db=>db===0)&&engine.state.bassBoost===4&&activePresetKey==='flat');
     els.btnResetFx.click();
     await new Promise((r) => setTimeout(r, 0));
     check('reset effects turns compressor, reverb and exciter off (engine and UI)', !engine.state.compressor && !engine.state.reverb && !engine.state.exciter && [els.swCompressor, els.swReverb, els.swExciter].every((b) => !b.classList.contains('active') && b.getAttribute('aria-checked') === 'false'));

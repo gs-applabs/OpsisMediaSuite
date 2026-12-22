@@ -1787,3 +1787,10 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 :root[data-layout="compact"] .home-workspace-grid button{min-height:44px;padding:7px;}
 @media(max-width:480px){.home-now-content{grid-template-columns:minmax(0,1fr);}.home-art{max-width:96px;}.home-progress output{font-size:.8rem;}}
 @media(forced-colors:active){.home-art,.home-queue-counts>div{border-color:CanvasText;}.home-workspace-grid button span{color:CanvasText;}}
+
+/* Scoped reset controls: actual native buttons, usable without dragging. */
+.enhancer-reset-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;min-width:0;}
+#tab-enhance .panel-header-row{flex-wrap:wrap;}
+#tab-enhance :is(#btnResetEq,#btnResetBasicFx,#btnResetAdvancedFx,#btnResetFx){white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:32px;}
+#tab-enhance :is(.eq-band-reset,.enhancer-control-reset){min-width:28px;min-height:28px;padding:3px 6px;flex-shrink:0;font-size:15px;}
+#tab-enhance :is(.eq-band-reset,.enhancer-control-reset):focus-visible{outline:2px solid currentColor;outline-offset:2px;}
