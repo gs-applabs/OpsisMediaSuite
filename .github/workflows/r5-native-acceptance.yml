@@ -29,6 +29,8 @@ jobs:
       - name: Install dependencies
         id: install
         run: npm ci
+      - name: Dependency audit (production and development)
+        run: npm audit --audit-level=high
       - name: FFmpeg for actual conversion tests
         id: ffmpeg
         shell: pwsh
@@ -47,6 +49,9 @@ jobs:
         run: |
           npm test 2>&1 | Tee-Object -FilePath r5-unit.log
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Queue migration and three isolated process restarts
+        if: always() && steps.install.outcome == 'success'
+        run: node test/queue-restart.js
       - name: Set up isolated Microsoft Print to PDF queues (never the default printer)
         id: print_setup
         if: always() && steps.install.outcome == 'success' && steps.ffmpeg.outcome == 'success' && steps.dsp.outcome == 'success'

@@ -42,6 +42,24 @@ async function capture(){
  }
  if(manifest.captures.length!==48)throw Error('Incomplete matrix');
  console.log('PASS real Electron screenshots '+manifest.captures.length+'/48');
+ manifest.docks=[];
+ const originalZoom=win.webContents.getZoomFactor();
+ try{
+  win.webContents.setZoomFactor(.75);await delay(400);
+  for(const layout of ['default','classic','compact'])for(const dock of ['left','right']){
+   const settings=JSON.stringify({layout,dock});
+   const state=await evaluate("(()=>{const c="+settings+";setLanguage('el');applyLayout(c.layout);showTab('player');setPlaylistDrawer(true);const select=document.getElementById('playlistDockMode'),range=document.getElementById('playlistDockWidth');select.value=c.dock;select.dispatchEvent(new Event('change'));range.value='360';range.dispatchEvent(new Event('input'));range.dispatchEvent(new Event('change'));return {mode:select.value,width:range.value};})()");
+   await delay(350);
+   const geometry=await evaluate("(()=>{const owner=document.getElementById('tab-player'),drawer=document.getElementById('playlistDrawer'),bar=owner.querySelector('.visualizer-tabs'),r=drawer.getBoundingClientRect(),b=bar.getBoundingClientRect();return {display:getComputedStyle(owner).display,viewport:innerWidth,drawer:[r.left,r.right,r.width],bar:[b.left,b.right,b.width],decoderCount:document.querySelectorAll('#vpVideo').length};})()");
+   const ok=state.mode===dock&&state.width==='360'&&geometry.viewport>=1200&&geometry.display==='grid'&&geometry.decoderCount===1&&geometry.drawer[2]>0&&(dock==='left'?geometry.drawer[1]<=geometry.bar[0]+1:geometry.drawer[0]>=geometry.bar[1]-1);
+   if(!ok)throw Error('Actual dock geometry failed '+JSON.stringify({layout,dock,geometry,state}));
+   const img=await win.webContents.capturePage(),file='dock-'+layout+'-'+dock+'.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty dock capture');
+   fs.writeFileSync(path.join(output,file),bytes);manifest.docks.push({layout,dock,file,geometry,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  }
+ }finally{win.webContents.setZoomFactor(originalZoom);await evaluate("setPlaylistDrawer(false);setPlaylistDock('bottom',360,true)").catch(()=>{});}
+ if(manifest.docks.length!==6)throw Error('Incomplete docking evidence');
+ console.log('PASS actual docking screenshots 6/6');
  // Actual shared Canvas renderer, driven by controlled test samples.
  // No claim that these samples are recordings of real music.
  manifest.visualizers=[];
@@ -56,7 +74,7 @@ async function capture(){
  }
  if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
  console.log('PASS actual shared Canvas renderer captures 20/20');
- fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length},null,2));
+ fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length},null,2));
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();
