@@ -972,3 +972,18 @@ test('virtual photo copies bind canonical complete edit snapshots to exact conte
  const B=require('../renderer/backup'),storage=new Map(),api={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
  assert.ok(B.persist(api,P.VIRTUAL_KEY,JSON.stringify(rows)));assert.equal(Object.hasOwn(B.collect(api),P.VIRTUAL_KEY),false);
 });
+
+test('contact sheet reserves a separate caption band with only the filename and uses the existing grid',()=>{
+ const C=require('../renderer/collage');
+ for(const ratio of Object.keys(C.RATIOS))for(let n=2;n<=12;n++){
+  const {w,h}=C.dimensions(ratio),rows=C.tiles(n,w,h,'contact',12,12);
+  assert.deepEqual(rows,C.grid(n,w,h,12,12));
+  for(const cell of rows){const a=C.contactSplit(cell,36);assert.ok(a);assert.equal(a.image.h+a.label.h,cell.h);assert.equal(a.label.y,a.image.y+a.image.h);assert.equal(a.image.w,a.label.w);}
+ }
+ assert.equal(C.contactCaption({path:'C:\\private\\album\\φωτο.png'}),'φωτο.png');
+ assert.equal(C.contactCaption({path:'/home/private/image.jpg',caption:'Portrait'}),'Portrait');
+ assert.equal(C.contactCaption({path:'/home/private/image.jpg',caption:' '}),'image.jpg');
+ assert.equal(C.contactCaption({path:'/home/private/'+ 'α'.repeat(140)+'.png'}).length,100);
+ assert.equal(C.contactSplit({x:0,y:0,w:4,h:5},36),null);
+ assert.ok(C.options({ratio:'A4',layout:'contact',fit:'contain',background:'#ffffff',gap:12,margin:12,radius:0}));
+});

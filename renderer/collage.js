@@ -3,7 +3,7 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.WaveframeCollage=factory();})(typeof self!=='undefined'?self:this,function core(){
   const MAX_IMAGES=12, MAX_EDGE=1600, MAX_PIXELS=MAX_EDGE*MAX_EDGE;
   const RATIOS=Object.freeze({'1:1':[1,1],'4:3':[4,3],'3:2':[3,2],'16:9':[16,9],'3:4':[3,4],'2:3':[2,3],'9:16':[9,16],'4:5':[4,5],'5:4':[5,4],'2:1':[2,1],'1:2':[1,2],'21:9':[21,9],'A4':[210,297],'A4 ↔':[297,210],'A3':[297,420],'A3 ↔':[420,297]});
-  const LAYOUTS=Object.freeze(['grid','horizontal','vertical','hero-left','hero-right','hero-top','hero-bottom','mosaic','staggered']);
+  const LAYOUTS=Object.freeze(['grid','horizontal','vertical','hero-left','hero-right','hero-top','hero-bottom','mosaic','staggered','contact']);
   function dimensions(ratio){
     if(!Object.hasOwn(RATIOS,ratio))return null;
     const [a,b]=RATIOS[ratio],scale=MAX_EDGE/Math.max(a,b);
@@ -285,6 +285,25 @@
       ctx.fillText(text,x+w/2,y+h/2,Math.max(1,w-12));
     }finally{ctx.restore();}
   }
+  // Contact sheets share the grid and fit engine, but reserve a distinct
+  // caption band. Never put a filename over the image or expose its path.
+  function contactCaption(row){
+    if(typeof row?.caption==='string'&&row.caption.trim())return textValid(row.caption,100)?row.caption:'';
+    const name=typeof row?.path==='string'?row.path.split(/[\\/]/).at(-1).replace(/[\u0000-\u001f\u007f]/g,'').trim():'';
+    if(name.length<=100)return name;
+    let out='';for(const ch of name){if(out.length+ch.length>99)break;out+=ch;}return out+'…';
+  }
+  function contactSplit(cell,textSize){
+    if(!cell||![cell.x,cell.y,cell.w,cell.h,textSize].every(Number.isFinite)||cell.w<12||cell.h<24||textSize<=0)return null;
+    const h=Math.min(Math.floor(cell.h/3),Math.max(8,Math.ceil(textSize*1.6)));
+    return {image:{...cell,h:cell.h-h},label:{x:cell.x,y:cell.y+cell.h-h,w:cell.w,h}};
+  }
+  function drawContactCell(ctx,image,cell,cfg,row){
+    const split=contactSplit(cell,cfg.textSize);
+    if(!split){drawCell(ctx,image,cell,cfg.fit,cfg.radius,row);drawDecor(ctx,cell,cfg,'',row);return;}
+    drawCell(ctx,image,split.image,cfg.fit,cfg.radius,row);drawDecor(ctx,split.image,cfg,'',row);
+    const d=split.label;drawText(ctx,contactCaption(row),d.x,d.y,d.w,d.h,{...cfg,ink:'#ffffff'});
+  }
   function drawDecor(ctx,cell,style,caption,frame){
     ctx.save();try{
       const r=Math.min(style.radius,cell.w/2,cell.h/2);
@@ -484,6 +503,8 @@
   function restoreScene(v){history=cellHistory(v.cells);active=Math.min(active,v.cells.length-1);decorations=v.config.decorations;texts=v.config.texts;for(const id of ids){const k=id[0].toLowerCase()+id.slice(1);$('phCollage'+id).value=String(v.config[k]);}writeTypography('Title',v.config.titleStyle);writeTypography('Subtitle',v.config.subtitleStyle);$('phCollageOutputEdge').value=String(v.output.edge);$('phCollageFormat').value=v.output.format;$('phCollageQuality').value=String(v.output.quality);$('phCollagePaper').value=v.print.paper;$('phCollageOrientation').value=v.print.orientation;$('phCollagePrintMargin').value=String(v.print.margin);$('phCollagePrintFit').value=v.print.fit;renderedListKey=null;}
   function recordScene(){const v=snapshot();if(!v?.config||!v.output||!v.print)return;if(!scene)scene=sceneHistory(v);else scene.push(v);}
   function sync(){syncBackground();
+    const contact=OpsisFeatureGuide.contactSheetUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+    $('phCollageContactOption').textContent=contact.title;$('phCollageContactHint').textContent=contact.hint;$('phCollageContactHint').hidden=$('phCollageLayout').value!=='contact';
     const selected=rows(),count=modelCurrent()?history.current().length:selected.length,busy=locked(),cfg=config(),valid=cfg&&tiles(count,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin),out=output();
     const current=!!readyKey&&readyKey===key(cfg);
     syncPrintSummary(out);
@@ -529,7 +550,7 @@
       let image=null;try{
         image=await createImageBitmap(new Blob([r.bytes]),{imageOrientation:'from-image'});
         if(!current()||!permitted(image.width,image.height,bytes,size.w*size.h))throw Error('budget');
-        ctx.save();try{rotateCell(ctx,cells[i],row.angle??0);ctx.globalAlpha=(row.opacity??100)/100;if(row.shadow){ctx.save();try{ctx.shadowBlur=row.shadow;ctx.shadowOffsetX=row.shadow/3;ctx.shadowOffsetY=row.shadow/3;ctx.shadowColor=row.shadowColor;traceShape(ctx,cells[i],row.shape,cfg.radius);ctx.fillStyle=row.fill;ctx.fill();}finally{ctx.restore();}}drawCell(ctx,image,cells[i],cfg.fit,cfg.radius,row);drawDecor(ctx,cells[i],cfg,row.caption,row);}finally{ctx.restore();}
+        ctx.save();try{rotateCell(ctx,cells[i],row.angle??0);ctx.globalAlpha=(row.opacity??100)/100;if(row.shadow){ctx.save();try{ctx.shadowBlur=row.shadow;ctx.shadowOffsetX=row.shadow/3;ctx.shadowOffsetY=row.shadow/3;ctx.shadowColor=row.shadowColor;traceShape(ctx,cells[i],row.shape,cfg.radius);ctx.fillStyle=row.fill;ctx.fill();}finally{ctx.restore();}}if(cfg.layout==='contact')drawContactCell(ctx,image,cells[i],cfg,row);else{drawCell(ctx,image,cells[i],cfg.fit,cfg.radius,row);drawDecor(ctx,cells[i],cfg,row.caption,row);}}finally{ctx.restore();}
         if(!thumbs.has(row.path)){const small=document.createElement('canvas');small.width=small.height=96;small.getContext('2d').drawImage(image,...fit(image.width,image.height,{x:0,y:0,w:96,h:96},'cover'));thumbs.set(row.path,small);
           const sample=document.createElement('canvas');sample.width=sample.height=16;const s2=sample.getContext('2d',{willReadFrequently:true});s2.drawImage(small,0,0,16,16);
           facts.set(row.path,{width:image.width,height:image.height,date:stamp(r.captureDate,r.created),captured:!!r.captureDate,...colourFacts(s2.getImageData(0,0,16,16).data)});}
@@ -639,7 +660,7 @@
   $('phCollageCaption').addEventListener('change',()=>change({type:'caption',index:active,caption:$('phCollageCaption').value}));
   $('phCollageCancel').addEventListener('click',()=>{controller?.abort();sync();});
   const gridIds=['Layout','Ratio','Margin','Gap'];
-  for(const id of [...ids,...styleIds])$('phCollage'+id).addEventListener('change',()=>{if(modelCurrent()&&!locked()&&visible()){if(gridIds.includes(id))history.push(flatSlots(history.current()));void build();}else sync();});
+  for(const id of [...ids,...styleIds])$('phCollage'+id).addEventListener('change',()=>{if(id==='Layout'&&!locked()&&$('phCollageLayout').value==='contact')$('phCollageFit').value='contain';if(modelCurrent()&&!locked()&&visible()){if(gridIds.includes(id))history.push(flatSlots(history.current()));void build();}else sync();});
   $('phCollageCell').addEventListener('change',()=>select(Number($('phCollageCell').value)));
   $('phCollageReplace').addEventListener('change',()=>{
     if(!modelCurrent()||locked())return;
@@ -823,8 +844,8 @@
     catch{say('collage.error','error');}finally{if(owns)setBusy(false);syncActions();}
   });
   function invalidateSources(){controller?.abort();release();thumbs.clear();facts.clear();history=null;scene=null;sourceKey=null;renderedListKey=null;active=0;drag=null;statusKey='';statusSuffix='';status.textContent='';status.dataset.state='empty';}
-  document.addEventListener('waveframe:language-changed',()=>syncPrintSummary(output()));
+  document.addEventListener('waveframe:language-changed',()=>{syncPrintSummary(output());sync();});
   sync();return {sync,encodeCurrent,invalidateSources};
 }
-  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,drawCell,mount};
+  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,contactCaption,contactSplit,drawContactCell,drawCell,mount};
 });
