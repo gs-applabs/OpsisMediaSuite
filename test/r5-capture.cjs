@@ -96,6 +96,23 @@ async function capture(){
   if(manifest.selectedPrinters.length!==2)throw Error('Incomplete selected-printer screenshots');
   console.log('PASS actual selected printer screenshots 2/2');
  }else console.log('BLOCKED selected printer screenshots: isolated driver queues unavailable');
+ // Actual coverage of every existing skin and locale in the running app.
+ // Cycle layout families rather than multiplying into 1200 screenshots.
+ manifest.appearances=[];
+ const appearance=await evaluate("({skins:SKINS.map(s=>s.key),locales:LANGUAGES.map(l=>l.code)})");
+ if(appearance.skins.length!==20||new Set(appearance.skins).size!==20||appearance.locales.length!==20||new Set(appearance.locales).size!==20)throw Error('Incomplete appearance registry');
+ for(let i=0;i<20;i++){
+  const config={skin:appearance.skins[i],lang:appearance.locales[i],layout:['default','classic','compact'][i%3]};
+  const result=await evaluate("(()=>{const c="+JSON.stringify(config)+";showTab('settings');setLanguage(c.lang);applySkin(c.skin);applyLayout(c.layout);const root=document.documentElement,lang=[...document.querySelectorAll('#langTrack .lang-card[aria-pressed=true]')],skin=[...document.querySelectorAll('#skinGrid .skin-card[aria-pressed=true]')],layout=[...document.querySelectorAll('#layoutSeg button[aria-pressed=true]')];return {lang:root.lang,skin:root.dataset.theme,layout:root.dataset.layout,langPressed:lang.map(x=>x.dataset.lang),skinPressed:skin.map(x=>x.dataset.theme),layoutPressed:layout.map(x=>x.dataset.layout),visible:document.getElementById('tab-settings').getClientRects().length>0};})()");
+  if(result.lang!==config.lang||result.skin!==config.skin||result.layout!==config.layout||!result.visible||JSON.stringify(result.langPressed)!==JSON.stringify([config.lang])||JSON.stringify(result.skinPressed)!==JSON.stringify([config.skin])||JSON.stringify(result.layoutPressed)!==JSON.stringify([config.layout]))throw Error('Appearance accessibility mismatch '+JSON.stringify({config,result}));
+  await delay(120);
+  const image=await win.webContents.capturePage(),name='appearance-'+config.skin+'-'+config.lang+'-'+config.layout+'.png',bytes=image.toPNG();
+  if(image.isEmpty())throw Error('Empty appearance capture '+name);
+  fs.writeFileSync(path.join(output,name),bytes);manifest.appearances.push({file:name,...config,state:result,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+ }
+ if(manifest.appearances.length!==20)throw Error('Incomplete actual appearance coverage');
+ console.log('PASS actual appearance coverage: 20/20 skins and 20/20 locales, 3/3 layout families');
  // Actual shared Canvas renderer, driven by controlled test samples.
  // No claim that these samples are recordings of real music.
  manifest.visualizers=[];
@@ -110,7 +127,7 @@ async function capture(){
  }
  if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
  console.log('PASS actual shared Canvas renderer captures 20/20');
- fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length,selectedPrinterScreenshots:manifest.selectedPrinters.length,selectedPrinterEvidence:isolatedQueues.length?'captured':'blocked-no-isolated-queues'},null,2));
+ fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length,dockScreenshots:manifest.docks.length,printerScreenshots:manifest.printers.length,selectedPrinterScreenshots:manifest.selectedPrinters.length,selectedPrinterEvidence:isolatedQueues.length?'captured':'blocked-no-isolated-queues',appearanceScreenshots:manifest.appearances.length,skinsCovered:new Set(manifest.appearances.map(x=>x.skin)).size,localesCovered:new Set(manifest.appearances.map(x=>x.lang)).size},null,2));
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();

@@ -640,3 +640,19 @@ test('installed printer search routes are localized and do not submit jobs',()=>
   for(const target of ['phPhotoPrinter','phCollagePrinter']){const row=guide.list(lang).find(r=>r.target===target);assert.ok(row.title.startsWith(labels.title));assert.ok(guide.list(lang,row.title).some(r=>r.target===target));}
  }
 });
+
+test('language carousel syncs its accessible pressed state and respects reduced motion',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8');
+ const start=source.indexOf('function syncLangActiveCard()'),end=source.indexOf('let langPickTimeout',start);
+ assert.ok(start>=0&&end>start);
+ let selected='el',reduce=false;
+ const cards=['el','en','de'].map(lang=>({dataset:{lang},pressed:null,active:false,classList:{toggle(_,v){cards.find(c=>c.dataset.lang===lang).active=v;}},setAttribute(_,v){this.pressed=v;}}));
+ const run=new Function('langTrack','currentLang','window',source.slice(start,end)+';syncLangActiveCard();return languageScrollBehavior();');
+ assert.equal(run({children:cards},selected,{matchMedia:()=>({matches:reduce})}),'smooth');
+ assert.deepEqual(cards.map(c=>[c.active,c.pressed]),[[true,'true'],[false,'false'],[false,'false']]);
+ selected='de';reduce=true;
+ assert.equal(run({children:cards},selected,{matchMedia:()=>({matches:reduce})}),'auto');
+ assert.deepEqual(cards.map(c=>[c.active,c.pressed]),[[false,'false'],[false,'false'],[true,'true']]);
+ assert.match(source,/behavior: languageScrollBehavior\(\), inline: 'center'/);
+ assert.equal((source.match(/scrollBy\(\{ left: (?:-160|160), behavior: languageScrollBehavior\(\)/g)||[]).length,2);
+});

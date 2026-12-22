@@ -79,7 +79,13 @@ function Remove-TestQueues {
     $portObject=Get-PrinterPort | Where-Object {$_.Name -eq $port}
     if($portObject){
       if($owned.ports -notcontains $orientation){throw "Refusing unowned port: $port"}
-      if($portObject.PortMonitor -ne 'Local Port'){throw "Refusing unexpected port monitor: $port"}
+      # MSFT_LocalPrinterPort can report "Local Monitor" rather than the
+      # native spooler display name "Local Port". Require the actual local
+      # CIM class and recognized monitor, never a network/IPP/TCP port.
+      $portClass=[string]$portObject.CimClass.CimClassName
+      $monitor=[string]$portObject.PortMonitor
+      if($portClass -ne 'MSFT_LocalPrinterPort' -or $monitor -notin @('Local Port','Local Monitor')){throw "Refusing unexpected port monitor: $port (class=$portClass; monitor=$monitor)"}
+      Write-Host "Owned local port: class=$portClass; monitor=$monitor"
       $code=0
       for($attempt=0;$attempt -lt 10;$attempt++){
         if(-not (Get-PrinterPort | Where-Object {$_.Name -eq $port})){break}
@@ -115,6 +121,9 @@ try{
     Add-PrinterPort -Name $port
     $owned.ports+=@($orientation)
     Save-Ownership
+    $createdPort=Get-PrinterPort | Where-Object {$_.Name -eq $port}
+    if(-not $createdPort){throw "Created port not enumerated: $port"}
+    Write-Host "Created port class=$($createdPort.CimClass.CimClassName); monitor=$($createdPort.PortMonitor)"
     Add-Printer -Name $name -DriverName $driver -PortName $port
     $owned.queues+=@($orientation)
     Save-Ownership

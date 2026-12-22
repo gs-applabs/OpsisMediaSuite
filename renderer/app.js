@@ -3583,13 +3583,22 @@ const langPickNext = document.getElementById('langPickNext');
 LANGUAGES.forEach((lang) => {
   const btn = document.createElement('button');
   btn.className = 'lang-card';
+  btn.type = 'button';
   btn.dataset.lang = lang.code;
+  btn.setAttribute('aria-pressed',String(lang.code===currentLang));
   btn.innerHTML = `<span class="lang-flag">${lang.flag}</span><span class="lang-name">${lang.name}</span>`;
   langTrack.appendChild(btn);
 });
 
 function syncLangActiveCard() {
-  [...langTrack.children].forEach((c) => c.classList.toggle('active', c.dataset.lang === currentLang));
+  [...langTrack.children].forEach((c) => {
+    const active=c.dataset.lang===currentLang;
+    c.classList.toggle('active',active);
+    c.setAttribute('aria-pressed',String(active));
+  });
+}
+function languageScrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth';
 }
 
 let langPickTimeout = null;
@@ -3610,7 +3619,7 @@ function pickLanguageAt(index, { confirm = false } = {}) {
   cards.forEach((c) => c.classList.remove('picked'));
   card.classList.add('picked');
   langTrack.classList.add('picking');
-  card.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  card.scrollIntoView({ behavior: languageScrollBehavior(), inline: 'center', block: 'nearest' });
   positionLangPickArrows(card);
   langPickPrev.classList.toggle('visible', clamped > 0);
   langPickNext.classList.toggle('visible', clamped < cards.length - 1);
@@ -3642,10 +3651,11 @@ langPickNext.addEventListener('click', (e) => {
   const current = [...langTrack.children].findIndex((c) => c.classList.contains('picked'));
   pickLanguageAt(current + 1, { confirm: true });
 });
-langArrowLeft.addEventListener('click', () => langTrack.scrollBy({ left: -160, behavior: 'smooth' }));
-langArrowRight.addEventListener('click', () => langTrack.scrollBy({ left: 160, behavior: 'smooth' }));
+langArrowLeft.addEventListener('click', () => langTrack.scrollBy({ left: -160, behavior: languageScrollBehavior() }));
+langArrowRight.addEventListener('click', () => langTrack.scrollBy({ left: 160, behavior: languageScrollBehavior() }));
 
 document.addEventListener('waveframe:language-changed', () => {
+  syncLangActiveCard();
   renderPresetGrid();
   renderUserPresets();
 });
