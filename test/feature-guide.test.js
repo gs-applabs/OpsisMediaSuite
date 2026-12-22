@@ -18,7 +18,7 @@ test('all guide destinations exist in actual markup or declared lazy controls',(
 test('Greek accent-insensitive and English cross-language search',()=>{assert.ok(guide.list('el','υποτιτλοι').some(x=>x.target==='vpSubTrack'));assert.ok(guide.list('de','metadata').some(x=>x.target==='metadataAuto'));assert.equal(guide.list('en','not-a-feature-123').length,0);});
 test('experimental capability includes prerequisites',()=>{const r=guide.list('en').find(x=>x.target==='metadataFingerprint');assert.match(r.description,/AcoustID key/);assert.match(r.title,/experimental/);});
 
-test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,164);assert.ok(rows.some(x=>x.target==='phCollageHeading'));assert.ok(rows.some(x=>x.target==='phGalleryPick'));assert.ok(rows.some(x=>x.target==='phRecipeCopy'));assert.ok(rows.some(x=>x.target==='phRecipeSaveNamed'));assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
+test('unique destinations and lazy converter routes',()=>{const rows=guide.list('en');assert.equal(rows.length,166);assert.ok(rows.some(x=>x.target==='phCollageHeading'));assert.ok(rows.some(x=>x.target==='phGalleryPick'));assert.ok(rows.some(x=>x.target==='phRecipeCopy'));assert.ok(rows.some(x=>x.target==='phRecipeSaveNamed'));assert.ok(rows.some(x=>x.target==='ph_dehaze'));assert.ok(rows.some(x=>x.target==='ph_grain'));assert.ok(rows.some(x=>x.target==='vpNativeAudioTrack'));assert.ok(rows.some(x=>x.target==='vpAudioDelay'));const ids=rows.filter(x=>x.target).map(x=>x.target);assert.equal(ids.length,new Set(ids).size);assert.ok(rows.some(x=>x.target==='vidCodec'));assert.ok(rows.some(x=>x.target==='convFormat'));});
 test('reuse translated tab names for search',()=>{assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).every(x=>x.tab==='video'));assert.ok(guide.list('de','Untertiteltest',{'tab.video':'Untertiteltest'}).length>0);});
 
 test('all 20 languages have explicit finder UI labels',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);assert.ok(Object.values(u).every(x=>typeof x==='string'&&x.length>0));if(lang!=='en')assert.notEqual(u.title,guide.ui('en').title);}});
@@ -260,7 +260,7 @@ test('interactive result highlighting uses text nodes and existing navigation ow
 
 test('finder favorites have stable ids for all baseline and R5 routes including tab-level routes',()=>{
  const rows=guide.list('en'),ids=rows.map(guide.finderId),d=guide.defaultFinderPreferences();
- assert.equal(new Set(ids).size,164);assert.ok(ids.includes('tab:converter'));assert.ok(ids.includes('tab:photo'));
+ assert.equal(new Set(ids).size,166);assert.ok(ids.includes('tab:converter'));assert.ok(ids.includes('tab:photo'));
  assert.ok(guide.validFinderPreferences(d));assert.equal(guide.validFinderPreferences({...d,favorites:['unknown']}),false);
  assert.equal(guide.validFinderPreferences({...d,favorites:[ids[0],ids[0]]}),false);
  assert.equal(guide.validFinderPreferences({...d,query:'private'}),false);
@@ -434,7 +434,7 @@ test('video toolbar localization and canonical ownership are retained',()=>{
 test('subtitle workspace moves all existing subtitle routes without changing favorite identity',()=>{
  const rows=guide.list('en'),subs=rows.filter(r=>r.tab==='subtitles'&&r.target.startsWith('vpSub'));
  assert.equal(subs.length,11);assert.ok(subs.every(r=>r.target.startsWith('vpSub')&&guide.finderId(r)===r.target));
- assert.equal(new Set(rows.map(guide.finderId)).size,164);
+ assert.equal(new Set(rows.map(guide.finderId)).size,166);
  assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'subtitles'),{tab:'subtitles',media:'video'});
  assert.ok(guide.validWorkspace({tab:'subtitles',media:'player'}));
  assert.ok(guide.list('de','Untertitelzentrum').every(r=>r.tab==='subtitles'));
@@ -532,7 +532,7 @@ test('Home restores a workspace without changing last media selection or finder 
  assert.deepEqual(guide.selectWorkspace({tab:'video',media:'video'},'home'),{tab:'home',media:'video'});
  assert.ok(guide.validWorkspace({tab:'home',media:'player'}));
  assert.deepEqual(guide.workspaceLinks('home','en').map(r=>r.target),['btnTogglePlaylist','vpChapters','convStart']);
- assert.equal(new Set(guide.list('en').map(guide.finderId)).size,164);
+ assert.equal(new Set(guide.list('en').map(guide.finderId)).size,166);
 });
 test('Home media projection bounds progress and never exposes non-image URL artwork',()=>{
  const m=guide.homeMediaModel({title:'Song',owner:'audio',playing:true,artist:'Artist',picture:'data:image/png;base64,abc'},{duration:60,position:30});
@@ -545,7 +545,7 @@ test('Home media projection bounds progress and never exposes non-image URL artw
 test('R5 search additions preserve the entire baseline identity set and use localized actual labels',()=>{
  const baseline=["btnTogglePlaylist","metadataAuto","metadataManual","metadataOnline","metadataFingerprint","playlistFolder","playlistDuplicates","playlistSearch","metadataCover","metadataInferDisplay","btnVisPicker","btnSleep","vpPasteUrl","btnUrl","btnMic","crossfade","vpImportM3u","vpSavePl","btnTestTone","mixedQueueMode","mixedVolume","playlistGroupField","playlistSaveView","metadataUndo","vpOpenFolder","mixedQueuePanel","playlistExport","playlistLyrics","swMasterEnable","fxSoundNotice","btnExportApo","eqRack","btnSavePreset","swNormalize","fxPresence","swCompressor","tempo","audioEndpointInventory","bassBoost","btnResetFx","experimentalWorklet","tab:converter","convFormat","convFromPlaylist","convTrimStart","convNorm","convOut","vidPresets","vidOperation","vidGamma","vidCodec","vidSubtitle","vidAudioCodec","vidOut","convNativeDsp","convStart","vidStart","vidOnlineAnalyze","vidOnlineDownload","vidYoutubePreview","vidSpotifyPreview","vidOtherPreview","vidYoutubeMatch","vidYoutubeQueue","vidYoutubeCancel","vidSourceMetadata","vidUseOnlineTags","vidCoverPick","vpChapters","vpCopyFrame","vpViewMode","vpPip","vpReveal","vpExportM3u","vpSort","vpGoTime","vpPlaybackStats","vpGPlay","vpCodecs","vpGpuDiagnostics","vpNative","vpBookmark","vpGPic","vpFx","vpResourceDiagnostics","vpOpen","vpSnap","vpNativeDecode","vpAudioDelay","vpNativeAudioTrack","vpCloseMedia","vpABExport","vpSleepVideo","vpReconnect","vpSubPreferredLanguage","vpSubTrack","vpSubOnlineToggle","vpSubAudit","vpSubAutoSync","vpSubEmbeddedList","vpSubEditor","vpSubImportBeside","vpSubBatchStart","vpSubSaveSrt","vpSubSize","phLook","phCancelExport","phSave","phAuto","phSliders","phCrop","phHistMode","phUndo","phOpen","phResize","phCloseMedia","phClipOverlay","phRecipeCopy","phRecipeSaveNamed","phGalleryPick","ph_dehaze","ph_grain","phHslBand","phKeepDate","phZoom","tab:photo","phCollageHeading","depsPanel","btnBackupExport","btnShowTutorial","swNotifyUpdates","langTrack","skinGrid","bgGrid","swAutostart","swTrackNotif","btnOpenHelp","btnOpenFamily","layoutSeg","btnStyleSeg","accentColorPicker","hueModeSeg","btnBackupImport","btnMediaFlyout"],added=["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","videoQuickTitle","subtitleCenterHeading","phGalleryView","phGalleryRatingDistribution","conversionCenterTitle","visualTreatmentSeg","workspaceContextToggle"];
  const rows=guide.list('en'),ids=rows.map(guide.finderId);
- assert.equal(ids.length,164);assert.equal(new Set(ids).size,164);
+ assert.equal(ids.length,166);assert.equal(new Set(ids).size,166);
  for(const id of [...baseline,...added])assert.ok(ids.includes(id),id);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
   const localized=guide.list(lang);
@@ -631,5 +631,12 @@ test('playlist docking preferences are isolated per layout and nonportable',()=>
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
   const labels=guide.playlistDockUi(lang),row=guide.list(lang).find(r=>r.target==='playlistDockMode');
   assert.equal(row.title,labels.title);assert.ok(guide.list(lang,labels.title).some(r=>r.target===row.target));
+ }
+});
+
+test('installed printer search routes are localized and do not submit jobs',()=>{
+ for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){
+  const labels=guide.printerUi(lang);assert.ok(labels.title&&labels.confirm&&labels.submitted);
+  for(const target of ['phPhotoPrinter','phCollagePrinter']){const row=guide.list(lang).find(r=>r.target===target);assert.ok(row.title.startsWith(labels.title));assert.ok(guide.list(lang,row.title).some(r=>r.target===target));}
  }
 });

@@ -1129,7 +1129,7 @@ function reportTabLoad(tab,error){
 }
 function loadVideoPlayer() { return loadScripts('video', ['../playback-core.js', 'videoplayer.js']).then(()=>{syncVideoQuickTools();syncSubtitleCenter();}); }
 function loadPhotoMath() { return loadScripts('photo-math', ['photolib.js']); }
-function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['collage.js', 'photo.js'])); }
+function loadPhoto() { return loadPhotoMath().then(()=>loadScripts('photo', ['print-devices.js', 'collage.js', 'photo.js'])); }
 function showTab(name) { const b = document.querySelector(`.tab-btn[data-tab="${name}"]`); if (b) b.click(); }
 function initFeatureGuide(){
  const input=document.getElementById('featureGuideQuery'),results=document.getElementById('featureGuideResults'),status=document.getElementById('featureGuideStatus');

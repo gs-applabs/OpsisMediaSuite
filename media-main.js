@@ -757,7 +757,17 @@ function init({ getMainWin, resolveFfmpegPath }) {
     if(!Buffer.isBuffer(pdf)||pdf.subarray(0,5).toString()!=='%PDF-')return 0;
     return (pdf.toString('latin1').match(/[/]Type\s*[/]Page\b/g)||[]).length;
   }
-  async function createPhotoPdf(bytes,options={},print=false,testDevice=null){
+  const PrintDevices=require('./renderer/print-devices');
+  let printerDiscoveryBusy=false;
+  ipcMain.handle('photo:printers',async(e)=>{
+    if(!trusted(e)||printerDiscoveryBusy)return {ok:false,printers:[]};
+    printerDiscoveryBusy=true;
+    try{
+      const printers=PrintDevices.normalizePrinters(await e.sender.getPrintersAsync());
+      return trusted(e)?{ok:true,printers}:{ok:false,printers:[]};
+    }catch{return {ok:false,printers:[]};}finally{printerDiscoveryBusy=false;}
+  });
+  async function createPhotoPdf(bytes,options={},print=false,testDevice=null,userJob=null){
     // Only the existing isolated native self-test may bypass the print dialog.
     if(testDevice!==null&&(!print||process.env.WAVEFRAME_SELFTEST!=='1'||process.platform!=='win32'||![process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].includes(testDevice)||!/^OPSIS-R5-PDF-[0-9]+-[0-9]+-(portrait|landscape)$/.test(testDevice)))return null;
     const P=require('./renderer/photolib');
@@ -784,11 +794,25 @@ function init({ getMainWin, resolveFfmpegPath }) {
         const decoded=await wc.executeJavaScript("(async()=>{const i=document.getElementById('photo');i.src="+JSON.stringify(source)+";await i.decode();return [i.naturalWidth,i.naturalHeight]})()");
         if(!Array.isArray(decoded)||decoded[0]!==d.width||decoded[1]!==d.height)return null;
         if(print){
-          const printers=await wc.getPrintersAsync();
+          const printers=PrintDevices.normalizePrinters(await wc.getPrintersAsync());
           if(!printers.length||testDevice!==null&&!printers.some(p=>p.name===testDevice))return {ok:false,code:'no-printer'};
+          let chosen=testDevice,copies=1;
+          if(userJob){
+            if(!userJob.allowed())return {ok:false,canceled:true};
+            if(userJob.device!==null){
+              const match=PrintDevices.selection(userJob.device,printers);
+              if(!match.ok)return {ok:false,code:'no-printer'};
+              const p=printers.find(x=>x.name===match.device),l=require('./renderer/feature-guide').printerUi(userJob.lang);
+              const r=await dialog.showMessageBox(getMainWin(),{type:'question',title:l.confirm,message:l.confirm,detail:p.displayName+(p.name!==p.displayName?'\n'+p.name:'')+'\n'+layout.paper+' · '+width+' × '+height+' mm\n'+l.copies+': '+userJob.copies,buttons:[l.cancel,l.print],defaultId:0,cancelId:0,noLink:true});
+              if(r.response!==1||!userJob.allowed())return {ok:false,canceled:true};
+              if(!PrintDevices.selection(match.device,PrintDevices.normalizePrinters(await wc.getPrintersAsync())).ok)return {ok:false,code:'no-printer'};
+              if(!userJob.allowed())return {ok:false,canceled:true};
+              chosen=match.device;copies=userJob.copies;
+            }
+          }
           const named=['A3','A4','A5','A6','Legal','Letter','Tabloid'].includes(layout.paper);
           const pageSize=named?layout.paper:{width:Math.round(Math.min(width,height)*1000),height:Math.round(Math.max(width,height)*1000)};
-          const submitted=await new Promise(resolve=>wc.print({silent:testDevice!==null,...(testDevice!==null?{deviceName:testDevice}:{}),printBackground:true,landscape,pageSize,margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));
+          const submitted=await new Promise(resolve=>wc.print({silent:chosen!==null,...(chosen!==null?{deviceName:chosen,copies}:{}),printBackground:true,landscape,pageSize,margins:{marginType:'none'}},(ok,reason)=>resolve({ok,canceled:!ok&&/cancel/i.test(reason||'')})));
           // A spool submission callback is not evidence that the file finished.
           // Keep the isolated test window alive until that exact PDF is complete.
           if(submitted.ok&&testDevice!==null){
@@ -868,7 +892,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
   });
   ipcMain.handle('photo:collage-print',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
-    imageSaveBusy=true;try{const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);return await createPhotoPdf(bytes,req.options,true)||{ok:false};}catch{return {ok:false};}finally{imageSaveBusy=false;}
+    const device=req.device??null,copies=req.copies??1;
+    if(device!==null&&!PrintDevices.validName(device)||!Number.isInteger(copies)||copies<1||copies>20||device===null&&copies!==1)return {ok:false};
+    const lang=typeof req.lang==='string'&&/^[a-z]{2}$/.test(req.lang)?req.lang:'en';
+    imageSaveBusy=true;try{const bytes=req.bytes instanceof ArrayBuffer?Buffer.from(req.bytes):Buffer.from(req.bytes.buffer,req.bytes.byteOffset,req.bytes.byteLength);return await createPhotoPdf(bytes,req.options,true,null,{device,copies,lang,allowed:()=>trusted(e)})||{ok:false};}catch{return {ok:false};}finally{imageSaveBusy=false;}
   });
   ipcMain.handle('photo:pdf',async(e,req)=>{
     if(!trusted(e)||imageSaveBusy||!req||!(req.bytes instanceof ArrayBuffer||ArrayBuffer.isView(req.bytes))||!req.bytes.byteLength||req.bytes.byteLength>8*1024*1024)return {ok:false};
@@ -1897,6 +1924,10 @@ function init({ getMainWin, resolveFfmpegPath }) {
               check('A3 '+orientation+' reference PDF is one page',pdfPageCount(reference)===1);
               if(reference)fs.writeFileSync(path.join(folder,row.reference),reference,{flag:'wx'});
               const device=orientation==='portrait'?process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT:process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE;
+              if(device){
+                const listed=await js("window.waveframe.photoPrinters()");
+                check('installed printer enumeration includes actual '+orientation+' Windows queue',listed?.ok===true&&listed.printers.some(p=>p.name===device));
+              }
               if(device){
                 const result=await createPhotoPdf(bytes,options,true,device);
                 row.submission=result?.ok?'submitted':'failed';

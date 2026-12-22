@@ -28,7 +28,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, sideBySide=false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
-  let collage=null;
+  let collage=null,photoPrinter=null;
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map(),RATING_KEY='waveframe.photo.ratings';
   let ratingLibrary=new Map(),ratingAvailable=true,ratingError=false,ratingBusy=false;
@@ -73,6 +73,7 @@
     $('phRedEyeCount').textContent=count+' / '+P.MAX_RED_EYES;
     $('phOpen').disabled=locked;
     $('phSave').disabled=$('phCloseMedia').disabled=$('phPdf').disabled=!bmp||locked;
+    photoPrinter?.sync();$('phPhotoPrint').disabled=!bmp||locked||!photoPrinter?.available();
     for(const id of ['phPdfPaper','phPdfOrientation','phPdfMargin','phPdfFit'])$(id).disabled=!bmp||locked;
     $('phRecipeCopy').disabled=!bmp||locked;
     const noGroups=recipeGroups().length===0;
@@ -409,6 +410,7 @@
       try{const r=await api.photoGalleryPick(mode);if(r)setGallery(r.rows,r.limited,r.folder);}catch{info(t('ph.cantOpen'));}
       finally{picking=false;syncActions();}
     };
+    photoPrinter=OpsisPrintDevices.mount({prefix:'phPhoto',api,labels:()=>OpsisFeatureGuide.printerUi(document.documentElement.lang),locked:()=>opening||busy||picking,onChange:()=>syncActions()});
     collage=window.WaveframeCollage.mount({P,api,rows:visibleGallery,allRows:()=>gallery,addRows:addGalleryRows,locked:()=>opening||busy||picking,visible:photoVisible,previous:()=>bmp,waitThumbs:()=>galleryThumbTask,setBusy:value=>{busy=value;},syncActions});
     for(const button of $('phGalleryView').querySelectorAll('[data-photo-gallery-view]'))button.addEventListener('click',()=>{
       WaveframeBackup.persist(localStorage,galleryViewKey,button.dataset.photoGalleryView);
@@ -613,6 +615,7 @@
     window.addEventListener('resize',()=>{if(bmp&&photoVisible())updateViewport();});
     $('phSave').addEventListener('click',()=>save());
     $('phPdf').addEventListener('click',()=>save(true));
+    $('phPhotoPrint').addEventListener('click',()=>save(true,true));
     $('phCancelExport').addEventListener('click',()=>{if(exportPhase==='processing')exportController?.abort();});
     $('phCloseMedia').addEventListener('click',async()=>{
       if(!bmp||busy||opening||picking)return;
@@ -971,8 +974,10 @@
     }
     return counts;
   }
-  async function save(pdf=false) {
-    if (!bmp || busy || opening || picking) return;
+  async function save(pdf=false,print=false) {
+    if (!bmp || busy || opening || picking || print&&!photoPrinter?.available()) return;
+    const printJob=print?photoPrinter.request():null;
+    if(printJob&&(!Number.isInteger(printJob.copies)||printJob.copies<1||printJob.copies>20))return;
     busy = true; ++openGeneration;syncActions();
     const exportSignature=P.editSignature(params,cropKey);
     const snapshot = full(), source = bmp, sourceName = name, f = pdf?'jpeg':$('phFormat').value, q = Number($('phQuality').value) / 100, requested=Number($('phResize').value),maxEdge=pdf?Math.min(requested||4096,4096):requested,matte=$('phMatte').value;
@@ -986,9 +991,11 @@
     try {
       check();const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);check();
       exportPhase='saving';$('phCancelExport').disabled=true;
-      const r=pdf?await api.photoPdf({name:sourceName,bytes,options:pdfOptions}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
+      const r=print?await api.collagePrint({bytes,options:pdfOptions,...printJob,lang:document.documentElement.lang}):pdf?await api.photoPdf({name:sourceName,bytes,options:pdfOptions}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
+      if(print&&r?.code==='no-printer')photoPrinter.removed();
       if(r?.ok&&!pdf&&bmp===source)savedSignature=exportSignature;
-      info(r?.ok?fmt(t('ph.saved'),{w:size.width,h:size.height}):r?.canceled?'':r?.code==='exists'?t('ph.chooseNewName'):r?.code==='capture-date-unavailable'?t('ph.captureUnavailable'):t('ph.saveFailed'));
+      const l=OpsisFeatureGuide.printerUi(document.documentElement.lang);
+      info(r?.ok?(print?l.submitted:fmt(t('ph.saved'),{w:size.width,h:size.height})):r?.canceled?'':r?.code==='no-printer'?l.removed:r?.code==='exists'?t('ph.chooseNewName'):r?.code==='capture-date-unavailable'?t('ph.captureUnavailable'):t('ph.saveFailed'));
     }catch(error){info(controller.signal.aborted?t('ph.exportCancelled'):t('ph.saveFailed'));}
     finally{busy=false;exportController=null;exportPhase='idle';syncActions();$('phCancelExport').hidden=true;$('phCancelExport').disabled=false;}
   }

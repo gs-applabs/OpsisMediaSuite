@@ -113,6 +113,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   photoDecodeTiffBlob: bytes => ipcRenderer.invoke('photo:decode-tiff-blob',bytes),
   photoSave: (req) => ipcRenderer.invoke('photo:save', req),
   photoPdf: (req) => ipcRenderer.invoke('photo:pdf',req),
+  photoPrinters: () => ipcRenderer.invoke('photo:printers'),
   collagePrint: req => ipcRenderer.invoke('photo:collage-print',req),
   collageFonts: () => ipcRenderer.invoke('photo:collage-fonts'),
   collageProjectSave: (data) => ipcRenderer.invoke('photo:collage-project-save',data),

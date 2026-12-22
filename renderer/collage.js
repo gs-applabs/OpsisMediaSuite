@@ -375,7 +375,7 @@
   const ornamentIds=['OrnamentSelect','OrnamentAdd','OrnamentRemove','OrnamentUp','OrnamentDown','OrnamentShape','OrnamentFill','OrnamentX','OrnamentY','OrnamentSize','OrnamentAngle','OrnamentOpacity'];
   const ornamentFields=['Shape','Fill','X','Y','Size','Angle','Opacity'];let decorations=[],ornamentIndex=0,texts=[],textIndex=0,scene=null,gesture=null,fontLoading=false;
   const textControls=['TextSelect','TextAdd','TextRemove','TextUp','TextDown','TextValue',...styleFields.map(x=>'ExtraStyle'+x)];
-  const printIds=['Paper','Orientation','PrintMargin','PrintFit'];
+  const printIds=['Paper','Orientation','PrintMargin','PrintFit'];let printerPicker=null;
   const editIds=['Cell','Zoom','PanX','PanY','Replace','ReplaceApply','InsertCell','DuplicateCell','RemoveCell','ResetFrame','LookAll','ResetLookAll','MovePrev','MoveNext','Undo','Redo','Caption','Shuffle','Scatter','ResetSizes','ReplaceFile','Size','Arrange',...appearanceIds];
   const thumbs=new Map(),facts=new Map();let pendingArrange=false;
   const emojiButtons=()=>$('phCollageStickers').querySelectorAll('button');
@@ -482,7 +482,7 @@
     $('phCollageQuality').disabled=busy||out?.format==='png';
     $('phCollageClear').disabled=busy||(!history&&!readyKey);$('phCollageCancel').disabled=!controller||controller.signal.aborted;
     for(const id of [...ids,...styleIds,...printIds])$('phCollage'+id).disabled=busy;
-    $('phCollagePrintPreview').disabled=busy||!current;$('phCollagePrint').disabled=busy||!current;
+    printerPicker?.sync();$('phCollagePrintPreview').disabled=busy||!current;$('phCollagePrint').disabled=busy||!current||!printerPicker?.available();
     if(!current)clearPaperPreview();
     status.dataset.count=String(count);$('phCollageCount').textContent=count+' / '+MAX_IMAGES;
     renderEditor(modelCurrent()?history.current():[],busy);syncOrnaments(busy);syncTexts(busy);$('phCollageDragTarget').disabled=busy||!current;$('phCollageFontsLoad').disabled=busy||fontLoading;$('phCollageTemplate').disabled=busy;$('phCollageTemplateApply').disabled=busy||!modelCurrent();
@@ -802,9 +802,19 @@
   }
   for(const id of printIds)$('phCollage'+id).addEventListener('change',()=>{if(!$('phCollagePaperPreview').hidden)printPreview();});
   $('phCollagePrintPreview').addEventListener('click',printPreview);
+  printerPicker=OpsisPrintDevices.mount({prefix:'phCollage',api,labels:()=>OpsisFeatureGuide.printerUi(document.documentElement.lang),locked,onChange:()=>sync()});
   $('phCollagePrint').addEventListener('click',async()=>{
-    if(locked()||!readyKey||readyKey!==key(config()))return;
-    let owns=false;try{const o=printOptions(),snapshot=readyKey,edge=Number($('phCollageOutputEdge').value),r=await encodeCurrent(edge,'pdf',92);if(!visible()||locked()||!readyKey||readyKey!==snapshot||readyKey!==key(config())||edge!==Number($('phCollageOutputEdge').value)||JSON.stringify(o)!==JSON.stringify(printOptions()))return;setBusy(true);owns=true;syncActions();const result=await api.collagePrint({bytes:r.bytes,options:o});say(result?.ok?'ph.batchSaved':result?.canceled?'ph.exportCancelled':'ph.saveFailed',result?.ok?'saved':result?.canceled?'cancelled':'error');}
+    if(locked()||!readyKey||readyKey!==key(config())||!printerPicker.available())return;
+    const printJob=printerPicker.request();if(!Number.isInteger(printJob.copies)||printJob.copies<1||printJob.copies>20)return;
+    let owns=false;try{
+      const o=printOptions(),snapshot=readyKey,edge=Number($('phCollageOutputEdge').value),r=await encodeCurrent(edge,'pdf',92);
+      if(!visible()||locked()||!readyKey||readyKey!==snapshot||readyKey!==key(config())||edge!==Number($('phCollageOutputEdge').value)||JSON.stringify(o)!==JSON.stringify(printOptions())||JSON.stringify(printJob)!==JSON.stringify(printerPicker.request())||!printerPicker.available())return;
+      setBusy(true);owns=true;syncActions();
+      const result=await api.collagePrint({bytes:r.bytes,options:o,...printJob,lang:document.documentElement.lang});
+      if(result?.code==='no-printer')printerPicker.removed();
+      say(result?.ok?'ph.batchSaved':result?.canceled?'ph.exportCancelled':'ph.saveFailed',result?.ok?'saved':result?.canceled?'cancelled':'error');
+      if(result?.ok){statusKey='';statusSuffix='';status.textContent=OpsisFeatureGuide.printerUi(document.documentElement.lang).submitted;}
+    }
     catch{say('collage.error','error');}finally{if(owns)setBusy(false);syncActions();}
   });
   function invalidateSources(){controller?.abort();release();thumbs.clear();facts.clear();history=null;scene=null;sourceKey=null;renderedListKey=null;active=0;drag=null;statusKey='';statusSuffix='';status.textContent='';status.dataset.state='empty';}

@@ -1857,3 +1857,12 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 
 .conversion-center-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;}
 .conversion-center-actions button{white-space:normal;overflow-wrap:anywhere;min-height:32px;max-width:100%;}
+
+/* Shared Photo/Collage OS printer controls, independent of the scene/project. */
+.photo-printer-picker{display:grid;gap:6px;min-width:0;margin-block:8px;padding:8px;border:1px solid var(--panel-border);border-radius:8px;}
+.photo-printer-select{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0;}
+.photo-printer-select select{flex:1 1 200px;min-width:0;max-width:100%;text-overflow:ellipsis;}
+.photo-printer-select button{white-space:normal;overflow-wrap:anywhere;min-height:32px;}
+.photo-printer-copies{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.photo-printer-copies input{width:72px;max-width:100%;}
+.photo-printer-picker p{overflow-wrap:anywhere;margin:0;}

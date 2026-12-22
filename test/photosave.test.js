@@ -162,3 +162,32 @@ test('TIFF drop accepts only bounded bytes from the trusted frame and never gran
  const padded=Buffer.concat([Buffer.alloc(8),fixture,Buffer.alloc(4)]);
  assert.deepEqual(await decode(e,padded.subarray(8,8+fixture.length)),{error:'no-ffmpeg'});
 });
+
+test('installed printers enumeration is frame-bound, minimal and fresh',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
+ let calls=0;sender.getPrintersAsync=async()=>{calls++;return [{name:'Office',displayName:'HP Office',isDefault:true,options:{private:'not exposed'}},{name:'Microsoft Print to PDF'},{name:'Office'},{name:'bad\nname'}];};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const list=handlers['photo:printers'];
+ assert.deepEqual(await list({sender,senderFrame:{}}),{ok:false,printers:[]});assert.equal(calls,0);
+ const result=await list(e);assert.equal(result.ok,true);assert.equal(result.printers.length,2);
+ assert.deepEqual(result.printers[0],{name:'Office',displayName:'HP Office',isDefault:true});assert.equal('options' in result.printers[0],false);
+ sender.getPrintersAsync=async()=>[];assert.deepEqual(await list(e),{ok:true,printers:[]});
+ sender.getPrintersAsync=async()=>{throw Error('spooler');};assert.deepEqual(await list(e),{ok:false,printers:[]});
+ sender.getPrintersAsync=async()=>{sender.mainFrame.url='https://invalid.example';return [{name:'hidden'}];};
+ assert.deepEqual(await list(e),{ok:false,printers:[]});
+});
+test('printer model matches exact system name and rejects malformed or missing devices',()=>{
+ const P=require('../renderer/print-devices');
+ const rows=P.normalizePrinters([{name:'\\\\server\\Office',displayName:'Office printer',isDefault:true,options:{ignored:'secret'}},{name:'PDF'}, {name:'PDF'}, {name:'\u0000'}, {name:'x'.repeat(513)}]);
+ assert.equal(rows.length,2);assert.equal(rows[0].isDefault,true);assert.equal(rows[0].displayName,'Office printer');
+ assert.deepEqual(P.selection(rows[0].name,rows),{ok:true,device:rows[0].name});
+ assert.deepEqual(P.selection('Office printer',rows),{ok:false,device:null});
+ assert.deepEqual(P.selection('',rows),{ok:true,device:null});assert.equal(P.selection('missing',rows).ok,false);
+ assert.equal(P.normalizePrinters(Array.from({length:300},(_,i)=>({name:'Printer '+i}))).length,256);
+});
+test('print IPC rejects unbounded copies and invalid explicit devices before decoding',async()=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ for(const req of [{device:'bad\nname',copies:1},{device:'Printer',copies:0},{device:'Printer',copies:21},{device:null,copies:2},{device:123,copies:1}]){
+  assert.deepEqual(await handlers['photo:collage-print'](e,{...req,bytes:new Uint8Array([255,216,255,217])}),{ok:false});
+ }
+});
