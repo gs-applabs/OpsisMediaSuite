@@ -168,4 +168,91 @@ function attachCaptureDate(bytes, format, value) {
   return bytes;
 }
 
-module.exports = { captureDate, attachCaptureDate };
+// Read-only bounded ICC inspection; this validates the header and tag
+// extents, not a profile's transform, gamut, conformance or device accuracy.
+// No profile bytes or arbitrary description strings leave the parser.
+const ICC_LIMIT=1024*1024;
+function inspectIccHeader(data){
+  if(!(data instanceof Uint8Array)||data.length<132||data.length>ICC_LIMIT)return null;
+  const v=new DataView(data.buffer,data.byteOffset,data.byteLength),sig=(p)=>String.fromCharCode(...data.subarray(p,p+4)),u=p=>v.getUint32(p);
+  const space=sig(16),pcs=sig(20),deviceClass=sig(12),major=data[8],minor=data[9]>>4;
+  if(u(0)!==data.length||sig(36)!=='acsp'||![2,4].includes(major)||minor>9||
+    !['scnr','mntr','prtr','link','spac','abst','nmcl'].includes(deviceClass)||
+    !['RGB ','GRAY','CMYK','CMY ','XYZ ','Lab ','Luv ','YCbr','Yxy ','HSV ','HLS '].includes(space)&&!(/^[2-9A-F]CLR$/.test(space))||
+    !['XYZ ','Lab '].includes(pcs)||u(64)>3)return null;
+  const tagCount=u(128),end=132+12*tagCount;if(!tagCount||tagCount>4096||end>data.length)return null;
+  const names=new Set(),ranges=[];
+  for(let i=0;i<tagCount;i++){
+    const p=132+i*12,key=sig(p),offset=u(p+4),length=u(p+8);
+    if(!/^[\x20-\x7e]{4}$/.test(key)||names.has(key)||offset%4||offset<end||length<8||offset+length>data.length)return null;
+    names.add(key);ranges.push([offset,offset+length]);
+  }
+  ranges.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  for(let i=1;i<ranges.length;i++)if(ranges[i][0]<ranges[i-1][1]&&(ranges[i][0]!==ranges[i-1][0]||ranges[i][1]!==ranges[i-1][1]))return null;
+  return {status:'embedded',space:space.trim(),pcs:pcs.trim(),deviceClass,version:major+'.'+minor,bytes:data.length,tags:tagCount};
+}
+function inspectColorProfile(data,inflate=bytes=>require('node:zlib').inflateSync(bytes,{maxOutputLength:ICC_LIMIT}),crc=bytes=>require('node:zlib').crc32(bytes)){
+  const state=status=>({status}),unknown=()=>state('unknown'),invalid=()=>state('invalid');
+  if(!(data instanceof Uint8Array)||data.length<8)return unknown();
+  const v=new DataView(data.buffer,data.byteOffset,data.byteLength),sig=(p,n=4)=>String.fromCharCode(...data.subarray(p,p+n)),be=p=>v.getUint32(p),le=p=>v.getUint32(p,true),profile=b=>inspectIccHeader(b)||invalid();
+  try{
+    if([137,80,78,71,13,10,26,10].every((x,i)=>data[i]===x)){
+      let found=null;
+      for(let p=8,count=0;p+8<=data.length&&p<4*ICC_LIMIT&&count++<4096;){
+        const len=be(p),kind=sig(p+4),start=p+8,next=p+12+len;
+        if(kind==='IDAT')return found||state('none');
+        if(next>data.length)return found?.status==='invalid'?found:unknown();
+        if(kind==='iCCP'||kind==='sRGB'){
+          if(found||len>ICC_LIMIT||crc(data.subarray(p+4,start+len))!==be(start+len))return invalid();
+          if(kind==='sRGB'){if(len!==1||data[start]>3)return invalid();found=state('srgb');}
+          else{
+            const chunk=data.subarray(start,start+len),zero=chunk.indexOf(0);
+            if(zero<1||zero>79||zero+2>=len||chunk[zero+1]!==0)return invalid();
+            found=profile(inflate(chunk.subarray(zero+2)));if(found.status==='invalid')return found;
+          }
+        }
+        if(kind==='IEND')return unknown();
+        p=next;
+      }
+      return unknown();
+    }
+    if(data[0]===255&&data[1]===216){
+      const parts=new Map();let total=0,size=0;
+      for(let p=2,count=0;p+2<=data.length&&p<4*ICC_LIMIT&&count++<4096;){
+        if(data[p++]!==255)return unknown();while(p<data.length&&data[p]===255)p++;
+        const marker=data[p++];
+        if(marker===218||marker===217){
+          if(!total)return state('none');if(parts.size!==total)return invalid();
+          const joined=new Uint8Array(size);let offset=0;
+          for(let i=1;i<=total;i++){const part=parts.get(i);if(!part)return invalid();joined.set(part,offset);offset+=part.length;}return profile(joined);
+        }
+        if(p+2>data.length)return unknown();
+        const len=v.getUint16(p),start=p+2,end=p+len;if(len<2||end>data.length)return unknown();
+        if(marker===226&&len>=14&&sig(start,12)==='ICC_PROFILE\0'){
+          if(len<17)return invalid();const seq=data[start+12],num=data[start+13],part=data.subarray(start+14,end);
+          if(!num||!seq||seq>num||total&&num!==total||parts.has(seq)||(size+=part.length)>ICC_LIMIT)return invalid();
+          total=num;parts.set(seq,part);
+        }
+        p=end;
+      }
+      return unknown();
+    }
+    if(data.length>=12&&sig(0)==='RIFF'&&sig(8)==='WEBP'){
+      const declared=8+le(4);if(declared<12)return invalid();
+      let found=null,extended=false,flag=false;
+      for(let p=12,count=0;p+8<=Math.min(declared,data.length)&&count++<4096;){
+        const kind=sig(p),len=le(p+4),start=p+8,next=start+len+(len&1);
+        if(next>declared)return invalid();
+        if(['VP8 ','VP8L','ANIM','ANMF'].includes(kind))return flag!==!!found?invalid():found||state('none');
+        if(next>data.length)return unknown();
+        if(kind==='VP8X'){if(extended||p!==12||len!==10)return invalid();extended=true;flag=!!(data[start]&32);}
+        if(kind==='ICCP'){if(found||!extended||!flag||len>ICC_LIMIT)return invalid();found=profile(data.subarray(start,start+len));if(found.status==='invalid')return found;}
+        p=next;
+      }
+      return unknown();
+    }
+  }catch{return invalid();}
+  return unknown();
+}
+
+module.exports = { captureDate, attachCaptureDate, inspectColorProfile, inspectIccHeader };

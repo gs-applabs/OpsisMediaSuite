@@ -509,10 +509,10 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
   const galleryGrants=new Set();
   const captureDates=new Map(); // tiny per-read grants, never source images or paths
   function issueCaptureDate(bytes){
-    const captureDate=require('./photo-metadata').captureDate(bytes);
+    const metadata=require('./photo-metadata'),captureDate=metadata.captureDate(bytes),colorProfile=metadata.inspectColorProfile(bytes);
     let captureToken=null;
     if(captureDate){captureToken=randomBytes(16).toString('hex');if(captureDates.size>=8)captureDates.delete(captureDates.keys().next().value);captureDates.set(captureToken,captureDate);}
-    return {captureDate,captureToken};
+    return {captureDate,captureToken,colorProfile};
   }
   ipcMain.handle('photo:pick', async (e) => {
     if (!trusted(e)||imagePickBusy) return null;
@@ -1591,6 +1591,17 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
         check('invalid TIFF drop retains existing document and re-enables actions',await until("document.getElementById('phCanvas').width===64&&document.getElementById('phSourceInfo').textContent.startsWith('ungranted-drop.tiff')&&document.getElementById('phInfo').textContent===t('ph.cantOpen')&&!document.getElementById('phOpen').disabled&&!document.getElementById('phSave').disabled",5000));
         await js("document.getElementById('phCloseMedia').click();1");
         check('closing TIFF drop releases editor before ordinary photo tests',await until("document.getElementById('phCloseMedia').disabled&&!document.getElementById('phDrop').classList.contains('has-media')",5000));
+      }
+      {
+        const original=fs.readFileSync(png),parts=[original.subarray(0,8)],chunk=Buffer.alloc(13);chunk.writeUInt32BE(1);chunk.write('sRGB',4);chunk.writeUInt32BE(require('node:zlib').crc32(chunk.subarray(4,9)),9);
+        for(let p=8;p+12<=original.length;){const n=original.readUInt32BE(p),type=original.toString('ascii',p+4,p+8),next=p+12+n;if(next>original.length)break;if(!['iCCP','sRGB','gAMA','cHRM'].includes(type))parts.push(original.subarray(p,next));if(type==='IHDR')parts.push(chunk);p=next;}
+        const tagged=Buffer.concat(parts),file=path.join(dir,'source-srgb.png');fs.writeFileSync(file,tagged);approveImage(file);
+        await js("WaveframePhotoUi.open("+JSON.stringify(file)+");1");
+        check('source profile inspector displays actual declared PNG sRGB',await until("document.getElementById('phColorProfileStatus').dataset.state==='srgb'&&document.getElementById('phCanvas').width===64",8000));
+        if(process.env.OPSIS_R5_PRINT_EVIDENCE){await js("(()=>{const e=document.getElementById('phColorProfile');OpsisSections.reveal(e);e.open=true;e.scrollIntoView({block:'center',behavior:'instant'});return 1})()");await new Promise(r=>setTimeout(r,200));const image=await win.webContents.capturePage();check('real source color profile screenshot',!image.isEmpty());if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-source-color-profile.png'),image.toPNG());}
+        check('source profile metadata inspection preserves original PNG bytes',fs.readFileSync(file).equals(tagged)&&fs.readFileSync(png).equals(original));
+        await js("document.getElementById('phColorProfile').open=false;document.getElementById('phCloseMedia').click();1");
+        check('source color profile clears when actual photo closes',await until("document.getElementById('phColorProfileStatus').dataset.state==='empty'&&document.getElementById('phCanvas').width===0",5000));
       }
       await js(`WaveframePhotoUi.open(${JSON.stringify(png)}); 1`);
       const loaded = await until("document.getElementById('phCanvas').width === 64", 8000);

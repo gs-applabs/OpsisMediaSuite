@@ -29,6 +29,7 @@
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
   let collage=null,photoPrinter=null,paperPreviewKey=null;
+  let sourceColorProfile=null;
   let virtualSource=null,virtualCopies=[],virtualAvailable=true,virtualBusy=false,virtualMessage='';
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map(),RATING_KEY='waveframe.photo.ratings';
@@ -328,7 +329,7 @@
     const empty=!bmp;
     for(const id of ['phAuto','phLook','phLookStrength','phLookApply','phReset','phCompare','phCompareSide','phRotL','phRotR','phFlipH','phFlipV','phCrop','phHistMode','phClipOverlay','phHslBand',...P.HSL_AXES.map(a=>'phHsl'+a),...SLIDERS.map(([key])=>'ph_'+key)])$(id).disabled=empty;
     $('phCanvas').tabIndex=empty?-1:0;
-    syncCrop();updateHistory();syncActions();syncCurve();
+    syncCrop();updateHistory();syncActions();syncCurve();syncColorProfile();
   }
   function checkpoint(){if(!orig)return;history.push({params,cropKey});updateHistory();syncActions();}
   function restore(snapshot){params=snapshot.params;cropKey=snapshot.cropKey;$('phCrop').value=cropKey;syncCrop();syncSliders();updateHistory();syncActions();schedule();}
@@ -701,10 +702,16 @@
       // turn its path into a general-purpose filesystem read capability.
       openBlob(f, f.name);
     });
-    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');const free=[...$('phCrop').options].find(o=>o.value==='free');if(free)free.textContent=t('ph.cropFree');renderRecipeLibrary();syncActions();renderBatchReport();if(orig)schedule(); });
+    document.addEventListener('waveframe:language-changed', () => { $('phCrop').options[0].textContent = t('ph.cropNone');const free=[...$('phCrop').options].find(o=>o.value==='free');if(free)free.textContent=t('ph.cropFree');renderRecipeLibrary();syncActions();syncColorProfile();renderBatchReport();if(orig)schedule(); });
     syncDocumentControls();
   }
 
+  function syncColorProfile(){
+    const ui=OpsisFeatureGuide.photoProfileUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')),p=sourceColorProfile;
+    const label=$('phColorProfileTitle'),out=$('phColorProfileStatus');label.textContent=ui.title;$('phColorProfileNote').textContent=ui.note;
+    const status=!bmp?'unknown':p?.status||'unknown';out.dataset.state=!bmp?'empty':status;
+    out.textContent=!bmp?'—':status==='embedded'?ui.embedded+' · '+p.space+' → '+p.pcs+' · ICC '+p.version+' · '+p.deviceClass+' · '+p.tags+' tags · '+(p.bytes/1024).toFixed(1)+' KiB':(ui[status]||ui.unknown);
+  }
   function syncCaptureDate(){const field=$('phKeepDate');field.disabled=!captureToken||!Object.hasOwn(P.OUT_FORMATS,$('phFormat').value);if(field.disabled)field.checked=false;$('phCaptureDate').textContent=captureDate||'';}
   function clearReference(){
     const c=$('phBeforeCanvas');c.width=0;c.height=0;
@@ -727,7 +734,7 @@
   function releasePhoto(){
     stopSlideshow();++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;clearPhotoPaperPreview();
     bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;virtualSource=null;virtualMessage='';setSideBySide(false);
-    captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
+    sourceColorProfile=null;captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
     const hist=$('phHist');hist.getContext('2d').clearRect(0,0,hist.width,hist.height);
@@ -768,7 +775,7 @@
       if (generation !== openGeneration || busy || !valid()) return;
       if (!r || r.error) { info(r?.error==='too-large'?t('ph.tooLarge'):r?.error==='no-ffmpeg'?t('ph.tiffDependency'):t('ph.cantOpen')); return; }
       if(!guard())return;
-      if(await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard)){
+      if(await decodeBlob(new Blob([r.bytes]),r.name,generation,r.captureToken,r.captureDate,false,guard,r.colorProfile)){
         currentPhotoPath=p;virtualSource=typeof r.sourceKey==='string'&&/^[a-f0-9]{64}$/.test(r.sourceKey)?r.sourceKey:null;virtualMessage='';
         if(followGallery){const i=visibleGallery().findIndex(row=>row.path===p);if(i>=0){galleryIndex=Math.floor(i/P.GALLERY_PAGE);renderGallery();}}
         return true;
@@ -799,7 +806,7 @@
       }else if(await decodeBlob(blob,nm,generation,null,null,true,guard))currentPhotoPath=null;
     }catch{info(t('ph.cantOpen'));}finally{opening=false;syncActions();}
   }
-  async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard) {
+  async function decodeBlob(blob, nm, generation, token,date,fromDrop,guard,colorProfile=null) {
     if (busy) return;
     if (blob.size > P.LIMITS.maxFileBytes) { info(t('ph.tooLarge')); return; }
     let candidate=null;
@@ -811,7 +818,7 @@
       if(fromDrop){
         const result=await api.photoDateFromBlob(prefix).catch(()=>null);
         if(generation!==openGeneration||busy)return;
-        token=result?.captureToken;date=result?.captureDate;
+        token=result?.captureToken;date=result?.captureDate;colorProfile=result?.colorProfile;
       }
       const b = candidate=await createImageBitmap(blob, { imageOrientation: 'from-image' });
       if (generation !== openGeneration || busy || !guard()) return;
@@ -826,6 +833,7 @@
       }finally{c.width=0;c.height=0;}
       if(!guard())return;
       const previous=bmp;bmp=b;candidate=null;previous?.close();virtualSource=null;virtualMessage='';setSideBySide(false);
+      sourceColorProfile=OpsisFeatureGuide.validPhotoProfile(colorProfile)?colorProfile:null;
       captureToken=typeof token==='string'?token:null;captureDate=typeof date==='string'?date:null;$('phKeepDate').checked=false;syncCaptureDate();
       name=nm||'photo';params=P.defaults();cropKey='none';$('phCrop').value='none';syncCrop();syncSliders();
       orig = { data: d.data, width: d.width, height: d.height };

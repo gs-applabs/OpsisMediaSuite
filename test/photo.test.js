@@ -987,3 +987,43 @@ test('contact sheet reserves a separate caption band with only the filename and 
  assert.equal(C.contactSplit({x:0,y:0,w:4,h:5},36),null);
  assert.ok(C.options({ratio:'A4',layout:'contact',fit:'contain',background:'#ffffff',gap:12,margin:12,radius:0}));
 });
+
+test('ICC header inspection admits bounded tag extents, rejects malformed or ambiguous profiles',()=>{
+ const M=require('../photo-metadata');
+ const icc=new Uint8Array(152),v=new DataView(icc.buffer),write=(p,s)=>{for(let i=0;i<s.length;i++)icc[p+i]=s.charCodeAt(i);};
+ v.setUint32(0,icc.length);icc[8]=4;icc[9]=0x20;write(12,'mntr');write(16,'RGB ');write(20,'XYZ ');write(36,'acsp');v.setUint32(128,1);write(132,'wtpt');v.setUint32(136,144);v.setUint32(140,8);write(144,'XYZ ');
+ const expected={status:'embedded',space:'RGB',pcs:'XYZ',deviceClass:'mntr',version:'4.2',bytes:152,tags:1};
+ assert.deepEqual(M.inspectIccHeader(icc),expected);
+ const concat=(...parts)=>{const a=new Uint8Array(parts.reduce((n,p)=>n+p.length,0));let p=0;for(const x of parts){a.set(x,p);p+=x.length;}return a;};
+ const part=(seq,n,bytes)=>{const a=new Uint8Array(18+bytes.length),v=new DataView(a.buffer);a.set([255,226]);v.setUint16(2,a.length-2);a.set(Array.from('ICC_PROFILE\0',s=>s.charCodeAt(0)),4);a[16]=seq;a[17]=n;a.set(bytes,18);return a;};
+ const jpeg=concat(new Uint8Array([255,216]),part(2,2,icc.subarray(80)),part(1,2,icc.subarray(0,80)),new Uint8Array([255,218]));
+ assert.deepEqual(M.inspectColorProfile(jpeg),expected);
+ assert.equal(M.inspectColorProfile(concat(new Uint8Array([255,216]),part(1,2,icc),new Uint8Array([255,218]))).status,'invalid');
+ assert.equal(M.inspectColorProfile(concat(new Uint8Array([255,216]),part(1,2,icc),part(1,2,icc),new Uint8Array([255,218]))).status,'invalid');
+ assert.equal(M.inspectColorProfile(new Uint8Array([255,216,255,218,0,0,0,0])).status,'none');
+ assert.equal(M.inspectColorProfile(jpeg.subarray(0,40)).status,'unknown');
+ for(const [offset,value] of [[0,999],[128,0],[136,140],[140,999]]){
+  const copy=icc.slice();new DataView(copy.buffer).setUint32(offset,value);assert.equal(M.inspectIccHeader(copy),null);
+ }
+ const chunk=(name,bytes)=>{const a=new Uint8Array(8+bytes.length+(bytes.length&1));a.set(Array.from(name,s=>s.charCodeAt(0)));new DataView(a.buffer).setUint32(4,bytes.length,true);a.set(bytes,8);return a;};
+ const x=new Uint8Array(10);x[0]=32;const body=concat(chunk('VP8X',x),chunk('ICCP',icc),chunk('VP8 ',new Uint8Array(10)));
+ const riff=new Uint8Array(12);riff.set([82,73,70,70]);new DataView(riff.buffer).setUint32(4,body.length+4,true);riff.set([87,69,66,80],8);
+ assert.deepEqual(M.inspectColorProfile(concat(riff,body)),expected);
+ x[0]=0;assert.equal(M.inspectColorProfile(concat(riff,chunk('VP8X',x),chunk('ICCP',icc),chunk('VP8 ',new Uint8Array(10)))).status,'invalid');
+ assert.equal(M.inspectColorProfile(new Uint8Array(32)).status,'unknown');
+ assert.equal(M.inspectIccHeader(new Uint8Array(1048577)),null);
+});
+
+test('PNG iCCP uses real bounded decompression and CRC; explicit sRGB differs from missing or malformed ICC',()=>{
+ const M=require('../photo-metadata'),z=require('node:zlib');
+ const chunk=(kind,data)=>{const a=Buffer.alloc(data.length+12);a.writeUInt32BE(data.length);a.write(kind,4);Buffer.from(data).copy(a,8);a.writeUInt32BE(z.crc32(a.subarray(4,a.length-4)),a.length-4);return a;};
+ const header=Buffer.from([137,80,78,71,13,10,26,10]),idat=chunk('IDAT',Buffer.alloc(1));
+ const icc=Buffer.alloc(152);icc.writeUInt32BE(152);icc[8]=4;icc[9]=0x20;icc.write('mntr',12);icc.write('RGB ',16);icc.write('XYZ ',20);icc.write('acsp',36);icc.writeUInt32BE(1,128);icc.write('wtpt',132);icc.writeUInt32BE(144,136);icc.writeUInt32BE(8,140);icc.write('XYZ ',144);
+ const tag=chunk('iCCP',Buffer.concat([Buffer.from('Reference\0\0'),z.deflateSync(icc)])),srgb=chunk('sRGB',Buffer.from([0]));
+ assert.equal(M.inspectColorProfile(Buffer.concat([header,tag,idat])).status,'embedded');
+ assert.equal(M.inspectColorProfile(Buffer.concat([header,srgb,idat])).status,'srgb');
+ assert.equal(M.inspectColorProfile(Buffer.concat([header,idat])).status,'none');
+ assert.equal(M.inspectColorProfile(Buffer.concat([header,tag,srgb,idat])).status,'invalid');
+ const bad=Buffer.from(tag);bad[bad.length-1]^=1;assert.equal(M.inspectColorProfile(Buffer.concat([header,bad,idat])).status,'invalid');
+ const bomb=chunk('iCCP',Buffer.concat([Buffer.from('Reference\0\0'),z.deflateSync(Buffer.alloc(1048577))]));assert.equal(M.inspectColorProfile(Buffer.concat([header,bomb,idat])).status,'invalid');
+});
