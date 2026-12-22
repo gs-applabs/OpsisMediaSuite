@@ -394,6 +394,7 @@ function createWindow() {
           // Use real generated media and actual flyout DOM controls, not IPC mocks.
           const js=source=>win.webContents.executeJavaScript(source);
           const until=async(source,ms=6000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await js(source))return true;await new Promise(r=>setTimeout(r,50));}return false;};
+          await testCatalogNative(js,until,flyoutCheck);
           await js("(()=>{mixedBatch=true;try{clearMixedQueue();}finally{mixedBatch=false;syncMixedQueue();}setMixedMode('off');engine.crossfadeSeconds=0;engine.setNormalizationEnabled(false);engine.setMuted(true);engine.slots.forEach(s=>s.el.muted=true);const rate=22050,n=rate*30;const data=WaveframeConv.writeWav([new Float32Array(n)],rate,16);addFilesToPlaylist(['rc-flyout-a.wav','rc-flyout-b.wav'].map(name=>new File([data],name,{type:'audio/wav'})));showTab('player');return true;})()");
           flyoutCheck('flyout fixture uses exactly two common audio occurrences',await js("currentMixedRows().length===2&&currentMixedRows().every(r=>r.kind==='audio')&&mixedMode==='off'"));
           flyoutCheck('flyout fixture actually plays decoded audio',await until("currentTrackIndex===0&&engine.activeEl.readyState>=2&&!engine.activeEl.paused&&engine.activeEl.duration>20"));
@@ -986,7 +987,7 @@ function createWindow() {
   // One explicitly granted catalogue root per window; persisted renderer
   // cache is display-only, never an authorization token after restart.
   const library=require('./music-library');
-  const {localDirectory,localPath}=require('./local-media-policy');
+  const {localDirectory}=require('./local-media-policy');
   let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogWatch=null,catalogTimer=null,catalogDirty=false;
   function stopCatalogWatch(){if(catalogTimer!==null)clearTimeout(catalogTimer);catalogTimer=null;catalogWatch?.close();catalogWatch=null;catalogDirty=false;}
   function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,busy:!!catalogJob,revision:catalogRevision,snapshot:catalogSnapshot};}
@@ -996,7 +997,7 @@ function createWindow() {
     const result=await library.scanMediaFolder(root,{cancelled:()=>job.cancelled||win.isDestroyed()});
     if(result.cancelled||job.cancelled||win.isDestroyed())return false;
     const complete=!result.truncated&&!result.failures;
-    const delta=library.catalogDelta(same?catalogRows:[],result.rows,complete);
+    const delta=library.catalogDelta(same?catalogRows:[],result.rows,complete&&(!same||catalogSnapshot?.complete===true));
     if(!same)stopCatalogWatch();
     catalogRoot=result.root;catalogRows=result.rows;
     catalogSnapshot={root:path.basename(result.root)||result.root,checked:Date.now(),complete,rows:result.rows.map(({path,...r})=>r),delta};
@@ -1045,7 +1046,7 @@ function createWindow() {
     if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;publishCatalog();return true;
   });
   ipcMain.handle('catalog:open',async(e,revision,relative)=>{
-    if(!fromMain(e)||win.isDestroyed()||catalogJob||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
+    if(!fromMain(e)||win.isDestroyed()||catalogJob||!Number.isSafeInteger(revision)||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
     const row=catalogRows.find(r=>r.relative===relative);if(!row||localPath(row.path)!==row.path)return null;
     const rel=path.relative(catalogRoot,row.path).split(path.sep).join('/');if(rel!==row.relative||rel.startsWith('../')||path.isAbsolute(rel))return null;
     try{const st=await fs.promises.stat(row.path);if(!st.isFile()||st.size!==row.size||st.mtimeMs!==row.modified||revision!==catalogRevision||!fromMain(e)||localPath(row.path)!==row.path)return null;
@@ -1055,6 +1056,42 @@ function createWindow() {
     }catch{return null;}
   });
   win.once('closed',()=>{stopCatalogWatch();if(catalogJob)catalogJob.cancelled=true;});
+  // Called only by the existing isolated Electron self-test; no test IPC.
+  async function testCatalogNative(js,until,check){
+    if(process.env.WAVEFRAME_SELFTEST!=='1'||!process.env.WAVEFRAME_USER_DATA)return;
+    const dir=fs.mkdtempSync(path.join(os.tmpdir(),'opsis-catalog-native-'));
+    const root=localDirectory(dir),photo=path.join(root,'sample.png');
+    try{
+      const pixels=Buffer.alloc(32*24*4,255);for(let i=0;i<pixels.length;i+=4){pixels[i]=30;pixels[i+1]=130;pixels[i+2]=230;}
+      const image=nativeImage.createFromBitmap(pixels,{width:32,height:24}).toPNG();fs.writeFileSync(photo,image);
+      const wave=Buffer.alloc(44+8000*2);wave.write('RIFF',0);wave.writeUInt32LE(wave.length-8,4);wave.write('WAVEfmt ',8);wave.writeUInt32LE(16,16);wave.writeUInt16LE(1,20);wave.writeUInt16LE(1,22);wave.writeUInt32LE(8000,24);wave.writeUInt32LE(16000,28);wave.writeUInt16LE(2,32);wave.writeUInt16LE(16,34);wave.write('data',36);wave.writeUInt32LE(wave.length-44,40);
+      fs.writeFileSync(path.join(root,'sample.wav'),wave);
+      const job=catalogJob={cancelled:false};
+      try{check('catalogue indexes real authorized local PNG and PCM WAV',await refreshCatalog(root,job));}finally{catalogJob=null;publishCatalog();}
+      await js("showTab('home');1");
+      check('catalogue Home shows real audio and photo counts',await until("document.getElementById('homeCatalogAudio').textContent==='1'&&document.getElementById('homeCatalogPhoto').textContent==='1'&&document.querySelectorAll('#homeCatalogRows button').length===2"));
+      check('catalogue cache contains only relative display rows',await js("(()=>{const v=JSON.parse(localStorage.getItem('waveframe.mediaCatalog'));return OpsisFeatureGuide.validCatalogSnapshot(v)&&v.rows.length===2&&v.rows.every(r=>!Object.hasOwn(r,'path'))&&!Object.hasOwn(WaveframeBackup.collect(localStorage),'waveframe.mediaCatalog')})()"));
+      const revision=catalogRevision;
+      check('catalogue rejects path traversal and stale revision',await js("Promise.all([waveframe.catalogOpen("+revision+",'../outside.png'),waveframe.catalogOpen("+Math.max(0,revision-1)+",'sample.png')]).then(r=>r.every(x=>x===null))"));
+      const admitted=await js("waveframe.catalogOpen("+revision+",'sample.png')");
+      const decoded=admitted&&await js("waveframe.photoRead("+JSON.stringify(admitted.path)+")");
+      check('catalogue selected photo uses existing authorized reader',admitted?.kind==='photo'&&admitted.path===photo&&decoded?.bytes?.byteLength===image.length);
+      const watched=await js("waveframe.catalogWatch(true)");check('explicit catalogue watch enabled on native runner',watched===true);
+      if(watched){
+        fs.writeFileSync(path.join(root,'second.png'),image);
+        check('native watch reconciles new file in current Home view',await until("document.getElementById('homeCatalogPhoto').textContent==='2'&&!document.getElementById('homeCatalogRefresh').disabled",12000));
+        check('catalogue watcher stops explicitly',await js("waveframe.catalogWatch(false)"));
+      }
+      await js("document.getElementById('homeCatalogTitle').scrollIntoView({block:'start',behavior:'instant'});1");
+      if(process.env.OPSIS_R5_PRINT_EVIDENCE){await new Promise(r=>setTimeout(r,200));const image=await win.webContents.capturePage();check('real populated media catalogue screenshot',!image.isEmpty());if(!image.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'home-media-catalog.png'),image.toPNG());}
+      check('catalogue preserves actual file bytes',fs.readFileSync(photo).equals(image));
+      await js("document.getElementById('homeCatalogClear').click();1");
+      check('clear catalogue removes cache but not original files',await until("localStorage.getItem('waveframe.mediaCatalog')===null&&document.getElementById('homeCatalogPhoto').textContent==='0'")&&fs.existsSync(photo));
+    }finally{
+      stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;publishCatalog();
+      fs.rmSync(dir,{recursive:true,force:true});
+    }
+  }
   let lyricsBusy=false;
   ipcMain.handle('metadata:lyrics',async(event,filePath)=>{
     if(lyricsBusy||!fromMain(event)||typeof filePath!=='string'||!path.isAbsolute(filePath))return {error:'busy or denied'};

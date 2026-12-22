@@ -2304,7 +2304,7 @@ syncHomeLabels();
   $('Watch').checked=watching;$('Watch').disabled=locked||!attached;
   const rows=snapshot?.rows||[];
   for(const [id,k] of [['Audio','audio'],['Video','video'],['Photo','photo']])$(id).textContent=String(rows.filter(r=>r.kind===k).length);
-  $('Status').textContent=error?l.error:locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+(snapshot.complete?'':' · '+l.partial);
+  $('Status').textContent=error?l.error:locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+' · '+new Date(snapshot.checked).toLocaleString(document.documentElement.lang)+(snapshot.complete?'':' · '+l.partial)+(snapshot.delta?' · +'+snapshot.delta.added+' / ~'+snapshot.delta.changed+' / −'+(snapshot.delta.removed??'—'):'');
   const view=OpsisFeatureGuide.catalogPage(snapshot,$('Query').value,$('Kind').value,page);page=view.index;
   $('Page').textContent=(page+1)+' / '+view.pages+' · '+view.total;$('Prev').disabled=page===0;$('Next').disabled=page+1>=view.pages;
   const container=$('Rows'),prior=document.activeElement?.dataset?.catalogRow;

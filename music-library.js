@@ -28,7 +28,7 @@ async function scanFolder(root,{maxFiles=2000,maxEntries=20000,maxDepth=8,cancel
      if(files.length>=maxFiles){truncated=true;limitReached=true;break;}
      if(classify){
       const relative=path.relative(safe,file).split(path.sep).join('/');
-      if(!relative||relative.length>1024||relative.startsWith('../')||path.isAbsolute(relative)||/[\x00-\x1f\x7f]/.test(relative)){skipped++;failures++;continue;}
+      if(!relative||relative.length>1024||relative.startsWith('../')||path.isAbsolute(relative)||/[\x00-\x1f\x7f\\]/.test(relative)){skipped++;failures++;continue;}
       try{const st=await fs.stat(file);if(!st.isFile()||!Number.isSafeInteger(st.size)||!Number.isFinite(st.mtimeMs)){skipped++;failures++;continue;}
        rows.push({path:file,relative,name:path.basename(file),kind,size:st.size,modified:st.mtimeMs});
       }catch{skipped++;failures++;continue;}

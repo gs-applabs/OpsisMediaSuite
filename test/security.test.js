@@ -449,3 +449,5 @@ test('a file given by Windows at launch is granted by main; renderer paths still
   assert.ok(!/ipcMain\.(handle|on)\([^\n]*remember/.test(media), 'no IPC channel can grant a path');
   assert.ok(media.includes('if(!await authorize(p)||!trusted(e))return null;'));
 });
+
+test('catalogue permissions are session-bound to native picker and exact current relative rows',()=>{const m=read('main.js'),preload=read('preload.js');assert.match(m,/ipcMain\.handle\('catalog:pick',async e=>\{[\s\S]*?dialog\.showOpenDialog\(win,\{title:'Media library/);assert.match(m,/revision!==catalogRevision\|\|typeof relative/);assert.match(m,/catalogRows\.find\(r=>r\.relative===relative\)/);assert.match(m,/localPath\(row\.path\)!==row\.path/);assert.match(m,/st\.size!==row\.size\|\|st\.mtimeMs!==row\.modified/);assert.match(m,/win\.once\('closed',\(\)=>\{stopCatalogWatch\(\)/);assert.match(preload,/catalogPick:\(\)=>ipcRenderer\.invoke\('catalog:pick'\)/);assert.doesNotMatch(preload,/catalogPick:\([^)]*root/);});
