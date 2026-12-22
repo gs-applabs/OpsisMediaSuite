@@ -5427,6 +5427,19 @@ window.__selfTest = async function () {
       const previousMode=visMode,previousOpen=!visPickerGrid.classList.contains('dep-hidden');
       const previousScroll=visPickerGrid.scrollTop;
       try{
+        // Actual shader compilation and rendering, not merely nonempty CPU
+        // fallback previews. Fail this existing self-test if WebGL2 regresses.
+        const shaderCanvas=document.createElement('canvas');shaderCanvas.width=192;shaderCanvas.height=108;
+        const shaderCtx=shaderCanvas.getContext('2d',{willReadFrequently:true}),shaderTest=OpsisSharedVisualizers.create({allowSoftware:true});
+        try{
+          const sf=Uint8Array.from({length:1024},(_,i)=>Math.round(140+80*Math.sin(i/17))),sw=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/19)));
+          for(const id of OpsisSharedVisualizers.cinematicModes){
+            for(let frame=0;frame<4;frame++)shaderTest.draw(id,shaderCtx,192,108,sf,sw);
+            const state=shaderTest.diagnostics(),pixels=shaderCtx.getImageData(0,0,192,108).data;
+            let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;
+            check('actual early shared WebGL2 shader '+id,state.backend==='webgl2'&&visible>0,JSON.stringify({...state,visible}));
+          }
+        }finally{shaderTest.reset();shaderCanvas.width=shaderCanvas.height=0;}
         const expected=['none','bars','wave','circular','mirrorBars','dualWave','particles','starfield','tunnel','spiral','battery','plasma','fireworks','ribbon','kaleidoscope','rain','pulseRings','gridWave','vortex','sunburst','bubbles','waterfall','frequencyTerrain','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism'].sort();
         const cards=[...visPickerGrid.querySelectorAll('button[data-mode]')];
         check('creative gallery exact 31 selection IDs',JSON.stringify(cards.map(b=>b.dataset.mode).sort())===JSON.stringify(expected));

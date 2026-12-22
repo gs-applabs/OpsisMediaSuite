@@ -767,3 +767,12 @@ test('four added physical-inspired modes keep short custom palettes and bounded 
   engine.reset();assert.ok(commands>0&&commands<15000);
  }
 });
+
+test('shared GLSL uses portable identifiers and leaves fallback diagnostics bounded',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8'),shader=source.split('const shaderFragment='+String.fromCharCode(96))[1].split(String.fromCharCode(96)+';')[0];
+ assert.ok(shader.includes('float spectralLevel=historySample(x,age)'));
+ assert.ok(!/\b(?:float|int|vec[234]|bool)\s+sample\b/.test(shader));
+ const S=require('../renderer/shared-visualizers'),r=S.create();
+ assert.deepEqual(r.diagnostics(),{backend:'legacy-canvas',reason:null});
+ assert.ok(Object.isFrozen(r.diagnostics()));
+});
