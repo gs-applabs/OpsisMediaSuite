@@ -753,3 +753,6 @@ test('cinematic remasters preserve all existing mode IDs and fall back without W
  for(const mode of S.cinematicModes){assert.ok(e.drawRegion(mode,ctx,10,20,640,360,f,t));assert.deepEqual(e.status(),{mode,backend:'legacy-canvas'});assert.equal(depth,0);}
  e.reset();assert.deepEqual(e.status(),{mode:null,backend:'legacy-canvas'});
 });
+
+
+test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,3);assert.equal(S.modes.length,26);});
