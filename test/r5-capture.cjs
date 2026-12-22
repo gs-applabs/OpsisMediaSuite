@@ -56,6 +56,7 @@ async function capture(){
  }
  if(manifest.visualizers.length!==20)throw Error('Incomplete visualizer capture set');
  console.log('PASS actual shared Canvas renderer captures 20/20');
+ fs.writeFileSync(path.join(output,'capture-completion.json'),JSON.stringify({commit:manifest.commit,workspaceScreenshots:manifest.captures.length,visualizerScreenshots:manifest.visualizers.length},null,2));
 }
 capture().then(()=>app.exit(0),error=>{console.error(error);fs.writeFileSync(path.join(output,'capture-error.txt'),String(error?.stack||error));app.exit(1);});
 setTimeout(()=>{console.error('FAIL R5 capture watchdog');app.exit(2);},240000).unref();
