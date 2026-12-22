@@ -2159,6 +2159,127 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       }else check('expanded batch grant created',false);
       await js("document.getElementById('phGalleryClear').click();1");await until("document.getElementById('phGalleryItems').children.length===0",3000);
       await js("document.getElementById('phCloseMedia').click();1");await until("document.getElementById('phCanvas').width===0",3000);
+      // R5: richer original procedural fixtures, not stock photography. Exercise
+      // the same admitted file, renderer, batch worker and high-resolution collage export.
+      if(process.env.OPSIS_R5_PRINT_EVIDENCE||app.isPackaged){
+        const richDir=path.join(dir,'creative-rich');fs.mkdirSync(richDir);
+        const evidence=process.env.OPSIS_R5_PRINT_EVIDENCE?path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'creative-rich'):null;
+        if(evidence)fs.mkdirSync(evidence,{recursive:true});
+        const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
+        const P=require('./renderer/photolib'),C=require('./renderer/collage'),sources=[],lookResults=[],collageResults=[];
+        const fixtures=[
+          {id:'coastal-dusk',width:960,height:640,kind:0},
+          {id:'botanical-study',width:640,height:960,kind:1},
+          {id:'studio-objects',width:800,height:800,kind:2},
+          {id:'blue-hour-city',width:960,height:640,kind:3}
+        ];
+        // Only deterministic original vector/raster drawing commands, no external
+        // URLs, fonts, media, downloads or copyrighted stock assets.
+        const drawFixture=spec=>{
+          const canvas=document.createElement('canvas');canvas.width=spec.width;canvas.height=spec.height;
+          const g=canvas.getContext('2d');g.scale(spec.width/960,spec.height/640);
+          let seed=341+spec.kind*919;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+          function grad(x0,y0,x1,y1,stops){const a=g.createLinearGradient(x0,y0,x1,y1);for(const [p,col] of stops)a.addColorStop(p,col);return a;}
+          function shape(points,color){g.fillStyle=color;g.beginPath();for(const [i,p] of points.entries())i?g.lineTo(...p):g.moveTo(...p);g.closePath();g.fill();}
+          function ellipse(x,y,rx,ry,col,angle=0){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,angle,0,Math.PI*2);g.fill();}
+          function glow(x,y,r,inner,outer){const a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,inner);a.addColorStop(1,outer);g.fillStyle=a;g.fillRect(x-r,y-r,r*2,r*2);}
+          if(spec.kind===0){
+            g.fillStyle=grad(0,0,0,410,[[0,'#1d355f'],[.47,'#777ba5'],[.79,'#e9ad83'],[1,'#f0cf9c']]);g.fillRect(0,0,960,640);
+            glow(675,210,175,'#ffd7a6bb','#ffd7a600');ellipse(675,216,47,47,'#ffdea4');
+            for(let i=0;i<35;i++){const x=rand()*960,y=30+rand()*200;g.globalAlpha=.13;ellipse(x,y,35+rand()*110,2+rand()*9,'#ffd1bd');}g.globalAlpha=1;
+            for(let k=0;k<4;k++){const pts=[[0,365+k*22]];for(let x=0;x<=960;x+=24)pts.push([x,315+k*22+28*Math.sin(x/118+k)+rand()*31]);pts.push([960,480],[0,480]);shape(pts,['#9993a8','#68798e','#4d6376','#324b61'][k]);}
+            g.fillStyle=grad(0,390,0,640,[[0,'#73959b'],[.42,'#527c8a'],[1,'#153e56']]);g.fillRect(0,390,960,250);
+            for(let i=0;i<240;i++){const y=394+rand()*246,x=rand()*960;g.globalAlpha=.08+rand()*.28;g.fillStyle=x>520&&x<790?'#e7bc8d':'#b8d2cf';g.fillRect(x,y,3+rand()*85,1+rand()*2);}g.globalAlpha=1;
+            shape([[0,500],[145,469],[273,498],[379,580],[470,640],[0,640]],'#283b40');
+            for(let i=0;i<60;i++){let x=rand()*340,y=530+rand()*110;ellipse(x,y,9+rand()*40,4+rand()*14,['#526054','#79816b','#354749'][i%3],-.12);}
+          }else if(spec.kind===1){
+            g.fillStyle=grad(0,0,960,640,[[0,'#182c29'],[.45,'#5e7950'],[1,'#132b31']]);g.fillRect(0,0,960,640);
+            for(let i=0;i<38;i++)glow(rand()*960,rand()*640,24+rand()*82,'#a7c87f38','#a7c87f00');
+            for(let i=0;i<17;i++){const x=80+rand()*800,y=40+rand()*480,a=-2.9+rand()*2.2;
+              g.strokeStyle='#c1ba7d';g.lineWidth=2;g.beginPath();g.moveTo(480,650);g.quadraticCurveTo(x,510,x,y);g.stroke();
+              g.save();g.translate(x,y);g.rotate(a);const leaf=grad(-85,0,85,0,[[0,'#123b31'],[.45,'#58984e'],[.7,'#b3c97c'],[1,'#26624b']]);
+              g.fillStyle=leaf;g.beginPath();g.moveTo(-92,0);g.bezierCurveTo(-40,-63,54,-58,94,0);g.bezierCurveTo(45,48,-47,53,-92,0);g.fill();g.strokeStyle='#dae5b0aa';g.beginPath();g.moveTo(-84,0);g.lineTo(84,0);g.stroke();g.restore();
+            }
+            for(let k=0;k<3;k++){const x=230+k*245,y=160+(k%2)*155;for(let i=0;i<7;i++){const a=i*Math.PI*2/7;ellipse(x+34*Math.cos(a),y+34*Math.sin(a),40,15,k===1?'#ba9bc8':'#e2baa0',a);}ellipse(x,y,16,16,'#d7a353');}
+          }else if(spec.kind===2){
+            g.fillStyle=grad(0,0,960,640,[[0,'#f2e7d4'],[.55,'#c7c6bd'],[1,'#949d9e']]);g.fillRect(0,0,960,640);
+            g.fillStyle=grad(0,400,0,640,[[0,'#d4c9b5'],[1,'#9b8e79']]);g.fillRect(0,400,960,240);
+            for(let i=0;i<8;i++){g.globalAlpha=.04;shape([[i*142,0],[i*142+45,0],[i*142-190,640],[i*142-235,640]],'#fff9e4');}g.globalAlpha=1;
+            ellipse(540,505,310,45,'#4c493b39');ellipse(335,507,146,34,'#3f453a32');
+            g.fillStyle=grad(200,0,430,0,[[0,'#748e94'],[.42,'#d2e0d9'],[.65,'#92b4b1'],[1,'#436f78']]);g.fillRect(235,258,198,226);ellipse(334,258,99,19,'#dbe6dd');ellipse(334,482,99,22,'#648e92');
+            g.fillStyle=grad(560,0,730,0,[[0,'#8e5141'],[.4,'#d5a47b'],[.7,'#b87555'],[1,'#70443c']]);g.beginPath();g.moveTo(598,196);g.bezierCurveTo(598,280,534,325,563,456);g.quadraticCurveTo(641,509,719,456);g.bezierCurveTo(746,325,680,280,680,196);g.closePath();g.fill();ellipse(639,196,41,12,'#8c5c4d');
+            for(let i=0;i<3;i++){const x=460+i*44,y=497+(i%2)*9;ellipse(x,y,25,24,['#cfaa55','#d88d54','#c5a35b'][i]);ellipse(x-5,y-7,9,7,'#fff0bb66');}
+          }else{
+            g.fillStyle=grad(0,0,0,640,[[0,'#111b36'],[.48,'#384a70'],[.68,'#85657e'],[1,'#202e49']]);g.fillRect(0,0,960,640);
+            glow(710,285,150,'#d6a1a044','#d6a1a000');
+            for(let i=0;i<22;i++){let x=i*48-15,w=38+rand()*35,h=60+rand()*240,y=475-h;g.fillStyle=['#202a43','#263650','#323c54'][i%3];g.fillRect(x,y,w,h);
+              for(let j=0;j<Math.floor(h/20);j++)for(let k=0;k<Math.floor(w/11);k++){g.fillStyle=rand()>.58?'#d9b677':'#46516a';g.fillRect(x+5+k*11,y+10+j*20,5,8);}}
+            g.fillStyle=grad(0,470,0,640,[[0,'#43566b'],[1,'#152c44']]);g.fillRect(0,475,960,165);
+            for(let i=0;i<160;i++){const x=rand()*960,y=480+rand()*160;g.globalAlpha=.15+rand()*.2;g.fillStyle=i%3?'#71869d':'#d7aa69';g.fillRect(x,y,8+rand()*35,1);}g.globalAlpha=1;
+            for(let i=0;i<6;i++)glow(75+i*154,466,27,'#f7d69abf','#f7d69a00');
+          }
+          // Fine deterministic luminance variation exercises tonal processing,
+          // without relying on photographic noise or a random external image.
+          const pix=g.getImageData(0,0,canvas.width,canvas.height);for(let i=0;i<pix.data.length;i+=4){const n=Math.round((rand()-.5)*8);for(let j=0;j<3;j++)pix.data[i+j]=Math.max(0,Math.min(255,pix.data[i+j]+n));}g.putImageData(pix,0,0);
+          const data=canvas.toDataURL('image/png').split(',')[1];canvas.width=canvas.height=0;return data;
+        };
+        for(const spec of fixtures){
+          const bytes=Buffer.from(await js('('+drawFixture.toString()+')('+JSON.stringify(spec)+')'),'base64'),file=spec.id+'.png',p=path.join(richDir,file);
+          fs.writeFileSync(p,bytes);if(evidence)fs.writeFileSync(path.join(evidence,file),bytes);
+          const size=P.headerSize(bytes);if(size?.width!==spec.width||size?.height!==spec.height)throw Error('Rich source dimensions '+spec.id);
+          sources.push({...spec,file,path:p,sha256:digest(bytes)});
+        }
+        check('rich creative fixtures four distinct original PNGs',new Set(sources.map(s=>s.sha256)).size===4);
+        const rows=approveGallery(sources.map(s=>s.path));await js('WaveframePhotoUi.setGallery('+JSON.stringify(rows)+');1');
+        if(rows.length!==4)throw Error('Rich gallery source admission');
+        await js('WaveframePhotoUi.open('+JSON.stringify(rows[0].path)+');1');
+        if(!await until("document.getElementById('phCanvas').width===960&&!document.getElementById('phLookApply').disabled",8000))throw Error('Rich source did not open');
+        await js("(()=>{const e=document.getElementById('phLookPreviewPanel');OpsisSections.reveal(e);e.open=true;document.getElementById('phLookStrength').value='100';return 1})()");
+        const richEvent={sender:win.webContents,senderFrame:win.webContents.mainFrame};
+        const readCanvas=async id=>Buffer.from((await js("document.getElementById("+JSON.stringify(id)+").toDataURL('image/png')")).split(',')[1],'base64');
+        for(const id of Object.keys(P.CREATIVE_LOOKS)){
+          await js("(()=>{const s=document.getElementById('phLook');s.value="+JSON.stringify(id)+";s.dispatchEvent(new Event('change'));return 1})()");
+          const ready=await until("document.getElementById('phLookAfter').width===384&&document.getElementById('phLookAfter').height===256",4000);
+          if(!ready)throw Error('Rich look preview '+id);
+          const preview=await readCanvas('phLookAfter'),before=await readCanvas('phLookBefore');
+          const dest=path.join(richDir,id);fs.mkdirSync(dest);
+          const token=createPhotoBatch(richEvent,dest,[rows[0].path],'png');if(!token)throw Error('Rich batch token '+id);
+          const result=await js("WaveframePhotoUi.runPhotoBatch("+JSON.stringify(token)+","+JSON.stringify([rows[0]])+",WaveframePhoto.applyLook(WaveframePhoto.defaults(),"+JSON.stringify(id)+",100),{f:'png',q:1,maxEdge:0,matte:'#ffffff'})");
+          const out=fs.readFileSync(path.join(dest,'coastal-dusk-edited.png')),size=P.headerSize(out),file='look-'+id+'.png',previewFile='preview-'+id+'.png';
+          const ok=result?.ok===1&&result?.failed===0&&photoBatch===null&&size?.width===960&&size?.height===640&&!preview.equals(before)&&!out.equals(fs.readFileSync(rows[0].path));
+          check('rich actual photo preview and full worker export '+id,ok,JSON.stringify(size));
+          if(evidence){fs.writeFileSync(path.join(evidence,file),out);fs.writeFileSync(path.join(evidence,previewFile),preview);fs.writeFileSync(path.join(evidence,'preview-original.png'),before);}
+          lookResults.push({id,file,sha256:digest(out),previewFile,previewSha256:digest(preview),width:size?.width,height:size?.height,source:'coastal-dusk.png',ok});
+        }
+        check('rich six photo exports and previews have distinct bytes',new Set(lookResults.map(x=>x.sha256)).size===6&&new Set(lookResults.map(x=>x.previewSha256)).size===6);
+        check('rich look exports do not edit the current document',await js("document.getElementById('phUndo').disabled&&document.getElementById('ph_exposure').value==='0'"));
+        if(evidence){await js("document.getElementById('phLookPreviewPanel').scrollIntoView({block:'center',behavior:'instant'});1");await new Promise(r=>setTimeout(r,150));const img=await win.webContents.capturePage();if(img.isEmpty())throw Error('Rich photo screenshot');fs.writeFileSync(path.join(evidence,'photo-ui.png'),img.toPNG());}
+        await js("document.getElementById('phLookPreviewPanel').open=false;document.getElementById('phCloseMedia').click();1");
+        check('rich photo close releases preview surfaces',await until("document.getElementById('phCanvas').width===0&&document.getElementById('phLookBefore').width===0&&document.getElementById('phLookAfter').width===0",5000));
+        await js("(()=>{document.getElementById('phCollage').open=true;document.getElementById('phCollageTitle').value='';document.getElementById('phCollageSubtitle').value='';document.getElementById('phCollageBuild').click();return 1})()");
+        if(!await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&!document.getElementById('phCollageTemplateApply').disabled",15000))throw Error('Rich collage build');
+        for(const [id,recipe] of Object.entries(C.CREATIVE_TEMPLATES)){
+          await js("(()=>{document.getElementById('phCollageTemplate').value="+JSON.stringify(id)+";document.getElementById('phCollageTemplateApply').click();return 1})()");
+          const expected=C.exportSpec(2400,'png',92,recipe.ratio);
+          if(!await until("document.getElementById('phCollageStatus').dataset.state==='ready'&&!document.getElementById('phCollageSave').disabled&&document.getElementById('phCollageLayout').value==="+JSON.stringify(recipe.layout),15000))throw Error('Rich collage template '+id);
+          const preview=await readCanvas('phCollageCanvas');
+          const encoded=await js("(async()=>{const r=await WaveframePhotoUi.encodeCollage(2400,'png',92),im=await createImageBitmap(new Blob([r.bytes],{type:'image/png'}));try{const c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);const bytes=new Uint8Array(r.bytes);let str='';for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192));c.width=c.height=0;return {w:im.width,h:im.height,data:btoa(str)}}finally{im.close()}})()");
+          const out=Buffer.from(encoded.data,'base64'),size=P.headerSize(out),file='collage-'+id+'.png',previewFile='collage-preview-'+id+'.png';
+          const ok=encoded.w===expected.w&&encoded.h===expected.h&&size?.width===expected.w&&size?.height===expected.h&&out.length>10000;
+          check('rich actual 2400-edge collage export '+id,ok,JSON.stringify(size));
+          if(evidence){fs.writeFileSync(path.join(evidence,file),out);fs.writeFileSync(path.join(evidence,previewFile),preview);}
+          collageResults.push({id,file,sha256:digest(out),previewFile,previewSha256:digest(preview),width:size?.width,height:size?.height,ok});
+        }
+        check('rich four collage exports and previews have distinct bytes',new Set(collageResults.map(x=>x.sha256)).size===4&&new Set(collageResults.map(x=>x.previewSha256)).size===4);
+        const originalsPreserved=sources.every(s=>digest(fs.readFileSync(s.path))===s.sha256);
+        check('rich photo and collage work preserves all four original files',originalsPreserved);
+        if(evidence){
+          await js("document.getElementById('phCollageCanvas').scrollIntoView({block:'center',behavior:'instant'});1");await new Promise(r=>setTimeout(r,150));const img=await win.webContents.capturePage();if(img.isEmpty())throw Error('Rich collage screenshot');fs.writeFileSync(path.join(evidence,'collage-ui.png'),img.toPNG());
+          fs.writeFileSync(path.join(evidence,'manifest.json'),JSON.stringify({commit:process.env.GITHUB_SHA||null,fixtureKind:'ORIGINAL_PROCEDURAL_TEST_IMAGES_NOT_PHOTOGRAPHS',sources:sources.map(({path,...s})=>s),looks:lookResults,collages:collageResults,originalsPreserved},null,2));
+        }
+        await js("document.getElementById('phCollageClear').click();document.getElementById('phGalleryClear').click();1");
+        check('rich collage teardown releases preview and source grants',await until("document.getElementById('phCollageCanvas').width===0&&document.getElementById('phGalleryItems').children.length===0",6000)&&galleryGrants.size===0);
+      }
       await js("document.getElementById('vpCloseMedia').click();1");
       check('video close releases media element and retains playlist',await js("!document.getElementById('vpVideo').getAttribute('src')&&!document.getElementById('vpFrame').classList.contains('has-media')"));
       // Real mixed playback on the same renderer/engine; retain deliberate repeats.

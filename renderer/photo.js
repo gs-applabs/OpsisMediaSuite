@@ -424,7 +424,7 @@
     if(!bmp||!photoVisible()||!$('phLookPreviewPanel').open){clearLookPreview();return;}
     if(opening||picking||busy)return;
     const strength=Number($('phLookStrength').value),id=$('phLook').value,key=id+':'+strength;if(lookPreviewSource===bmp&&lookPreviewKey===key)return;
-    const a=$('phLookBefore'),b=$('phLookAfter'),scale=Math.min(1,192/Math.max(bmp.width,bmp.height));a.width=b.width=Math.max(1,Math.round(bmp.width*scale));a.height=b.height=Math.max(1,Math.round(bmp.height*scale));
+    const a=$('phLookBefore'),b=$('phLookAfter'),scale=Math.min(1,384/Math.max(bmp.width,bmp.height));a.width=b.width=Math.max(1,Math.round(bmp.width*scale));a.height=b.height=Math.max(1,Math.round(bmp.height*scale));
     try{const ctx=a.getContext('2d',{willReadFrequently:true});ctx.drawImage(bmp,0,0,a.width,a.height);const d=ctx.getImageData(0,0,a.width,a.height),out=P.process({data:d.data,width:d.width,height:d.height},P.applyLook(P.defaults(),id,strength));b.getContext('2d').putImageData(new ImageData(out.data,out.width,out.height),0,0);lookPreviewSource=bmp;lookPreviewKey=key;}catch{clearLookPreview();}
   }
   function build() {

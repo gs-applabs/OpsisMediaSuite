@@ -103,6 +103,9 @@ jobs:
             if ($creative.commit -cne $env:GITHUB_SHA -or $creative.status -cne 'SOURCE_FEASIBILITY_EVIDENCE_ONLY' -or @($creative.assets).Count -ne 20 -or $creative.counts.visualizer -ne 6 -or $creative.counts.photo -ne 6 -or $creative.counts.collage -ne 4 -or $creative.counts.encoding -ne 4) { throw 'Creative manifest commit, scope or inventory mismatch' }
             if ((Get-FileHash -LiteralPath $atlasPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $creative.atlas.sha256) { throw 'Creative atlas hash mismatch' }
             if (@($creative.assets.id | Sort-Object -Unique).Count -ne 20) { throw 'Duplicate creative asset identity' }
+            if ($creative.richEvidence.fixtureKind -cne 'ORIGINAL_PROCEDURAL_TEST_IMAGES_NOT_PHOTOGRAPHS' -or $creative.richEvidence.sourceCount -ne 4 -or $creative.richEvidence.photoExports -ne 6 -or $creative.richEvidence.collageExports -ne 4) { throw 'Rich creative evidence missing' }
+            $rich = Get-Content -LiteralPath (Join-Path $env:RUNNER_TEMP $creative.richEvidence.file) -Raw | ConvertFrom-Json
+            if ($rich.commit -cne $env:GITHUB_SHA -or !$rich.originalsPreserved -or @($rich.sources).Count -ne 4 -or @($rich.looks).Count -ne 6 -or @($rich.collages).Count -ne 4) { throw 'Rich output provenance mismatch' }
             Write-Host "PASS exact-run creative atlas: 20/20 source feasibility assets; SHA256 $($creative.atlas.sha256)"
           } finally {
             git restore -- main.js

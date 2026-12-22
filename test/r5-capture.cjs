@@ -183,8 +183,19 @@ async function capture(){
    append(a.id,'visualizer',a,output,recorded.file,'r5-captures/'+recorded.file);
    if(assets.at(-1).preview.sha256!==recorded.sha256)throw Error('Visualizer hash mismatch');
   }
-  for(const [id,recipe] of Object.entries(P.CREATIVE_LOOKS))append(id,'photo',recipe,photoRoot,'photo-look-'+id+'.png','r5-print-evidence/photo-look-'+id+'.png');
-  for(const [id,recipe] of Object.entries(C.CREATIVE_TEMPLATES))append(id,'collage',recipe,photoRoot,'collage-template-'+id+'.png','r5-print-evidence/collage-template-'+id+'.png');
+  const richRoot=path.join(photoRoot,'creative-rich'),rich=JSON.parse(fs.readFileSync(path.join(richRoot,'manifest.json'),'utf8'));
+  if(rich.commit!==manifest.commit||rich.fixtureKind!=='ORIGINAL_PROCEDURAL_TEST_IMAGES_NOT_PHOTOGRAPHS'||!rich.originalsPreserved||rich.sources.length!==4||rich.looks.length!==6||rich.collages.length!==4)throw Error('Rich evidence missing or stale');
+  for(const source of rich.sources){
+   if(!/^[a-z-]+\.png$/.test(source.file)||digest(fs.readFileSync(path.join(richRoot,source.file)))!==source.sha256)throw Error('Rich original integrity '+source.file);
+  }
+  for(const [category,recipes,records,prefix] of [['photo',P.CREATIVE_LOOKS,rich.looks,'look-'],['collage',C.CREATIVE_TEMPLATES,rich.collages,'collage-']]){
+   for(const [id,recipe] of Object.entries(recipes)){
+    const row=records.find(x=>x.id===id);
+    if(!row?.ok||row.file!==prefix+id+'.png'||!/^([a-zA-Z-]+)\.png$/.test(row.previewFile)||digest(fs.readFileSync(path.join(richRoot,row.file)))!==row.sha256||digest(fs.readFileSync(path.join(richRoot,row.previewFile)))!==row.previewSha256)throw Error('Rich creative output integrity '+id);
+    append(id,category,recipe,richRoot,row.file,'r5-print-evidence/creative-rich/'+row.file,{renderedPreview:{file:'r5-print-evidence/creative-rich/'+row.previewFile,sha256:row.previewSha256}});
+    const preview=assets.at(-1).preview;if(preview.width!==row.width||preview.height!==row.height)throw Error('Rich output size '+id);
+   }
+  }
   for(const [id,recipe] of Object.entries(V.CREATIVE_PRESETS)){
    const record=encoding.records.find(x=>x.id===id);
    if(!record||record.file!=='encode-'+id+'.mp4'||record.frame!=='encode-'+id+'.png'||record.video?.codec!=='h264'||record.decodedSeconds<2.6||record.decodedSeconds>3.4||JSON.stringify(record.config)!==JSON.stringify(recipe)||digest(fs.readFileSync(path.join(encodeRoot,record.file)))!==record.sha256)throw Error('Invalid encoding evidence '+id);
@@ -193,11 +204,11 @@ async function capture(){
   }
   const counts=Object.fromEntries(['visualizer','photo','collage','encoding'].map(category=>[category,assets.filter(a=>a.category===category).length]));
   if(assets.length!==20||JSON.stringify(counts)!==JSON.stringify({visualizer:6,photo:6,collage:4,encoding:4})||G.creativeRecipeIds.some(id=>!assets.some(a=>a.id===id)))throw Error('Creative evidence inventory incomplete');
-  const photoReference=path.join(photoRoot,'photo-look-original.png'),original=fs.readFileSync(photoReference);
+  const photoReference=path.join(richRoot,'coastal-dusk.png'),original=fs.readFileSync(photoReference);
   if(new Set(assets.filter(a=>a.category==='photo').map(a=>a.preview.sha256)).size!==6)throw Error('Duplicate photo look output');
   const atlas=await evaluate("(async()=>{const items="+JSON.stringify(thumbs)+",canvas=document.createElement('canvas'),margin=28,cols=6,tw=244,th=182,rows=['visualizer','photo','collage','encoding'];canvas.width=margin*2+cols*tw;canvas.height=124+rows.length*(th+46)+margin;const g=canvas.getContext('2d');g.fillStyle='#101722';g.fillRect(0,0,canvas.width,canvas.height);g.fillStyle='#edf4ff';g.font='600 42px sans-serif';g.fillText('OPSIS Media Suite — R5 creative collection',margin,54);g.fillStyle='#a8b9cf';g.font='18px sans-serif';g.fillText('20 actual renderer / encoder outputs · original controlled fixtures · source feasibility, not installed acceptance',margin,87);for(let row=0;row<rows.length;row++){const y=124+row*(th+46);g.fillStyle='#d3e2f5';g.font='600 22px sans-serif';g.fillText(({visualizer:'Music visualizers',photo:'Photo color looks',collage:'Collage templates',encoding:'Actual encoded video frames'})[rows[row]],margin,y+24);for(const [i,tile] of items.filter(x=>x.category===rows[row]).entries()){const x=margin+i*tw,top=y+40;g.fillStyle='#1b2635';g.fillRect(x+4,top,tw-10,th-6);const im=new Image();im.src=tile.src;await im.decode();const scale=Math.min((tw-24)/im.width,138/im.height),w=im.width*scale,h=im.height*scale;g.drawImage(im,x+(tw-w)/2,top+7+(138-h)/2,w,h);g.fillStyle='#edf4ff';g.font='600 16px sans-serif';g.fillText(tile.label,x+12,top+162,tw-26);}}return canvas.toDataURL('image/png').split(',')[1]})()");
   const image=Buffer.from(atlas,'base64');fs.writeFileSync(path.join(output,'creative-collection-atlas.png'),image);
-  const collection={schema:1,commit:manifest.commit,status:'SOURCE_FEASIBILITY_EVIDENCE_ONLY',counts,photoReference:{file:'r5-print-evidence/photo-look-original.png',sha256:digest(original)},atlas:{file:'r5-captures/creative-collection-atlas.png',sha256:digest(image)},assets,limitations:['Actual controlled test fixtures, not a physical or installed release test','Both-host installed visualizer parity and human visual review remain separate gates']};
+  const collection={schema:1,commit:manifest.commit,status:'SOURCE_FEASIBILITY_EVIDENCE_ONLY',counts,photoReference:{file:'r5-print-evidence/creative-rich/coastal-dusk.png',sha256:digest(original)},richEvidence:{file:'r5-print-evidence/creative-rich/manifest.json',fixtureKind:rich.fixtureKind,sourceCount:4,photoExports:6,collageExports:4},atlas:{file:'r5-captures/creative-collection-atlas.png',sha256:digest(image)},assets,limitations:['Actual controlled test fixtures, not a physical or installed release test','Both-host installed visualizer parity and human visual review remain separate gates']};
   fs.writeFileSync(path.join(output,'creative-collection-manifest.json'),JSON.stringify(collection,null,2));manifest.creativeCollection={file:'creative-collection-manifest.json',counts,total:assets.length,atlas:collection.atlas.file};
   console.log('PASS actual creative feasibility evidence: 6 visualizers + 6 photo looks + 4 collage templates + 4 decoded video outputs = 20');
  }
