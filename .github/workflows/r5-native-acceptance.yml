@@ -95,6 +95,15 @@ jobs:
             $p = Start-Process -FilePath $exe -ArgumentList '.', '--disable-features=CalculateNativeWinOcclusion' -RedirectStandardOutput (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stdout.log') -RedirectStandardError (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stderr.log') -PassThru
             if (!$p.WaitForExit(260000)) { Stop-Process -Id $p.Id -Force; throw 'Capture timed out' }
             if ($p.ExitCode -ne 0) { Get-Content (Join-Path $env:OPSIS_R5_CAPTURE_DIR 'stderr.log') -Tail 30; throw "Electron capture failed: $($p.ExitCode)" }
+            # A successful process exit is not sufficient: require exact-run artifacts.
+            $manifestPath = Join-Path $env:OPSIS_R5_CAPTURE_DIR 'creative-collection-manifest.json'
+            $atlasPath = Join-Path $env:OPSIS_R5_CAPTURE_DIR 'creative-collection-atlas.png'
+            if (!(Test-Path -LiteralPath $manifestPath -PathType Leaf) -or !(Test-Path -LiteralPath $atlasPath -PathType Leaf)) { throw 'Creative atlas or manifest missing' }
+            $creative = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+            if ($creative.commit -cne $env:GITHUB_SHA -or $creative.status -cne 'SOURCE_FEASIBILITY_EVIDENCE_ONLY' -or @($creative.assets).Count -ne 20 -or $creative.counts.visualizer -ne 6 -or $creative.counts.photo -ne 6 -or $creative.counts.collage -ne 4 -or $creative.counts.encoding -ne 4) { throw 'Creative manifest commit, scope or inventory mismatch' }
+            if ((Get-FileHash -LiteralPath $atlasPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $creative.atlas.sha256) { throw 'Creative atlas hash mismatch' }
+            if (@($creative.assets.id | Sort-Object -Unique).Count -ne 20) { throw 'Duplicate creative asset identity' }
+            Write-Host "PASS exact-run creative atlas: 20/20 source feasibility assets; SHA256 $($creative.atlas.sha256)"
           } finally {
             git restore -- main.js
           }
