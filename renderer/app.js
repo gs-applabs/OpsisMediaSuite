@@ -1157,7 +1157,7 @@ function initFeatureGuide(){
  function renderGroups(){
   const chosen=group.options.length?group.value:(localStorage.getItem(key)||'');
   group.replaceChildren();
-  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,k==='subtitles'?OpsisFeatureGuide.subtitleCenterUi(lang()).title:dictionary()['tab.'+k]||v[gr()?0:1]])]){
+  for(const [k,label] of [['',OpsisFeatureGuide.ui(lang()).all],...Object.entries(OpsisFeatureGuide.tabs).map(([k,v])=>[k,OpsisFeatureGuide.categoryLabel(k,lang(),dictionary())])]){
    const opt=document.createElement('option');opt.value=k;opt.textContent=label;group.append(opt);
   }
   group.value=Object.hasOwn(OpsisFeatureGuide.tabs,chosen)?chosen:'';
@@ -1208,7 +1208,7 @@ function initFeatureGuide(){
   for(const row of links){
    const button=document.createElement('button');button.type='button';button.className='small-btn workspace-context-link';
    button.dataset.workspaceTarget=row.target;button.textContent=row.controlLabel||row.title;
-   if(!row.controlLabel)button.lang=row.descriptionLang;
+   if(!row.controlLabel)button.lang=row.titleLang||row.descriptionLang;
    button.title=row.description;
    // These are shortcuts to the original controls, not duplicate action owners.
    button.addEventListener('click',()=>navigate(row,false));contextLinks.append(button);
@@ -1244,7 +1244,7 @@ function initFeatureGuide(){
    const id=OpsisFeatureGuide.finderId(row),item=document.createElement('div'),btn=document.createElement('button'),pin=document.createElement('button');
    item.className='feature-guide-result-row';item.dataset.finderId=id;
    btn.type='button';btn.className='small-btn feature-guide-result';
-   const name=document.createElement('strong');appendMatch(name,row.title);name.lang=row.descriptionLang;
+   const name=document.createElement('strong');appendMatch(name,row.title);name.lang=row.titleLang||row.descriptionLang;
    const category=document.createElement('span');category.className='feature-guide-category';category.textContent=row.category;btn.append(category,name);
    if(row.controlLabel&&row.controlLabel!==row.title){const alias=document.createElement('span');appendMatch(alias,row.controlLabel);btn.append(alias);}
    const d=document.createElement('span');d.textContent=row.description;d.lang=row.descriptionLang;btn.append(d);
@@ -5333,6 +5333,12 @@ window.__selfTest = async function () {
     setPlaylistDrawer(false);
     showTab('settings');group.value='';group.dispatchEvent(new Event('change'));document.dispatchEvent(new Event('waveframe:language-changed'));check('finder all-tabs scope survives language refresh',group.value===''&&localStorage.getItem('waveframe.featureGuideGroup')==='');showTab('player');finder.value='';finder.dispatchEvent(new Event('input'));theme.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));check('finder closes on outside interaction',popover.hidden);
     setPlaylistDrawer(false);
+    const beforeHomeQueue=currentMixedRows().map(r=>r.id).join('|'),beforeHomePaused=engine.activeEl.paused;
+    finder.focus();finder.value=OpsisFeatureGuide.homeUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el')).now;finder.dispatchEvent(new Event('input'));
+    const homeResult=document.querySelector('#featureGuideResults [data-finder-id="homeNowTitle"] .feature-guide-result');
+    homeResult?.click();
+    check('finder opens Home and focuses Now Playing without changing playback',!!homeResult&&document.getElementById('tab-home').classList.contains('active')&&document.activeElement?.id==='homeNowTitle'&&currentMixedRows().map(r=>r.id).join('|')===beforeHomeQueue&&engine.activeEl.paused===beforeHomePaused);
+    showTab('player');
     finder.focus();finder.value='Film grain';finder.dispatchEvent(new Event('input'));
     const photoMatches=document.querySelectorAll('#featureGuideResults .feature-guide-result');
     check('finder locates the lazy film grain control',photoMatches.length===1);
