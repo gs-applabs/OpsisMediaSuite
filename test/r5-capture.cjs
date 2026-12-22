@@ -137,6 +137,17 @@ async function capture(){
   manifest.signalLocality.push({mode,...result});
  }
  console.log('PASS eight actual per-bin or phase locality checks and clean history reset');
+ manifest.nativeResolutionEvidence=[];
+ const resolutionResults=await evaluate("(()=>{const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),r=OpsisSharedVisualizers.create({allowSoftware:true,maxResolution:'uhd',adaptive:false}),f=Uint8Array.from({length:1024},(_,i)=>Math.round(140+80*Math.sin(i/17))),t=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/19))),out=[];try{for(const [mode,w,h] of [['bars',2560,1440],['wave',3840,2160]]){c.width=w;c.height=h;const start=performance.now();r.draw(mode,g,w,h,f,t);const resolution=r.resolution(),diagnostic=r.diagnostics(),pixels=g.getImageData(0,0,w,h).data;let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;out.push({mode,width:w,height:h,resolution,diagnostic,visible,elapsedMs:performance.now()-start,png:c.toDataURL('image/png').split(',')[1]});}return out;}finally{r.reset();c.width=c.height=0;}})()");
+ if(resolutionResults.length!==2)throw Error('Incomplete native-resolution evidence');
+ for(const item of resolutionResults){
+  if(item.diagnostic.backend!=='webgl2'||item.resolution.width!==item.width||item.resolution.height!==item.height||item.visible<1000)throw Error('Native resolution mismatch '+JSON.stringify({...item,png:undefined}));
+  const {png,...metrics}=item,bytes=Buffer.from(png,'base64'),file='native-'+item.mode+'-'+item.width+'x'+item.height+'.png';
+  if(bytes.readUInt32BE(16)!==item.width||bytes.readUInt32BE(20)!==item.height)throw Error('Native PNG dimensions');
+  fs.writeFileSync(path.join(output,file),bytes);
+  manifest.nativeResolutionEvidence.push({...metrics,file,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+ }
+ console.log('PASS actual QHD/UHD drawing buffers, no HD upscale');
  manifest.visualizers=[];
  const modes=await evaluate("OpsisSharedVisualizers.modes.slice()");
  for(const mode of modes){

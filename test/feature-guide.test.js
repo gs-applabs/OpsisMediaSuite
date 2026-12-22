@@ -786,3 +786,26 @@ test('stereo raster uses paired observed samples only and clears old trace on mi
  assert.equal(S.rasterStereo([l],target),false);assert.equal(S.rasterStereo([l,new Uint8Array(0)],target),false);
  assert.equal(S.rasterStereo([l,r],new Uint8Array(1)),false);
 });
+
+test('visualizer budgets native QHD/UHD without oversizing previews or exceeding hardware limits',()=>{
+ const S=require('../renderer/shared-visualizers'),d=S.renderDimensions;
+ assert.deepEqual(d(192,108,1,3),{width:192,height:108});
+ assert.deepEqual(d(2560,1440,1,2),{width:2560,height:1440});
+ assert.deepEqual(d(1920,1080,2,3),{width:3840,height:2160});
+ assert.deepEqual(d(2160,3840,1,3),{width:2160,height:3840});
+ assert.deepEqual(d(3840,2160,1,3,2048,2048),{width:2048,height:1152});
+ assert.deepEqual(d(7680,4320,4,3),{width:3840,height:2160});
+ assert.deepEqual(d(3840,2160,1,0),{width:1280,height:720});
+ assert.equal(d(Infinity,720,1,3),null);assert.equal(d(0,720,1,3),null);
+});
+test('automatic visualizer budget has asymmetric hysteresis and deterministic reset',()=>{
+ const S=require('../renderer/shared-visualizers'),b=S.createRenderBudget(3);
+ for(let i=0;i<89;i++)b.observe(5,true);assert.equal(b.tier(),0);
+ b.observe(5,true);assert.equal(b.tier(),1);
+ for(let i=0;i<180;i++)b.observe(5,true);assert.equal(b.tier(),3);
+ for(let i=0;i<2;i++)b.observe(40,true);assert.equal(b.tier(),3);
+ b.observe(40,true);assert.equal(b.tier(),2);
+ for(let i=0;i<300;i++)b.observe(5,false);assert.equal(b.tier(),2);
+ b.reset();assert.equal(b.tier(),0);assert.equal(S.createRenderBudget(3,false).tier(),3);
+ const r=S.create();assert.deepEqual(r.resolution(),{width:0,height:0,tier:0,ceiling:0});
+});

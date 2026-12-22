@@ -4431,7 +4431,7 @@ const VIS_MODES = [
 VIS_MODES.push(...OpsisSharedVisualizers.creativeAssets.map(a=>({key:a.id,path:a.icon,label:a.label})));
 let visMode = WaveframeBackup.readPreference(localStorage,'waveframe.visMode','bars');
 if (!VIS_MODES.some(m => m.key === visMode)) visMode = 'bars';
-const sharedVisualizer=OpsisSharedVisualizers.create();
+const sharedVisualizer=OpsisSharedVisualizers.create({maxResolution:'uhd'});
 
 const canvas = els.visualizer;
 const vctx = canvas.getContext('2d');
@@ -5083,6 +5083,7 @@ function scheduleVisual(){if(!visualFrameId&&!document.hidden&&(visibleVisualize
 function invalidateVisual(){
   visualDirty=true;
   const active=audioVisualActive();Backgrounds.setAudioActive(active);
+  if(document.hidden||!visibleVisualizer())sharedVisualizer.reset();
   if(document.hidden||!(visibleVisualizer()||visibleMeter())){if(visualFrameId)cancelAnimationFrame(visualFrameId);visualFrameId=0;return;}
   scheduleVisual();
 }
