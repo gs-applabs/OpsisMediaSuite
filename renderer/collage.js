@@ -2,7 +2,7 @@
 // Local collage geometry and lazy Photo Studio UI. No external dependencies.
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.WaveframeCollage=factory();})(typeof self!=='undefined'?self:this,function core(){
   const MAX_IMAGES=12, MAX_EDGE=1600, MAX_PIXELS=MAX_EDGE*MAX_EDGE;
-  const RATIOS=Object.freeze({'1:1':[1,1],'4:3':[4,3],'3:2':[3,2],'16:9':[16,9],'3:4':[3,4],'2:3':[2,3],'9:16':[9,16],'4:5':[4,5],'5:4':[5,4],'2:1':[2,1],'1:2':[1,2],'21:9':[21,9],'A4':[210,297],'A4 ↔':[297,210]});
+  const RATIOS=Object.freeze({'1:1':[1,1],'4:3':[4,3],'3:2':[3,2],'16:9':[16,9],'3:4':[3,4],'2:3':[2,3],'9:16':[9,16],'4:5':[4,5],'5:4':[5,4],'2:1':[2,1],'1:2':[1,2],'21:9':[21,9],'A4':[210,297],'A4 ↔':[297,210],'A3':[297,420],'A3 ↔':[420,297]});
   const LAYOUTS=Object.freeze(['grid','horizontal','vertical','hero-left','hero-right','hero-top','hero-bottom','mosaic','staggered']);
   function dimensions(ratio){
     if(!Object.hasOwn(RATIOS,ratio))return null;
@@ -238,6 +238,18 @@
     const [a,b]=RATIOS[ratio],scale=edge/Math.max(a,b);
     return {w:Math.round(a*scale),h:Math.round(b*scale),edge,format,quality};
   }
+  // Geometry uses the same content box and fit function as the print preview.
+  // PPI describes the nominal exported raster, not source-photo detail.
+  function printSummary(out,layout){
+    if(!out||!layout||![out.w,out.h].every(Number.isSafeInteger)||out.w<1||out.h<1||out.w>MAX_OUTPUT_EDGE||out.h>MAX_OUTPUT_EDGE)return null;
+    const placement=fit(out.w,out.h,{x:layout.margin,y:layout.margin,w:layout.contentWidth,h:layout.contentHeight},layout.fit);
+    if(!placement)return null;
+    const [, ,sw,sh, , ,w,h]=placement;
+    return {pixels:[out.w,out.h],paper:[layout.width,layout.height],content:[layout.contentWidth,layout.contentHeight],
+      placed:[Math.round(w*10)/10,Math.round(h*10)/10],
+      ppi:Math.floor(Math.min(sw/w,sh/h)*25.4),
+      cropPercent:Math.round(Math.max(0,Math.min(1,1-sw*sh/(out.w*out.h)))*1000)/10};
+  }
   function validateProject(value,allowed=null){
     if(!value||value.version!==1||!Array.isArray(value.cells)||value.cells.length<2||value.cells.length>MAX_IMAGES)return null;
     const cfg=styleOptions(value.config),out=value.output&&exportSpec(value.output.edge,value.output.format,value.output.quality,cfg?.ratio);
@@ -463,6 +475,7 @@
   function sync(){syncBackground();
     const selected=rows(),count=modelCurrent()?history.current().length:selected.length,busy=locked(),cfg=config(),valid=cfg&&tiles(count,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin),out=output();
     const current=!!readyKey&&readyKey===key(cfg);
+    syncPrintSummary(out);
     $('phCollageBuild').disabled=busy||!valid;$('phCollageSave').disabled=busy||!current||!out;
     $('phCollageProjectSave').disabled=busy||!modelCurrent()||!valid||!out;$('phCollageProjectOpen').disabled=busy||!allRows().length;
     for(const id of ['OutputEdge','Format','Quality'])$('phCollage'+id).disabled=busy;
@@ -760,6 +773,21 @@
   for(const id of ['TextValue',...styleFields.map(x=>'ExtraStyle'+x)])$('phCollage'+id).addEventListener('change',()=>{if(locked()||!texts[textIndex])return;const next=texts.slice();next[textIndex]={text:$('phCollageTextValue').value,style:readTypography('Extra')};const v=textItems(next);if(!v){sync();return;}texts=v;refreshOrnaments();});
   for(const id of ['OutputEdge','Format','Quality',...printIds])$('phCollage'+id).addEventListener('change',()=>{if(!locked()&&modelCurrent())recordScene();sync();});
   function printOptions(){return printSettings({paper:$('phCollagePaper').value,orientation:$('phCollageOrientation').value,margin:Number($('phCollagePrintMargin').value),fit:$('phCollagePrintFit').value});}
+  let lastPrintSummary='';
+  function syncPrintSummary(out){
+    const lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),l=OpsisFeatureGuide.collagePrintUi(lang);
+    const layout=out&&P.pdfLayout(out.w,out.h,printOptions()),model=printSummary(out,layout);
+    const signature=JSON.stringify([lang,model]);
+    if(signature===lastPrintSummary)return;lastPrintSummary=signature;
+    $('phCollagePrintInfoTitle').textContent=l.title;$('phCollagePrintInfoHint').textContent=l.hint;
+    const dl=$('phCollagePrintInfo');dl.replaceChildren();dl.hidden=!model;
+    if(!model)return;
+    const number=new Intl.NumberFormat(lang,{maximumFractionDigits:2}),size=(v,unit)=>v.map(n=>number.format(n)).join(' × ')+' '+unit;
+    for(const [label,value] of [[l.pixels,size(model.pixels,'px')],[l.paper,size(model.paper,'mm')],[l.content,size(model.content,'mm')],[l.placed,size(model.placed,'mm')],[l.ppi,number.format(model.ppi)+' PPI'],[l.crop,number.format(model.cropPercent)+'%']]){
+      const cell=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=label;dd.textContent=value;cell.append(dt,dd);dl.append(cell);
+    }
+  }
   function printPreview(){
     if(locked())return;
     if(!visible()||!readyKey||readyKey!==key(config())){clearPaperPreview();return;}
@@ -780,7 +808,8 @@
     catch{say('collage.error','error');}finally{if(owns)setBusy(false);syncActions();}
   });
   function invalidateSources(){controller?.abort();release();thumbs.clear();facts.clear();history=null;scene=null;sourceKey=null;renderedListKey=null;active=0;drag=null;statusKey='';statusSuffix='';status.textContent='';status.dataset.state='empty';}
+  document.addEventListener('waveframe:language-changed',()=>syncPrintSummary(output()));
   sync();return {sync,encodeCurrent,invalidateSources};
 }
-  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,drawCell,mount};
+  return {MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,drawCell,mount};
 });

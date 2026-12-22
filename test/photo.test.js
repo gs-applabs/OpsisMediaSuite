@@ -919,3 +919,17 @@ test('collage paper preview is released with the current scene and cannot displa
  fixture.release();assert.equal(paper.hidden,true);assert.equal(paper.width,0);assert.equal(paper.height,0);assert.equal(canvas.width,0);
  assert.ok(read('index.html').includes('data-i18n-aria="collage.printPreview" aria-label="Προεπισκόπηση εκτύπωσης"'));
 });
+
+test('collage A3 output and print summary use exact paper content geometry',()=>{
+ const C=require('../renderer/collage'),P=require('../renderer/photolib');
+ const portrait=C.exportSpec(4096,'pdf',92,'A3'),landscape=C.exportSpec(4096,'pdf',92,'A3 ↔');
+ assert.deepEqual([portrait.w,portrait.h],[2896,4096]);assert.deepEqual([landscape.w,landscape.h],[4096,2896]);
+ const layout=P.pdfLayout(portrait.w,portrait.h,{paper:'A3',orientation:'portrait',margin:12,fit:'contain'});
+ const m=C.printSummary(portrait,layout);
+ assert.deepEqual(m.paper,[297,420]);assert.deepEqual(m.content,[272,395]);assert.equal(m.cropPercent,0);
+ assert.ok(m.ppi>=260&&m.ppi<=280);
+ const cover=C.printSummary(landscape,{...layout,fit:'cover'});
+ assert.ok(cover.cropPercent>45);assert.deepEqual(cover.placed,[272,395]);assert.ok(cover.ppi<m.ppi);
+ assert.equal(C.printSummary(null,layout),null);
+ assert.equal(C.printSummary(portrait,{...layout,contentWidth:0}),null);
+});

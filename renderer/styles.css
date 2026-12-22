@@ -1818,3 +1818,13 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 #subtitleDraftName{overflow-wrap:anywhere;}
 #subtitleDraftDirty{font-weight:600;}
 #subtitleDraftHeading:focus-visible{outline:2px solid currentColor;outline-offset:3px;}
+
+/* Print planning uses the actual output geometry; no additional canvas. */
+.collage-print-info{margin-block:8px;padding:8px;border:1px solid var(--panel-border);border-radius:8px;min-width:0;}
+.collage-print-info h4{margin:0 0 8px;overflow-wrap:anywhere;}
+#phCollagePrintInfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:6px;margin:0;}
+#phCollagePrintInfo[hidden]{display:none;}
+#phCollagePrintInfo>div{border:1px solid var(--panel-border);border-radius:6px;padding:7px;min-width:0;}
+#phCollagePrintInfo dt{color:var(--text-dim);font-size:.78rem;overflow-wrap:anywhere;}
+#phCollagePrintInfo dd{margin:4px 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+#phCollagePrintInfoHint{margin:8px 0 0;overflow-wrap:anywhere;}
