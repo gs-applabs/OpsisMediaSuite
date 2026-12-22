@@ -494,6 +494,25 @@ return out;})()`);out.push(...abChecks);
           const info = await require('./conv-video.js').probeVideo(ff, vr.output);
           check('encoded video decodes (h264, ~2 s, 320x180)', dec.ok && info.video && info.video.codec === 'h264' && info.video.height === 180 && Math.abs(dec.decodedSeconds - 2) < 0.3, JSON.stringify(info.video) + ' ' + dec.decodedSeconds);
         }
+        // The installed and directory candidates must perform all four actual profile encodes
+        // through their own validated IPC route, not merely read the recipe or test its form.
+        if(app.isPackaged){
+          const progressive=path.join(dir,'creative-source.mp4'),interlaced=path.join(dir,'creative-interlaced.mkv');
+          const ffRun=args=>require('node:child_process').execFileSync(ff,['-hide_banner','-v','error','-y',...args],{timeout:30000,windowsHide:true,stdio:'pipe'});
+          ffRun(['-f','lavfi','-i','testsrc2=size=640x480:rate=50:duration=2','-f','lavfi','-i','sine=frequency=440:duration=2','-c:v','mpeg4','-q:v','3','-c:a','aac','-shortest',progressive]);
+          ffRun(['-i',progressive,'-vf','tinterlace=mode=interleave_top','-c:v','mpeg2video','-flags','+ilme+ildct','-top','1','-q:v','3','-c:a','copy',interlaced]);
+          const originals=new Map([progressive,interlaced].map(p=>[p,fs.readFileSync(p)]));
+          const outputExpected={screenDetail:[640,480,50,1],lowBandwidth:[480,360,24,1],interlaced25:[640,480,25,1],silentReview:[640,480,25,0]};
+          for(const [id,[width,height,fps,audioCount]] of Object.entries(outputExpected)){
+            const input=id==='interlaced25'?interlaced:progressive;
+            approveSource(input);
+            const result=await win.webContents.executeJavaScript(`(async()=>{const v=WaveframeVideo.validateOptions({preset:${JSON.stringify(id)},encoderPolicy:'software',suffix:${JSON.stringify('-installed-'+id)}});if(!v.ok)return {ok:false,error:v.errors.join(',')};return waveframe.vidEncode({id:${JSON.stringify('creative-'+id)},path:${JSON.stringify(input)},options:v.options,outMode:'source'});})()`);
+            if(!result?.ok||!result.output){check('packaged creative IPC output '+id,false,result?.code||result?.error);continue;}
+            const info=await EV.probeVideo(ff,result.output),dec=await E.verifyDecodes(ff,result.output);
+            check('packaged creative IPC output '+id,dec.ok&&Math.abs(dec.decodedSeconds-2)<.35&&info.video?.codec==='h264'&&info.video.width===width&&info.video.height===height&&Math.abs(info.video.fps-fps)<.1&&info.audio.length===audioCount,JSON.stringify({video:info.video,audioStreams:info.audio.length,seconds:dec.decodedSeconds}));
+          }
+          check('packaged creative IPC preserves both original fixtures',[...originals].every(([p,bytes])=>fs.readFileSync(p).equals(bytes)));
+        }
         // Cancel before asynchronous capability discovery returns. No output is admitted.
         const cancelled=await win.webContents.executeJavaScript(`(async()=>{
           WaveframeVideoUi.clearItems();WaveframeVideoUi.addPaths([${JSON.stringify(vsrc)}]);WaveframeVideoUi.applyPreset('webSmall');

@@ -5421,6 +5421,37 @@ window.__selfTest = async function () {
     check('common stationary stage owns both original surfaces',commonStage.contains(canvas)&&commonStage.contains(document.getElementById('vpVideo'))&&commonMediaStageVisible('player')&&commonVideoSurface.hidden);
     showTab('video');check('shared stage switches without creating a second decoder or canvas',commonMediaStageVisible('video')&&commonMusicSurface.hidden&&document.querySelectorAll('#visualizer').length===1&&document.querySelectorAll('#vpVideo').length===1);
     showTab('settings');check('shared stage hidden in independent tool',commonStage.hidden&&!visibleVisualizer());showTab('player');
+    // Run in the real renderer, including the unsigned packaged/installed candidate.
+    // Album Art is a selection, not an animated mode. Never start a demo audio source.
+    {
+      const previousMode=visMode,previousOpen=!visPickerGrid.classList.contains('dep-hidden');
+      const previousScroll=visPickerGrid.scrollTop;
+      try{
+        const expected=['none','bars','wave','circular','mirrorBars','dualWave','particles','starfield','tunnel','spiral','battery','plasma','fireworks','ribbon','kaleidoscope','rain','pulseRings','gridWave','vortex','sunburst','bubbles','waterfall','frequencyTerrain','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit'].sort();
+        const cards=[...visPickerGrid.querySelectorAll('button[data-mode]')];
+        check('creative gallery exact 27 selection IDs',JSON.stringify(cards.map(b=>b.dataset.mode).sort())===JSON.stringify(expected));
+        setVisualizerPickerOpen(true);
+        const deadline=performance.now()+20000;let retried=false;
+        while(performance.now()<deadline){
+          const ready=cards.filter(b=>b.dataset.preview==='ready');
+          if(visPickerGrid.dataset.previewState==='ready'&&ready.length===26&&ready.every(b=>b.querySelector('img')?.complete))break;
+          if(visPickerGrid.dataset.previewState==='partial'&&!retried){retried=true;setVisualizerPickerOpen(false);setVisualizerPickerOpen(true);}
+          await new Promise(resolve=>setTimeout(resolve,80));
+        }
+        const ready=cards.filter(b=>b.dataset.preview==='ready');
+        check('creative gallery actual 26 nonempty decoded previews',ready.length===26&&visPickerGrid.dataset.previewState==='ready'&&ready.every(b=>Number(b.dataset.visiblePixels)>0&&b.querySelector('img')?.naturalWidth===192&&b.querySelector('img')?.naturalHeight===108)&&!cards.find(b=>b.dataset.mode==='none')?.querySelector('img')&&document.querySelectorAll('#visualizer').length===1,ready.length+'/26');
+        for(const id of ['waterfall','frequencyTerrain','stereoConstellation','auroraRibbons','harmonicLattice','cinematicOrbit']){
+          cards.find(b=>b.dataset.mode===id)?.click();
+          const selected=cards.filter(b=>b.getAttribute('aria-pressed')==='true');
+          check('creative gallery actual selection '+id,visMode===id&&selected.length===1&&selected[0].dataset.mode===id&&WaveframeBackup.readPreference(localStorage,'waveframe.visMode')===id);
+        }
+        setVisualizerPickerOpen(false);
+        check('creative gallery stops preview scheduling on close',!visPreviewFrame&&btnVisPicker.getAttribute('aria-expanded')==='false');
+      }finally{
+        visPickerGrid.querySelector('[data-mode="'+previousMode+'"]')?.click();
+        setVisualizerPickerOpen(previousOpen);visPickerGrid.scrollTop=previousScroll;
+      }
+    }
     // Real renderer: navigate through the finder without triggering file dialogs or changes.
     showTab('player');
     const finder=document.getElementById('featureGuideQuery'),group=document.getElementById('featureGuideGroup'),popover=document.getElementById('featureGuidePopover'),search=document.getElementById('featureGuideSearch');

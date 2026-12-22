@@ -2,7 +2,7 @@ name: Packaged native candidate (test only)
 on:
   push:
     branches: ['feat/photo-tools-fxsound-coexistence','chatgpt/r41-media-source-closure']
-    paths: ['.github/workflows/native-candidate-ci.yml','test/build-native-candidate.js','native-player/**','native-host.js','package.json','package-lock.json','selftest.js','subtitle-sync-worker.js','subtitle-autosync.js']
+    paths: ['.github/workflows/native-candidate-ci.yml','test/build-native-candidate.js','native-player/**','native-host.js','package.json','package-lock.json','selftest.js','subtitle-sync-worker.js','subtitle-autosync.js','renderer/**','conv-main.js','media-main.js','main.js','preload.js']
   pull_request:
     paths: ['.github/workflows/native-candidate-ci.yml','test/build-native-candidate.js','native-player/**','native-host.js','package.json','package-lock.json','renderer/**','main.js','preload.js','media-main.js','conv-main.js','subtitle-*.js','m3u.js','decode-text.js','photo-metadata.js','music-library.js','music-tags.js','local-media-policy.js','atomic-write.js']
   workflow_dispatch:
