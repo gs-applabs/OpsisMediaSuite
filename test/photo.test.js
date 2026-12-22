@@ -933,3 +933,26 @@ test('collage A3 output and print summary use exact paper content geometry',()=>
  assert.equal(C.printSummary(null,layout),null);
  assert.equal(C.printSummary(portrait,{...layout,contentWidth:0}),null);
 });
+
+test('shared paper preview draws the exact contain/cover geometry and bounds the canvas',()=>{
+ const C=require('../renderer/collage'),P=require('../renderer/photolib');
+ const calls=[],source={width:1200,height:800},target={hidden:true,getContext:()=>({fillRect:(...a)=>calls.push(a),drawImage:(...a)=>calls.push(a)})};
+ const layout=P.pdfLayout(1200,800,{paper:'A3',orientation:'landscape',margin:12,fit:'contain'});
+ assert.equal(C.drawPaperPreview(target,source,layout),true);
+ assert.deepEqual([target.width,target.height,target.hidden],[500,354,false]);
+ assert.deepEqual(calls[0],[0,0,500,354]);
+ const s=500/layout.width,expected=C.fit(1200,800,{x:12*s,y:12*s,w:layout.contentWidth*s,h:layout.contentHeight*s},'contain');
+ assert.deepEqual(calls[1],[source,...expected]);
+ const cover=P.pdfLayout(1200,800,{paper:'A3',orientation:'portrait',margin:12,fit:'cover'});
+ assert.equal(C.drawPaperPreview(target,source,cover),true);assert.deepEqual([target.width,target.height],[354,500]);
+ assert.equal(C.drawPaperPreview(target,source,{...cover,contentWidth:9999}),false);
+ assert.equal(C.drawPaperPreview(target,source,null),false);
+});
+test('photo paper preview uses the existing export path, no print or save and exact stale guard',()=>{
+ const fs=require('node:fs'),path=require('node:path'),read=p=>fs.readFileSync(path.join(__dirname,'..','renderer',p),'utf8'),js=read('photo.js');
+ const branch=js.slice(js.indexOf('if(paperPreview){'),js.indexOf("exportPhase='saving';$('phCancelExport').disabled=true;",js.indexOf('if(paperPreview){')));
+ assert.ok(branch.includes('createImageBitmap(new Blob([bytes]')&&branch.includes('source!==bmp')&&branch.includes('previewSignature!==paperSignature()')&&branch.includes('image.close()'));
+ assert.ok(!branch.includes('api.collagePrint')&&!branch.includes('api.photoSave')&&!branch.includes('api.photoPdf'));
+ assert.match(js,/function schedule\(\)\{syncSlideshow\(\);syncPaperPreview\(\)/);
+ assert.ok(read('index.html').includes('id="phPhotoPaperPreview"'));
+});

@@ -1873,3 +1873,7 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .photo-printer-picker [role="status"]:is([data-state="error"],[data-state="removed"]){border-inline-start-color:currentColor;font-weight:600;}
 .photo-printer-picker :is(select,input)[aria-invalid="true"]{outline:2px solid currentColor;outline-offset:1px;}
 .photo-printer-picker select option:disabled{font-style:italic;}
+
+/* Shared paper preview remains readable in the photo inspector at narrow widths. */
+.ph-photo-paper-preview{display:block;max-width:100%;height:auto;margin:8px auto;border:1px solid var(--panel-border);border-radius:4px;background:#fff;}
+.ph-photo-paper-preview[hidden]{display:none;}

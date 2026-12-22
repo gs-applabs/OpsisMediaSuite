@@ -28,7 +28,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, sideBySide=false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
-  let collage=null,photoPrinter=null;
+  let collage=null,photoPrinter=null,paperPreviewKey=null;
   let gallery=[],galleryIndex=0,galleryGeneration=0,galleryLimited=false,galleryFromFolder=false,currentPhotoPath=null,galleryThumbTask=Promise.resolve();
   const thumbnailCache=P.createThumbnailCache(),galleryRatings=new Map(),RATING_KEY='waveframe.photo.ratings';
   let ratingLibrary=new Map(),ratingAvailable=true,ratingError=false,ratingBusy=false;
@@ -72,7 +72,8 @@
     $('phRedEyePick').disabled=!bmp||locked||sideBySide;
     $('phRedEyeCount').textContent=count+' / '+P.MAX_RED_EYES;
     $('phOpen').disabled=locked;
-    $('phSave').disabled=$('phCloseMedia').disabled=$('phPdf').disabled=!bmp||locked;
+    $('phSave').disabled=$('phCloseMedia').disabled=$('phPdf').disabled=$('phPhotoPrintPreview').disabled=!bmp||locked;
+    syncPaperPreview();
     photoPrinter?.sync();$('phPhotoPrint').disabled=!bmp||locked||!photoPrinter?.available();
     for(const id of ['phPdfPaper','phPdfOrientation','phPdfMargin','phPdfFit'])$(id).disabled=!bmp||locked;
     $('phRecipeCopy').disabled=!bmp||locked;
@@ -616,6 +617,12 @@
     $('phSave').addEventListener('click',()=>save());
     $('phPdf').addEventListener('click',()=>save(true));
     $('phPhotoPrint').addEventListener('click',()=>save(true,true));
+    $('phPhotoPrintPreview').addEventListener('click',()=>save(true,false,true));
+    for(const id of ['phPdfPaper','phPdfOrientation','phPdfMargin','phPdfFit','phResize','phMatte','phQuality']){
+      $(id).addEventListener('input',syncPaperPreview);
+      $(id).addEventListener('change',syncPaperPreview);
+    }
+    $('phPdfLayout').addEventListener('toggle',()=>{if(!$('phPdfLayout').open)clearPhotoPaperPreview();});
     $('phCancelExport').addEventListener('click',()=>{if(exportPhase==='processing')exportController?.abort();});
     $('phCloseMedia').addEventListener('click',async()=>{
       if(!bmp||busy||opening||picking)return;
@@ -662,7 +669,7 @@
     resetViewport();syncActions();
   }
   function releasePhoto(){
-    stopSlideshow();++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;
+    stopSlideshow();++openGeneration;if(raf)cancelAnimationFrame(raf);raf=0;previewDirty=false;clearPhotoPaperPreview();
     bmp?.close();bmp=null;orig=null;preview=null;comparing=false;currentPhotoPath=null;setSideBySide(false);
     captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
@@ -785,7 +792,7 @@
 
   let previewDirty=false;
   function photoVisible(){return !document.hidden&&$('tab-photo').classList.contains('active');}
-  function schedule(){syncSlideshow();if(!orig)return;previewDirty=true;if(!raf&&photoVisible())raf=requestAnimationFrame(()=>{raf=0;if(photoVisible()&&previewDirty){previewDirty=false;render();}});}
+  function schedule(){syncSlideshow();syncPaperPreview();if(!orig)return;previewDirty=true;if(!raf&&photoVisible())raf=requestAnimationFrame(()=>{raf=0;if(photoVisible()&&previewDirty){previewDirty=false;render();}});}
   function syncPreviewVisibility(){
     if(!photoVisible()){
       stopSlideshow();syncSlideshow();
@@ -796,7 +803,7 @@
       // the reconstructible rendered surface while the tab is hidden.
       const canvas=$('phCanvas');
       if(orig&&(canvas.width||canvas.height)){canvas.width=0;canvas.height=0;previewDirty=true;}
-      clearReference();
+      clearReference();clearPhotoPaperPreview();
     }else{$('phCompare').disabled=!P.canHoldComparison(!!bmp,opening||picking||busy,sideBySide,true);syncSlideshow();if(previewDirty)schedule();}
   }
   window.addEventListener('waveframe:tab-selected',syncPreviewVisibility);
@@ -974,7 +981,11 @@
     }
     return counts;
   }
-  async function save(pdf=false,print=false) {
+  function photoPaperOptions(){return {paper:$('phPdfPaper').value,orientation:$('phPdfOrientation').value,margin:Number($('phPdfMargin').value),fit:$('phPdfFit').value};}
+  function paperSignature(){return JSON.stringify([P.editSignature(params,cropKey),photoPaperOptions(),$('phQuality').value,$('phResize').value,$('phMatte').value]);}
+  function clearPhotoPaperPreview(){paperPreviewKey=null;const c=$('phPhotoPaperPreview');if(c){c.hidden=true;c.width=0;c.height=0;}}
+  function syncPaperPreview(){if(paperPreviewKey&&(!bmp||paperPreviewKey.source!==bmp||paperPreviewKey.signature!==paperSignature()))clearPhotoPaperPreview();}
+  async function save(pdf=false,print=false,paperPreview=false) {
     if (!bmp || busy || opening || picking || print&&!photoPrinter?.available()) return;
     const printJob=print?photoPrinter.request():null;
     if(printJob&&(!Number.isInteger(printJob.copies)||printJob.copies<1||printJob.copies>20))return;
@@ -982,7 +993,8 @@
     const exportSignature=P.editSignature(params,cropKey);
     const snapshot = full(), source = bmp, sourceName = name, f = pdf?'jpeg':$('phFormat').value, q = Number($('phQuality').value) / 100, requested=Number($('phResize').value),maxEdge=pdf?Math.min(requested||4096,4096):requested,matte=$('phMatte').value;
     const keepDate=!pdf&&$('phKeepDate').checked&&!$('phKeepDate').disabled?captureToken:null;
-    const pdfOptions=pdf?{paper:$('phPdfPaper').value,orientation:$('phPdfOrientation').value,margin:Number($('phPdfMargin').value),fit:$('phPdfFit').value}:null;
+    const pdfOptions=pdf?photoPaperOptions():null,previewSignature=paperPreview?paperSignature():null;
+    if(paperPreview)clearPhotoPaperPreview();
     if(!P.exportBudget(source.width,source.height,snapshot,maxEdge)){busy=false;syncActions();info(t('ph.tooLarge'));return;}
     const controller=exportController=new AbortController();exportPhase='processing';
     const check=()=>{if(controller.signal.aborted)throw Error('cancelled');};
@@ -990,6 +1002,19 @@
     await new Promise((r) => setTimeout(r, 30)); // let the message paint before the heavy work
     try {
       check();const {bytes,size}=await renderExportBytes(source,snapshot,f,q,maxEdge,matte,controller.signal);check();
+      if(paperPreview){
+        // Use the identical edited JPEG raster that the real print/PDF path
+        // consumes. No spool submission, file picker or dirty-state change.
+        if(bytes.byteLength>8*1024*1024)throw Error('photo-preview-size');
+        const image=await createImageBitmap(new Blob([bytes],{type:'image/jpeg'}));
+        try{
+          check();
+          if(!photoVisible()||!$('phPdfLayout').open||source!==bmp||previewSignature!==paperSignature()){info('');return;}
+          const layout=P.pdfLayout(image.width,image.height,pdfOptions);
+          if(!window.WaveframeCollage.drawPaperPreview($('phPhotoPaperPreview'),image,layout)){clearPhotoPaperPreview();throw Error('photo-paper-preview');}
+          paperPreviewKey={source,signature:previewSignature};info(t('collage.printPreview'));return;
+        }finally{image.close();}
+      }
       exportPhase='saving';$('phCancelExport').disabled=true;
       const r=print?await api.collagePrint({bytes,options:pdfOptions,...printJob,lang:document.documentElement.lang}):pdf?await api.photoPdf({name:sourceName,bytes,options:pdfOptions}):await api.photoSave({format:f,name:sourceName,bytes,captureToken:keepDate});
       if(print&&r?.code==='no-printer')photoPrinter.removed();

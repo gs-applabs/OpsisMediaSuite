@@ -1761,6 +1761,20 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
       await js("WaveframePhotoUi.open("+JSON.stringify(png)+")");
       check('clean photo reopens with neutral edits',await until("document.getElementById('phDrop').classList.contains('has-media')&&Number(document.getElementById('ph_exposure').value)===0",3000));
       const originalPhotoBytes=fs.readFileSync(png);
+      await js("(()=>{document.getElementById('phPdfLayout').open=true;document.getElementById('phPdfPaper').value='A3';document.getElementById('phPdfOrientation').value='landscape';document.getElementById('phPhotoPrintPreview').click();return 1})()");
+      const photoPaperReady=await until("(()=>{const c=document.getElementById('phPhotoPaperPreview');return !c.hidden&&c.width===500&&c.height===354&&!document.getElementById('phOpen').disabled})()",10000);
+      check('photo print preview uses actual edited export raster on A3 landscape',photoPaperReady&&fs.readFileSync(png).equals(originalPhotoBytes));
+      if(photoPaperReady&&process.env.OPSIS_R5_PRINT_EVIDENCE){
+        await js("document.getElementById('phPhotoPaperPreview').scrollIntoView({block:'center',behavior:'instant'});1");
+        await new Promise(resolve=>setTimeout(resolve,200));
+        const capture=await win.webContents.capturePage();check('real photo paper preview screenshot nonempty',!capture.isEmpty());
+        if(!capture.isEmpty())fs.writeFileSync(path.join(process.env.OPSIS_R5_PRINT_EVIDENCE,'photo-paper-preview-a3-landscape.png'),capture.toPNG());
+      }
+      await js("(()=>{const o=document.getElementById('phPdfOrientation');o.value='portrait';o.dispatchEvent(new Event('change'));return 1})()");
+      check('changing photo paper invalidates stale preview',await js("(()=>{const c=document.getElementById('phPhotoPaperPreview');return c.hidden&&c.width===0&&c.height===0})()"));
+      await js("document.getElementById('phPhotoPrintPreview').click();1");
+      check('photo print preview regenerates A3 portrait',await until("(()=>{const c=document.getElementById('phPhotoPaperPreview');return !c.hidden&&c.width===354&&c.height===500&&!document.getElementById('phOpen').disabled})()",10000));
+      await js("(()=>{document.getElementById('phPdfPaper').value='A4';const o=document.getElementById('phPdfOrientation');o.value='auto';o.dispatchEvent(new Event('change'));document.getElementById('phPdfLayout').open=false;return 1})()");
       const badPhoto=path.join(dir,'oversized-photo.png'),badBytes=Buffer.from(originalPhotoBytes);badBytes.writeUInt32BE(100000,16);fs.writeFileSync(badPhoto,badBytes);approveImage(badPhoto);
       await js("WaveframePhotoUi.open("+JSON.stringify(badPhoto)+")");
       // Opening the preceding clean document schedules its first paint.
