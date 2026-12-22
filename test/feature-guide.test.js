@@ -745,7 +745,7 @@ test('creative inventory has exactly 24 unique production-owner recipes without 
 
 test('cinematic remasters preserve all existing mode IDs and fall back without WebGL2',()=>{
  const S=require('../renderer/shared-visualizers');
- assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain']);
+ assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope','cymaticPlate','spectralPrism','ferrofluid','sonicMechanism','bars','wave','waterfall','frequencyTerrain','circular','mirrorBars','dualWave','battery']);
  assert.ok(S.cinematicModes.slice(0,3).every(id=>S.baselineModes.includes(id))&&S.cinematicModes.slice(3,7).every(id=>S.creativeAssets.some(a=>a.id===id))&&S.cinematicModes.slice(7).every(id=>S.modes.includes(id)));
  assert.equal(S.modes.length,30);
  const e=S.create(),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
@@ -755,7 +755,7 @@ test('cinematic remasters preserve all existing mode IDs and fall back without W
 });
 
 
-test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,11);assert.equal(S.modes.length,30);});
+test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,15);assert.equal(S.modes.length,30);});
 
 test('four added physical-inspired modes keep short custom palettes and bounded CPU fallback',()=>{
  const S=require('../renderer/shared-visualizers'),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
