@@ -115,6 +115,18 @@ async function capture(){
  console.log('PASS actual appearance coverage: 20/20 skins and 20/20 locales, 3/3 layout families');
  // Actual shared Canvas renderer, driven by controlled test samples.
  // No claim that these samples are recordings of real music.
+
+ // Measure real fragment shader output on the same renderer, not a drawing
+ // or an API-existence assertion. Software WebGL is admitted for CI only.
+ manifest.cinematicEvidence=[];
+ for(const mode of ['plasma','tunnel','kaleidoscope']){
+  const data=await evaluate("(async()=>{const mode="+JSON.stringify(mode)+",c=document.createElement('canvas');c.width=1280;c.height=720;const g=c.getContext('2d',{willReadFrequently:true}),engine=OpsisSharedVisualizers.create({allowSoftware:true}),t=new Uint8Array(1024).fill(128),low=new Uint8Array(1024).fill(20),high=Uint8Array.from({length:1024},(_,i)=>i<64?240:Math.round(140+80*Math.sin(i/17)));function frame(f){engine.draw(mode,g,c.width,c.height,f,t);return {status:engine.status(),pixels:g.getImageData(0,0,c.width,c.height).data};}function diff(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])+Math.abs(a[i+3]-b[i+3])>16)n++;return n;}try{const a=frame(low);engine.reset();const b=frame(high);let opaque=0,translucent=0;for(let i=3;i<b.pixels.length;i+=4){if(b.pixels[i]>0)opaque++;if(b.pixels[i]>0&&b.pixels[i]<255)translucent++;}const still=c.toDataURL('image/png').split(',')[1];for(let i=0;i<12;i++)engine.draw(mode,g,c.width,c.height,high,t);const d=frame(high);return {backend:b.status.backend,lowBackend:a.status.backend,changed:diff(a.pixels,b.pixels),motion:diff(b.pixels,d.pixels),visible:opaque,translucent,png:still};}finally{engine.reset();c.width=c.height=0;}})()");
+  if(data.backend!=='webgl2'||data.lowBackend!=='webgl2'||data.changed<1000||data.motion<1000||data.translucent<1000)throw Error('Actual cinematic shader evidence failed '+mode+' '+JSON.stringify({...data,png:undefined}));
+  const file='cinematic-'+mode+'.png',bytes=Buffer.from(data.png,'base64');fs.writeFileSync(path.join(output,file),bytes);
+  const {png,...metrics}=data;manifest.cinematicEvidence.push({mode,file,sha256:crypto.createHash('sha256').update(bytes).digest('hex'),...metrics});
+ }
+ if(new Set(manifest.cinematicEvidence.map(x=>x.sha256)).size!==3)throw Error('Cinematic remasters duplicate frames');
+ console.log('PASS three original WebGL2 remasters: actual audio response, motion, alpha, distinct frames');
  manifest.visualizers=[];
  const modes=await evaluate("OpsisSharedVisualizers.modes.slice()");
  for(const mode of modes){

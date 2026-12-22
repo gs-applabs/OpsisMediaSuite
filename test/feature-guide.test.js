@@ -741,3 +741,15 @@ test('creative inventory has exactly 20 unique production-owner recipes without 
  assert.ok(visualizers.every(id=>!S.baselineModes.includes(id)));
  assert.equal(Object.keys(V.PRESETS).length,12);
 });
+
+
+test('cinematic remasters preserve all existing mode IDs and fall back without WebGL2',()=>{
+ const S=require('../renderer/shared-visualizers');
+ assert.deepEqual(S.cinematicModes,['plasma','tunnel','kaleidoscope']);
+ assert.ok(S.cinematicModes.every(id=>S.baselineModes.includes(id)));
+ assert.equal(S.modes.length,26);
+ const e=S.create(),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
+ let depth=0;const grad={addColorStop(){}},ctx=new Proxy({save(){depth++;},restore(){depth--;},createRadialGradient(){return grad},createLinearGradient(){return grad}},{get(o,k){return k in o?o[k]:()=>{}},set(o,k,v){o[k]=v;return true;}});
+ for(const mode of S.cinematicModes){assert.ok(e.drawRegion(mode,ctx,10,20,640,360,f,t));assert.deepEqual(e.status(),{mode,backend:'legacy-canvas'});assert.equal(depth,0);}
+ e.reset();assert.deepEqual(e.status(),{mode:null,backend:'legacy-canvas'});
+});
