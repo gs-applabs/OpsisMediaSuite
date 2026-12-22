@@ -445,7 +445,14 @@ test('a file given by Windows at launch is granted by main; renderer paths still
   const main = read('main.js'), media = read('media-main.js');
   const body = main.slice(main.indexOf('function forwardOpenFile'), main.indexOf('function updateJumpList'));
   assert.ok(body.indexOf('mediaApi?.remember(safe)') > body.indexOf('allowedFile('), 'granted only after the path check');
-  assert.equal(main.split('mediaApi?.remember(').length, 2, 'no other grant from main');
+  const catalog=main.slice(main.indexOf("ipcMain.handle('catalog:open'"),main.indexOf("win.once('closed',()=>{stopCatalogWatch()"));
+  assert.equal(main.split('mediaApi?.remember(').length,3,'only shell launch and explicit catalogue selection may grant media');
+  assert.match(catalog,/if\(!fromMain\(e\).*revision!==catalogRevision/);
+  assert.match(catalog,/catalogRows\.find\(r=>r\.relative===relative\)/);
+  assert.ok(catalog.indexOf('mediaApi?.remember(row.path)')>catalog.indexOf('st.size!==row.size'),'grant follows current stat check');
+  assert.ok(catalog.indexOf('mediaApi?.remember(row.path)')>catalog.indexOf('localPath(row.path)!==row.path'),'grant follows local path check');
+  assert.equal(body.split('mediaApi?.remember(').length,2);
+  assert.equal(catalog.split('mediaApi?.remember(').length,2);
   assert.ok(!/ipcMain\.(handle|on)\([^\n]*remember/.test(media), 'no IPC channel can grant a path');
   assert.ok(media.includes('if(!await authorize(p)||!trusted(e))return null;'));
 });

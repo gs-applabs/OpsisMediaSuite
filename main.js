@@ -1049,7 +1049,7 @@ function createWindow() {
     if(!fromMain(e)||win.isDestroyed()||catalogJob||!Number.isSafeInteger(revision)||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
     const row=catalogRows.find(r=>r.relative===relative);if(!row||localPath(row.path)!==row.path)return null;
     const rel=path.relative(catalogRoot,row.path).split(path.sep).join('/');if(rel!==row.relative||rel.startsWith('../')||path.isAbsolute(rel))return null;
-    try{const st=await fs.promises.stat(row.path);if(!st.isFile()||st.size!==row.size||st.mtimeMs!==row.modified||revision!==catalogRevision||!fromMain(e)||localPath(row.path)!==row.path)return null;
+    try{const st=await fs.promises.stat(row.path);if(!st.isFile()||st.size!==row.size||st.mtimeMs!==row.modified||catalogJob||revision!==catalogRevision||!fromMain(e)||localPath(row.path)!==row.path)return null;
       if(row.kind==='photo'){if(!mediaApi?.approveCatalogImage(row.path))return null;}
       else if(!mediaApi?.remember(row.path))return null;
       return {kind:row.kind,path:row.path};

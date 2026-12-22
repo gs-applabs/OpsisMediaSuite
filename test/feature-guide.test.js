@@ -563,7 +563,8 @@ test('Home has a localized finder scope with validated persistence',()=>{
  const B=require('../renderer/backup'),m=new Map(),storage={getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v)};
  assert.ok(B.persist(storage,'waveframe.featureGuideGroup','home'));
  assert.equal(B.readPreference(storage,'waveframe.featureGuideGroup'),'home');
- assert.equal(guide.list('en').filter(r=>r.tab==='home').length,3);
+ assert.equal(guide.list('en').filter(r=>r.tab==='home').length,4);
+ assert.ok(guide.list('en').some(r=>r.tab==='home'&&r.target==='homeCatalogTitle'));
  assert.equal(guide.categoryLabel('home','de'),guide.homeUi('de').title);
 });
 
