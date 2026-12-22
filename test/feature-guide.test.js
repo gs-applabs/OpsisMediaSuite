@@ -756,3 +756,14 @@ test('cinematic remasters preserve all existing mode IDs and fall back without W
 
 
 test('remastered existing modes have immutable four-color factory palettes, not new IDs',()=>{const S=require('../renderer/shared-visualizers');assert.deepEqual(Object.keys(S.cinematicPalettes),S.cinematicModes);for(const id of S.cinematicModes){const p=S.cinematicPalettes[id];assert.equal(p.length,4);assert.ok(Object.isFrozen(p));assert.ok(p.every(c=>/^#[0-9a-f]{6}$/.test(c)));}assert.equal(new Set(Object.values(S.cinematicPalettes).map(x=>x.join())).size,7);assert.equal(S.modes.length,30);});
+
+test('four added physical-inspired modes keep short custom palettes and bounded CPU fallback',()=>{
+ const S=require('../renderer/shared-visualizers'),f=new Uint8Array(512).fill(200),t=new Uint8Array(256).fill(128);
+ for(const palette of [['#224466'],['#224466','#ffeeaa'],S.defaultPalette]){
+  const engine=S.create();let depth=0,commands=0;
+  const grad={addColorStop(offset,color){assert.ok(Number.isFinite(offset));assert.equal(typeof color,'string');assert.ok(!color.includes('undefined'));}};
+  const ctx=new Proxy({save(){depth++;},restore(){depth--;},createLinearGradient(){return grad;},createRadialGradient(){return grad;}},{get(o,k){return k in o?o[k]:()=>{commands++;}},set(o,k,v){if(typeof v==='string')assert.ok(!v.includes('undefined'));return true;}});
+  for(const id of ['cymaticPlate','spectralPrism','ferrofluid','sonicMechanism']){assert.ok(engine.drawRegion(id,ctx,10,20,192,108,f,t,palette));assert.equal(engine.status().backend,'legacy-canvas');assert.equal(depth,0);}
+  engine.reset();assert.ok(commands>0&&commands<15000);
+ }
+});
