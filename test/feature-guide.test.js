@@ -860,3 +860,8 @@ test('all Converter workspace guide routes are explicitly translated across 20 l
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],key=r=>r.target||'tab:'+r.tab;
  for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='converter');assert.equal(rows.length,28);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>key(x)===key(row));if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>key(x)===key(row)));assert.ok(guide.list(lang,row.title).some(x=>key(x)===key(row)));}}
 });
+
+test('core non-destructive Photo guide is translated in all locales',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],ids=["phLook","phCancelExport","phSave","phAuto","phSliders","phCrop","phHistMode","phUndo","phOpen","phResize","phCloseMedia","phClipOverlay","phRecipeCopy","phRecipeSaveNamed"];
+ for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>x.target===id),en=guide.list('en').find(x=>x.target===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===id));assert.ok(guide.list(lang,row.title).some(x=>x.target===id));}}
+});

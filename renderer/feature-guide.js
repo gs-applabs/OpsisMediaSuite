@@ -9221,7 +9221,1055 @@ const converterOnlineGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const converterOnline=converterOnlineGuideLocales[lang]?.[converterOnlineGuideIds.indexOf(target)];if(converterOnline)return converterOnline;const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: core non-destructive photo guide.
+const photoCoreGuideIds=["phLook","phCancelExport","phSave","phAuto","phSliders","phCrop","phHistMode","phUndo","phOpen","phResize","phCloseMedia","phClipOverlay","phRecipeCopy","phRecipeSaveNamed"];
+const photoCoreGuideLocales={
+  "fr": [
+    [
+      "Filtres photo créatifs",
+      "Choisissez effet, intensité et application. Utilisez avant/après et annulation."
+    ],
+    [
+      "Annuler l’export photo",
+      "Annulez le traitement avant la boîte d’enregistrement. L’original reste inchangé."
+    ],
+    [
+      "Export photo",
+      "Choisissez format, qualité et dimensions. Enregistrez un nouveau fichier."
+    ],
+    [
+      "Amélioration photo automatique",
+      "Essayez l’amélioration automatique et comparez à l’original."
+    ],
+    [
+      "Réglages couleur et détails",
+      "Réglez exposition, contraste, couleur, netteté et bruit."
+    ],
+    [
+      "Recadrage et géométrie",
+      "Choisissez recadrage, rotation ou retournement."
+    ],
+    [
+      "Histogramme et écrêtage",
+      "Examinez la répartition lumineuse et les zones écrêtées."
+    ],
+    [
+      "Annuler et réinitialiser",
+      "Utilisez annuler, rétablir ou réinitialiser."
+    ],
+    [
+      "Ouvrir une photo",
+      "Sélectionnez un fichier à modifier."
+    ],
+    [
+      "Dimensions d’export",
+      "Choisissez les dimensions de sortie avant l’export."
+    ],
+    [
+      "Fermer la photo",
+      "Libérez l’image après confirmation. Le fichier original n’est pas supprimé."
+    ],
+    [
+      "Avertissement d’écrêtage",
+      "Rouge : un canal proche de 255. Bleu : tous proches de 0. Aperçu uniquement, jamais exporté."
+    ],
+    [
+      "Copier et coller les réglages photo",
+      "Copiez les réglages d’apparence pour cette session seulement. Choisissez les groupes tonalité, couleur ou détails pour un collage annulable. Aucun transfert de géométrie, fichiers ou métadonnées."
+    ],
+    [
+      "Recettes photo enregistrées",
+      "Enregistrez jusqu’à 24 recettes d’apparence nommées, sans transférer la géométrie. Appliquez avec annulation."
+    ]
+  ],
+  "de": [
+    [
+      "Kreative Fotofilter",
+      "Wählen Sie Look, Stärke und Anwenden. Nutzen Sie Vorher/Nachher und Rückgängig."
+    ],
+    [
+      "Fotoexport abbrechen",
+      "Brechen Sie die Verarbeitung vor dem Speicherdialog ab. Das Original bleibt unverändert."
+    ],
+    [
+      "Fotoexport",
+      "Wählen Sie Format, Qualität und Abmessungen. Speichern Sie eine neue Datei."
+    ],
+    [
+      "Automatische Fotoverbesserung",
+      "Probieren Sie die automatische Verbesserung aus und vergleichen Sie mit dem Original."
+    ],
+    [
+      "Farb- und Detailbearbeitung",
+      "Stellen Sie Belichtung, Kontrast, Farbe, Schärfe und Rauschen ein."
+    ],
+    [
+      "Zuschnitt und Geometrie",
+      "Wählen Sie Zuschneiden, Drehen oder Spiegeln."
+    ],
+    [
+      "Histogramm und Clipping",
+      "Prüfen Sie Helligkeitsverteilung und abgeschnittene Bereiche."
+    ],
+    [
+      "Rückgängig und Zurücksetzen",
+      "Nutzen Sie Rückgängig, Wiederholen oder Zurücksetzen."
+    ],
+    [
+      "Foto öffnen",
+      "Wählen Sie eine Datei zur Bearbeitung."
+    ],
+    [
+      "Exportabmessungen",
+      "Wählen Sie die Ausgabeabmessungen vor dem Export."
+    ],
+    [
+      "Foto schließen",
+      "Geben Sie das Bild nach Bestätigung frei. Die Originaldatei wird nicht gelöscht."
+    ],
+    [
+      "Clipping-Warnung",
+      "Rot: ein Kanal nahe 255. Blau: alle Kanäle nahe 0. Nur Vorschau, nie exportiert."
+    ],
+    [
+      "Fotoeinstellungen kopieren und einfügen",
+      "Kopieren Sie Darstellungseinstellungen nur für diese Sitzung. Wählen Sie Ton-, Farb- oder Detailgruppen für rückgängig machbares Einfügen. Keine Geometrie, Dateien oder Metadaten werden übertragen."
+    ],
+    [
+      "Gespeicherte Fotorezepte",
+      "Speichern Sie bis zu 24 benannte Darstellungsrezepte ohne Geometrieübertragung. Anwenden mit Rückgängig-Funktion."
+    ]
+  ],
+  "es": [
+    [
+      "Filtros fotográficos creativos",
+      "Elige aspecto, intensidad y aplicar. Usa antes/después y deshacer."
+    ],
+    [
+      "Cancelar exportación de foto",
+      "Cancela el procesamiento antes del diálogo de guardado. El original no cambia."
+    ],
+    [
+      "Exportación de foto",
+      "Elige formato, calidad y dimensiones. Guarda un archivo nuevo."
+    ],
+    [
+      "Mejora automática de foto",
+      "Prueba la mejora automática y compara con el original."
+    ],
+    [
+      "Edición de color y detalle",
+      "Ajusta exposición, contraste, color, nitidez y ruido."
+    ],
+    [
+      "Recorte y geometría",
+      "Elige recorte, rotación o volteo."
+    ],
+    [
+      "Histograma y recorte tonal",
+      "Revisa la distribución de luminosidad y las zonas recortadas."
+    ],
+    [
+      "Deshacer y restablecer",
+      "Usa deshacer, rehacer o restablecer."
+    ],
+    [
+      "Abrir foto",
+      "Selecciona un archivo para editar."
+    ],
+    [
+      "Dimensiones de exportación",
+      "Elige las dimensiones de salida antes de exportar."
+    ],
+    [
+      "Cerrar foto",
+      "Libera la imagen tras confirmar. No elimina el archivo original."
+    ],
+    [
+      "Aviso de recorte tonal",
+      "Rojo: algún canal cerca de 255. Azul: todos cerca de 0. Solo vista previa, nunca se exporta."
+    ],
+    [
+      "Copiar y pegar ajustes de foto",
+      "Copia ajustes de aspecto solo para esta sesión. Elige grupos de tono, color o detalle para pegar con opción de deshacer. No se transfieren geometría, archivos ni metadatos."
+    ],
+    [
+      "Recetas de foto guardadas",
+      "Guarda hasta 24 recetas de aspecto con nombre sin transferir geometría. Aplica con opción de deshacer."
+    ]
+  ],
+  "it": [
+    [
+      "Filtri fotografici creativi",
+      "Scegli aspetto, intensità e applica. Usa prima/dopo e annulla."
+    ],
+    [
+      "Annulla esportazione foto",
+      "Annulla l’elaborazione prima della finestra di salvataggio. L’originale resta invariato."
+    ],
+    [
+      "Esportazione foto",
+      "Scegli formato, qualità e dimensioni. Salva un nuovo file."
+    ],
+    [
+      "Miglioramento automatico foto",
+      "Prova il miglioramento automatico e confronta con l’originale."
+    ],
+    [
+      "Modifica colore e dettagli",
+      "Regola esposizione, contrasto, colore, nitidezza e rumore."
+    ],
+    [
+      "Ritaglio e geometria",
+      "Scegli ritaglio, rotazione o ribaltamento."
+    ],
+    [
+      "Istogramma e clipping",
+      "Esamina la distribuzione della luminosità e le zone tagliate."
+    ],
+    [
+      "Annulla e ripristina",
+      "Usa annulla, ripeti o ripristina."
+    ],
+    [
+      "Apri foto",
+      "Seleziona un file da modificare."
+    ],
+    [
+      "Dimensioni di esportazione",
+      "Scegli le dimensioni di output prima dell’esportazione."
+    ],
+    [
+      "Chiudi foto",
+      "Libera l’immagine dopo conferma. Il file originale non viene eliminato."
+    ],
+    [
+      "Avviso clipping",
+      "Rosso: un canale vicino a 255. Blu: tutti i canali vicino a 0. Solo anteprima, mai esportato."
+    ],
+    [
+      "Copia e incolla regolazioni foto",
+      "Copia regolazioni di aspetto solo per questa sessione. Scegli gruppi tono, colore o dettagli per incollare con annullamento. Nessun trasferimento di geometria, file o metadata."
+    ],
+    [
+      "Ricette foto salvate",
+      "Salva fino a 24 ricette di aspetto con nome, senza trasferire geometria. Applica con annullamento."
+    ]
+  ],
+  "pt": [
+    [
+      "Filtros fotográficos criativos",
+      "Escolha aspeto, intensidade e aplique. Use antes/depois e anular."
+    ],
+    [
+      "Cancelar exportação de foto",
+      "Cancele o processamento antes do diálogo de gravação. O original permanece inalterado."
+    ],
+    [
+      "Exportação de foto",
+      "Escolha formato, qualidade e dimensões. Guarde um novo ficheiro."
+    ],
+    [
+      "Melhoria automática da foto",
+      "Experimente a melhoria automática e compare com o original."
+    ],
+    [
+      "Edição de cor e detalhe",
+      "Ajuste exposição, contraste, cor, nitidez e ruído."
+    ],
+    [
+      "Recorte e geometria",
+      "Escolha recorte, rotação ou inversão."
+    ],
+    [
+      "Histograma e recorte tonal",
+      "Inspecione a distribuição da luminosidade e as áreas recortadas."
+    ],
+    [
+      "Anular e repor",
+      "Use anular, refazer ou repor."
+    ],
+    [
+      "Abrir foto",
+      "Selecione um ficheiro para editar."
+    ],
+    [
+      "Dimensões de exportação",
+      "Escolha as dimensões de saída antes de exportar."
+    ],
+    [
+      "Fechar foto",
+      "Liberte a imagem após confirmação. O ficheiro original não é eliminado."
+    ],
+    [
+      "Aviso de recorte tonal",
+      "Vermelho: um canal perto de 255. Azul: todos perto de 0. Apenas pré-visualização, nunca exportado."
+    ],
+    [
+      "Copiar e colar ajustes de foto",
+      "Copie ajustes de aspeto apenas nesta sessão. Escolha grupos de tom, cor ou detalhe para colar com anulação. Não transfere geometria, ficheiros ou metadados."
+    ],
+    [
+      "Receitas fotográficas guardadas",
+      "Guarde até 24 receitas de aspeto com nome, sem transferir geometria. Aplique com anulação."
+    ]
+  ],
+  "ru": [
+    [
+      "Творческие фотофильтры",
+      "Выберите вид, интенсивность и применение. Используйте сравнение до/после и отмену."
+    ],
+    [
+      "Отменить экспорт фото",
+      "Отмените обработку до диалога сохранения. Оригинал не изменится."
+    ],
+    [
+      "Экспорт фото",
+      "Выберите формат, качество и размеры. Сохраните новый файл."
+    ],
+    [
+      "Автоматическое улучшение фото",
+      "Попробуйте автоулучшение и сравните с оригиналом."
+    ],
+    [
+      "Редактирование цвета и деталей",
+      "Настройте экспозицию, контраст, цвет, резкость и шум."
+    ],
+    [
+      "Кадрирование и геометрия",
+      "Выберите кадрирование, поворот или отражение."
+    ],
+    [
+      "Гистограмма и клиппинг",
+      "Проверьте распределение яркости и обрезанные области."
+    ],
+    [
+      "Отмена и сброс",
+      "Используйте отмену, повтор или сброс."
+    ],
+    [
+      "Открыть фото",
+      "Выберите файл для редактирования."
+    ],
+    [
+      "Размеры экспорта",
+      "Выберите выходные размеры до экспорта."
+    ],
+    [
+      "Закрыть фото",
+      "Освободите изображение после подтверждения. Исходный файл не удаляется."
+    ],
+    [
+      "Предупреждение о клиппинге",
+      "Красный: любой канал близок к 255. Синий: все каналы близки к 0. Только предпросмотр, не экспортируется."
+    ],
+    [
+      "Копировать и вставить настройки фото",
+      "Копируйте настройки внешнего вида только для текущей сессии. Выбирайте группы тона, цвета или деталей для вставки с отменой. Геометрия, файлы и метаданные не переносятся."
+    ],
+    [
+      "Сохранённые рецепты фото",
+      "Сохраняйте до 24 именованных рецептов внешнего вида без переноса геометрии. Применяйте с возможностью отмены."
+    ]
+  ],
+  "tr": [
+    [
+      "Yaratıcı fotoğraf filtreleri",
+      "Görünüm ve yoğunluğu seçip uygulayın. Önce/sonra ve geri almayı kullanın."
+    ],
+    [
+      "Fotoğraf dışa aktarmayı iptal et",
+      "Kaydetme iletişim kutusundan önce işlemi iptal edin. Orijinal değişmez."
+    ],
+    [
+      "Fotoğraf dışa aktarma",
+      "Biçim, kalite ve boyutları seçin. Yeni dosya kaydedin."
+    ],
+    [
+      "Otomatik fotoğraf iyileştirme",
+      "Otomatik iyileştirmeyi deneyin ve orijinalle karşılaştırın."
+    ],
+    [
+      "Renk ve ayrıntı düzenleme",
+      "Pozlama, kontrast, renk, keskinlik ve gürültüyü ayarlayın."
+    ],
+    [
+      "Kırpma ve geometri",
+      "Kırpma, döndürme veya çevirme seçin."
+    ],
+    [
+      "Histogram ve kırpılma",
+      "Parlaklık dağılımını ve kırpılan alanları inceleyin."
+    ],
+    [
+      "Geri al ve sıfırla",
+      "Geri al, yinele veya sıfırla seçeneklerini kullanın."
+    ],
+    [
+      "Fotoğraf aç",
+      "Düzenlemek için dosya seçin."
+    ],
+    [
+      "Dışa aktarma boyutları",
+      "Dışa aktarmadan önce çıktı boyutlarını seçin."
+    ],
+    [
+      "Fotoğrafı kapat",
+      "Onaydan sonra görüntüyü serbest bırakın. Orijinal dosya silinmez."
+    ],
+    [
+      "Kırpılma uyarısı",
+      "Kırmızı: herhangi bir kanal 255'e yakın. Mavi: tüm kanallar 0'a yakın. Yalnızca önizleme, dışa aktarılmaz."
+    ],
+    [
+      "Fotoğraf ayarlarını kopyala ve yapıştır",
+      "Görünüm ayarlarını yalnızca bu oturum için kopyalayın. Geri alınabilir yapıştırma için ton, renk veya ayrıntı grupları seçin. Geometri, dosya veya meta veri aktarılmaz."
+    ],
+    [
+      "Kayıtlı fotoğraf tarifleri",
+      "Geometri aktarmadan en fazla 24 adlandırılmış görünüm tarifi kaydedin. Geri alma ile uygulayın."
+    ]
+  ],
+  "pl": [
+    [
+      "Kreatywne filtry zdjęć",
+      "Wybierz wygląd, intensywność i zastosuj. Użyj przed/po i cofania."
+    ],
+    [
+      "Anuluj eksport zdjęcia",
+      "Anuluj przetwarzanie przed oknem zapisu. Oryginał pozostaje bez zmian."
+    ],
+    [
+      "Eksport zdjęcia",
+      "Wybierz format, jakość i wymiary. Zapisz nowy plik."
+    ],
+    [
+      "Automatyczne ulepszanie zdjęcia",
+      "Wypróbuj automatyczne ulepszanie i porównaj z oryginałem."
+    ],
+    [
+      "Edycja koloru i szczegółów",
+      "Dostosuj ekspozycję, kontrast, kolor, ostrość i szum."
+    ],
+    [
+      "Kadrowanie i geometria",
+      "Wybierz kadrowanie, obrót lub odbicie."
+    ],
+    [
+      "Histogram i obcięcie tonalne",
+      "Sprawdź rozkład jasności i obcięte obszary."
+    ],
+    [
+      "Cofnij i resetuj",
+      "Użyj cofania, ponawiania lub resetu."
+    ],
+    [
+      "Otwórz zdjęcie",
+      "Wybierz plik do edycji."
+    ],
+    [
+      "Wymiary eksportu",
+      "Wybierz wymiary wyjściowe przed eksportem."
+    ],
+    [
+      "Zamknij zdjęcie",
+      "Zwolnij obraz po potwierdzeniu. Oryginalny plik nie jest usuwany."
+    ],
+    [
+      "Ostrzeżenie o obcięciu",
+      "Czerwony: dowolny kanał blisko 255. Niebieski: wszystkie blisko 0. Tylko podgląd, nigdy eksport."
+    ],
+    [
+      "Kopiuj i wklej ustawienia zdjęcia",
+      "Kopiuj ustawienia wyglądu tylko w tej sesji. Wybierz grupy tonu, koloru lub szczegółów do wklejenia z cofaniem. Geometria, pliki i metadane nie są przenoszone."
+    ],
+    [
+      "Zapisane receptury zdjęć",
+      "Zapisz do 24 nazwanych receptur wyglądu bez przenoszenia geometrii. Zastosuj z możliwością cofnięcia."
+    ]
+  ],
+  "nl": [
+    [
+      "Creatieve fotofilters",
+      "Kies uiterlijk, sterkte en toepassen. Gebruik voor/na en ongedaan maken."
+    ],
+    [
+      "Foto-export annuleren",
+      "Annuleer verwerking vóór het opslagdialoogvenster. Het origineel blijft ongewijzigd."
+    ],
+    [
+      "Foto-export",
+      "Kies formaat, kwaliteit en afmetingen. Sla een nieuw bestand op."
+    ],
+    [
+      "Automatische fotoverbetering",
+      "Probeer automatische verbetering en vergelijk met het origineel."
+    ],
+    [
+      "Kleur- en detailbewerking",
+      "Pas belichting, contrast, kleur, scherpte en ruis aan."
+    ],
+    [
+      "Bijsnijden en geometrie",
+      "Kies bijsnijden, draaien of spiegelen."
+    ],
+    [
+      "Histogram en clipping",
+      "Bekijk helderheidsverdeling en afgekapte gebieden."
+    ],
+    [
+      "Ongedaan maken en herstellen",
+      "Gebruik ongedaan maken, opnieuw of herstellen."
+    ],
+    [
+      "Foto openen",
+      "Selecteer een bestand om te bewerken."
+    ],
+    [
+      "Exportafmetingen",
+      "Kies uitvoerafmetingen vóór export."
+    ],
+    [
+      "Foto sluiten",
+      "Geef de afbeelding vrij na bevestiging. Het originele bestand wordt niet verwijderd."
+    ],
+    [
+      "Clippingwaarschuwing",
+      "Rood: een kanaal nabij 255. Blauw: alle kanalen nabij 0. Alleen voorbeeld, nooit geëxporteerd."
+    ],
+    [
+      "Fotoaanpassingen kopiëren en plakken",
+      "Kopieer uiterlijkaanpassingen alleen voor deze sessie. Kies toon-, kleur- of detailgroepen voor plakken met ongedaan maken. Geen geometrie, bestanden of metadata worden overgedragen."
+    ],
+    [
+      "Opgeslagen fotorecepten",
+      "Sla maximaal 24 benoemde uiterlijke recepten op zonder geometrie over te dragen. Pas toe met ongedaan maken."
+    ]
+  ],
+  "sv": [
+    [
+      "Kreativa fotofilter",
+      "Välj utseende, styrka och tillämpa. Använd före/efter och ångra."
+    ],
+    [
+      "Avbryt fotoexport",
+      "Avbryt bearbetning före dialogen för att spara. Originalet förblir oförändrat."
+    ],
+    [
+      "Fotoexport",
+      "Välj format, kvalitet och mått. Spara en ny fil."
+    ],
+    [
+      "Automatisk fotoförbättring",
+      "Prova automatisk förbättring och jämför med originalet."
+    ],
+    [
+      "Färg- och detaljredigering",
+      "Justera exponering, kontrast, färg, skärpa och brus."
+    ],
+    [
+      "Beskärning och geometri",
+      "Välj beskärning, rotation eller spegling."
+    ],
+    [
+      "Histogram och klippning",
+      "Granska ljushetsfördelning och klippta områden."
+    ],
+    [
+      "Ångra och återställ",
+      "Använd ångra, gör om eller återställ."
+    ],
+    [
+      "Öppna foto",
+      "Välj en fil att redigera."
+    ],
+    [
+      "Exportmått",
+      "Välj utdatamått före export."
+    ],
+    [
+      "Stäng foto",
+      "Frigör bilden efter bekräftelse. Originalfilen raderas inte."
+    ],
+    [
+      "Klippningsvarning",
+      "Rött: någon kanal nära 255. Blått: alla kanaler nära 0. Endast förhandsvisning, aldrig exporterad."
+    ],
+    [
+      "Kopiera och klistra in fotojusteringar",
+      "Kopiera utseendejusteringar bara för denna session. Välj ton-, färg- eller detaljgrupper för inklistring som kan ångras. Ingen geometri, filer eller metadata överförs."
+    ],
+    [
+      "Sparade fotorecept",
+      "Spara upp till 24 namngivna utseenderecept utan geometriöverföring. Tillämpa med ångra."
+    ]
+  ],
+  "da": [
+    [
+      "Kreative fotofiltre",
+      "Vælg udseende, styrke og anvend. Brug før/efter og fortryd."
+    ],
+    [
+      "Annullér fotoeksport",
+      "Annullér behandling før gemmedialogen. Originalen forbliver uændret."
+    ],
+    [
+      "Fotoeksport",
+      "Vælg format, kvalitet og mål. Gem en ny fil."
+    ],
+    [
+      "Automatisk fotoforbedring",
+      "Prøv automatisk forbedring og sammenlign med originalen."
+    ],
+    [
+      "Farve- og detaljeredigering",
+      "Justér eksponering, kontrast, farve, skarphed og støj."
+    ],
+    [
+      "Beskæring og geometri",
+      "Vælg beskæring, rotation eller spejling."
+    ],
+    [
+      "Histogram og klipning",
+      "Undersøg lysstyrkefordeling og klippede områder."
+    ],
+    [
+      "Fortryd og nulstil",
+      "Brug fortryd, gentag eller nulstil."
+    ],
+    [
+      "Åbn foto",
+      "Vælg en fil til redigering."
+    ],
+    [
+      "Eksportmål",
+      "Vælg outputmål før eksport."
+    ],
+    [
+      "Luk foto",
+      "Frigør billedet efter bekræftelse. Originalfilen slettes ikke."
+    ],
+    [
+      "Klipningsadvarsel",
+      "Rød: en kanal nær 255. Blå: alle kanaler nær 0. Kun forhåndsvisning, aldrig eksporteret."
+    ],
+    [
+      "Kopiér og indsæt fotojusteringer",
+      "Kopiér udseendejusteringer kun for denne session. Vælg tone-, farve- eller detaljegrupper til indsætning med fortrydelse. Ingen geometri, filer eller metadata overføres."
+    ],
+    [
+      "Gemte fotoopskrifter",
+      "Gem op til 24 navngivne udseendeopskrifter uden geometrioverførsel. Anvend med fortrydelse."
+    ]
+  ],
+  "no": [
+    [
+      "Kreative fotofiltre",
+      "Velg utseende, styrke og bruk. Bruk før/etter og angre."
+    ],
+    [
+      "Avbryt fotoeksport",
+      "Avbryt behandling før lagringsdialogen. Originalen forblir uendret."
+    ],
+    [
+      "Fotoeksport",
+      "Velg format, kvalitet og mål. Lagre en ny fil."
+    ],
+    [
+      "Automatisk fotoforbedring",
+      "Prøv automatisk forbedring og sammenlign med originalen."
+    ],
+    [
+      "Farge- og detaljredigering",
+      "Juster eksponering, kontrast, farge, skarphet og støy."
+    ],
+    [
+      "Beskjæring og geometri",
+      "Velg beskjæring, rotasjon eller speiling."
+    ],
+    [
+      "Histogram og klipping",
+      "Undersøk lysstyrkefordeling og klippede områder."
+    ],
+    [
+      "Angre og tilbakestill",
+      "Bruk angre, gjør om eller tilbakestill."
+    ],
+    [
+      "Åpne foto",
+      "Velg en fil for redigering."
+    ],
+    [
+      "Eksportmål",
+      "Velg utdatamål før eksport."
+    ],
+    [
+      "Lukk foto",
+      "Frigjør bildet etter bekreftelse. Originalfilen slettes ikke."
+    ],
+    [
+      "Klippingsvarsel",
+      "Rød: en kanal nær 255. Blå: alle kanaler nær 0. Bare forhåndsvisning, aldri eksportert."
+    ],
+    [
+      "Kopier og lim inn fotojusteringer",
+      "Kopier utseendejusteringer bare for denne økten. Velg tone-, farge- eller detaljgrupper for innliming som kan angres. Ingen geometri, filer eller metadata overføres."
+    ],
+    [
+      "Lagrede fotooppskrifter",
+      "Lagre opptil 24 navngitte utseendeoppskrifter uten geometrioverføring. Bruk med angremulighet."
+    ]
+  ],
+  "fi": [
+    [
+      "Luovat kuvasuodattimet",
+      "Valitse ulkoasu ja voimakkuus, ja käytä. Hyödynnä ennen/jälkeen ja kumoaminen."
+    ],
+    [
+      "Peruuta kuvan vienti",
+      "Peruuta käsittely ennen tallennusikkunaa. Alkuperäinen säilyy muuttumattomana."
+    ],
+    [
+      "Kuvan vienti",
+      "Valitse muoto, laatu ja mitat. Tallenna uusi tiedosto."
+    ],
+    [
+      "Automaattinen kuvanparannus",
+      "Kokeile automaattista parannusta ja vertaa alkuperäiseen."
+    ],
+    [
+      "Värien ja yksityiskohtien muokkaus",
+      "Säädä valotusta, kontrastia, väriä, terävyyttä ja kohinaa."
+    ],
+    [
+      "Rajaus ja geometria",
+      "Valitse rajaus, kierto tai peilaus."
+    ],
+    [
+      "Histogrammi ja leikkautuminen",
+      "Tarkastele kirkkausjakaumaa ja leikkautuneita alueita."
+    ],
+    [
+      "Kumoa ja palauta",
+      "Käytä kumoa, tee uudelleen tai palauta."
+    ],
+    [
+      "Avaa kuva",
+      "Valitse muokattava tiedosto."
+    ],
+    [
+      "Viennin mitat",
+      "Valitse tulosteen mitat ennen vientiä."
+    ],
+    [
+      "Sulje kuva",
+      "Vapauta kuva vahvistuksen jälkeen. Alkuperäistä tiedostoa ei poisteta."
+    ],
+    [
+      "Leikkautumisvaroitus",
+      "Punainen: jokin kanava lähellä arvoa 255. Sininen: kaikki lähellä nollaa. Vain esikatselu, ei vientiin."
+    ],
+    [
+      "Kopioi ja liitä kuvasäädöt",
+      "Kopioi ulkoasusäädöt vain tähän istuntoon. Valitse sävy-, väri- tai yksityiskohtaryhmät kumottavaan liittämiseen. Geometriaa, tiedostoja tai metatietoja ei siirretä."
+    ],
+    [
+      "Tallennetut kuvareseptit",
+      "Tallenna enintään 24 nimettyä ulkoasureseptiä siirtämättä geometriaa. Käytä kumoamismahdollisuudella."
+    ]
+  ],
+  "cs": [
+    [
+      "Kreativní fotografické filtry",
+      "Vyberte vzhled, intenzitu a použijte. Využijte před/po a krok zpět."
+    ],
+    [
+      "Zrušit export fotografie",
+      "Zrušte zpracování před dialogem uložení. Originál zůstane nezměněn."
+    ],
+    [
+      "Export fotografie",
+      "Vyberte formát, kvalitu a rozměry. Uložte nový soubor."
+    ],
+    [
+      "Automatické vylepšení fotografie",
+      "Vyzkoušejte automatické vylepšení a porovnejte s originálem."
+    ],
+    [
+      "Úprava barev a detailů",
+      "Upravte expozici, kontrast, barvy, ostrost a šum."
+    ],
+    [
+      "Ořez a geometrie",
+      "Vyberte ořez, otočení nebo převrácení."
+    ],
+    [
+      "Histogram a ořez jasů",
+      "Prohlédněte rozložení jasu a oříznuté oblasti."
+    ],
+    [
+      "Zpět a reset",
+      "Použijte krok zpět, znovu nebo reset."
+    ],
+    [
+      "Otevřít fotografii",
+      "Vyberte soubor k úpravě."
+    ],
+    [
+      "Rozměry exportu",
+      "Vyberte výstupní rozměry před exportem."
+    ],
+    [
+      "Zavřít fotografii",
+      "Uvolněte obraz po potvrzení. Původní soubor není odstraněn."
+    ],
+    [
+      "Varování o ořezu jasů",
+      "Červená: některý kanál blízko 255. Modrá: všechny blízko 0. Jen náhled, nikdy export."
+    ],
+    [
+      "Kopírovat a vložit úpravy fotografie",
+      "Kopírujte úpravy vzhledu pouze pro tuto relaci. Vyberte skupiny tónu, barev nebo detailů pro vratné vložení. Geometrie, soubory ani metadata se nepřenášejí."
+    ],
+    [
+      "Uložené fotografické recepty",
+      "Uložte až 24 pojmenovaných receptů vzhledu bez přenosu geometrie. Použijte s možností vrácení."
+    ]
+  ],
+  "sk": [
+    [
+      "Kreatívne fotografické filtre",
+      "Vyberte vzhľad, intenzitu a použite. Využite pred/po a krok späť."
+    ],
+    [
+      "Zrušiť export fotografie",
+      "Zrušte spracovanie pred dialógom uloženia. Originál zostane nezmenený."
+    ],
+    [
+      "Export fotografie",
+      "Vyberte formát, kvalitu a rozmery. Uložte nový súbor."
+    ],
+    [
+      "Automatické vylepšenie fotografie",
+      "Vyskúšajte automatické vylepšenie a porovnajte s originálom."
+    ],
+    [
+      "Úprava farieb a detailov",
+      "Upravte expozíciu, kontrast, farby, ostrosť a šum."
+    ],
+    [
+      "Orez a geometria",
+      "Vyberte orez, otočenie alebo prevrátenie."
+    ],
+    [
+      "Histogram a orez jasov",
+      "Prezrite rozloženie jasu a orezané oblasti."
+    ],
+    [
+      "Späť a reset",
+      "Použite krok späť, znova alebo reset."
+    ],
+    [
+      "Otvoriť fotografiu",
+      "Vyberte súbor na úpravu."
+    ],
+    [
+      "Rozmery exportu",
+      "Vyberte výstupné rozmery pred exportom."
+    ],
+    [
+      "Zavrieť fotografiu",
+      "Uvoľnite obraz po potvrdení. Pôvodný súbor sa neodstráni."
+    ],
+    [
+      "Varovanie o oreze jasov",
+      "Červená: niektorý kanál blízko 255. Modrá: všetky blízko 0. Len náhľad, nikdy export."
+    ],
+    [
+      "Kopírovať a vložiť úpravy fotografie",
+      "Kopírujte úpravy vzhľadu iba pre túto reláciu. Vyberte skupiny tónu, farieb alebo detailov na vratné vloženie. Geometria, súbory ani metadáta sa neprenášajú."
+    ],
+    [
+      "Uložené fotografické recepty",
+      "Uložte až 24 pomenovaných receptov vzhľadu bez prenosu geometrie. Použite s možnosťou vrátenia."
+    ]
+  ],
+  "hu": [
+    [
+      "Kreatív fotószűrők",
+      "Válasszon megjelenést és erősséget, majd alkalmazza. Használja az előtte/utána és visszavonás funkciót."
+    ],
+    [
+      "Fotóexport megszakítása",
+      "Szakítsa meg a feldolgozást a mentési ablak előtt. Az eredeti változatlan marad."
+    ],
+    [
+      "Fotóexport",
+      "Válasszon formátumot, minőséget és méreteket. Mentsen új fájlt."
+    ],
+    [
+      "Automatikus fotójavítás",
+      "Próbálja ki az automatikus javítást és hasonlítsa össze az eredetivel."
+    ],
+    [
+      "Szín- és részletszerkesztés",
+      "Állítsa be az expozíciót, kontrasztot, színt, élességet és zajt."
+    ],
+    [
+      "Vágás és geometria",
+      "Válasszon vágást, forgatást vagy tükrözést."
+    ],
+    [
+      "Hisztogram és levágás",
+      "Ellenőrizze a fényességeloszlást és levágott területeket."
+    ],
+    [
+      "Visszavonás és visszaállítás",
+      "Használja a visszavonást, ismétlést vagy visszaállítást."
+    ],
+    [
+      "Fotó megnyitása",
+      "Válasszon szerkesztendő fájlt."
+    ],
+    [
+      "Exportméretek",
+      "Válassza ki a kimeneti méreteket exportálás előtt."
+    ],
+    [
+      "Fotó bezárása",
+      "Megerősítés után szabadítsa fel a képet. Az eredeti fájl nem törlődik."
+    ],
+    [
+      "Levágási figyelmeztetés",
+      "Piros: bármely csatorna 255 közelében. Kék: mindegyik 0 közelében. Csak előnézet, nem exportálódik."
+    ],
+    [
+      "Fotóbeállítások másolása és beillesztése",
+      "Csak ebben a munkamenetben másolja a megjelenési beállításokat. Válasszon tónus-, szín- vagy részletcsoportokat visszavonható beillesztéshez. Geometria, fájl és metaadat nem kerül át."
+    ],
+    [
+      "Mentett fotóreceptek",
+      "Mentsen legfeljebb 24 elnevezett megjelenési receptet geometriaátvitel nélkül. Alkalmazza visszavonási lehetőséggel."
+    ]
+  ],
+  "ro": [
+    [
+      "Filtre foto creative",
+      "Alegeți aspectul, intensitatea și aplicați. Folosiți înainte/după și anulare."
+    ],
+    [
+      "Anulează exportul foto",
+      "Anulați procesarea înainte de dialogul de salvare. Originalul rămâne neschimbat."
+    ],
+    [
+      "Export foto",
+      "Alegeți formatul, calitatea și dimensiunile. Salvați un fișier nou."
+    ],
+    [
+      "Îmbunătățire automată foto",
+      "Încercați îmbunătățirea automată și comparați cu originalul."
+    ],
+    [
+      "Editare culoare și detalii",
+      "Reglați expunerea, contrastul, culoarea, claritatea și zgomotul."
+    ],
+    [
+      "Decupare și geometrie",
+      "Alegeți decupare, rotire sau răsturnare."
+    ],
+    [
+      "Histogramă și tăiere tonală",
+      "Inspectați distribuția luminozității și zonele tăiate."
+    ],
+    [
+      "Anulare și resetare",
+      "Folosiți anulare, refacere sau resetare."
+    ],
+    [
+      "Deschide fotografie",
+      "Selectați un fișier pentru editare."
+    ],
+    [
+      "Dimensiuni export",
+      "Alegeți dimensiunile de ieșire înainte de export."
+    ],
+    [
+      "Închide fotografia",
+      "Eliberați imaginea după confirmare. Fișierul original nu este șters."
+    ],
+    [
+      "Avertizare tăiere tonală",
+      "Roșu: orice canal aproape de 255. Albastru: toate canalele aproape de 0. Doar previzualizare, nu se exportă."
+    ],
+    [
+      "Copiază și lipește ajustări foto",
+      "Copiați ajustări de aspect doar în această sesiune. Alegeți grupuri de ton, culoare sau detalii pentru lipire cu anulare. Nu se transferă geometrie, fișiere sau metadate."
+    ],
+    [
+      "Rețete foto salvate",
+      "Salvați până la 24 de rețete de aspect denumite fără transfer de geometrie. Aplicați cu posibilitate de anulare."
+    ]
+  ],
+  "uk": [
+    [
+      "Творчі фотофільтри",
+      "Виберіть вигляд, силу й застосуйте. Використовуйте до/після та скасування."
+    ],
+    [
+      "Скасувати експорт фото",
+      "Скасуйте обробку до діалогу збереження. Оригінал не змінюється."
+    ],
+    [
+      "Експорт фото",
+      "Виберіть формат, якість і розміри. Збережіть новий файл."
+    ],
+    [
+      "Автоматичне покращення фото",
+      "Спробуйте автоматичне покращення й порівняйте з оригіналом."
+    ],
+    [
+      "Редагування кольору й деталей",
+      "Налаштуйте експозицію, контраст, колір, різкість і шум."
+    ],
+    [
+      "Обрізання й геометрія",
+      "Виберіть обрізання, обертання чи віддзеркалення."
+    ],
+    [
+      "Гістограма й відсікання",
+      "Перегляньте розподіл яскравості та відсічені області."
+    ],
+    [
+      "Скасування й скидання",
+      "Використовуйте скасування, повтор або скидання."
+    ],
+    [
+      "Відкрити фото",
+      "Виберіть файл для редагування."
+    ],
+    [
+      "Розміри експорту",
+      "Виберіть розміри виходу перед експортом."
+    ],
+    [
+      "Закрити фото",
+      "Звільніть зображення після підтвердження. Початковий файл не видаляється."
+    ],
+    [
+      "Попередження про відсікання",
+      "Червоний: будь-який канал близько 255. Синій: усі канали близько 0. Лише перегляд, ніколи не експортується."
+    ],
+    [
+      "Копіювати й вставити налаштування фото",
+      "Копіюйте налаштування вигляду лише для цього сеансу. Виберіть групи тону, кольору чи деталей для вставлення зі скасуванням. Геометрія, файли й метадані не переносяться."
+    ],
+    [
+      "Збережені фоторецепти",
+      "Зберігайте до 24 іменованих рецептів вигляду без перенесення геометрії. Застосовуйте зі скасуванням."
+    ]
+  ]
+};
+function localEntry(lang,target){const photoCore=photoCoreGuideLocales[lang]?.[photoCoreGuideIds.indexOf(target)];if(photoCore)return photoCore;const converterOnline=converterOnlineGuideLocales[lang]?.[converterOnlineGuideIds.indexOf(target)];if(converterOnline)return converterOnline;const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
