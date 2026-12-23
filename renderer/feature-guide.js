@@ -8317,7 +8317,911 @@ const converterCoreGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: online metadata and conversion guide, preserve authorized access and format limits.
+const converterOnlineGuideIds=["vidOnlineAnalyze","vidOnlineDownload","vidYoutubePreview","vidSpotifyPreview","vidOtherPreview","vidYoutubeMatch","vidYoutubeQueue","vidYoutubeCancel","vidSourceMetadata","vidUseOnlineTags","vidCoverPick","conversionCenterTitle"];
+const converterOnlineGuideLocales={
+  "fr": [
+    [
+      "Identification de média en ligne",
+      "Identifiez localement URL et liste de lecture, sans téléchargement."
+    ],
+    [
+      "Téléchargement direct HTTPS",
+      "Fichier direct autorisé uniquement ; confirmez et choisissez un dossier. La conversion ne démarre pas automatiquement."
+    ],
+    [
+      "Aperçu des métadonnées YouTube",
+      "Métadonnées publiques et listes avec clé API temporaire ; aucune extraction de média."
+    ],
+    [
+      "Aperçu des métadonnées Spotify",
+      "Jeton temporaire et accès autorisé ; aucun téléchargement audio protégé."
+    ],
+    [
+      "Aperçu Vimeo, Dailymotion, SoundCloud",
+      "Métadonnées publiques ; collections SoundCloud résumées uniquement."
+    ],
+    [
+      "Associer un fichier local",
+      "Associez un élément sélectionné à un fichier local que vous êtes autorisé à utiliser."
+    ],
+    [
+      "Mettre en file les fichiers associés",
+      "Ajoutez les fichiers associés dans l’ordre de la liste sans démarrer la conversion."
+    ],
+    [
+      "Annuler l’aperçu en ligne",
+      "Annule la récupération des métadonnées, pas les conversions indépendantes."
+    ],
+    [
+      "Exporter métadonnées et chapitres",
+      "Conservez la copie des tags par défaut ou désactivez-la pour audio/vidéo/MKV. Ce n’est pas une anonymisation."
+    ],
+    [
+      "Appliquer les tags audio associés",
+      "Lors de l’extraction audio, écrivez si souhaité titre et artiste/album disponibles uniquement dans la nouvelle sortie. Vérifiez la correspondance."
+    ],
+    [
+      "Pochette du nouveau fichier audio",
+      "Choisissez JPEG/PNG local pour MP3/FLAC/M4A/Opus. Par lot, individuellement ou aucune par élément, uniquement si pochette absente. Opus jusqu’à 40 Kio ; structure M4A compatible seulement."
+    ],
+    [
+      "Centre de conversion",
+      "État combiné des deux files existantes sans lancer de tâche."
+    ]
+  ],
+  "de": [
+    [
+      "Onlinemedien identifizieren",
+      "Identifizieren Sie URL und Wiedergabeliste lokal, ohne Downloads."
+    ],
+    [
+      "Direkter HTTPS-Mediendownload",
+      "Nur autorisierte direkte Datei; bestätigen und Ordner wählen. Konvertierung startet nicht automatisch."
+    ],
+    [
+      "YouTube-Metadatenvorschau",
+      "Öffentliche Metadaten und Listen mit temporärem API-Schlüssel; keine Medienextraktion."
+    ],
+    [
+      "Spotify-Metadatenvorschau",
+      "Temporärer Zugriffstoken und erlaubter Zugriff; kein Download geschützter Audiodaten."
+    ],
+    [
+      "Vorschau Vimeo, Dailymotion, SoundCloud",
+      "Öffentliche Metadaten; SoundCloud-Sammlungen nur als Zusammenfassung."
+    ],
+    [
+      "Lokale Datei zuordnen",
+      "Ordnen Sie einem ausgewählten Eintrag eine lokale Datei zu, die Sie verwenden dürfen."
+    ],
+    [
+      "Zugeordnete Dateien einreihen",
+      "Fügen Sie zugeordnete Dateien in Listenreihenfolge ein, ohne Konvertierung zu starten."
+    ],
+    [
+      "Onlinevorschau abbrechen",
+      "Bricht den Metadatenabruf ab, nicht unabhängige Konvertierungsaufträge."
+    ],
+    [
+      "Metadaten und Kapitel exportieren",
+      "Standardmäßiges Tag-Kopieren beibehalten oder für Audio/Video/MKV deaktivieren. Keine Anonymisierung."
+    ],
+    [
+      "Zugeordnete Audio-Tags anwenden",
+      "Bei Audioextraktion optional Titel und verfügbare Interpret-/Albumdaten nur in die neue Ausgabe schreiben. Zuordnung prüfen."
+    ],
+    [
+      "Cover für neue Audioausgabe",
+      "Lokales JPEG/PNG für MP3/FLAC/M4A/Opus wählen. Stapelweise, einzeln oder keines je Eintrag, nur bei fehlendem Cover. Opus bis 40 KiB; nur unterstützte M4A-Struktur."
+    ],
+    [
+      "Konvertierungszentrum",
+      "Gemeinsamer Status beider vorhandener Warteschlangen, ohne Aufträge zu starten."
+    ]
+  ],
+  "es": [
+    [
+      "Identificación de medios en línea",
+      "Identifica URL y lista localmente, sin descargas."
+    ],
+    [
+      "Descarga directa HTTPS",
+      "Solo archivo directo autorizado; confirma y elige una carpeta. La conversión no se inicia automáticamente."
+    ],
+    [
+      "Vista previa de metadatos de YouTube",
+      "Metadatos públicos y listas con clave API temporal; sin extracción de medios."
+    ],
+    [
+      "Vista previa de metadatos de Spotify",
+      "Token temporal y acceso permitido; sin descarga de audio protegido."
+    ],
+    [
+      "Vista previa de Vimeo, Dailymotion y SoundCloud",
+      "Metadatos públicos; colecciones de SoundCloud solo resumidas."
+    ],
+    [
+      "Asociar un archivo local",
+      "Asocia un elemento seleccionado a un archivo local que tengas autorización para usar."
+    ],
+    [
+      "Poner en cola archivos asociados",
+      "Añade archivos asociados en orden de lista sin iniciar la conversión."
+    ],
+    [
+      "Cancelar vista previa en línea",
+      "Cancela la obtención de metadatos, no conversiones independientes."
+    ],
+    [
+      "Exportar metadatos y capítulos",
+      "Mantén la copia predeterminada de etiquetas o desactívala para audio/vídeo/MKV. No es anonimización."
+    ],
+    [
+      "Aplicar etiquetas de audio asociadas",
+      "Al extraer audio, escribe opcionalmente título y artista/álbum disponibles solo en la nueva salida. Revisa la coincidencia."
+    ],
+    [
+      "Portada para nueva salida de audio",
+      "Elige JPEG/PNG local para MP3/FLAC/M4A/Opus. Por lotes, individual o ninguna por elemento, solo si falta portada. Opus hasta 40 KiB; solo estructura M4A compatible."
+    ],
+    [
+      "Centro de conversión",
+      "Estado combinado de las dos colas existentes sin iniciar tareas."
+    ]
+  ],
+  "it": [
+    [
+      "Identificazione media online",
+      "Identifica URL e playlist localmente, senza download."
+    ],
+    [
+      "Download diretto HTTPS",
+      "Solo file diretto autorizzato; conferma e scegli una cartella. La conversione non parte automaticamente."
+    ],
+    [
+      "Anteprima metadata YouTube",
+      "Metadata pubblici e playlist con chiave API temporanea; nessuna estrazione multimediale."
+    ],
+    [
+      "Anteprima metadata Spotify",
+      "Token temporaneo e accesso consentito; nessun download di audio protetto."
+    ],
+    [
+      "Anteprima Vimeo, Dailymotion, SoundCloud",
+      "Metadata pubblici; raccolte SoundCloud solo in forma riassuntiva."
+    ],
+    [
+      "Associa file locale",
+      "Associa un elemento selezionato a un file locale che sei autorizzato a usare."
+    ],
+    [
+      "Accoda file associati",
+      "Accoda i file associati nell’ordine della playlist senza avviare la conversione."
+    ],
+    [
+      "Annulla anteprima online",
+      "Annulla il recupero dei metadata, non le conversioni indipendenti."
+    ],
+    [
+      "Esporta metadata e capitoli",
+      "Mantieni la copia predefinita dei tag o disattivala per audio/video/MKV. Non è anonimizzazione."
+    ],
+    [
+      "Applica tag audio associati",
+      "Nell’estrazione audio, scrivi facoltativamente titolo e artista/album disponibili solo nel nuovo output. Verifica l’associazione."
+    ],
+    [
+      "Copertina del nuovo output audio",
+      "Scegli JPEG/PNG locale per MP3/FLAC/M4A/Opus. In serie, singolo o nessuno per elemento, solo copertine mancanti. Opus fino a 40 KiB; solo struttura M4A supportata."
+    ],
+    [
+      "Centro conversioni",
+      "Stato combinato delle due code esistenti senza avviare attività."
+    ]
+  ],
+  "pt": [
+    [
+      "Identificação de media online",
+      "Identifique URL e lista localmente, sem descarregamentos."
+    ],
+    [
+      "Descarregamento direto HTTPS",
+      "Apenas ficheiro direto autorizado; confirme e escolha pasta. A conversão não inicia automaticamente."
+    ],
+    [
+      "Pré-visualização de metadados YouTube",
+      "Metadados públicos e listas com chave API temporária; sem extração de media."
+    ],
+    [
+      "Pré-visualização de metadados Spotify",
+      "Token temporário e acesso permitido; sem descarregamento de áudio protegido."
+    ],
+    [
+      "Pré-visualização Vimeo, Dailymotion, SoundCloud",
+      "Metadados públicos; coleções SoundCloud apenas resumidas."
+    ],
+    [
+      "Associar ficheiro local",
+      "Associe um elemento selecionado a um ficheiro local que tenha autorização para usar."
+    ],
+    [
+      "Colocar ficheiros associados na fila",
+      "Adicione ficheiros associados pela ordem da lista sem iniciar conversão."
+    ],
+    [
+      "Cancelar pré-visualização online",
+      "Cancela a obtenção de metadados, não conversões independentes."
+    ],
+    [
+      "Exportar metadados e capítulos",
+      "Mantenha a cópia predefinida de etiquetas ou desative-a para áudio/vídeo/MKV. Não é anonimização."
+    ],
+    [
+      "Aplicar etiquetas de áudio associadas",
+      "Na extração de áudio, escreva opcionalmente título e artista/álbum disponíveis apenas no novo resultado. Reveja a associação."
+    ],
+    [
+      "Capa para novo resultado de áudio",
+      "Escolha JPEG/PNG local para MP3/FLAC/M4A/Opus. Em lote, individual ou nenhuma por elemento, só capas em falta. Opus até 40 KiB; apenas estrutura M4A suportada."
+    ],
+    [
+      "Centro de conversão",
+      "Estado combinado das duas filas existentes sem iniciar tarefas."
+    ]
+  ],
+  "ru": [
+    [
+      "Определение онлайн-медиа",
+      "Определяйте URL и плейлист локально, без загрузок."
+    ],
+    [
+      "Прямая загрузка HTTPS",
+      "Только разрешённый прямой файл; подтвердите и выберите папку. Конвертация не запускается автоматически."
+    ],
+    [
+      "Предпросмотр метаданных YouTube",
+      "Общедоступные метаданные и списки с временным API-ключом; без извлечения медиа."
+    ],
+    [
+      "Предпросмотр метаданных Spotify",
+      "Временный токен и разрешённый доступ; без загрузки защищённого аудио."
+    ],
+    [
+      "Предпросмотр Vimeo, Dailymotion, SoundCloud",
+      "Общедоступные метаданные; коллекции SoundCloud только в виде сводки."
+    ],
+    [
+      "Сопоставить локальный файл",
+      "Сопоставьте выбранный элемент с локальным файлом, который вам разрешено использовать."
+    ],
+    [
+      "Поставить сопоставленные файлы в очередь",
+      "Добавьте файлы в порядке плейлиста без запуска конвертации."
+    ],
+    [
+      "Отменить онлайн-предпросмотр",
+      "Отменяет получение метаданных, а не независимые задания конвертации."
+    ],
+    [
+      "Экспорт метаданных и глав",
+      "Сохраните копирование тегов по умолчанию или отключите для аудио/видео/MKV. Это не анонимизация."
+    ],
+    [
+      "Применить сопоставленные аудиотеги",
+      "При извлечении аудио по желанию запишите название и доступные данные исполнителя/альбома только в новый файл. Проверьте соответствие."
+    ],
+    [
+      "Обложка нового аудиофайла",
+      "Выберите локальный JPEG/PNG для MP3/FLAC/M4A/Opus. Пакетно, отдельно или без обложки для элемента, только если она отсутствует. Opus до 40 КиБ; только поддерживаемая структура M4A."
+    ],
+    [
+      "Центр конвертации",
+      "Общий статус двух существующих очередей без запуска заданий."
+    ]
+  ],
+  "tr": [
+    [
+      "Çevrimiçi medya tanımlama",
+      "URL ve listeyi indirme yapmadan yerel olarak tanımlayın."
+    ],
+    [
+      "Doğrudan HTTPS medya indirme",
+      "Yalnızca izinli doğrudan dosya; onaylayın ve klasör seçin. Dönüştürme otomatik başlamaz."
+    ],
+    [
+      "YouTube meta veri önizlemesi",
+      "Geçici API anahtarıyla herkese açık meta veriler ve listeler; medya çıkarma yok."
+    ],
+    [
+      "Spotify meta veri önizlemesi",
+      "Geçici erişim belirteci ve izinli erişim; korumalı ses indirme yok."
+    ],
+    [
+      "Vimeo, Dailymotion, SoundCloud önizleme",
+      "Herkese açık meta veriler; SoundCloud koleksiyonları yalnızca özet."
+    ],
+    [
+      "Yerel dosya eşleştir",
+      "Seçilen öğeyi kullanma izniniz olan yerel dosyayla eşleştirin."
+    ],
+    [
+      "Eşleşen dosyaları kuyruğa ekle",
+      "Eşleşen dosyaları liste sırasıyla ekleyin; dönüştürmeyi başlatmayın."
+    ],
+    [
+      "Çevrimiçi önizlemeyi iptal et",
+      "Meta veri alımını iptal eder, bağımsız dönüştürme işlerini değil."
+    ],
+    [
+      "Meta veri ve bölümleri dışa aktar",
+      "Varsayılan etiket kopyalamayı koruyun veya ses/video/MKV için kapatın. Anonimleştirme değildir."
+    ],
+    [
+      "Eşleşen ses etiketlerini uygula",
+      "Ses çıkarırken başlık ve varsa sanatçı/albüm bilgilerini isteğe bağlı yalnızca yeni çıktıya yazın. Eşleşmeyi inceleyin."
+    ],
+    [
+      "Yeni ses çıktısı kapağı",
+      "MP3/FLAC/M4A/Opus için yerel JPEG/PNG seçin. Toplu, ayrı veya öğe başına yok; yalnızca eksik kapak. Opus en fazla 40 KiB; yalnızca desteklenen M4A yapısı."
+    ],
+    [
+      "Dönüştürme merkezi",
+      "İş başlatmadan mevcut iki kuyruğun birleşik durumu."
+    ]
+  ],
+  "pl": [
+    [
+      "Identyfikacja multimediów online",
+      "Rozpoznaj URL i listę lokalnie, bez pobierania."
+    ],
+    [
+      "Bezpośrednie pobieranie HTTPS",
+      "Tylko autoryzowany plik bezpośredni; potwierdź i wybierz folder. Konwersja nie uruchamia się automatycznie."
+    ],
+    [
+      "Podgląd metadanych YouTube",
+      "Publiczne metadane i listy z tymczasowym kluczem API; bez ekstrakcji multimediów."
+    ],
+    [
+      "Podgląd metadanych Spotify",
+      "Tymczasowy token i dozwolony dostęp; bez pobierania chronionego audio."
+    ],
+    [
+      "Podgląd Vimeo, Dailymotion, SoundCloud",
+      "Publiczne metadane; kolekcje SoundCloud tylko w formie podsumowania."
+    ],
+    [
+      "Dopasuj lokalny plik",
+      "Dopasuj wybraną pozycję do pliku lokalnego, którego możesz użyć."
+    ],
+    [
+      "Dodaj dopasowane pliki do kolejki",
+      "Dodaj dopasowane pliki w kolejności listy, bez uruchamiania konwersji."
+    ],
+    [
+      "Anuluj podgląd online",
+      "Anuluje pobieranie metadanych, nie niezależne zadania konwersji."
+    ],
+    [
+      "Eksport metadanych i rozdziałów",
+      "Zachowaj domyślne kopiowanie tagów lub wyłącz je dla audio/wideo/MKV. To nie anonimizacja."
+    ],
+    [
+      "Zastosuj dopasowane tagi audio",
+      "Przy ekstrakcji audio opcjonalnie zapisz tytuł i dostępne dane wykonawcy/albumu tylko w nowym pliku. Sprawdź dopasowanie."
+    ],
+    [
+      "Okładka nowego pliku audio",
+      "Wybierz lokalny JPEG/PNG dla MP3/FLAC/M4A/Opus. Zbiorczo, osobno lub brak dla pozycji, tylko brakujące okładki. Opus do 40 KiB; tylko obsługiwana struktura M4A."
+    ],
+    [
+      "Centrum konwersji",
+      "Wspólny stan dwóch istniejących kolejek bez uruchamiania zadań."
+    ]
+  ],
+  "nl": [
+    [
+      "Online media identificeren",
+      "Identificeer URL en afspeellijst lokaal, zonder downloads."
+    ],
+    [
+      "Directe HTTPS-mediadownload",
+      "Alleen toegestaan direct bestand; bevestig en kies een map. Conversie start niet automatisch."
+    ],
+    [
+      "YouTube-metadatavoorbeeld",
+      "Openbare metadata en afspeellijsten met tijdelijke API-sleutel; geen media-extractie."
+    ],
+    [
+      "Spotify-metadatavoorbeeld",
+      "Tijdelijk toegangstoken en toegestane toegang; geen download van beschermde audio."
+    ],
+    [
+      "Voorbeeld Vimeo, Dailymotion, SoundCloud",
+      "Openbare metadata; SoundCloud-collecties alleen als samenvatting."
+    ],
+    [
+      "Lokaal bestand koppelen",
+      "Koppel een geselecteerd item aan een lokaal bestand dat u mag gebruiken."
+    ],
+    [
+      "Gekoppelde bestanden in wachtrij",
+      "Voeg gekoppelde bestanden toe in afspeellijstvolgorde zonder conversie te starten."
+    ],
+    [
+      "Online voorbeeld annuleren",
+      "Annuleert het ophalen van metadata, niet onafhankelijke conversietaken."
+    ],
+    [
+      "Metadata en hoofdstukken exporteren",
+      "Behoud standaard kopiëren van tags of schakel uit voor audio/video/MKV. Geen anonimisering."
+    ],
+    [
+      "Gekoppelde audiotags toepassen",
+      "Schrijf bij audio-extractie optioneel titel en beschikbare artiest-/albumgegevens alleen naar de nieuwe uitvoer. Controleer de koppeling."
+    ],
+    [
+      "Omslag voor nieuwe audio-uitvoer",
+      "Kies lokale JPEG/PNG voor MP3/FLAC/M4A/Opus. Batchgewijs, apart of geen per item, alleen ontbrekende omslagen. Opus tot 40 KiB; alleen ondersteunde M4A-structuur."
+    ],
+    [
+      "Conversiecentrum",
+      "Gecombineerde status van beide bestaande wachtrijen zonder taken te starten."
+    ]
+  ],
+  "sv": [
+    [
+      "Identifiera nätmedia",
+      "Identifiera URL och spellista lokalt, utan nedladdningar."
+    ],
+    [
+      "Direkt HTTPS-nedladdning",
+      "Endast behörig direktfil; bekräfta och välj mapp. Konvertering startar inte automatiskt."
+    ],
+    [
+      "YouTube-metadataförhandsvisning",
+      "Offentliga metadata och spellistor med tillfällig API-nyckel; ingen medieextraktion."
+    ],
+    [
+      "Spotify-metadataförhandsvisning",
+      "Tillfällig åtkomsttoken och tillåten åtkomst; ingen nedladdning av skyddat ljud."
+    ],
+    [
+      "Förhandsvisning Vimeo, Dailymotion, SoundCloud",
+      "Offentliga metadata; SoundCloud-samlingar endast som sammanfattning."
+    ],
+    [
+      "Matcha lokal fil",
+      "Matcha en vald post till en lokal fil du har rätt att använda."
+    ],
+    [
+      "Köa matchade filer",
+      "Köa matchade filer i spellistans ordning utan att starta konvertering."
+    ],
+    [
+      "Avbryt förhandsvisning online",
+      "Avbryter metadatahämtning, inte oberoende konverteringsjobb."
+    ],
+    [
+      "Exportera metadata och kapitel",
+      "Behåll standardkopiering av taggar eller inaktivera för ljud/video/MKV. Inte anonymisering."
+    ],
+    [
+      "Använd matchade ljudtaggar",
+      "Vid ljudextraktion, skriv valfritt titel och tillgänglig artist/album endast till ny utdata. Kontrollera matchningen."
+    ],
+    [
+      "Omslag för ny ljudfil",
+      "Välj lokal JPEG/PNG för MP3/FLAC/M4A/Opus. Gruppvis, enskilt eller inget per post, endast saknat omslag. Opus upp till 40 KiB; endast stödd M4A-struktur."
+    ],
+    [
+      "Konverteringscenter",
+      "Samlad status för de två befintliga köerna utan att starta jobb."
+    ]
+  ],
+  "da": [
+    [
+      "Identifikation af onlinemedier",
+      "Identificér URL og afspilningsliste lokalt uden downloads."
+    ],
+    [
+      "Direkte HTTPS-download",
+      "Kun godkendt direkte fil; bekræft og vælg mappe. Konvertering starter ikke automatisk."
+    ],
+    [
+      "YouTube-metadataforhåndsvisning",
+      "Offentlige metadata og lister med midlertidig API-nøgle; ingen medieudtrækning."
+    ],
+    [
+      "Spotify-metadataforhåndsvisning",
+      "Midlertidig adgangstoken og tilladt adgang; ingen download af beskyttet lyd."
+    ],
+    [
+      "Forhåndsvisning Vimeo, Dailymotion, SoundCloud",
+      "Offentlige metadata; SoundCloud-samlinger kun som oversigt."
+    ],
+    [
+      "Match lokal fil",
+      "Match en valgt post med en lokal fil, du må bruge."
+    ],
+    [
+      "Sæt matchede filer i kø",
+      "Tilføj matchede filer i listeorden uden at starte konvertering."
+    ],
+    [
+      "Annullér onlineforhåndsvisning",
+      "Annullerer hentning af metadata, ikke uafhængige konverteringsjob."
+    ],
+    [
+      "Eksportér metadata og kapitler",
+      "Behold standardkopiering af tags eller deaktivér for lyd/video/MKV. Ikke anonymisering."
+    ],
+    [
+      "Anvend matchede lydtags",
+      "Ved lydudtrækning kan titel og tilgængelig kunstner/album skrives kun til den nye fil. Kontrollér matchet."
+    ],
+    [
+      "Omslag til ny lydfil",
+      "Vælg lokal JPEG/PNG til MP3/FLAC/M4A/Opus. Samlet, enkeltvis eller intet pr. post, kun manglende omslag. Opus op til 40 KiB; kun understøttet M4A-struktur."
+    ],
+    [
+      "Konverteringscenter",
+      "Samlet status for de to eksisterende køer uden at starte job."
+    ]
+  ],
+  "no": [
+    [
+      "Identifikasjon av nettmedier",
+      "Identifiser URL og spilleliste lokalt, uten nedlastinger."
+    ],
+    [
+      "Direkte HTTPS-nedlasting",
+      "Kun godkjent direkte fil; bekreft og velg mappe. Konvertering starter ikke automatisk."
+    ],
+    [
+      "YouTube-metadataforhåndsvisning",
+      "Offentlige metadata og spillelister med midlertidig API-nøkkel; ingen medieuttrekking."
+    ],
+    [
+      "Spotify-metadataforhåndsvisning",
+      "Midlertidig tilgangstoken og tillatt tilgang; ingen nedlasting av beskyttet lyd."
+    ],
+    [
+      "Forhåndsvisning Vimeo, Dailymotion, SoundCloud",
+      "Offentlige metadata; SoundCloud-samlinger kun som sammendrag."
+    ],
+    [
+      "Koble til lokal fil",
+      "Koble en valgt oppføring til en lokal fil du har rett til å bruke."
+    ],
+    [
+      "Legg tilknyttede filer i kø",
+      "Legg filene i kø i spillelistens rekkefølge uten å starte konvertering."
+    ],
+    [
+      "Avbryt nettforhåndsvisning",
+      "Avbryter henting av metadata, ikke uavhengige konverteringsjobber."
+    ],
+    [
+      "Eksporter metadata og kapitler",
+      "Behold standard kopiering av tagger eller deaktiver for lyd/video/MKV. Ikke anonymisering."
+    ],
+    [
+      "Bruk tilknyttede lydtagger",
+      "Ved lyduttrekking kan tittel og tilgjengelig artist/album skrives bare til ny utdata. Kontroller koblingen."
+    ],
+    [
+      "Omslag til ny lydfil",
+      "Velg lokal JPEG/PNG til MP3/FLAC/M4A/Opus. Gruppevis, enkeltvis eller ingen per oppføring, bare manglende omslag. Opus opptil 40 KiB; kun støttet M4A-struktur."
+    ],
+    [
+      "Konverteringssenter",
+      "Samlet status for de to eksisterende køene uten å starte jobber."
+    ]
+  ],
+  "fi": [
+    [
+      "Verkkomedian tunnistus",
+      "Tunnista URL ja soittolista paikallisesti ilman latauksia."
+    ],
+    [
+      "Suora HTTPS-lataus",
+      "Vain luvallinen suora tiedosto; vahvista ja valitse kansio. Muunnos ei käynnisty automaattisesti."
+    ],
+    [
+      "YouTube-metatietojen esikatselu",
+      "Julkiset metatiedot ja soittolistat tilapäisellä API-avaimella; ei median poimintaa."
+    ],
+    [
+      "Spotify-metatietojen esikatselu",
+      "Tilapäinen käyttöoikeustunnus ja sallittu käyttö; ei suojatun äänen latausta."
+    ],
+    [
+      "Vimeo-, Dailymotion- ja SoundCloud-esikatselu",
+      "Julkiset metatiedot; SoundCloud-kokoelmat vain yhteenvetona."
+    ],
+    [
+      "Yhdistä paikallinen tiedosto",
+      "Yhdistä valittu kohde paikalliseen tiedostoon, jonka käyttöön sinulla on lupa."
+    ],
+    [
+      "Lisää yhdistetyt tiedostot jonoon",
+      "Lisää tiedostot soittolistan järjestyksessä käynnistämättä muunnosta."
+    ],
+    [
+      "Peruuta verkkoesikatselu",
+      "Peruuttaa metatietojen haun, ei erillisiä muunnostöitä."
+    ],
+    [
+      "Vie metatiedot ja luvut",
+      "Säilytä tunnisteiden oletuskopiointi tai poista käytöstä äänelle/videolle/MKV:lle. Ei anonymisointia."
+    ],
+    [
+      "Käytä yhdistettyjä äänitunnisteita",
+      "Ääntä poimittaessa kirjoita halutessasi nimi ja saatavilla oleva esittäjä/albumi vain uuteen tulokseen. Tarkista vastaavuus."
+    ],
+    [
+      "Uuden äänitiedoston kansikuva",
+      "Valitse paikallinen JPEG/PNG MP3/FLAC/M4A/Opus-muotoon. Eränä, erikseen tai ei kuvaa kohteelle, vain puuttuva kansikuva. Opus enintään 40 KiB; vain tuettu M4A-rakenne."
+    ],
+    [
+      "Muunnoskeskus",
+      "Kahden nykyisen jonon yhteinen tila käynnistämättä töitä."
+    ]
+  ],
+  "cs": [
+    [
+      "Identifikace online médií",
+      "Určete URL a seznam místně, bez stahování."
+    ],
+    [
+      "Přímé stahování HTTPS",
+      "Pouze povolený přímý soubor; potvrďte a vyberte složku. Konverze se nespustí automaticky."
+    ],
+    [
+      "Náhled metadat YouTube",
+      "Veřejná metadata a seznamy s dočasným API klíčem; bez extrakce médií."
+    ],
+    [
+      "Náhled metadat Spotify",
+      "Dočasný přístupový token a povolený přístup; bez stahování chráněného zvuku."
+    ],
+    [
+      "Náhled Vimeo, Dailymotion, SoundCloud",
+      "Veřejná metadata; kolekce SoundCloud pouze souhrnně."
+    ],
+    [
+      "Přiřadit místní soubor",
+      "Přiřaďte vybranou položku k místnímu souboru, který smíte použít."
+    ],
+    [
+      "Zařadit přiřazené soubory do fronty",
+      "Přidejte soubory v pořadí seznamu bez spuštění konverze."
+    ],
+    [
+      "Zrušit online náhled",
+      "Zruší načítání metadat, nikoli nezávislé úlohy konverze."
+    ],
+    [
+      "Export metadat a kapitol",
+      "Zachovejte výchozí kopírování tagů nebo je vypněte pro zvuk/video/MKV. Nejde o anonymizaci."
+    ],
+    [
+      "Použít přiřazené zvukové tagy",
+      "Při extrakci zvuku volitelně zapište název a dostupného interpreta/album pouze do nového výstupu. Zkontrolujte přiřazení."
+    ],
+    [
+      "Obal nového zvukového výstupu",
+      "Vyberte místní JPEG/PNG pro MP3/FLAC/M4A/Opus. Dávkově, jednotlivě nebo žádný pro položku, pouze chybějící obal. Opus do 40 KiB; jen podporovaná struktura M4A."
+    ],
+    [
+      "Centrum konverze",
+      "Společný stav dvou stávajících front bez spuštění úloh."
+    ]
+  ],
+  "sk": [
+    [
+      "Identifikácia online médií",
+      "Určte URL a zoznam miestne, bez sťahovania."
+    ],
+    [
+      "Priame sťahovanie HTTPS",
+      "Len povolený priamy súbor; potvrďte a vyberte priečinok. Konverzia sa nespustí automaticky."
+    ],
+    [
+      "Náhľad metadát YouTube",
+      "Verejné metadáta a zoznamy s dočasným API kľúčom; bez extrakcie médií."
+    ],
+    [
+      "Náhľad metadát Spotify",
+      "Dočasný prístupový token a povolený prístup; bez sťahovania chráneného zvuku."
+    ],
+    [
+      "Náhľad Vimeo, Dailymotion, SoundCloud",
+      "Verejné metadáta; kolekcie SoundCloud iba súhrnne."
+    ],
+    [
+      "Priradiť miestny súbor",
+      "Priraďte vybranú položku k miestnemu súboru, ktorý smiete použiť."
+    ],
+    [
+      "Zaradiť priradené súbory do frontu",
+      "Pridajte súbory v poradí zoznamu bez spustenia konverzie."
+    ],
+    [
+      "Zrušiť online náhľad",
+      "Zruší načítanie metadát, nie nezávislé úlohy konverzie."
+    ],
+    [
+      "Export metadát a kapitol",
+      "Zachovajte predvolené kopírovanie tagov alebo ho vypnite pre zvuk/video/MKV. Nejde o anonymizáciu."
+    ],
+    [
+      "Použiť priradené zvukové tagy",
+      "Pri extrakcii zvuku voliteľne zapíšte názov a dostupného interpreta/album iba do nového výstupu. Skontrolujte priradenie."
+    ],
+    [
+      "Obal nového zvukového výstupu",
+      "Vyberte miestny JPEG/PNG pre MP3/FLAC/M4A/Opus. Dávkovo, jednotlivo alebo žiadny pre položku, iba chýbajúci obal. Opus do 40 KiB; len podporovaná štruktúra M4A."
+    ],
+    [
+      "Centrum konverzie",
+      "Spoločný stav dvoch existujúcich frontov bez spustenia úloh."
+    ]
+  ],
+  "hu": [
+    [
+      "Online média azonosítása",
+      "Azonosítsa az URL-t és a listát helyben, letöltés nélkül."
+    ],
+    [
+      "Közvetlen HTTPS-letöltés",
+      "Csak engedélyezett közvetlen fájl; erősítse meg, és válasszon mappát. A konvertálás nem indul automatikusan."
+    ],
+    [
+      "YouTube-metaadatok előnézete",
+      "Nyilvános metaadatok és listák ideiglenes API-kulccsal; nincs médiakinyerés."
+    ],
+    [
+      "Spotify-metaadatok előnézete",
+      "Ideiglenes hozzáférési token és engedélyezett hozzáférés; nincs védett hang letöltése."
+    ],
+    [
+      "Vimeo, Dailymotion, SoundCloud előnézet",
+      "Nyilvános metaadatok; SoundCloud-gyűjtemények csak összefoglalóként."
+    ],
+    [
+      "Helyi fájl párosítása",
+      "Párosítsa a kiválasztott elemet egy használatra engedélyezett helyi fájllal."
+    ],
+    [
+      "Párosított fájlok sorba állítása",
+      "Adja hozzá a fájlokat a lista sorrendjében, konvertálás indítása nélkül."
+    ],
+    [
+      "Online előnézet megszakítása",
+      "A metaadatok lekérését szakítja meg, nem a független konvertálási feladatokat."
+    ],
+    [
+      "Metaadatok és fejezetek exportálása",
+      "Tartsa meg az alapértelmezett címkemásolást, vagy kapcsolja ki hang/videó/MKV esetén. Nem anonimizálás."
+    ],
+    [
+      "Párosított hangcímkék alkalmazása",
+      "Hangkinyeréskor opcionálisan írja a címet és az elérhető előadó-/albumadatokat csak az új kimenetbe. Ellenőrizze a párosítást."
+    ],
+    [
+      "Új hangkimenet borítója",
+      "Válasszon helyi JPEG/PNG-t MP3/FLAC/M4A/Opus formátumhoz. Kötegelve, egyenként vagy nincs elemenként, csak hiányzó borítóhoz. Opus legfeljebb 40 KiB; csak támogatott M4A-szerkezet."
+    ],
+    [
+      "Konvertálási központ",
+      "A két meglévő várólista együttes állapota feladatok indítása nélkül."
+    ]
+  ],
+  "ro": [
+    [
+      "Identificare media online",
+      "Identificați URL și lista local, fără descărcări."
+    ],
+    [
+      "Descărcare directă HTTPS",
+      "Doar fișier direct autorizat; confirmați și alegeți dosarul. Conversia nu pornește automat."
+    ],
+    [
+      "Previzualizare metadate YouTube",
+      "Metadate publice și liste cu cheie API temporară; fără extragere media."
+    ],
+    [
+      "Previzualizare metadate Spotify",
+      "Token temporar și acces permis; fără descărcarea sunetului protejat."
+    ],
+    [
+      "Previzualizare Vimeo, Dailymotion, SoundCloud",
+      "Metadate publice; colecțiile SoundCloud doar ca rezumat."
+    ],
+    [
+      "Asociază fișier local",
+      "Asociați elementul selectat cu un fișier local pe care aveți dreptul să îl folosiți."
+    ],
+    [
+      "Adaugă fișierele asociate în coadă",
+      "Adăugați fișierele în ordinea listei fără pornirea conversiei."
+    ],
+    [
+      "Anulează previzualizarea online",
+      "Anulează obținerea metadatelor, nu sarcinile de conversie independente."
+    ],
+    [
+      "Exportă metadate și capitole",
+      "Păstrați copierea implicită a etichetelor sau dezactivați-o pentru audio/video/MKV. Nu este anonimizare."
+    ],
+    [
+      "Aplică etichetele audio asociate",
+      "La extragerea audio, scrieți opțional titlul și artistul/albumul disponibile doar în fișierul nou. Verificați asocierea."
+    ],
+    [
+      "Copertă pentru fișierul audio nou",
+      "Alegeți JPEG/PNG local pentru MP3/FLAC/M4A/Opus. În lot, individual sau fără per element, doar coperte lipsă. Opus până la 40 KiB; doar structură M4A acceptată."
+    ],
+    [
+      "Centru de conversie",
+      "Starea combinată a celor două cozi existente fără pornirea sarcinilor."
+    ]
+  ],
+  "uk": [
+    [
+      "Ідентифікація онлайн-медіа",
+      "Визначайте URL і список локально, без завантажень."
+    ],
+    [
+      "Пряме завантаження HTTPS",
+      "Лише дозволений прямий файл; підтвердьте й виберіть папку. Перетворення не починається автоматично."
+    ],
+    [
+      "Попередній перегляд метаданих YouTube",
+      "Публічні метадані й списки з тимчасовим API-ключем; без видобування медіа."
+    ],
+    [
+      "Попередній перегляд метаданих Spotify",
+      "Тимчасовий токен і дозволений доступ; без завантаження захищеного звуку."
+    ],
+    [
+      "Попередній перегляд Vimeo, Dailymotion, SoundCloud",
+      "Публічні метадані; колекції SoundCloud лише як зведення."
+    ],
+    [
+      "Зіставити локальний файл",
+      "Зіставте вибраний елемент із локальним файлом, який вам дозволено використовувати."
+    ],
+    [
+      "Додати зіставлені файли до черги",
+      "Додайте файли в порядку списку без запуску перетворення."
+    ],
+    [
+      "Скасувати онлайн-перегляд",
+      "Скасовує отримання метаданих, а не незалежні завдання перетворення."
+    ],
+    [
+      "Експорт метаданих і розділів",
+      "Збережіть типове копіювання тегів або вимкніть для аудіо/відео/MKV. Це не анонімізація."
+    ],
+    [
+      "Застосувати зіставлені аудіотеги",
+      "Під час видобування аудіо за бажанням записуйте назву й доступні дані виконавця/альбому лише в новий файл. Перевірте відповідність."
+    ],
+    [
+      "Обкладинка нового аудіофайлу",
+      "Виберіть локальний JPEG/PNG для MP3/FLAC/M4A/Opus. Пакетно, окремо або без для елемента, лише відсутні обкладинки. Opus до 40 КіБ; лише підтримувана структура M4A."
+    ],
+    [
+      "Центр перетворення",
+      "Спільний стан двох наявних черг без запуску завдань."
+    ]
+  ]
+};
+function localEntry(lang,target){const converterOnline=converterOnlineGuideLocales[lang]?.[converterOnlineGuideIds.indexOf(target)];if(converterOnline)return converterOnline;const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}

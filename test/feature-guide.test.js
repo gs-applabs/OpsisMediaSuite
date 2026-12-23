@@ -552,7 +552,7 @@ test('R5 search additions preserve the entire baseline identity set and use loca
   for(const id of added){
    const row=localized.find(r=>r.target===id);assert.equal(row.titleLang,lang);assert.ok(row.title&&row.description);
    assert.ok(guide.list(lang,row.title).some(r=>r.target===id),id+' '+lang);
-   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle","visualTreatmentSeg","workspaceContextToggle"].includes(id)?lang:lang==='el'?'el':'en');
+   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle","visualTreatmentSeg","workspaceContextToggle","conversionCenterTitle"].includes(id)?lang:lang==='el'?'el':'en');
   }
  }
  const oldPrefs={favorites:baseline,rememberRecent:false,recent:[]};
@@ -854,4 +854,9 @@ test('core converter guide is translated in all locales and tab-only navigation 
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],ids=["tab:converter","convFormat","convFromPlaylist","convTrimStart","convNorm","convOut","vidPresets","vidOperation","vidGamma","vidCodec","vidSubtitle","vidAudioCodec","vidOut","convNativeDsp","convStart","vidStart"];
  const key=r=>r.target||'tab:'+r.tab;
  for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>key(x)===id),en=guide.list('en').find(x=>key(x)===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>key(x)===id));assert.ok(guide.list(lang,row.title).some(x=>key(x)===id));}assert.equal(rows.find(x=>key(x)==='tab:converter').target,null);assert.equal(rows.find(x=>key(x)==='tab:photo').target,null);}
+});
+
+test('all Converter workspace guide routes are explicitly translated across 20 locales',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],key=r=>r.target||'tab:'+r.tab;
+ for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='converter');assert.equal(rows.length,28);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>key(x)===key(row));if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>key(x)===key(row)));assert.ok(guide.list(lang,row.title).some(x=>key(x)===key(row)));}}
 });
