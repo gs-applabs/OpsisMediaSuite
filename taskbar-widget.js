@@ -23,7 +23,7 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
   const available = platform === 'win32' && fs.existsSync(executable);
   // A retiring process still owns its taskbar surfaces until it actually exits.
   let child = null;
-  let stopping = false, ready = false, blocked = false;
+  let stopping = false, ready = false, blocked = false, failed = false;
   let lastConfigure = '', lastView = '', reader = null, forceTimer = null;
   let closed = false;
   let enabled = false;
@@ -64,19 +64,21 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
         lastView=view;
         blocked=!child.stdin.write(view+'\n');
       }
-    } catch { stop(); }
+    } catch { fail(); }
   }
 
   function ended(process) {
     if (child !== process) return;
-    const wasStopping=stopping;
+    // Only a stop that we asked for restarts by itself; a broken helper is reported.
+    const restart=stopping&&!failed;
+    failed=false;
     if(forceTimer)clearTimeout(forceTimer);
     forceTimer=null;
     reader?.close(); reader=null;
     child=null; stopping=ready=blocked=false;
     lastConfigure=lastView='';
     if(!closed&&enabled) {
-      if(wasStopping)start();
+      if(restart)start();
       else onStatus('HELPER-EXIT');
     }
   }
@@ -109,12 +111,17 @@ function createTaskbarWidget({ onAction, onStatus, executable = helperPath(), ru
       else if (message?.type === 'taskbar-status' && typeof message.status === 'string' && STATUS.test(message.status)) onStatus(message.status);
     });
     process.stdin.on('drain',()=>{if(child===process&&!stopping){blocked=false;flush();}});
-    process.stdin.on('error', () => { if(child===process&&!stopping)stop(); });
+    process.stdin.on('error', () => { if(child===process)fail(); });
     // Spawn errors have no process to retire. Errors on an existing child do
     // not prove that Explorer surfaces were released; wait for exit/close.
-    process.once('error', () => { if(!process.pid)ended(process);else if(child===process)stop(); });
+    process.once('error', () => { if(!process.pid)ended(process);else if(child===process)fail(); });
     process.once('exit', () => ended(process));
     process.once('close', () => ended(process));
+  }
+
+  function fail() {
+    if(!child||stopping)return;
+    failed=true; stop();
   }
 
   function stop() {
