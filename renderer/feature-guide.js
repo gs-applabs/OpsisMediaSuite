@@ -2685,7 +2685,983 @@ const enhancerGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: complete Subtitle Center guide routes.
+const subtitleGuideIds=["vpSubPreferredLanguage","vpSubTrack","vpSubOnlineToggle","vpSubAudit","vpSubAutoSync","vpSubEmbeddedList","vpSubEditor","vpSubImportBeside","vpSubBatchStart","vpSubSaveSrt","vpSubSize","subtitleCenterHeading","subtitleDraftHeading"];
+const subtitleGuideLocales={
+  "fr": [
+    [
+      "Langue préférée des sous-titres associés",
+      "Définit la priorité à la prochaine ouverture, indépendamment de la recherche en ligne."
+    ],
+    [
+      "Sous-titres intégrés et externes",
+      "Sélectionnez une piste disponible ou chargez des sous-titres. La prise en charge dépend du lecteur."
+    ],
+    [
+      "Rechercher et télécharger des sous-titres",
+      "Ouvrez la section en ligne et configurez les identifiants du fournisseur si nécessaire."
+    ],
+    [
+      "Vérification et recherche groupée de sous-titres",
+      "Vérifiez les listes de vidéos, les sous-titres manquants et les résultats avant l’enregistrement."
+    ],
+    [
+      "Synchronisation et édition des sous-titres",
+      "Essayez le décalage, les points de repère ou la synchronisation automatique. Vérifiez le résultat."
+    ],
+    [
+      "Extraire les sous-titres intégrés",
+      "Examinez les pistes disponibles et extrayez le texte pris en charge."
+    ],
+    [
+      "Éditeur de sous-titres",
+      "Modifiez le texte ou le minutage et vérifiez avant d’enregistrer."
+    ],
+    [
+      "Importer des sous-titres ou une archive RAR",
+      "Importez à côté de la vidéo ; RAR nécessite une version compatible de 7-Zip si nécessaire."
+    ],
+    [
+      "Traitement groupé des sous-titres",
+      "Sélectionnez les fichiers et vérifiez les résultats avant l’enregistrement."
+    ],
+    [
+      "Enregistrer SRT et VTT",
+      "Enregistrez une copie synchronisée sous un nouveau nom."
+    ],
+    [
+      "Taille et couleur des sous-titres",
+      "Ajustez l’apparence lorsque cela est pris en charge."
+    ],
+    [
+      "Centre de sous-titres",
+      "Espace de travail des sous-titres pour la source vidéo actuelle."
+    ],
+    [
+      "Éditeur autonome de sous-titres",
+      "Importez, ajoutez, modifiez et supprimez des répliques sans vidéo. Exportez une copie SRT/VTT distincte."
+    ]
+  ],
+  "de": [
+    [
+      "Bevorzugte Sprache externer Untertitel",
+      "Legt die Priorität beim nächsten Öffnen unabhängig von der Onlinesuche fest."
+    ],
+    [
+      "Eingebettete und externe Untertitel",
+      "Wählen Sie eine verfügbare Spur oder laden Sie Untertitel. Die Unterstützung hängt vom Player ab."
+    ],
+    [
+      "Untertitel suchen und herunterladen",
+      "Öffnen Sie den Onlinebereich und konfigurieren Sie bei Bedarf die Zugangsdaten des Anbieters."
+    ],
+    [
+      "Untertitelprüfung und Stapelsuche",
+      "Prüfen Sie Videolisten, fehlende Untertitel und Ergebnisse vor dem Speichern."
+    ],
+    [
+      "Untertitel synchronisieren und bearbeiten",
+      "Probieren Sie Verzögerung, Referenzpunkte oder automatische Synchronisierung aus. Prüfen Sie das Ergebnis."
+    ],
+    [
+      "Eingebettete Untertitel extrahieren",
+      "Prüfen Sie verfügbare Spuren und extrahieren Sie unterstützten Text."
+    ],
+    [
+      "Untertiteleditor",
+      "Bearbeiten Sie Text oder Zeitangaben und prüfen Sie diese vor dem Speichern."
+    ],
+    [
+      "Untertiteldatei oder RAR importieren",
+      "Importieren Sie neben dem Video; RAR benötigt bei Bedarf ein kompatibles 7-Zip."
+    ],
+    [
+      "Untertitel-Stapelverarbeitung",
+      "Wählen Sie Dateien und prüfen Sie Ergebnisse vor dem Speichern."
+    ],
+    [
+      "SRT und VTT speichern",
+      "Speichern Sie eine synchronisierte Kopie unter einem neuen Namen."
+    ],
+    [
+      "Untertitelgröße und -farbe",
+      "Passen Sie die Darstellung an, sofern unterstützt."
+    ],
+    [
+      "Untertitelzentrum",
+      "Untertitel-Arbeitsbereich für die aktuelle Videoquelle."
+    ],
+    [
+      "Eigenständiger Untertiteleditor",
+      "Importieren, ergänzen, bearbeiten und löschen Sie Untertiteleinträge ohne Video. Exportieren Sie eine separate SRT/VTT-Kopie."
+    ]
+  ],
+  "es": [
+    [
+      "Idioma preferido de subtítulos asociados",
+      "Establece la prioridad al volver a abrir, independientemente de la búsqueda en línea."
+    ],
+    [
+      "Subtítulos integrados y externos",
+      "Selecciona una pista disponible o carga subtítulos. La compatibilidad depende del reproductor."
+    ],
+    [
+      "Buscar y descargar subtítulos",
+      "Abre la sección en línea y configura las credenciales del proveedor cuando sean necesarias."
+    ],
+    [
+      "Revisión y búsqueda por lotes de subtítulos",
+      "Revisa las listas de vídeos, subtítulos ausentes y resultados antes de guardar."
+    ],
+    [
+      "Sincronizar y editar subtítulos",
+      "Prueba el retardo, los puntos de referencia o la sincronización automática. Verifica el resultado."
+    ],
+    [
+      "Extraer subtítulos integrados",
+      "Examina las pistas disponibles y extrae el texto compatible."
+    ],
+    [
+      "Editor de subtítulos",
+      "Edita el texto o los tiempos y revisa antes de guardar."
+    ],
+    [
+      "Importar archivo de subtítulos o RAR",
+      "Importa junto al vídeo; RAR requiere un 7-Zip compatible cuando sea necesario."
+    ],
+    [
+      "Procesamiento de subtítulos por lotes",
+      "Selecciona los archivos y revisa los resultados antes de guardar."
+    ],
+    [
+      "Guardar SRT y VTT",
+      "Guarda una copia sincronizada con otro nombre."
+    ],
+    [
+      "Tamaño y color de subtítulos",
+      "Ajusta el aspecto cuando se admita."
+    ],
+    [
+      "Centro de subtítulos",
+      "Espacio de trabajo de subtítulos para la fuente de vídeo actual."
+    ],
+    [
+      "Editor independiente de subtítulos",
+      "Importa, añade, edita y elimina entradas sin vídeo. Exporta una copia SRT/VTT aparte."
+    ]
+  ],
+  "it": [
+    [
+      "Lingua preferita dei sottotitoli associati",
+      "Imposta la priorità alla prossima apertura, indipendentemente dalla ricerca online."
+    ],
+    [
+      "Sottotitoli incorporati ed esterni",
+      "Seleziona una traccia disponibile o carica i sottotitoli. Il supporto dipende dal lettore."
+    ],
+    [
+      "Cerca e scarica sottotitoli",
+      "Apri la sezione online e configura le credenziali del fornitore se richieste."
+    ],
+    [
+      "Verifica e ricerca in serie dei sottotitoli",
+      "Controlla gli elenchi video, i sottotitoli mancanti e i risultati prima del salvataggio."
+    ],
+    [
+      "Sincronizza e modifica sottotitoli",
+      "Prova ritardo, punti di riferimento o sincronizzazione automatica. Verifica il risultato."
+    ],
+    [
+      "Estrai sottotitoli incorporati",
+      "Esamina le tracce disponibili ed estrai il testo supportato."
+    ],
+    [
+      "Editor sottotitoli",
+      "Modifica testo o tempi e verifica prima di salvare."
+    ],
+    [
+      "Importa file sottotitoli o RAR",
+      "Importa accanto al video; RAR richiede 7-Zip compatibile se necessario."
+    ],
+    [
+      "Elaborazione in serie dei sottotitoli",
+      "Seleziona i file e verifica i risultati prima del salvataggio."
+    ],
+    [
+      "Salva SRT e VTT",
+      "Salva una copia sincronizzata con un nuovo nome."
+    ],
+    [
+      "Dimensione e colore dei sottotitoli",
+      "Regola l’aspetto quando supportato."
+    ],
+    [
+      "Centro sottotitoli",
+      "Area sottotitoli per la sorgente video corrente."
+    ],
+    [
+      "Editor sottotitoli autonomo",
+      "Importa, aggiungi, modifica ed elimina voci senza video. Esporta una copia SRT/VTT separata."
+    ]
+  ],
+  "pt": [
+    [
+      "Idioma preferido das legendas associadas",
+      "Define a prioridade na próxima abertura, independentemente da pesquisa online."
+    ],
+    [
+      "Legendas incorporadas e externas",
+      "Selecione uma faixa disponível ou carregue legendas. O suporte depende do leitor."
+    ],
+    [
+      "Pesquisar e descarregar legendas",
+      "Abra a secção online e configure as credenciais do fornecedor quando necessário."
+    ],
+    [
+      "Verificação e pesquisa em lote de legendas",
+      "Verifique listas de vídeos, legendas em falta e resultados antes de guardar."
+    ],
+    [
+      "Sincronização e edição de legendas",
+      "Experimente atraso, pontos de referência ou sincronização automática. Verifique o resultado."
+    ],
+    [
+      "Extrair legendas incorporadas",
+      "Examine as faixas disponíveis e extraia texto suportado."
+    ],
+    [
+      "Editor de legendas",
+      "Edite texto ou tempos e reveja antes de guardar."
+    ],
+    [
+      "Importar ficheiro de legendas ou RAR",
+      "Importe junto ao vídeo; RAR requer 7-Zip compatível quando necessário."
+    ],
+    [
+      "Processamento em lote de legendas",
+      "Selecione ficheiros e reveja os resultados antes de guardar."
+    ],
+    [
+      "Guardar SRT e VTT",
+      "Guarde uma cópia sincronizada com um novo nome."
+    ],
+    [
+      "Tamanho e cor das legendas",
+      "Ajuste o aspeto quando suportado."
+    ],
+    [
+      "Centro de legendas",
+      "Área de trabalho de legendas para a fonte de vídeo atual."
+    ],
+    [
+      "Editor autónomo de legendas",
+      "Importe, adicione, edite e elimine entradas sem vídeo. Exporte uma cópia SRT/VTT separada."
+    ]
+  ],
+  "ru": [
+    [
+      "Предпочитаемый язык внешних субтитров",
+      "Задаёт приоритет при следующем открытии независимо от онлайн-поиска."
+    ],
+    [
+      "Встроенные и внешние субтитры",
+      "Выберите доступную дорожку или загрузите субтитры. Поддержка зависит от проигрывателя."
+    ],
+    [
+      "Поиск и загрузка субтитров",
+      "Откройте онлайн-раздел и настройте учётные данные поставщика при необходимости."
+    ],
+    [
+      "Проверка и пакетный поиск субтитров",
+      "Проверьте списки видео, отсутствующие субтитры и результаты перед сохранением."
+    ],
+    [
+      "Синхронизация и правка субтитров",
+      "Попробуйте задержку, опорные точки или автосинхронизацию. Проверьте результат."
+    ],
+    [
+      "Извлечение встроенных субтитров",
+      "Проверьте доступные дорожки и извлеките поддерживаемый текст."
+    ],
+    [
+      "Редактор субтитров",
+      "Измените текст или время и проверьте перед сохранением."
+    ],
+    [
+      "Импорт субтитров или RAR",
+      "Импортируйте рядом с видео; для RAR при необходимости нужен совместимый 7-Zip."
+    ],
+    [
+      "Пакетная обработка субтитров",
+      "Выберите файлы и проверьте результаты перед сохранением."
+    ],
+    [
+      "Сохранить SRT и VTT",
+      "Сохраните синхронизированную копию под новым именем."
+    ],
+    [
+      "Размер и цвет субтитров",
+      "Настройте внешний вид при наличии поддержки."
+    ],
+    [
+      "Центр субтитров",
+      "Рабочая область субтитров для текущего источника видео."
+    ],
+    [
+      "Автономный редактор субтитров",
+      "Импортируйте, добавляйте, редактируйте и удаляйте реплики без видео. Экспортируйте отдельную копию SRT/VTT."
+    ]
+  ],
+  "tr": [
+    [
+      "Tercih edilen harici altyazı dili",
+      "Çevrimiçi aramadan bağımsız olarak sonraki açılış önceliğini belirler."
+    ],
+    [
+      "Gömülü ve harici altyazılar",
+      "Kullanılabilir parçayı seçin veya altyazı yükleyin. Destek oynatıcıya bağlıdır."
+    ],
+    [
+      "Altyazı ara ve indir",
+      "Çevrimiçi bölümü açın ve gerektiğinde sağlayıcı kimlik bilgilerini yapılandırın."
+    ],
+    [
+      "Altyazı denetimi ve toplu arama",
+      "Kaydetmeden önce video listelerini, eksik altyazıları ve sonuçları denetleyin."
+    ],
+    [
+      "Altyazı eşitleme ve düzenleme",
+      "Gecikme, referans noktaları veya otomatik eşitlemeyi deneyin. Sonucu doğrulayın."
+    ],
+    [
+      "Gömülü altyazıyı çıkar",
+      "Kullanılabilir parçaları inceleyip desteklenen metni çıkarın."
+    ],
+    [
+      "Altyazı düzenleyici",
+      "Metni veya zamanlamayı düzenleyin ve kaydetmeden önce inceleyin."
+    ],
+    [
+      "Altyazı dosyası veya RAR içe aktar",
+      "Videonun yanına içe aktarın; RAR gerektiğinde uyumlu 7-Zip gerektirir."
+    ],
+    [
+      "Toplu altyazı işleme",
+      "Dosyaları seçin ve kaydetmeden önce sonuçları inceleyin."
+    ],
+    [
+      "SRT ve VTT kaydet",
+      "Eşitlenmiş kopyayı yeni adla kaydedin."
+    ],
+    [
+      "Altyazı boyutu ve rengi",
+      "Desteklendiğinde görünümü ayarlayın."
+    ],
+    [
+      "Altyazı merkezi",
+      "Geçerli video kaynağı için altyazı çalışma alanı."
+    ],
+    [
+      "Bağımsız altyazı düzenleyici",
+      "Video olmadan altyazı satırlarını içe aktarın, ekleyin, düzenleyin veya silin. Ayrı SRT/VTT kopyası dışa aktarın."
+    ]
+  ],
+  "pl": [
+    [
+      "Preferowany język napisów zewnętrznych",
+      "Ustawia priorytet przy następnym otwarciu niezależnie od wyszukiwania online."
+    ],
+    [
+      "Napisy osadzone i zewnętrzne",
+      "Wybierz dostępną ścieżkę lub wczytaj napisy. Obsługa zależy od odtwarzacza."
+    ],
+    [
+      "Wyszukaj i pobierz napisy",
+      "Otwórz sekcję online i skonfiguruj dane dostawcy, gdy są wymagane."
+    ],
+    [
+      "Kontrola i wyszukiwanie wsadowe napisów",
+      "Sprawdź listy wideo, brakujące napisy i wyniki przed zapisem."
+    ],
+    [
+      "Synchronizacja i edycja napisów",
+      "Wypróbuj opóźnienie, punkty odniesienia lub automatyczną synchronizację. Sprawdź wynik."
+    ],
+    [
+      "Wyodrębnij osadzone napisy",
+      "Sprawdź dostępne ścieżki i wyodrębnij obsługiwany tekst."
+    ],
+    [
+      "Edytor napisów",
+      "Edytuj tekst lub czasy i sprawdź przed zapisem."
+    ],
+    [
+      "Import pliku napisów lub RAR",
+      "Importuj obok wideo; RAR wymaga zgodnego 7-Zip w razie potrzeby."
+    ],
+    [
+      "Wsadowe przetwarzanie napisów",
+      "Wybierz pliki i sprawdź wyniki przed zapisem."
+    ],
+    [
+      "Zapisz SRT i VTT",
+      "Zapisz zsynchronizowaną kopię pod nową nazwą."
+    ],
+    [
+      "Rozmiar i kolor napisów",
+      "Dostosuj wygląd, jeśli jest obsługiwany."
+    ],
+    [
+      "Centrum napisów",
+      "Obszar napisów dla bieżącego źródła wideo."
+    ],
+    [
+      "Samodzielny edytor napisów",
+      "Importuj, dodawaj, edytuj i usuwaj wpisy bez wideo. Eksportuj osobną kopię SRT/VTT."
+    ]
+  ],
+  "nl": [
+    [
+      "Voorkeurstaal externe ondertitels",
+      "Stelt de prioriteit bij de volgende opening in, onafhankelijk van online zoeken."
+    ],
+    [
+      "Ingesloten en externe ondertitels",
+      "Selecteer een beschikbare track of laad ondertitels. Ondersteuning hangt af van de speler."
+    ],
+    [
+      "Ondertitels zoeken en downloaden",
+      "Open het onlinegedeelte en stel indien nodig de toegangsgegevens van de aanbieder in."
+    ],
+    [
+      "Ondertitels controleren en batchgewijs zoeken",
+      "Controleer videolijsten, ontbrekende ondertitels en resultaten vóór het opslaan."
+    ],
+    [
+      "Ondertitels synchroniseren en bewerken",
+      "Probeer vertraging, referentiepunten of automatische synchronisatie. Controleer het resultaat."
+    ],
+    [
+      "Ingesloten ondertitels extraheren",
+      "Bekijk beschikbare tracks en extraheer ondersteunde tekst."
+    ],
+    [
+      "Ondertiteleditor",
+      "Bewerk tekst of timing en controleer vóór het opslaan."
+    ],
+    [
+      "Ondertitelbestand of RAR importeren",
+      "Importeer naast de video; RAR vereist indien nodig een compatibele 7-Zip."
+    ],
+    [
+      "Batchverwerking ondertitels",
+      "Selecteer bestanden en controleer de resultaten vóór het opslaan."
+    ],
+    [
+      "SRT en VTT opslaan",
+      "Sla een gesynchroniseerde kopie onder een nieuwe naam op."
+    ],
+    [
+      "Ondertitelgrootte en -kleur",
+      "Pas de weergave aan indien ondersteund."
+    ],
+    [
+      "Ondertitelcentrum",
+      "Werkruimte voor ondertitels van de huidige videobron."
+    ],
+    [
+      "Zelfstandige ondertiteleditor",
+      "Importeer, voeg toe, bewerk en verwijder regels zonder video. Exporteer een aparte SRT/VTT-kopie."
+    ]
+  ],
+  "sv": [
+    [
+      "Önskat språk för externa undertexter",
+      "Anger prioritet vid nästa öppning oberoende av onlinesökning."
+    ],
+    [
+      "Inbäddade och externa undertexter",
+      "Välj ett tillgängligt spår eller läs in undertexter. Stödet beror på spelaren."
+    ],
+    [
+      "Sök och hämta undertexter",
+      "Öppna onlinedelen och konfigurera leverantörens inloggningsuppgifter vid behov."
+    ],
+    [
+      "Kontroll och gruppsökning av undertexter",
+      "Granska videolistor, saknade undertexter och resultat före sparning."
+    ],
+    [
+      "Synkronisera och redigera undertexter",
+      "Prova fördröjning, referenspunkter eller automatisk synkronisering. Kontrollera resultatet."
+    ],
+    [
+      "Extrahera inbäddade undertexter",
+      "Granska tillgängliga spår och extrahera text som stöds."
+    ],
+    [
+      "Undertextredigerare",
+      "Redigera text eller tider och granska före sparning."
+    ],
+    [
+      "Importera undertextfil eller RAR",
+      "Importera bredvid videon; RAR kräver kompatibelt 7-Zip vid behov."
+    ],
+    [
+      "Gruppbearbetning av undertexter",
+      "Välj filer och granska resultaten före sparning."
+    ],
+    [
+      "Spara SRT och VTT",
+      "Spara en synkroniserad kopia under nytt namn."
+    ],
+    [
+      "Storlek och färg på undertexter",
+      "Justera utseendet där det stöds."
+    ],
+    [
+      "Undertextcenter",
+      "Arbetsyta för undertexter till den aktuella videokällan."
+    ],
+    [
+      "Fristående undertextredigerare",
+      "Importera, lägg till, redigera och ta bort poster utan video. Exportera en separat SRT/VTT-kopia."
+    ]
+  ],
+  "da": [
+    [
+      "Foretrukket sprog for eksterne undertekster",
+      "Angiver prioritet ved næste åbning uafhængigt af onlinesøgning."
+    ],
+    [
+      "Indlejrede og eksterne undertekster",
+      "Vælg et tilgængeligt spor eller indlæs undertekster. Understøttelse afhænger af afspilleren."
+    ],
+    [
+      "Søg og hent undertekster",
+      "Åbn onlinedelen, og konfigurér udbyderens loginoplysninger ved behov."
+    ],
+    [
+      "Kontrol og batchsøgning af undertekster",
+      "Gennemgå videolister, manglende undertekster og resultater, før du gemmer."
+    ],
+    [
+      "Synkronisering og redigering af undertekster",
+      "Prøv forsinkelse, referencepunkter eller automatisk synkronisering. Kontrollér resultatet."
+    ],
+    [
+      "Udtræk indlejrede undertekster",
+      "Undersøg tilgængelige spor, og udtræk understøttet tekst."
+    ],
+    [
+      "Underteksteditor",
+      "Redigér tekst eller tidsangivelser, og gennemgå før lagring."
+    ],
+    [
+      "Importér undertekstfil eller RAR",
+      "Importér ved siden af videoen; RAR kræver kompatibelt 7-Zip ved behov."
+    ],
+    [
+      "Batchbehandling af undertekster",
+      "Vælg filer, og gennemgå resultaterne før lagring."
+    ],
+    [
+      "Gem SRT og VTT",
+      "Gem en synkroniseret kopi under et nyt navn."
+    ],
+    [
+      "Undertekststørrelse og -farve",
+      "Tilpas udseendet, hvor det understøttes."
+    ],
+    [
+      "Undertekstcenter",
+      "Arbejdsområde til undertekster for den aktuelle videokilde."
+    ],
+    [
+      "Selvstændig underteksteditor",
+      "Importér, tilføj, redigér og fjern poster uden video. Eksportér en separat SRT/VTT-kopi."
+    ]
+  ],
+  "no": [
+    [
+      "Foretrukket språk for eksterne undertekster",
+      "Angir prioritet ved neste åpning uavhengig av nettsøk."
+    ],
+    [
+      "Innebygde og eksterne undertekster",
+      "Velg et tilgjengelig spor eller last inn undertekster. Støtten avhenger av spilleren."
+    ],
+    [
+      "Søk og last ned undertekster",
+      "Åpne nettdelen og konfigurer leverandørens påloggingsopplysninger ved behov."
+    ],
+    [
+      "Kontroll og gruppesøk etter undertekster",
+      "Kontroller videolister, manglende undertekster og resultater før lagring."
+    ],
+    [
+      "Synkronisering og redigering av undertekster",
+      "Prøv forsinkelse, referansepunkter eller automatisk synkronisering. Kontroller resultatet."
+    ],
+    [
+      "Trekk ut innebygde undertekster",
+      "Undersøk tilgjengelige spor og trekk ut støttet tekst."
+    ],
+    [
+      "Undertekstredigering",
+      "Rediger tekst eller tider og kontroller før lagring."
+    ],
+    [
+      "Importer undertekstfil eller RAR",
+      "Importer ved siden av videoen; RAR krever kompatibelt 7-Zip ved behov."
+    ],
+    [
+      "Gruppebehandling av undertekster",
+      "Velg filer og kontroller resultatene før lagring."
+    ],
+    [
+      "Lagre SRT og VTT",
+      "Lagre en synkronisert kopi med nytt navn."
+    ],
+    [
+      "Undertekststørrelse og farge",
+      "Juster utseendet der det støttes."
+    ],
+    [
+      "Undertekstsenter",
+      "Arbeidsområde for undertekster til gjeldende videokilde."
+    ],
+    [
+      "Frittstående undertekstredigering",
+      "Importer, legg til, rediger og slett poster uten video. Eksporter en separat SRT/VTT-kopi."
+    ]
+  ],
+  "fi": [
+    [
+      "Ulkoisten tekstitysten ensisijainen kieli",
+      "Määrittää etusijan seuraavalla avauskerralla verkkhausta riippumatta."
+    ],
+    [
+      "Upotetut ja ulkoiset tekstitykset",
+      "Valitse käytettävissä oleva raita tai lataa tekstitys. Tuki riippuu soittimesta."
+    ],
+    [
+      "Hae ja lataa tekstityksiä",
+      "Avaa verkko-osio ja määritä tarvittaessa palveluntarjoajan tunnukset."
+    ],
+    [
+      "Tekstitysten tarkistus ja erähaku",
+      "Tarkista videolistat, puuttuvat tekstitykset ja tulokset ennen tallennusta."
+    ],
+    [
+      "Tekstitysten synkronointi ja muokkaus",
+      "Kokeile viivettä, vertailupisteitä tai automaattista synkronointia. Tarkista tulos."
+    ],
+    [
+      "Poimi upotetut tekstitykset",
+      "Tarkista käytettävissä olevat raidat ja poimi tuettu teksti."
+    ],
+    [
+      "Tekstityseditori",
+      "Muokkaa tekstiä tai ajoitusta ja tarkista ennen tallennusta."
+    ],
+    [
+      "Tuo tekstitystiedosto tai RAR",
+      "Tuo videotiedoston viereen; RAR vaatii tarvittaessa yhteensopivan 7-Zipin."
+    ],
+    [
+      "Tekstitysten eräkäsittely",
+      "Valitse tiedostot ja tarkista tulokset ennen tallennusta."
+    ],
+    [
+      "Tallenna SRT ja VTT",
+      "Tallenna synkronoitu kopio uudella nimellä."
+    ],
+    [
+      "Tekstityksen koko ja väri",
+      "Säädä ulkoasua, jos toiminto on tuettu."
+    ],
+    [
+      "Tekstityskeskus",
+      "Nykyisen videolähteen tekstitysten työtila."
+    ],
+    [
+      "Itsenäinen tekstityseditori",
+      "Tuo, lisää, muokkaa ja poista tekstitysrivejä ilman videota. Vie erillinen SRT/VTT-kopio."
+    ]
+  ],
+  "cs": [
+    [
+      "Preferovaný jazyk externích titulků",
+      "Nastaví prioritu při příštím otevření nezávisle na online hledání."
+    ],
+    [
+      "Vložené a externí titulky",
+      "Vyberte dostupnou stopu nebo načtěte titulky. Podpora závisí na přehrávači."
+    ],
+    [
+      "Hledat a stáhnout titulky",
+      "Otevřete online sekci a v případě potřeby nastavte přihlašovací údaje poskytovatele."
+    ],
+    [
+      "Kontrola a dávkové hledání titulků",
+      "Zkontrolujte seznamy videí, chybějící titulky a výsledky před uložením."
+    ],
+    [
+      "Synchronizace a úprava titulků",
+      "Vyzkoušejte zpoždění, referenční body nebo automatickou synchronizaci. Ověřte výsledek."
+    ],
+    [
+      "Extrahovat vložené titulky",
+      "Prohlédněte dostupné stopy a extrahujte podporovaný text."
+    ],
+    [
+      "Editor titulků",
+      "Upravte text nebo časy a zkontrolujte před uložením."
+    ],
+    [
+      "Import souboru titulků nebo RAR",
+      "Importujte vedle videa; RAR podle potřeby vyžaduje kompatibilní 7-Zip."
+    ],
+    [
+      "Dávkové zpracování titulků",
+      "Vyberte soubory a zkontrolujte výsledky před uložením."
+    ],
+    [
+      "Uložit SRT a VTT",
+      "Uložte synchronizovanou kopii pod novým názvem."
+    ],
+    [
+      "Velikost a barva titulků",
+      "Upravte vzhled, pokud je podporován."
+    ],
+    [
+      "Centrum titulků",
+      "Pracovní prostor titulků pro aktuální zdroj videa."
+    ],
+    [
+      "Samostatný editor titulků",
+      "Importujte, přidávejte, upravujte a odstraňujte položky bez videa. Exportujte samostatnou kopii SRT/VTT."
+    ]
+  ],
+  "sk": [
+    [
+      "Preferovaný jazyk externých titulkov",
+      "Nastaví prioritu pri ďalšom otvorení nezávisle od online hľadania."
+    ],
+    [
+      "Vložené a externé titulky",
+      "Vyberte dostupnú stopu alebo načítajte titulky. Podpora závisí od prehrávača."
+    ],
+    [
+      "Hľadať a stiahnuť titulky",
+      "Otvorte online sekciu a podľa potreby nastavte prihlasovacie údaje poskytovateľa."
+    ],
+    [
+      "Kontrola a dávkové hľadanie titulkov",
+      "Skontrolujte zoznamy videí, chýbajúce titulky a výsledky pred uložením."
+    ],
+    [
+      "Synchronizácia a úprava titulkov",
+      "Vyskúšajte oneskorenie, referenčné body alebo automatickú synchronizáciu. Overte výsledok."
+    ],
+    [
+      "Extrahovať vložené titulky",
+      "Preskúmajte dostupné stopy a extrahujte podporovaný text."
+    ],
+    [
+      "Editor titulkov",
+      "Upravte text alebo časy a skontrolujte pred uložením."
+    ],
+    [
+      "Import súboru titulkov alebo RAR",
+      "Importujte vedľa videa; RAR podľa potreby vyžaduje kompatibilný 7-Zip."
+    ],
+    [
+      "Dávkové spracovanie titulkov",
+      "Vyberte súbory a skontrolujte výsledky pred uložením."
+    ],
+    [
+      "Uložiť SRT a VTT",
+      "Uložte synchronizovanú kópiu pod novým názvom."
+    ],
+    [
+      "Veľkosť a farba titulkov",
+      "Upravte vzhľad, ak je podporovaný."
+    ],
+    [
+      "Centrum titulkov",
+      "Pracovný priestor titulkov pre aktuálny zdroj videa."
+    ],
+    [
+      "Samostatný editor titulkov",
+      "Importujte, pridávajte, upravujte a odstraňujte položky bez videa. Exportujte samostatnú kópiu SRT/VTT."
+    ]
+  ],
+  "hu": [
+    [
+      "Külső felirat előnyben részesített nyelve",
+      "A következő megnyitás prioritását állítja be az online kereséstől függetlenül."
+    ],
+    [
+      "Beágyazott és külső feliratok",
+      "Válasszon elérhető sávot vagy töltsön be feliratot. A támogatás a lejátszótól függ."
+    ],
+    [
+      "Feliratkeresés és letöltés",
+      "Nyissa meg az online részt, és szükség esetén állítsa be a szolgáltatói hitelesítő adatokat."
+    ],
+    [
+      "Feliratellenőrzés és kötegelt keresés",
+      "Mentés előtt ellenőrizze a videólistákat, hiányzó feliratokat és eredményeket."
+    ],
+    [
+      "Feliratok szinkronizálása és szerkesztése",
+      "Próbálja ki a késleltetést, referenciapontokat vagy automatikus szinkronizálást. Ellenőrizze az eredményt."
+    ],
+    [
+      "Beágyazott feliratok kinyerése",
+      "Vizsgálja meg az elérhető sávokat, és nyerje ki a támogatott szöveget."
+    ],
+    [
+      "Feliratszerkesztő",
+      "Szerkessze a szöveget vagy időzítést, és ellenőrizze mentés előtt."
+    ],
+    [
+      "Feliratfájl vagy RAR importálása",
+      "Importáljon a videó mellé; RAR esetén szükség szerint kompatibilis 7-Zip kell."
+    ],
+    [
+      "Feliratok kötegelt feldolgozása",
+      "Válasszon fájlokat, és mentés előtt ellenőrizze az eredményeket."
+    ],
+    [
+      "SRT és VTT mentése",
+      "Mentse a szinkronizált másolatot új néven."
+    ],
+    [
+      "Felirat mérete és színe",
+      "Állítsa be a megjelenést, ha támogatott."
+    ],
+    [
+      "Feliratközpont",
+      "Felirat-munkaterület az aktuális videóforráshoz."
+    ],
+    [
+      "Önálló feliratszerkesztő",
+      "Importáljon, adjon hozzá, szerkesszen és töröljön bejegyzéseket videó nélkül. Exportáljon külön SRT/VTT-másolatot."
+    ]
+  ],
+  "ro": [
+    [
+      "Limba preferată a subtitrărilor externe",
+      "Stabilește prioritatea la următoarea deschidere independent de căutarea online."
+    ],
+    [
+      "Subtitrări integrate și externe",
+      "Selectați o pistă disponibilă sau încărcați subtitrări. Suportul depinde de player."
+    ],
+    [
+      "Caută și descarcă subtitrări",
+      "Deschideți secțiunea online și configurați datele de acces ale furnizorului când este necesar."
+    ],
+    [
+      "Verificare și căutare în lot a subtitrărilor",
+      "Verificați listele video, subtitrările lipsă și rezultatele înainte de salvare."
+    ],
+    [
+      "Sincronizare și editare subtitrări",
+      "Încercați întârzierea, punctele de referință sau sincronizarea automată. Verificați rezultatul."
+    ],
+    [
+      "Extragere subtitrări integrate",
+      "Examinați pistele disponibile și extrageți textul acceptat."
+    ],
+    [
+      "Editor de subtitrări",
+      "Editați textul sau timpii și verificați înainte de salvare."
+    ],
+    [
+      "Import fișier de subtitrări sau RAR",
+      "Importați lângă video; RAR necesită 7-Zip compatibil dacă este cazul."
+    ],
+    [
+      "Procesare în lot de subtitrări",
+      "Selectați fișierele și verificați rezultatele înainte de salvare."
+    ],
+    [
+      "Salvează SRT și VTT",
+      "Salvați o copie sincronizată cu un nume nou."
+    ],
+    [
+      "Dimensiunea și culoarea subtitrărilor",
+      "Ajustați aspectul când este acceptat."
+    ],
+    [
+      "Centru de subtitrări",
+      "Spațiu de lucru pentru subtitrările sursei video curente."
+    ],
+    [
+      "Editor autonom de subtitrări",
+      "Importați, adăugați, editați și ștergeți intrări fără video. Exportați o copie SRT/VTT separată."
+    ]
+  ],
+  "uk": [
+    [
+      "Бажана мова зовнішніх субтитрів",
+      "Задає пріоритет при наступному відкритті незалежно від онлайн-пошуку."
+    ],
+    [
+      "Вбудовані й зовнішні субтитри",
+      "Виберіть доступну доріжку або завантажте субтитри. Підтримка залежить від програвача."
+    ],
+    [
+      "Пошук і завантаження субтитрів",
+      "Відкрийте онлайн-розділ і налаштуйте облікові дані постачальника за потреби."
+    ],
+    [
+      "Перевірка й пакетний пошук субтитрів",
+      "Перевірте списки відео, відсутні субтитри й результати перед збереженням."
+    ],
+    [
+      "Синхронізація та редагування субтитрів",
+      "Спробуйте затримку, опорні точки або автоматичну синхронізацію. Перевірте результат."
+    ],
+    [
+      "Видобування вбудованих субтитрів",
+      "Перегляньте доступні доріжки й видобудьте підтримуваний текст."
+    ],
+    [
+      "Редактор субтитрів",
+      "Відредагуйте текст або час і перевірте перед збереженням."
+    ],
+    [
+      "Імпорт файлу субтитрів або RAR",
+      "Імпортуйте поруч із відео; для RAR за потреби потрібен сумісний 7-Zip."
+    ],
+    [
+      "Пакетна обробка субтитрів",
+      "Виберіть файли й перевірте результати перед збереженням."
+    ],
+    [
+      "Зберегти SRT і VTT",
+      "Збережіть синхронізовану копію під новою назвою."
+    ],
+    [
+      "Розмір і колір субтитрів",
+      "Налаштуйте вигляд за наявності підтримки."
+    ],
+    [
+      "Центр субтитрів",
+      "Робоча область субтитрів для поточного джерела відео."
+    ],
+    [
+      "Автономний редактор субтитрів",
+      "Імпортуйте, додавайте, редагуйте й вилучайте записи без відео. Експортуйте окрему копію SRT/VTT."
+    ]
+  ]
+};
+function localEntry(lang,target){const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
