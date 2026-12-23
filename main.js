@@ -1072,6 +1072,18 @@ function createWindow() {
       await js("showTab('home');1");
       check('catalogue Home shows real audio and photo counts',await until("document.getElementById('homeCatalogAudio').textContent==='1'&&document.getElementById('homeCatalogPhoto').textContent==='1'&&document.querySelectorAll('#homeCatalogRows button').length===2"));
       check('catalogue cache contains only relative display rows',await js("(()=>{const v=JSON.parse(localStorage.getItem('waveframe.mediaCatalog'));return OpsisFeatureGuide.validCatalogSnapshot(v)&&v.rows.length===2&&v.rows.every(r=>!Object.hasOwn(r,'path'))&&!Object.hasOwn(WaveframeBackup.collect(localStorage),'waveframe.mediaCatalog')})()"));
+      check('music cache tests wait for existing metadata reader',await until("!metadataScanBusy&&metadataQueue.diagnostics().active===0&&metadataQueue.diagnostics().pending===0",12000));
+      const cachePath=path.join(root,'sample.wav'),cacheStart=metadataCache.diagnostics();
+      const firstMeta=await js("waveframe.readMetadata("+JSON.stringify(cachePath)+")");
+      const secondMeta=await js("waveframe.readMetadata("+JSON.stringify(cachePath)+")");
+      check('music cache real WAV repeated metadata read hits',!!firstMeta&&JSON.stringify(firstMeta)===JSON.stringify(secondMeta)&&metadataCache.diagnostics().hits>cacheStart.hits);
+      const cacheSaved=metadataCache.flush(),diskFile=path.join(app.getPath('userData'),'music-metadata-cache-v1.json');
+      check('music cache writes bounded private derived data',cacheSaved&&fs.existsSync(diskFile)&&fs.statSync(diskFile).size<=16*1024*1024&&!fs.readFileSync(diskFile,'utf8').includes(cachePath));
+      const cold=require('./music-metadata-cache').createMusicMetadataCache({file:diskFile,source:require('./music-tags').stableTrackSource});
+      let reparsed=false;const coldMeta=await cold.read(cachePath,{readUncached:async()=>{reparsed=true;return null;}});
+      check('music cache cold instance reuses actual persisted metadata',!reparsed&&JSON.stringify(coldMeta)===JSON.stringify(firstMeta)&&cold.diagnostics().hits===1);
+      await js("document.getElementById('metadataClearCache').click();1");
+      check('music cache actual clear control removes disk records without deleting source',await until("document.getElementById('metadataCacheStatus').textContent===cacheUi().cleared")&&JSON.parse(fs.readFileSync(diskFile,'utf8')).rows.length===0&&fs.existsSync(cachePath));
       const revision=catalogRevision;
       check('catalogue rejects path traversal and stale revision',await js("Promise.all([waveframe.catalogOpen("+revision+",'../outside.png'),waveframe.catalogOpen("+Math.max(0,revision-1)+",'sample.png')]).then(r=>r.every(x=>x===null))"));
       const admitted=await js("waveframe.catalogOpen("+revision+",'sample.png')");
@@ -1119,14 +1131,19 @@ function createWindow() {
     }catch{return {error:'unreadable'};}
     finally{lyricsBusy=false;}
   });
+  const metadataTags=require('./music-tags');
+  const metadataCache=require('./music-metadata-cache').createMusicMetadataCache({file:path.join(app.getPath('userData'),'music-metadata-cache-v1.json'),source:metadataTags.stableTrackSource});
+  app.once('will-quit',()=>metadataCache.flush());
+  ipcMain.handle('metadata:cache-clear',e=>fromMain(e)&&!win.isDestroyed()&&metadataCache.clear());
   let metadataReadBusy=false;
   ipcMain.handle('metadata:read', async (event, filePath) => {
     if(metadataReadBusy)return null;
     metadataReadBusy=true;
     try {
       if (!fromMain(event) || typeof filePath !== 'string' || !path.isAbsolute(filePath) || !AUDIO_FILE_EXTENSIONS.includes(path.extname(filePath).toLowerCase())) return null;
-      const tags=require('./music-tags');
-      const meta=await tags.readStableTrackMetadata(filePath,{allowed:()=>fromMain(event)});
+      const tags=metadataTags,allowed=()=>fromMain(event)&&!win.isDestroyed();
+      return await metadataCache.read(filePath,{allowed,readUncached:async safePath=>{
+      const meta=await tags.readStableTrackMetadata(safePath,{allowed});
       if(!meta)return null;
       const { common } = meta;
       const displayed=tags.readTrackText(meta);
@@ -1156,6 +1173,7 @@ function createWindow() {
         ...tags.libraryTagFields(common),
         picture,
       };
+      }});
     } catch {
       return null;
     }finally{metadataReadBusy=false;}

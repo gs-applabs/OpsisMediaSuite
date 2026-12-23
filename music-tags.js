@@ -61,23 +61,25 @@ function libraryTagFields(common={}){
 // Share the existing canonical local-path and media-ticket identity policies.
 // Do not deliver metadata from a replaced file or a renderer which lost admission
 // during the asynchronous parser load/read. This is read-only, not a file grant.
-async function readStableTrackMetadata(filePath,{skipCovers=false,allowed=()=>true,singleLink=false,loadParser=()=>import('music-metadata')}={}){
+function stableTrackSource(filePath,{allowed=()=>true,singleLink=false}={}){
  const {localPath}=require('./local-media-policy'),{mediaIdentitySync}=require('./media-stream');
- const extensions=require('./music-library').MUSIC_EXTENSIONS;
  try{
   if(!allowed())return null;
   const file=localPath(filePath);
-  if(!file||!extensions.includes(path.extname(file).toLowerCase()))return null;
-  const identity=mediaIdentitySync(file);
-  const current=()=>{
-   if(!identity||!allowed()||localPath(filePath)!==file||mediaIdentitySync(file)!==identity)return false;
-   const stat=F.statSync(file);
-   return stat.isFile()&&stat.size<=maxFile&&(!singleLink||stat.nlink===1);
-  };
-  if(!current())return null;
+  if(!file||!require('./music-library').MUSIC_EXTENSIONS.includes(path.extname(file).toLowerCase()))return null;
+  const identity=mediaIdentitySync(file),stat=F.statSync(file);
+  if(!identity||!stat.isFile()||stat.size>maxFile||(singleLink&&stat.nlink!==1)||mediaIdentitySync(file)!==identity||!allowed())return null;
+  return {file,identity};
+ }catch{return null;}
+}
+async function readStableTrackMetadata(filePath,{skipCovers=false,allowed=()=>true,singleLink=false,loadParser=()=>import('music-metadata')}={}){
+ try{
+  const source=stableTrackSource(filePath,{allowed,singleLink});
+  if(!source)return null;
+  const current=()=>{const next=stableTrackSource(filePath,{allowed,singleLink});return next?.file===source.file&&next.identity===source.identity;};
   const parser=await loadParser();
   if(!current())return null;
-  const metadata=await parser.parseFile(file,{duration:false,skipCovers});
+  const metadata=await parser.parseFile(source.file,{duration:false,skipCovers});
   return current()?metadata:null;
  }catch{return null;}
 }
@@ -380,4 +382,4 @@ function lyricsText(common){
  const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
  return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
 }
-module.exports={selectedTagPreview,lyricsText,readLocalCover,infer,clean,readTrackText,libraryTagFields,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+module.exports={selectedTagPreview,lyricsText,readLocalCover,infer,clean,readTrackText,libraryTagFields,stableTrackSource,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

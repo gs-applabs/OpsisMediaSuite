@@ -2905,6 +2905,17 @@ let metadataUiBusy=false;
 const metadataProgress=document.getElementById('metadataProgress');
 const metadataCancel=document.getElementById('metadataCancel');
 const inferDisplay=document.getElementById('metadataInferDisplay');
+const metadataClearCache=document.getElementById('metadataClearCache'),metadataCacheStatus=document.getElementById('metadataCacheStatus');
+const cacheUi=()=>OpsisFeatureGuide.metadataCacheUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+function syncMetadataCacheLabel(){metadataClearCache.textContent=cacheUi().title;metadataCacheStatus.textContent='';}
+metadataClearCache.addEventListener('click',async()=>{
+ if(metadataClearCache.disabled)return;
+ metadataClearCache.disabled=true;
+ try{const ok=await window.waveframe.clearMetadataCache();metadataCacheStatus.textContent=ok?cacheUi().cleared:cacheUi().failed;}
+ catch{metadataCacheStatus.textContent=cacheUi().failed;}
+ finally{metadataClearCache.disabled=false;}
+});
+document.addEventListener('waveframe:language-changed',syncMetadataCacheLabel);syncMetadataCacheLabel();
 inferDisplay.checked=localStorage.getItem('waveframe.metadata.inferDisplay')==='true';
 inferDisplay.addEventListener('change',()=>{WaveframeBackup.persist(localStorage,'waveframe.metadata.inferDisplay',String(inferDisplay.checked));scheduleMetadataScan();});
 metadataCancel.addEventListener('click',async()=>{metadataCancel.disabled=true;await window.waveframe.cancelMetadata();});
