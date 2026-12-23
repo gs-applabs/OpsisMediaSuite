@@ -305,3 +305,15 @@ test('focus refresh during export waits for unlock without redirecting destinati
  f.lock(false);p.sync();await new Promise(setImmediate);
  assert.equal(f.calls(),n+1);assert.equal(p.request().device,'Office');assert.equal(p.available(),true);
 });
+
+test('time spent reading the print confirmation does not expire the print job',async t=>{
+ const sender=makeSender(),e={sender,senderFrame:sender.mainFrame};
+ M.init({getMainWin:()=>({isDestroyed:()=>false,webContents:sender}),resolveFfmpegPath:()=>null});
+ const bytes=new Uint8Array([255,216,255,192,0,7,8,0,80,0,120,255,217]);
+ t.mock.timers.enable({apis:['setTimeout']});
+ printFixture={printers:[{name:'Office queue'}],prompts:[],submissions:[],confirm:async()=>{t.mock.timers.tick(10*60*1000);await new Promise(setImmediate);return {response:1};}};
+ try{
+  assert.equal((await handlers['photo:collage-print'](e,{bytes,device:'Office queue',copies:1,options:{paper:'A4',orientation:'portrait',margin:10,fit:'contain'},lang:'en'})).ok,true);
+  assert.equal(printFixture.submissions.length,1);
+ }finally{printFixture=null;}
+});

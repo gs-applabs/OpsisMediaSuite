@@ -108,3 +108,14 @@ test('pipe backpressure retains only the latest snapshots and suppresses duplica
   assert.equal(h.sent.length,3);
   h.widget.close();h.children[0].emit('exit');
 });
+test('a helper whose pipe breaks is reported as ended and is not respawned until there is something new to show',async()=>{
+  const h=harness();
+  h.widget.setEnabled(true,{lang:'en',labels});h.say({type:'ready'});await h.tick();
+  h.children[0].stdin.emit('error',Object.assign(new Error('EPIPE'),{code:'EPIPE'}));
+  h.children[0].emit('exit');
+  assert.equal(h.children.length,1);
+  assert.equal(h.statuses.at(-1),'HELPER-EXIT');
+  h.widget.update({title:'Next song',playing:true});
+  assert.equal(h.children.length,2);
+  h.widget.close();h.children[1].emit('exit');
+});

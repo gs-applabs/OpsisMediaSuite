@@ -804,7 +804,9 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
     // Leave 1 mm slack on each dimension for Chromium page rounding.
     const layout=P.pdfLayout(d.width,d.height,options);if(!layout)return null;
     const {landscape,width,height,margin,fit,contentWidth:wide,contentHeight:high}=layout;
-    let win,timer;
+    let win,timer,expire;
+    // The deadline covers rendering and spooling, not the time the user reads our confirmation.
+    const armDeadline=()=>{timer=setTimeout(expire,print?300000:30000);};
     try{
       win=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,partition:'opsis-photo-print'}});
       const wc=win.webContents;
@@ -830,7 +832,9 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
               const match=PrintDevices.selection(userJob.device,printers);
               if(!match.ok)return {ok:false,code:'no-printer'};
               const p=printers.find(x=>x.name===match.device),l=require('./renderer/feature-guide').printerUi(userJob.lang);
+              clearTimeout(timer);
               const r=await dialog.showMessageBox(getMainWin(),{type:'question',title:l.confirm,message:l.confirm,detail:p.displayName+(p.name!==p.displayName?'\n'+p.name:'')+'\n'+layout.paper+' · '+width+' × '+height+' mm\n'+l.copies+': '+userJob.copies,buttons:[l.cancel,l.print],defaultId:0,cancelId:0,noLink:true});
+              armDeadline();
               if(r.response!==1||!userJob.allowed())return {ok:false,canceled:true};
               if(!PrintDevices.selection(match.device,PrintDevices.normalizePrinters(await wc.getPrintersAsync())).ok)return {ok:false,code:'no-printer'};
               if(!userJob.allowed())return {ok:false,canceled:true};
@@ -868,7 +872,7 @@ function init({ getMainWin, resolveFfmpegPath, getSystemDefaultPrinter=readSyste
         const pdf=await wc.printToPDF({preferCSSPageSize:true,printBackground:true});
         return Buffer.isBuffer(pdf)&&pdf.length<=MAX_SAVE_BYTES&&pdfPageCount(pdf)===1?pdf:null;
       };
-      return await Promise.race([work(),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),print?300000:30000);})]);
+      return await Promise.race([work(),new Promise(resolve=>{expire=()=>resolve(null);armDeadline();})]);
     }catch{return null;}finally{clearTimeout(timer);if(win&&!win.isDestroyed())win.destroy();}
   }
   // Project files are bounded data only; opening never grants their source paths.
