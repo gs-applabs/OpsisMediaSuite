@@ -2306,6 +2306,17 @@ syncHomeLabels();
 (function mountMediaCatalog(){
  const $=id=>document.getElementById('homeCatalog'+id),key='waveframe.mediaCatalog';
  let snapshot=null,attached=false,watching=false,busy=false,revision=0,page=0,error=false,localBusy=false,lastSaved=null;
+ const musicSync=OpsisFeatureGuide.createCatalogMusicSync({
+  open:(rev,relative)=>window.waveframe.catalogOpen(rev,relative),
+  append:paths=>appendMusicFolderPaths(paths).added,
+  onChange:()=>renderMusicSync()
+ });
+ function renderMusicSync(){
+  const l=OpsisFeatureGuide.catalogMusicUi(document.documentElement.lang),s=musicSync.status();
+  $('MusicLabel').textContent=l.title;$('MusicHint').textContent=l.hint;$('MusicSync').checked=s.enabled;
+  $('MusicSync').disabled=!s.enabled&&(!attached||!watching||busy||localBusy||!snapshot?.complete||s.limited);
+  $('MusicStatus').textContent=s.waiting?l.waiting:s.enabled||s.added||s.failed||s.limited?l.counts.replace('{n}',s.added).replace('{p}',s.pending)+(s.failed||s.limited?' · '+l.partial:''):'';
+ }
  try{const raw=WaveframeBackup.readPreference(localStorage,key);if(raw)snapshot=JSON.parse(raw);}catch{}
  function render(){
   const l=OpsisFeatureGuide.catalogUi(document.documentElement.lang);
@@ -2313,6 +2324,7 @@ syncHomeLabels();
   $('Kind').setAttribute('aria-label',l.kind);$('Prev').setAttribute('aria-label',t('vp.moveUp'));$('Next').setAttribute('aria-label',t('vp.moveDown'));
   const locked=busy||localBusy;$('Pick').disabled=locked;$('Refresh').disabled=locked||!attached;$('Clear').disabled=locked||!snapshot;
   $('Watch').checked=watching;$('Watch').disabled=locked||!attached;
+  renderMusicSync();
   const rows=snapshot?.rows||[];
   for(const [id,k] of [['Audio','audio'],['Video','video'],['Photo','photo']])$(id).textContent=String(rows.filter(r=>r.kind===k).length);
   $('Status').textContent=error?l.error:locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+' · '+new Date(snapshot.checked).toLocaleString(document.documentElement.lang)+(snapshot.complete?'':' · '+l.partial)+(snapshot.delta?' · +'+snapshot.delta.added+' / ~'+snapshot.delta.changed+' / −'+(snapshot.delta.removed??'—'):'');
@@ -2334,7 +2346,7 @@ syncHomeLabels();
    snapshot=state.snapshot;const raw=JSON.stringify(snapshot);
    if(lastSaved!==raw){lastSaved=raw;if(!WaveframeBackup.persist(localStorage,key,raw))error=true;}
   }else if(attached)error=true;
-  render();
+  musicSync.receive(state);render();
  }
  async function action(fn,clear=false){
   if(localBusy||busy)return;localBusy=true;error=false;render();
@@ -2343,7 +2355,8 @@ syncHomeLabels();
  }
  $('Pick').addEventListener('click',()=>void action(()=>window.waveframe.catalogPick()));
  $('Refresh').addEventListener('click',()=>void action(()=>window.waveframe.catalogRefresh()));
- $('Watch').addEventListener('change',()=>{const on=$('Watch').checked;void action(()=>window.waveframe.catalogWatch(on));});
+ $('Watch').addEventListener('change',()=>{const on=$('Watch').checked;if(!on)musicSync.setEnabled(false);void action(()=>window.waveframe.catalogWatch(on));});
+ $('MusicSync').addEventListener('change',()=>{musicSync.setEnabled($('MusicSync').checked);renderMusicSync();});
  $('Clear').addEventListener('click',()=>void action(()=>window.waveframe.catalogClear(),true));
  for(const id of ['Query','Kind'])$(id).addEventListener(id==='Query'?'input':'change',()=>{page=0;render();});
  $('Prev').addEventListener('click',()=>{page--;render();});$('Next').addEventListener('click',()=>{page++;render();});
@@ -3204,6 +3217,18 @@ for(const button of libraryViewGroup.querySelectorAll('[data-library-view]'))but
  selectedAlbum='';renderPlaylist(false);
 });
 const renderedMusicRows=new WeakMap();
+// Single append path for explicit folder imports and authorized catalogue sync.
+function appendMusicFolderPaths(paths){
+ const existing=new Set(playlist.map(x=>OpsisFeatureGuide.musicPathKey(x.path)).filter(Boolean));
+ let added=0,duplicates=0;
+ for(const p of paths){
+  const key=OpsisFeatureGuide.musicPathKey(p),url=pathToFileUrl(p);if(!key||!url)continue;
+  if(existing.has(key)){duplicates++;continue;}existing.add(key);
+  playlist.push({path:p,url,name:p.split(/[\\/]/).pop().replace(/\.[^/.]+$/,'')});added++;
+ }
+ if(added){renderPlaylist();scheduleMetadataScan();}
+ return {added,duplicates};
+}
 const playlistFolder=document.getElementById('playlistFolder'),playlistFolderCancel=document.getElementById('playlistFolderCancel');
 playlistFolderCancel.addEventListener('click',async()=>{
  playlistFolderCancel.disabled=true;
@@ -3216,14 +3241,7 @@ playlistFolder.addEventListener('click',async()=>{
   const result=await window.waveframe.importMusicFolder();
   if(result?.cancelled)return;
   if(!result||result.error){await showAlertDialog('Music library',result?.error||'Import unavailable');return;}
-  const existing=new Set(playlist.map(x=>OpsisFeatureGuide.musicPathKey(x.path)).filter(Boolean));
-  let added=0,duplicates=0;
-  for(const p of result.files||[]){
-   const key=OpsisFeatureGuide.musicPathKey(p),url=pathToFileUrl(p);if(!key||!url)continue;
-   if(existing.has(key)){duplicates++;continue;}existing.add(key);
-   playlist.push({path:p,url,name:p.split(/[\\/]/).pop().replace(/\.[^/.]+$/,'')});added++;
-  }
-  renderPlaylist();if(added)scheduleMetadataScan();
+  const {added,duplicates}=appendMusicFolderPaths(result.files||[]);
   await showAlertDialog(t('mu.library'),t('mu.imported').replace('{n}',added).replace('{d}',duplicates)+(result.truncated?' · '+t('mu.scanLimit'):'')+(result.skipped?' · '+t('mu.entriesSkipped').replace('{n}',result.skipped):''));
  }catch{await showAlertDialog(t('mu.library'),t('mu.importFailed'));}
  finally{playlistFolder.disabled=false;playlistFolderCancel.hidden=true;playlistFolderCancel.disabled=false;}

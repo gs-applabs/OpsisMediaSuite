@@ -989,9 +989,9 @@ function createWindow() {
   // cache is display-only, never an authorization token after restart.
   const library=require('./music-library');
   const {localDirectory}=require('./local-media-policy');
-  let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogWatch=null,catalogTimer=null,catalogDirty=false;
+  let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogRootEpoch=0,catalogWatch=null,catalogTimer=null,catalogDirty=false;
   function stopCatalogWatch(){if(catalogTimer!==null)clearTimeout(catalogTimer);catalogTimer=null;catalogWatch?.close();catalogWatch=null;catalogDirty=false;}
-  function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,busy:!!catalogJob,revision:catalogRevision,snapshot:catalogSnapshot};}
+  function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,busy:!!catalogJob,revision:catalogRevision,rootEpoch:catalogRootEpoch,snapshot:catalogSnapshot};}
   function publishCatalog(){if(!win.isDestroyed()&&isMainPage(win.webContents.mainFrame?.url,app.isPackaged))win.webContents.send('catalog:state',catalogState());}
   async function refreshCatalog(root,job){
     const same=root===catalogRoot;
@@ -999,7 +999,7 @@ function createWindow() {
     if(result.cancelled||job.cancelled||win.isDestroyed())return false;
     const complete=!result.truncated&&!result.failures;
     const delta=library.catalogDelta(same?catalogRows:[],result.rows,complete&&(!same||catalogSnapshot?.complete===true));
-    if(!same)stopCatalogWatch();
+    if(!same){stopCatalogWatch();catalogRootEpoch++;}
     catalogRoot=result.root;catalogRows=result.rows;
     catalogSnapshot={root:path.basename(result.root)||result.root,checked:Date.now(),complete,rows:result.rows.map(({path,...r})=>r),delta};
     catalogRevision++;return true;
@@ -1044,7 +1044,7 @@ function createWindow() {
     publishCatalog();return !!catalogWatch===on;
   });
   ipcMain.handle('catalog:clear',e=>{
-    if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;publishCatalog();return true;
+    if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;catalogRootEpoch++;publishCatalog();return true;
   });
   ipcMain.handle('catalog:open',async(e,revision,relative)=>{
     if(!fromMain(e)||win.isDestroyed()||catalogJob||!Number.isSafeInteger(revision)||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
@@ -1079,6 +1079,21 @@ function createWindow() {
       check('catalogue selected photo uses existing authorized reader',admitted?.kind==='photo'&&admitted.path===photo&&decoded?.bytes?.byteLength===image.length);
       const watched=await js("waveframe.catalogWatch(true)");check('explicit catalogue watch enabled on native runner',watched===true);
       if(watched){
+        // Use the actual opt-in, existing authorized read path and queue owner.
+        const before=await js("playlist.length"),priorIndex=await js("currentTrackIndex");
+        await js("document.getElementById('homeCatalogMusicSync').click();1");
+        check('music watch adds existing authorized audio without playback',await until("playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'sample.wav'))+")&&playlist.length==="+(before+1)+"&&currentTrackIndex==="+priorIndex));
+        fs.writeFileSync(path.join(root,'watch-new.wav'),wave);
+        check('music watch appends newly discovered real WAV',await until("playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+")&&playlist.length==="+(before+2),12000));
+        await js("(()=>{const i=playlist.findIndex(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+");if(i>=0)removeMusicOccurrence(i);return 1;})()");
+        await js("waveframe.catalogRefresh()");
+        check('music watch does not re-add a manually removed occurrence',await until("!document.getElementById('homeCatalogRefresh').disabled&&playlist.length==="+(before+1)+"&&!playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+")"));
+        await js("document.getElementById('homeCatalogMusicSync').click();1");
+        fs.writeFileSync(path.join(root,'watch-disabled.wav'),wave);
+        check('disabled music sync preserves queue while catalogue still watches',await until("document.getElementById('homeCatalogAudio').textContent==='3'&&playlist.length==="+(before+1),12000));
+        await js("(()=>{const i=playlist.findIndex(x=>x.path==="+JSON.stringify(path.join(root,'sample.wav'))+");if(i>=0)removeMusicOccurrence(i);return 1;})()");
+      }
+      if(watched){
         fs.writeFileSync(path.join(root,'second.png'),image);
         check('native watch reconciles new file in current Home view',await until("document.getElementById('homeCatalogPhoto').textContent==='2'&&!document.getElementById('homeCatalogRefresh').disabled",12000));
         check('catalogue watcher stops explicitly',await js("waveframe.catalogWatch(false)"));
@@ -1089,7 +1104,7 @@ function createWindow() {
       await js("document.getElementById('homeCatalogClear').click();1");
       check('clear catalogue removes cache but not original files',await until("localStorage.getItem('waveframe.mediaCatalog')===null&&document.getElementById('homeCatalogPhoto').textContent==='0'")&&fs.existsSync(photo));
     }finally{
-      stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;publishCatalog();
+      stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;catalogRootEpoch++;publishCatalog();
       fs.rmSync(dir,{recursive:true,force:true});
     }
   }

@@ -971,3 +971,28 @@ test('advanced music view validation preserves old shape, rejects malformed rule
  assert.deepEqual(guide.replaceMusicView([old],old,next),[next]);assert.equal(guide.replaceMusicView([old],{...old},next),null);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){assert.ok(Object.values(guide.musicRuleUi(lang)).every(v=>typeof v==='string'&&v.trim()));assert.equal(guide.rankedList(lang,guide.musicRuleUi(lang).title)[0].target,'playlistGroupField');}
 });
+
+test('catalogue music synchronization is opt-in, append-only, bounded and root-local',async()=>{
+ const row=(name,kind='audio')=>({relative:name,name,kind,size:10,modified:1}),state=(rev,rows,extra={})=>({attached:true,watching:true,busy:false,rootEpoch:1,revision:rev,snapshot:{root:'Music',checked:rev,complete:true,rows},...extra});
+ const a=row('a.mp3'),b=row('b.wav'),photo=row('cover.jpg','photo'),unsupported=row('track.aac'),opened=[],appended=[];
+ const c=guide.createCatalogMusicSync({open:async(rev,relative)=>{opened.push([rev,relative]);return {kind:'audio',path:'C:/Music/'+relative};},append:paths=>{appended.push(...paths);return paths.length;}});
+ c.receive(state(1,[a,photo,unsupported]));await c.whenIdle();assert.deepEqual(opened,[]);assert.ok(c.setEnabled(true));await c.whenIdle();assert.deepEqual(opened,[[1,'a.mp3']]);assert.deepEqual(appended,['C:/Music/a.mp3']);
+ c.receive(state(2,[a,b,photo]));await c.whenIdle();assert.deepEqual(opened,[[1,'a.mp3'],[2,'b.wav']]);assert.equal(c.status().added,2);
+ c.receive(state(3,[a]));await c.whenIdle();c.receive(state(4,[a,b]));await c.whenIdle();assert.equal(appended.length,2);
+ c.setEnabled(false);c.receive(state(5,[a,b,row('c.flac')]));await c.whenIdle();assert.equal(appended.length,2);assert.ok(c.setEnabled(true));await c.whenIdle();assert.equal(appended.length,3);
+ c.receive(state(6,[a],{rootEpoch:2}));await c.whenIdle();assert.equal(c.status().enabled,false);assert.equal(c.status().added,0);assert.equal(appended.length,3);
+ assert.ok(c.setEnabled(true));await c.whenIdle();assert.equal(appended.length,4);c.receive(state(7,[a,b],{rootEpoch:2,watching:false}));await c.whenIdle();assert.equal(c.status().enabled,false);assert.equal(appended.length,4);
+ const capped=guide.createCatalogMusicSync({limit:1,open:async(_rev,relative)=>({kind:'audio',path:'C:/Music/'+relative}),append:p=>p.length});capped.receive(state(1,[a,b]));assert.ok(capped.setEnabled(true));await capped.whenIdle();assert.equal(capped.status().added,1);assert.equal(capped.status().limited,true);assert.equal(capped.setEnabled(true),false);
+});
+test('catalogue music sync discards stale asynchronous admission and retries only on a fresh stable revision',async()=>{
+ const row=(name)=>({relative:name,name,kind:'audio',size:10,modified:1}),state=(rev,rows,extra={})=>({attached:true,watching:true,busy:false,rootEpoch:1,revision:rev,snapshot:{root:'Music',checked:rev,complete:true,rows},...extra});
+ let resolve,opened=0,appended=[];const a=row('a.wav'),b=row('b.wav');
+ const c=guide.createCatalogMusicSync({open:async()=>{opened++;return new Promise(r=>{resolve=r;});},append:paths=>{appended.push(...paths);return paths.length;}});
+ c.receive(state(1,[a]));assert.ok(c.setEnabled(true));await Promise.resolve();assert.equal(opened,1);
+ c.receive(state(2,[b],{rootEpoch:2}));resolve({kind:'audio',path:'C:/old/a.wav'});await c.whenIdle();assert.deepEqual(appended,[]);assert.equal(c.status().enabled,false);
+ c.receive({...state(3,[b],{rootEpoch:2}),snapshot:{root:'Music',checked:3,complete:false,rows:[b]}});assert.equal(c.setEnabled(true),false);
+ c.receive(state(4,[b],{rootEpoch:2}));assert.ok(c.setEnabled(true));await Promise.resolve();c.setEnabled(false);resolve({kind:'audio',path:'C:/new/b.wav'});await c.whenIdle();assert.deepEqual(appended,[]);
+ let attempts=0;const retry=guide.createCatalogMusicSync({open:async()=>{attempts++;return attempts===1?null:{kind:'audio',path:'C:/new/b.wav'};},append:p=>p.length});retry.receive(state(1,[b]));retry.setEnabled(true);await retry.whenIdle();assert.equal(attempts,1);assert.equal(retry.status().failed,1);
+ retry.receive(state(1,[b]));await retry.whenIdle();assert.equal(attempts,1);retry.receive(state(2,[b],{busy:true}));await retry.whenIdle();assert.equal(attempts,1);retry.receive(state(2,[b]));await retry.whenIdle();assert.equal(attempts,2);assert.equal(retry.status().added,1);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.catalogMusicUi(lang);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v.trim()));assert.ok(ui.counts.includes('{n}')&&ui.counts.includes('{p}'));}
+});
