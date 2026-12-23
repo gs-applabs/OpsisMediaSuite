@@ -877,7 +877,1343 @@ const homeMusicGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: remaining Music workspace guide routes, explicit per-locale copy.
+const musicWorkspaceGuideIds=["vpPasteUrl","btnUrl","btnMic","crossfade","vpImportM3u","vpSavePl","btnTestTone","mixedQueueMode","mixedVolume","playlistGroupField","playlistSaveView","vpOpenFolder","mixedQueuePanel","playlistExport","playlistLyrics","playlistLibraryView","playlistResizeHandle","playlistDockMode"];
+const musicWorkspaceGuideLocales={
+  "fr": [
+    [
+      "Coller une URL",
+      "Confirmez avant d’ouvrir une adresse HTTP(S)."
+    ],
+    [
+      "Ouvrir une URL multimédia",
+      "Ouvrez une URL HTTP(S) directe compatible de musique ou de vidéo."
+    ],
+    [
+      "Microphone",
+      "Utilisez un microphone pour le traitement en direct avec autorisation."
+    ],
+    [
+      "Fondu enchaîné",
+      "Ouvrez la liste et réglez la durée de transition."
+    ],
+    [
+      "Importer une liste M3U",
+      "Importez les sources locales et réseau compatibles."
+    ],
+    [
+      "Listes mixtes enregistrées",
+      "Enregistrez, chargez ou retirez les listes sauvegardées."
+    ],
+    [
+      "Tonalité de test",
+      "Vérifiez le son avec une tonalité synthétique."
+    ],
+    [
+      "Aléatoire et répétition",
+      "Réglez l’ordre de lecture et la répétition."
+    ],
+    [
+      "Volume et sourdine",
+      "Réglez le volume du média actif."
+    ],
+    [
+      "Collections musicales",
+      "Filtrez par artiste, album, genre ou historique (récents, les plus écoutés, jamais lus), sans changer l’ordre de lecture. L’historique reste sur cet ordinateur et un bouton permet de l’effacer."
+    ],
+    [
+      "Vues musicales enregistrées",
+      "Enregistrez une recherche, une collection ou un filtre de doublons nommé ; il est recalculé sans changer l’ordre de lecture."
+    ],
+    [
+      "Ouvrir un dossier multimédia",
+      "Ajoutez les musiques et vidéos compatibles avec le sélecteur de dossiers existant."
+    ],
+    [
+      "File unique musique et vidéo",
+      "Lisez, déplacez, retirez et exportez les éléments de la séquence mixte."
+    ],
+    [
+      "Exporter la liste musicale",
+      "Enregistre les chemins et adresses dans un nouveau fichier M3U8 ; ne remplace jamais un fichier."
+    ],
+    [
+      "Paroles intégrées",
+      "Affiche les paroles déjà stockées dans le fichier actuel ; aucun téléchargement."
+    ],
+    [
+      "Vue de la bibliothèque",
+      "Choisissez la liste, la grille de pochettes ou la vue par album sans modifier l’ordre de la file."
+    ],
+    [
+      "Hauteur de la liste",
+      "Redimensionnez la liste par disposition, par glissement ou au clavier."
+    ],
+    [
+      "Ancrage de la liste",
+      "Placement en bas, à gauche ou à droite et largeur propre à chaque disposition."
+    ]
+  ],
+  "de": [
+    [
+      "URL einfügen",
+      "Bestätigen Sie vor dem Öffnen einer HTTP(S)-Adresse."
+    ],
+    [
+      "Medien-URL öffnen",
+      "Öffnen Sie eine kompatible direkte HTTP(S)-URL für Musik oder Video."
+    ],
+    [
+      "Mikrofon",
+      "Verwenden Sie mit Erlaubnis ein Mikrofon zur Live-Verarbeitung."
+    ],
+    [
+      "Überblenden",
+      "Öffnen Sie die Wiedergabeliste und stellen Sie die Übergangsdauer ein."
+    ],
+    [
+      "M3U-Liste importieren",
+      "Importieren Sie unterstützte lokale und Netzwerkquellen."
+    ],
+    [
+      "Gespeicherte gemischte Listen",
+      "Speichern, laden oder entfernen Sie gespeicherte Wiedergabelisten."
+    ],
+    [
+      "Testton",
+      "Prüfen Sie den Ton mit einem synthetischen Signal."
+    ],
+    [
+      "Zufall und Wiederholung",
+      "Stellen Sie Wiedergabereihenfolge und Wiederholung ein."
+    ],
+    [
+      "Lautstärke und Stummschaltung",
+      "Regeln Sie die Lautstärke des aktiven Mediums."
+    ],
+    [
+      "Musiksammlungen",
+      "Filtern Sie nach Interpret, Album, Genre oder Verlauf (zuletzt, am häufigsten, nie gespielt), ohne die Wiedergabereihenfolge zu ändern. Der Verlauf bleibt auf diesem Computer und lässt sich per Schaltfläche löschen."
+    ],
+    [
+      "Gespeicherte Musikansichten",
+      "Speichern Sie eine benannte Suche, Sammlung oder Dublettenfilterung; sie wird ohne Änderung der Wiedergabereihenfolge neu berechnet."
+    ],
+    [
+      "Medienordner öffnen",
+      "Fügen Sie unterstützte Musik und Videos über die vorhandene Ordnerauswahl hinzu."
+    ],
+    [
+      "Gemeinsame Musik- und Videowarteschlange",
+      "Gemischte Einträge abspielen, verschieben, entfernen und exportieren."
+    ],
+    [
+      "Musikwiedergabeliste exportieren",
+      "Speichert Pfade und Adressen in einer neuen M3U8-Datei; überschreibt nie eine Datei."
+    ],
+    [
+      "Eingebettete Liedtexte",
+      "Zeigt im aktuellen Medium gespeicherte Liedtexte an; lädt nichts herunter."
+    ],
+    [
+      "Bibliotheksansicht",
+      "Wählen Sie Liste, Coverraster oder Albumansicht, ohne die Warteschlangenreihenfolge zu ändern."
+    ],
+    [
+      "Höhe der Wiedergabeliste",
+      "Ändern Sie die Listengröße je Layout durch Ziehen oder per Tastatur."
+    ],
+    [
+      "Wiedergabeliste andocken",
+      "Position unten, links oder rechts und Breite je Layout."
+    ]
+  ],
+  "es": [
+    [
+      "Pegar URL",
+      "Confirma antes de abrir una dirección HTTP(S)."
+    ],
+    [
+      "Abrir URL multimedia",
+      "Abre una URL HTTP(S) directa compatible de música o vídeo."
+    ],
+    [
+      "Micrófono",
+      "Usa un micrófono para procesamiento en directo con permiso."
+    ],
+    [
+      "Fundido cruzado",
+      "Abre la lista y ajusta la duración de la transición."
+    ],
+    [
+      "Importar lista M3U",
+      "Importa fuentes locales y de red compatibles."
+    ],
+    [
+      "Listas mixtas guardadas",
+      "Guarda, carga o elimina listas de reproducción guardadas."
+    ],
+    [
+      "Tono de prueba",
+      "Comprueba el sonido con un tono sintético."
+    ],
+    [
+      "Aleatorio y repetición",
+      "Configura el orden de reproducción y la repetición."
+    ],
+    [
+      "Volumen y silencio",
+      "Ajusta el volumen del medio activo."
+    ],
+    [
+      "Colecciones musicales",
+      "Filtra por artista, álbum, género o historial (recientes, más reproducidos, nunca reproducidos) sin cambiar el orden de reproducción. El historial permanece en este equipo y se borra con un botón."
+    ],
+    [
+      "Vistas musicales guardadas",
+      "Guarda una búsqueda, colección o filtro de duplicados con nombre; se recalcula sin alterar el orden de reproducción."
+    ],
+    [
+      "Abrir carpeta multimedia",
+      "Añade música y vídeos compatibles desde el selector de carpetas existente."
+    ],
+    [
+      "Cola unificada de música y vídeo",
+      "Reproduce, mueve, elimina y exporta la secuencia mixta."
+    ],
+    [
+      "Exportar lista musical",
+      "Guarda las rutas y direcciones en un nuevo archivo M3U8; nunca sobrescribe."
+    ],
+    [
+      "Letras integradas",
+      "Muestra las letras almacenadas en el archivo actual; no descarga nada."
+    ],
+    [
+      "Vista de biblioteca",
+      "Elige lista, cuadrícula de portadas o vista por álbum sin modificar el orden de la cola."
+    ],
+    [
+      "Altura de la lista",
+      "Cambia la altura por diseño arrastrando o usando el teclado."
+    ],
+    [
+      "Anclaje de la lista",
+      "Posición inferior, izquierda o derecha y anchura por diseño."
+    ]
+  ],
+  "it": [
+    [
+      "Incolla URL",
+      "Conferma prima di aprire un indirizzo HTTP(S)."
+    ],
+    [
+      "Apri URL multimediale",
+      "Apri un URL HTTP(S) diretto compatibile di musica o video."
+    ],
+    [
+      "Microfono",
+      "Usa un microfono per l’elaborazione in tempo reale con autorizzazione."
+    ],
+    [
+      "Dissolvenza incrociata",
+      "Apri la playlist e imposta la durata della transizione."
+    ],
+    [
+      "Importa playlist M3U",
+      "Importa sorgenti locali e di rete compatibili."
+    ],
+    [
+      "Playlist miste salvate",
+      "Salva, carica o rimuovi le playlist salvate."
+    ],
+    [
+      "Tono di prova",
+      "Verifica il suono con un tono sintetico."
+    ],
+    [
+      "Casuale e ripetizione",
+      "Imposta l’ordine di riproduzione e la ripetizione."
+    ],
+    [
+      "Volume e silenziamento",
+      "Regola il volume del contenuto attivo."
+    ],
+    [
+      "Raccolte musicali",
+      "Filtra per artista, album, genere o cronologia (recenti, più ascoltati, mai ascoltati) senza cambiare l’ordine di riproduzione. La cronologia resta sul computer e si cancella con un pulsante."
+    ],
+    [
+      "Viste musicali salvate",
+      "Salva una ricerca, raccolta o filtro dei duplicati con nome; viene ricalcolato senza cambiare l’ordine di riproduzione."
+    ],
+    [
+      "Apri cartella multimediale",
+      "Aggiungi musica e video compatibili dal selettore di cartelle esistente."
+    ],
+    [
+      "Coda unificata musica e video",
+      "Riproduci, sposta, rimuovi ed esporta la sequenza mista."
+    ],
+    [
+      "Esporta playlist musicale",
+      "Salva percorsi e indirizzi in un nuovo file M3U8; non sovrascrive mai."
+    ],
+    [
+      "Testi incorporati",
+      "Mostra i testi già presenti nel file corrente; non scarica nulla."
+    ],
+    [
+      "Vista libreria",
+      "Scegli elenco, griglia di copertine o vista album senza modificare l’ordine della coda."
+    ],
+    [
+      "Altezza playlist",
+      "Ridimensiona la playlist per layout trascinando o usando la tastiera."
+    ],
+    [
+      "Ancoraggio playlist",
+      "Posizione in basso, a sinistra o a destra e larghezza per layout."
+    ]
+  ],
+  "pt": [
+    [
+      "Colar URL",
+      "Confirme antes de abrir um endereço HTTP(S)."
+    ],
+    [
+      "Abrir URL multimédia",
+      "Abra um URL HTTP(S) direto compatível de música ou vídeo."
+    ],
+    [
+      "Microfone",
+      "Utilize um microfone para processamento em direto com autorização."
+    ],
+    [
+      "Transição cruzada",
+      "Abra a lista e defina a duração da transição."
+    ],
+    [
+      "Importar lista M3U",
+      "Importe fontes locais e de rede compatíveis."
+    ],
+    [
+      "Listas mistas guardadas",
+      "Guarde, carregue ou remova listas de reprodução guardadas."
+    ],
+    [
+      "Tom de teste",
+      "Verifique o som com um tom sintético."
+    ],
+    [
+      "Aleatório e repetição",
+      "Defina a ordem de reprodução e a repetição."
+    ],
+    [
+      "Volume e silenciamento",
+      "Ajuste o volume do conteúdo ativo."
+    ],
+    [
+      "Coleções musicais",
+      "Filtre por artista, álbum, género ou histórico (recentes, mais reproduzidos, nunca reproduzidos) sem alterar a ordem. O histórico fica neste computador e pode ser apagado com um botão."
+    ],
+    [
+      "Vistas musicais guardadas",
+      "Guarde uma pesquisa, coleção ou filtro de duplicados com nome; é recalculado sem alterar a ordem de reprodução."
+    ],
+    [
+      "Abrir pasta multimédia",
+      "Adicione música e vídeos compatíveis pelo seletor de pastas existente."
+    ],
+    [
+      "Fila unificada de música e vídeo",
+      "Reproduza, mova, remova e exporte a sequência mista."
+    ],
+    [
+      "Exportar lista musical",
+      "Guarda os caminhos e endereços num novo ficheiro M3U8; nunca substitui ficheiros."
+    ],
+    [
+      "Letras incorporadas",
+      "Mostra as letras existentes no ficheiro atual; nada é descarregado."
+    ],
+    [
+      "Vista da biblioteca",
+      "Escolha lista, grelha de capas ou vista por álbum sem alterar a ordem da fila."
+    ],
+    [
+      "Altura da lista",
+      "Redimensione a lista por disposição, arrastando ou usando o teclado."
+    ],
+    [
+      "Ancoragem da lista",
+      "Posição inferior, esquerda ou direita e largura por disposição."
+    ]
+  ],
+  "ru": [
+    [
+      "Вставить URL",
+      "Подтвердите открытие адреса HTTP(S)."
+    ],
+    [
+      "Открыть URL медиа",
+      "Откройте совместимый прямой HTTP(S)-адрес музыки или видео."
+    ],
+    [
+      "Микрофон",
+      "Используйте микрофон для обработки в реальном времени с разрешения."
+    ],
+    [
+      "Плавный переход",
+      "Откройте плейлист и задайте длительность перехода."
+    ],
+    [
+      "Импорт списка M3U",
+      "Импортируйте поддерживаемые локальные и сетевые источники."
+    ],
+    [
+      "Сохранённые смешанные списки",
+      "Сохраняйте, загружайте или удаляйте сохранённые плейлисты."
+    ],
+    [
+      "Тестовый тон",
+      "Проверьте звук с помощью синтетического тона."
+    ],
+    [
+      "Перемешивание и повтор",
+      "Задайте порядок воспроизведения и повтор."
+    ],
+    [
+      "Громкость и отключение звука",
+      "Регулируйте громкость активного медиа."
+    ],
+    [
+      "Музыкальные коллекции",
+      "Фильтруйте по исполнителю, альбому, жанру или истории (недавние, частые, ни разу не сыгранные), не меняя порядок воспроизведения. История остаётся на компьютере и очищается кнопкой."
+    ],
+    [
+      "Сохранённые представления музыки",
+      "Сохраните именованный поиск, коллекцию или фильтр дубликатов; результат пересчитывается без изменения порядка воспроизведения."
+    ],
+    [
+      "Открыть папку медиа",
+      "Добавьте поддерживаемую музыку и видео через имеющийся диалог выбора папки."
+    ],
+    [
+      "Общая очередь музыки и видео",
+      "Воспроизводите, перемещайте, удаляйте и экспортируйте смешанную последовательность."
+    ],
+    [
+      "Экспорт музыкального плейлиста",
+      "Сохраняет пути и адреса в новый файл M3U8; никогда не перезаписывает файл."
+    ],
+    [
+      "Встроенные тексты песен",
+      "Показывает тексты, уже содержащиеся в текущем файле; ничего не загружает."
+    ],
+    [
+      "Вид библиотеки",
+      "Выберите список, сетку обложек или вид альбомов без изменения очереди."
+    ],
+    [
+      "Высота плейлиста",
+      "Меняйте размер списка для каждой компоновки перетаскиванием или клавиатурой."
+    ],
+    [
+      "Закрепление плейлиста",
+      "Положение снизу, слева или справа и ширина для каждой компоновки."
+    ]
+  ],
+  "tr": [
+    [
+      "URL yapıştır",
+      "HTTP(S) adresini açmadan önce onaylayın."
+    ],
+    [
+      "Medya URL’si aç",
+      "Uyumlu doğrudan HTTP(S) müzik veya video URL’sini açın."
+    ],
+    [
+      "Mikrofon",
+      "İzin vererek canlı işleme için mikrofon kullanın."
+    ],
+    [
+      "Çapraz geçiş",
+      "Çalma listesini açıp geçiş süresini ayarlayın."
+    ],
+    [
+      "M3U listesi içe aktar",
+      "Desteklenen yerel ve ağ kaynaklarını içe aktarın."
+    ],
+    [
+      "Kayıtlı karma listeler",
+      "Kayıtlı çalma listelerini kaydedin, yükleyin veya kaldırın."
+    ],
+    [
+      "Test tonu",
+      "Sentetik bir tonla sesi kontrol edin."
+    ],
+    [
+      "Karıştır ve tekrarla",
+      "Oynatma sırasını ve tekrarı ayarlayın."
+    ],
+    [
+      "Ses düzeyi ve sessiz",
+      "Etkin medyanın ses düzeyini ayarlayın."
+    ],
+    [
+      "Müzik koleksiyonları",
+      "Oynatma sırasını değiştirmeden sanatçı, albüm, tür veya geçmişe (son, en çok, hiç çalınmayan) göre filtreleyin. Geçmiş bu bilgisayarda kalır ve tek düğmeyle silinir."
+    ],
+    [
+      "Kayıtlı müzik görünümleri",
+      "Adlandırılmış arama, koleksiyon veya yinelenen öğe filtresi kaydedin; oynatma sırası değişmeden yeniden hesaplanır."
+    ],
+    [
+      "Medya klasörü aç",
+      "Mevcut klasör seçiciyle desteklenen müzik ve videoları ekleyin."
+    ],
+    [
+      "Birleşik müzik ve video kuyruğu",
+      "Karma diziyi oynatın, taşıyın, kaldırın ve dışa aktarın."
+    ],
+    [
+      "Müzik listesini dışa aktar",
+      "Yolları ve adresleri yeni M3U8 dosyasına kaydeder; üzerine yazmaz."
+    ],
+    [
+      "Gömülü şarkı sözleri",
+      "Geçerli dosyada bulunan sözleri gösterir; hiçbir şey indirmez."
+    ],
+    [
+      "Kitaplık görünümü",
+      "Kuyruk sırasını değiştirmeden liste, kapak ızgarası veya albüm görünümü seçin."
+    ],
+    [
+      "Çalma listesi yüksekliği",
+      "Her düzen için listeyi sürükleyerek veya klavyeyle boyutlandırın."
+    ],
+    [
+      "Çalma listesini yerleştir",
+      "Her düzen için alt, sol veya sağ konum ve genişlik."
+    ]
+  ],
+  "pl": [
+    [
+      "Wklej URL",
+      "Potwierdź przed otwarciem adresu HTTP(S)."
+    ],
+    [
+      "Otwórz URL multimediów",
+      "Otwórz zgodny bezpośredni adres HTTP(S) muzyki lub wideo."
+    ],
+    [
+      "Mikrofon",
+      "Użyj mikrofonu do przetwarzania na żywo za zgodą."
+    ],
+    [
+      "Płynne przejście",
+      "Otwórz listę i ustaw czas przejścia."
+    ],
+    [
+      "Import listy M3U",
+      "Importuj obsługiwane źródła lokalne i sieciowe."
+    ],
+    [
+      "Zapisane listy mieszane",
+      "Zapisuj, wczytuj lub usuwaj zapisane listy odtwarzania."
+    ],
+    [
+      "Sygnał testowy",
+      "Sprawdź dźwięk za pomocą syntetycznego tonu."
+    ],
+    [
+      "Losowanie i powtarzanie",
+      "Ustaw kolejność odtwarzania i powtarzanie."
+    ],
+    [
+      "Głośność i wyciszenie",
+      "Dostosuj głośność aktywnego medium."
+    ],
+    [
+      "Kolekcje muzyczne",
+      "Filtruj według wykonawcy, albumu, gatunku lub historii (ostatnie, najczęstsze, nigdy nieodtwarzane) bez zmiany kolejności. Historia pozostaje na komputerze i można ją wyczyścić przyciskiem."
+    ],
+    [
+      "Zapisane widoki muzyki",
+      "Zapisz nazwaną wyszukiwarkę, kolekcję lub filtr duplikatów; wynik jest przeliczany bez zmiany kolejności odtwarzania."
+    ],
+    [
+      "Otwórz folder multimediów",
+      "Dodaj obsługiwaną muzykę i wideo za pomocą istniejącego wyboru folderu."
+    ],
+    [
+      "Wspólna kolejka muzyki i wideo",
+      "Odtwarzaj, przenoś, usuwaj i eksportuj mieszaną sekwencję."
+    ],
+    [
+      "Eksport listy muzycznej",
+      "Zapisuje ścieżki i adresy w nowym pliku M3U8; nigdy nie nadpisuje pliku."
+    ],
+    [
+      "Osadzone teksty piosenek",
+      "Wyświetla teksty zapisane w bieżącym pliku; niczego nie pobiera."
+    ],
+    [
+      "Widok biblioteki",
+      "Wybierz listę, siatkę okładek lub widok albumów bez zmiany kolejności kolejki."
+    ],
+    [
+      "Wysokość listy odtwarzania",
+      "Zmieniaj rozmiar listy dla układu przeciągając lub używając klawiatury."
+    ],
+    [
+      "Dokowanie listy",
+      "Położenie na dole, z lewej lub prawej strony oraz szerokość dla układu."
+    ]
+  ],
+  "nl": [
+    [
+      "URL plakken",
+      "Bevestig voordat u een HTTP(S)-adres opent."
+    ],
+    [
+      "Media-URL openen",
+      "Open een compatibele directe HTTP(S)-URL voor muziek of video."
+    ],
+    [
+      "Microfoon",
+      "Gebruik met toestemming een microfoon voor liveverwerking."
+    ],
+    [
+      "Crossfade",
+      "Open de afspeellijst en stel de overgangsduur in."
+    ],
+    [
+      "M3U-afspeellijst importeren",
+      "Importeer ondersteunde lokale en netwerkbronnen."
+    ],
+    [
+      "Opgeslagen gemengde lijsten",
+      "Sla afspeellijsten op, laad ze of verwijder ze."
+    ],
+    [
+      "Testtoon",
+      "Controleer het geluid met een synthetische toon."
+    ],
+    [
+      "Willekeurig en herhalen",
+      "Stel de afspeelvolgorde en herhaling in."
+    ],
+    [
+      "Volume en dempen",
+      "Pas het volume van de actieve media aan."
+    ],
+    [
+      "Muziekcollecties",
+      "Filter op artiest, album, genre of geschiedenis (recent, vaakst, nooit afgespeeld) zonder de afspeelvolgorde te wijzigen. De geschiedenis blijft op deze computer en kan met één knop worden gewist."
+    ],
+    [
+      "Opgeslagen muziekweergaven",
+      "Sla een benoemde zoekopdracht, collectie of duplicatenfilter op; wordt opnieuw berekend zonder de afspeelvolgorde te wijzigen."
+    ],
+    [
+      "Mediamap openen",
+      "Voeg ondersteunde muziek en video's toe via de bestaande mapkiezer."
+    ],
+    [
+      "Gecombineerde muziek- en videowachtrij",
+      "Speel de gemengde reeks af, verplaats, verwijder en exporteer deze."
+    ],
+    [
+      "Muziekafspeellijst exporteren",
+      "Slaat paden en adressen op in een nieuw M3U8-bestand; overschrijft nooit."
+    ],
+    [
+      "Ingesloten songteksten",
+      "Toont teksten die al in het huidige bestand staan; downloadt niets."
+    ],
+    [
+      "Bibliotheekweergave",
+      "Kies lijst, omslagraster of albumweergave zonder de wachtrijvolgorde te wijzigen."
+    ],
+    [
+      "Hoogte afspeellijst",
+      "Pas de lijsthoogte per indeling aan door te slepen of via het toetsenbord."
+    ],
+    [
+      "Afspeellijst vastzetten",
+      "Plaats onder, links of rechts en breedte per indeling."
+    ]
+  ],
+  "sv": [
+    [
+      "Klistra in URL",
+      "Bekräfta innan en HTTP(S)-adress öppnas."
+    ],
+    [
+      "Öppna medie-URL",
+      "Öppna en kompatibel direkt HTTP(S)-adress för musik eller video."
+    ],
+    [
+      "Mikrofon",
+      "Använd en mikrofon för livebearbetning med tillstånd."
+    ],
+    [
+      "Övertoning",
+      "Öppna spellistan och ange övergångens längd."
+    ],
+    [
+      "Importera M3U-lista",
+      "Importera lokala källor och nätverkskällor som stöds."
+    ],
+    [
+      "Sparade blandade spellistor",
+      "Spara, läs in eller ta bort sparade spellistor."
+    ],
+    [
+      "Testton",
+      "Kontrollera ljudet med en syntetisk ton."
+    ],
+    [
+      "Blanda och upprepa",
+      "Ange uppspelningsordning och upprepning."
+    ],
+    [
+      "Volym och ljud av",
+      "Justera volymen för aktuellt medium."
+    ],
+    [
+      "Musiksamlingar",
+      "Filtrera efter artist, album, genre eller historik (senaste, mest spelade, aldrig spelade) utan att ändra uppspelningsordningen. Historiken finns kvar på datorn och kan rensas med en knapp."
+    ],
+    [
+      "Sparade musikvyer",
+      "Spara en namngiven sökning, samling eller dubblettfilter; räknas om utan att ändra uppspelningsordningen."
+    ],
+    [
+      "Öppna mediemapp",
+      "Lägg till musik och video som stöds via den befintliga mappväljaren."
+    ],
+    [
+      "Gemensam musik- och videokö",
+      "Spela upp, flytta, ta bort och exportera den blandade sekvensen."
+    ],
+    [
+      "Exportera musikspellista",
+      "Sparar sökvägar och adresser i en ny M3U8-fil; skriver aldrig över."
+    ],
+    [
+      "Inbäddade låttexter",
+      "Visar texter som redan finns i den aktuella filen; laddar inte ned något."
+    ],
+    [
+      "Biblioteksvy",
+      "Välj lista, omslagsrutnät eller albumvy utan att ändra köordningen."
+    ],
+    [
+      "Spellistans höjd",
+      "Ändra spellistans storlek per layout genom att dra eller använda tangentbordet."
+    ],
+    [
+      "Docka spellista",
+      "Placering nederst, till vänster eller höger och bredd per layout."
+    ]
+  ],
+  "da": [
+    [
+      "Indsæt URL",
+      "Bekræft, før en HTTP(S)-adresse åbnes."
+    ],
+    [
+      "Åbn medie-URL",
+      "Åbn en kompatibel direkte HTTP(S)-adresse til musik eller video."
+    ],
+    [
+      "Mikrofon",
+      "Brug en mikrofon til livebehandling med tilladelse."
+    ],
+    [
+      "Krydsfade",
+      "Åbn afspilningslisten, og indstil overgangens varighed."
+    ],
+    [
+      "Importér M3U-liste",
+      "Importér understøttede lokale kilder og netværkskilder."
+    ],
+    [
+      "Gemte blandede lister",
+      "Gem, indlæs eller fjern gemte afspilningslister."
+    ],
+    [
+      "Testtone",
+      "Kontrollér lyden med en syntetisk tone."
+    ],
+    [
+      "Bland og gentag",
+      "Indstil afspilningsrækkefølge og gentagelse."
+    ],
+    [
+      "Lydstyrke og lyd fra",
+      "Juster lydstyrken for det aktive medie."
+    ],
+    [
+      "Musiksamlinger",
+      "Filtrér efter kunstner, album, genre eller historik (seneste, mest afspillede, aldrig afspillede) uden at ændre rækkefølgen. Historikken bliver på computeren og kan ryddes med én knap."
+    ],
+    [
+      "Gemte musikvisninger",
+      "Gem en navngiven søgning, samling eller dubletfilter; genberegnes uden at ændre afspilningsrækkefølgen."
+    ],
+    [
+      "Åbn mediemappe",
+      "Tilføj understøttet musik og video med den eksisterende mappevælger."
+    ],
+    [
+      "Fælles musik- og videokø",
+      "Afspil, flyt, fjern og eksportér den blandede rækkefølge."
+    ],
+    [
+      "Eksportér musikliste",
+      "Gemmer stier og adresser i en ny M3U8-fil; overskriver aldrig."
+    ],
+    [
+      "Indlejrede sangtekster",
+      "Viser tekster, som allerede er gemt i den aktuelle fil; henter intet."
+    ],
+    [
+      "Biblioteksvisning",
+      "Vælg liste, omslagsgitter eller albumvisning uden at ændre køens rækkefølge."
+    ],
+    [
+      "Afspilningslistens højde",
+      "Tilpas listens størrelse pr. layout ved at trække eller bruge tastaturet."
+    ],
+    [
+      "Fastgør afspilningsliste",
+      "Placering nederst, til venstre eller højre og bredde pr. layout."
+    ]
+  ],
+  "no": [
+    [
+      "Lim inn URL",
+      "Bekreft før en HTTP(S)-adresse åpnes."
+    ],
+    [
+      "Åpne medie-URL",
+      "Åpne en kompatibel direkte HTTP(S)-adresse for musikk eller video."
+    ],
+    [
+      "Mikrofon",
+      "Bruk mikrofon til sanntidsbehandling med tillatelse."
+    ],
+    [
+      "Kryssfade",
+      "Åpne spillelisten og still inn overgangens varighet."
+    ],
+    [
+      "Importer M3U-liste",
+      "Importer støttede lokale kilder og nettverkskilder."
+    ],
+    [
+      "Lagrede blandede spillelister",
+      "Lagre, last inn eller fjern lagrede spillelister."
+    ],
+    [
+      "Testtone",
+      "Kontroller lyden med en syntetisk tone."
+    ],
+    [
+      "Tilfeldig rekkefølge og gjentakelse",
+      "Still inn avspillingsrekkefølge og gjentakelse."
+    ],
+    [
+      "Volum og demping",
+      "Juster volumet for det aktive mediet."
+    ],
+    [
+      "Musikksamlinger",
+      "Filtrer etter artist, album, sjanger eller historikk (siste, mest spilte, aldri spilt) uten å endre avspillingsrekkefølgen. Historikken blir på denne datamaskinen og kan tømmes med én knapp."
+    ],
+    [
+      "Lagrede musikkvisninger",
+      "Lagre et navngitt søk, en samling eller et duplikatfilter; beregnes på nytt uten å endre avspillingsrekkefølgen."
+    ],
+    [
+      "Åpne mediemappe",
+      "Legg til støttet musikk og video med eksisterende mappevelger."
+    ],
+    [
+      "Felles musikk- og videokø",
+      "Spill av, flytt, fjern og eksporter den blandede sekvensen."
+    ],
+    [
+      "Eksporter musikkspilleliste",
+      "Lagrer stier og adresser i en ny M3U8-fil; overskriver aldri."
+    ],
+    [
+      "Innebygde sangtekster",
+      "Viser tekster som allerede finnes i gjeldende fil; laster ikke ned noe."
+    ],
+    [
+      "Bibliotekvisning",
+      "Velg liste, omslagsrutenett eller albumvisning uten å endre køens rekkefølge."
+    ],
+    [
+      "Spillelistens høyde",
+      "Endre listens størrelse per oppsett ved å dra eller bruke tastaturet."
+    ],
+    [
+      "Fest spillelisten",
+      "Plassering nederst, til venstre eller høyre og bredde per oppsett."
+    ]
+  ],
+  "fi": [
+    [
+      "Liitä URL",
+      "Vahvista ennen HTTP(S)-osoitteen avaamista."
+    ],
+    [
+      "Avaa median URL",
+      "Avaa yhteensopiva suora musiikin tai videon HTTP(S)-osoite."
+    ],
+    [
+      "Mikrofoni",
+      "Käytä mikrofonia reaaliaikaiseen käsittelyyn luvalla."
+    ],
+    [
+      "Ristihäivytys",
+      "Avaa soittolista ja aseta siirtymän kesto."
+    ],
+    [
+      "Tuo M3U-lista",
+      "Tuo tuetut paikalliset ja verkkolähteet."
+    ],
+    [
+      "Tallennetut yhdistelmälistat",
+      "Tallenna, lataa tai poista tallennettuja soittolistoja."
+    ],
+    [
+      "Testiääni",
+      "Tarkista ääni synteettisellä testiäänellä."
+    ],
+    [
+      "Satunnaistoisto ja toisto",
+      "Aseta toistojärjestys ja toistotapa."
+    ],
+    [
+      "Äänenvoimakkuus ja mykistys",
+      "Säädä aktiivisen median äänenvoimakkuutta."
+    ],
+    [
+      "Musiikkikokoelmat",
+      "Suodata esittäjän, albumin, tyylilajin tai historian (viimeksi, eniten, ei koskaan toistettu) mukaan muuttamatta toistojärjestystä. Historia säilyy tietokoneella ja sen voi tyhjentää painikkeella."
+    ],
+    [
+      "Tallennetut musiikkinäkymät",
+      "Tallenna nimetty haku, kokoelma tai duplikaattisuodatin; tulos lasketaan uudelleen toistojärjestystä muuttamatta."
+    ],
+    [
+      "Avaa mediakansio",
+      "Lisää tuettua musiikkia ja videoita nykyisellä kansiovalitsimella."
+    ],
+    [
+      "Yhdistetty musiikki- ja videojono",
+      "Toista, siirrä, poista ja vie yhdistetty jono."
+    ],
+    [
+      "Vie musiikkisoittolista",
+      "Tallentaa polut ja osoitteet uuteen M3U8-tiedostoon; ei koskaan korvaa tiedostoa."
+    ],
+    [
+      "Upotetut sanoitukset",
+      "Näyttää nykyiseen tiedostoon tallennetut sanoitukset; ei lataa mitään."
+    ],
+    [
+      "Kirjastonäkymä",
+      "Valitse lista, kansikuvaverkko tai albuminäkymä muuttamatta jonojärjestystä."
+    ],
+    [
+      "Soittolistan korkeus",
+      "Muuta listan kokoa asettelukohtaisesti vetämällä tai näppäimistöllä."
+    ],
+    [
+      "Soittolistan telakointi",
+      "Sijainti alhaalla, vasemmalla tai oikealla ja leveys asettelukohtaisesti."
+    ]
+  ],
+  "cs": [
+    [
+      "Vložit URL",
+      "Před otevřením adresy HTTP(S) potvrďte akci."
+    ],
+    [
+      "Otevřít URL média",
+      "Otevřete kompatibilní přímou adresu HTTP(S) hudby nebo videa."
+    ],
+    [
+      "Mikrofon",
+      "Použijte mikrofon pro živé zpracování s povolením."
+    ],
+    [
+      "Plynulý přechod",
+      "Otevřete seznam a nastavte délku přechodu."
+    ],
+    [
+      "Import seznamu M3U",
+      "Importujte podporované místní a síťové zdroje."
+    ],
+    [
+      "Uložené smíšené seznamy",
+      "Ukládejte, načítejte nebo odstraňujte uložené seznamy."
+    ],
+    [
+      "Testovací tón",
+      "Ověřte zvuk syntetickým tónem."
+    ],
+    [
+      "Náhodné přehrávání a opakování",
+      "Nastavte pořadí přehrávání a opakování."
+    ],
+    [
+      "Hlasitost a ztlumení",
+      "Upravte hlasitost aktivního média."
+    ],
+    [
+      "Hudební kolekce",
+      "Filtrujte podle interpreta, alba, žánru nebo historie (nedávné, nejhranější, nikdy nehrané) bez změny pořadí přehrávání. Historie zůstává v počítači a lze ji vymazat tlačítkem."
+    ],
+    [
+      "Uložená hudební zobrazení",
+      "Uložte pojmenované hledání, kolekci nebo filtr duplicit; přepočítá se bez změny pořadí přehrávání."
+    ],
+    [
+      "Otevřít složku médií",
+      "Přidejte podporovanou hudbu a videa pomocí stávajícího výběru složky."
+    ],
+    [
+      "Společná fronta hudby a videa",
+      "Přehrávejte, přesouvejte, odstraňujte a exportujte smíšenou posloupnost."
+    ],
+    [
+      "Export hudebního seznamu",
+      "Uloží cesty a adresy do nového souboru M3U8; nikdy nepřepisuje."
+    ],
+    [
+      "Vložené texty písní",
+      "Zobrazí texty již uložené v aktuálním souboru; nic nestahuje."
+    ],
+    [
+      "Zobrazení knihovny",
+      "Vyberte seznam, mřížku obalů nebo zobrazení alb bez změny pořadí fronty."
+    ],
+    [
+      "Výška seznamu skladeb",
+      "Změňte velikost seznamu pro dané rozložení tažením nebo klávesnicí."
+    ],
+    [
+      "Ukotvení seznamu",
+      "Umístění dole, vlevo nebo vpravo a šířka pro každé rozložení."
+    ]
+  ],
+  "sk": [
+    [
+      "Vložiť URL",
+      "Pred otvorením adresy HTTP(S) potvrďte akciu."
+    ],
+    [
+      "Otvoriť URL média",
+      "Otvorte kompatibilnú priamu adresu HTTP(S) hudby alebo videa."
+    ],
+    [
+      "Mikrofón",
+      "Použite mikrofón na živé spracovanie s povolením."
+    ],
+    [
+      "Plynulý prechod",
+      "Otvorte zoznam a nastavte trvanie prechodu."
+    ],
+    [
+      "Import zoznamu M3U",
+      "Importujte podporované miestne a sieťové zdroje."
+    ],
+    [
+      "Uložené zmiešané zoznamy",
+      "Ukladajte, načítavajte alebo odstraňujte uložené zoznamy."
+    ],
+    [
+      "Testovací tón",
+      "Overte zvuk syntetickým tónom."
+    ],
+    [
+      "Náhodné prehrávanie a opakovanie",
+      "Nastavte poradie prehrávania a opakovanie."
+    ],
+    [
+      "Hlasitosť a stlmenie",
+      "Upravte hlasitosť aktívneho média."
+    ],
+    [
+      "Hudobné kolekcie",
+      "Filtrujte podľa interpreta, albumu, žánru alebo histórie (nedávne, najhranejšie, nikdy nehrané) bez zmeny poradia prehrávania. História zostáva v počítači a dá sa vymazať tlačidlom."
+    ],
+    [
+      "Uložené hudobné zobrazenia",
+      "Uložte pomenované hľadanie, kolekciu alebo filter duplicít; prepočíta sa bez zmeny poradia prehrávania."
+    ],
+    [
+      "Otvoriť priečinok médií",
+      "Pridajte podporovanú hudbu a videá pomocou existujúceho výberu priečinka."
+    ],
+    [
+      "Spoločný rad hudby a videa",
+      "Prehrávajte, presúvajte, odstraňujte a exportujte zmiešanú postupnosť."
+    ],
+    [
+      "Export hudobného zoznamu",
+      "Uloží cesty a adresy do nového súboru M3U8; nikdy neprepisuje."
+    ],
+    [
+      "Vložené texty piesní",
+      "Zobrazí texty uložené v aktuálnom súbore; nič nesťahuje."
+    ],
+    [
+      "Zobrazenie knižnice",
+      "Vyberte zoznam, mriežku obalov alebo zobrazenie albumov bez zmeny poradia radu."
+    ],
+    [
+      "Výška zoznamu skladieb",
+      "Zmeňte veľkosť zoznamu pre rozloženie ťahaním alebo klávesnicou."
+    ],
+    [
+      "Ukotvenie zoznamu",
+      "Umiestnenie dole, vľavo alebo vpravo a šírka pre každé rozloženie."
+    ]
+  ],
+  "hu": [
+    [
+      "URL beillesztése",
+      "Erősítse meg a HTTP(S)-cím megnyitását."
+    ],
+    [
+      "Média-URL megnyitása",
+      "Nyisson meg kompatibilis közvetlen zenei vagy videós HTTP(S)-címet."
+    ],
+    [
+      "Mikrofon",
+      "Engedéllyel használjon mikrofont élő feldolgozáshoz."
+    ],
+    [
+      "Átkeverés",
+      "Nyissa meg a lejátszási listát és állítsa be az átmenet hosszát."
+    ],
+    [
+      "M3U-lista importálása",
+      "Importáljon támogatott helyi és hálózati forrásokat."
+    ],
+    [
+      "Mentett vegyes listák",
+      "Mentse, töltse be vagy távolítsa el a mentett listákat."
+    ],
+    [
+      "Tesztjel",
+      "Ellenőrizze a hangot szintetikus teszthanggal."
+    ],
+    [
+      "Véletlen sorrend és ismétlés",
+      "Állítsa be a lejátszási sorrendet és az ismétlést."
+    ],
+    [
+      "Hangerő és némítás",
+      "Állítsa be az aktív média hangerejét."
+    ],
+    [
+      "Zenei gyűjtemények",
+      "Szűrjön előadó, album, műfaj vagy előzmények szerint (legutóbbi, legtöbbször, soha le nem játszott) a sorrend módosítása nélkül. Az előzmények a gépen maradnak és egy gombbal törölhetők."
+    ],
+    [
+      "Mentett zenei nézetek",
+      "Mentsen elnevezett keresést, gyűjteményt vagy ismétlődési szűrőt; a lejátszási sorrend változtatása nélkül újraszámolódik."
+    ],
+    [
+      "Médiamappa megnyitása",
+      "Adjon hozzá támogatott zenét és videót a meglévő mappaválasztóval."
+    ],
+    [
+      "Közös zenei és videólista",
+      "Játssza le, helyezze át, távolítsa el és exportálja a vegyes sorrendet."
+    ],
+    [
+      "Zenei lista exportálása",
+      "Új M3U8-fájlba menti az elérési utakat és címeket; nem ír felül."
+    ],
+    [
+      "Beágyazott dalszövegek",
+      "Az aktuális fájlban tárolt dalszövegeket mutatja; nem tölt le semmit."
+    ],
+    [
+      "Könyvtárnézet",
+      "Válasszon listát, borítórácsot vagy albumnézetet a sorrend módosítása nélkül."
+    ],
+    [
+      "Lejátszási lista magassága",
+      "Méretezze át a listát elrendezésenként húzással vagy billentyűzettel."
+    ],
+    [
+      "Lista dokkolása",
+      "Alsó, bal vagy jobb elhelyezés és szélesség elrendezésenként."
+    ]
+  ],
+  "ro": [
+    [
+      "Lipește URL",
+      "Confirmați înainte de a deschide o adresă HTTP(S)."
+    ],
+    [
+      "Deschide URL media",
+      "Deschideți un URL HTTP(S) direct compatibil de muzică sau video."
+    ],
+    [
+      "Microfon",
+      "Utilizați un microfon cu permisiune pentru procesare în timp real."
+    ],
+    [
+      "Tranziție graduală",
+      "Deschideți lista și setați durata tranziției."
+    ],
+    [
+      "Importă lista M3U",
+      "Importați sursele locale și de rețea acceptate."
+    ],
+    [
+      "Liste mixte salvate",
+      "Salvați, încărcați sau eliminați listele de redare salvate."
+    ],
+    [
+      "Ton de test",
+      "Verificați sunetul cu un ton sintetic."
+    ],
+    [
+      "Redare aleatorie și repetare",
+      "Setați ordinea de redare și repetarea."
+    ],
+    [
+      "Volum și dezactivare sunet",
+      "Reglați volumul conținutului activ."
+    ],
+    [
+      "Colecții muzicale",
+      "Filtrați după artist, album, gen sau istoric (recente, cele mai redate, niciodată redate) fără a modifica ordinea. Istoricul rămâne pe computer și se șterge cu un buton."
+    ],
+    [
+      "Vizualizări muzicale salvate",
+      "Salvați o căutare, colecție sau un filtru de duplicate cu nume; se recalculează fără modificarea ordinii de redare."
+    ],
+    [
+      "Deschide dosarul media",
+      "Adăugați muzica și videoclipurile acceptate prin selectorul de dosare existent."
+    ],
+    [
+      "Coadă comună de muzică și video",
+      "Redați, mutați, eliminați și exportați secvența mixtă."
+    ],
+    [
+      "Exportă lista muzicală",
+      "Salvează căile și adresele într-un fișier M3U8 nou; nu suprascrie."
+    ],
+    [
+      "Versuri încorporate",
+      "Afișează versurile deja stocate în fișierul curent; nu descarcă nimic."
+    ],
+    [
+      "Vizualizarea bibliotecii",
+      "Alegeți lista, grila de coperte sau vizualizarea pe albume fără a modifica ordinea cozii."
+    ],
+    [
+      "Înălțimea listei de redare",
+      "Redimensionați lista pentru fiecare aspect prin tragere sau cu tastatura."
+    ],
+    [
+      "Ancorarea listei",
+      "Poziție jos, la stânga sau la dreapta și lățime pentru fiecare aspect."
+    ]
+  ],
+  "uk": [
+    [
+      "Вставити URL",
+      "Підтвердьте відкриття адреси HTTP(S)."
+    ],
+    [
+      "Відкрити URL медіа",
+      "Відкрийте сумісну пряму HTTP(S)-адресу музики або відео."
+    ],
+    [
+      "Мікрофон",
+      "Використовуйте мікрофон для обробки наживо з дозволу."
+    ],
+    [
+      "Плавний перехід",
+      "Відкрийте список відтворення та задайте тривалість переходу."
+    ],
+    [
+      "Імпорт списку M3U",
+      "Імпортуйте підтримувані локальні й мережеві джерела."
+    ],
+    [
+      "Збережені змішані списки",
+      "Зберігайте, завантажуйте або вилучайте збережені списки відтворення."
+    ],
+    [
+      "Тестовий тон",
+      "Перевірте звук за допомогою синтетичного тону."
+    ],
+    [
+      "Випадковий порядок і повтор",
+      "Задайте порядок відтворення та повтор."
+    ],
+    [
+      "Гучність і вимкнення звуку",
+      "Регулюйте гучність активного медіа."
+    ],
+    [
+      "Музичні колекції",
+      "Фільтруйте за виконавцем, альбомом, жанром або історією (останні, найчастіші, жодного разу не відтворені) без зміни порядку. Історія залишається на комп’ютері й очищається кнопкою."
+    ],
+    [
+      "Збережені музичні подання",
+      "Збережіть іменований пошук, колекцію або фільтр дублікатів; результат перераховується без зміни порядку відтворення."
+    ],
+    [
+      "Відкрити папку медіа",
+      "Додайте підтримувану музику й відео наявним засобом вибору папок."
+    ],
+    [
+      "Спільна черга музики й відео",
+      "Відтворюйте, переміщуйте, вилучайте та експортуйте змішану послідовність."
+    ],
+    [
+      "Експорт музичного списку",
+      "Зберігає шляхи й адреси в новий файл M3U8; ніколи не перезаписує."
+    ],
+    [
+      "Вбудовані тексти пісень",
+      "Показує тексти, які вже є в поточному файлі; нічого не завантажує."
+    ],
+    [
+      "Подання бібліотеки",
+      "Виберіть список, сітку обкладинок або подання альбомів без зміни порядку черги."
+    ],
+    [
+      "Висота списку відтворення",
+      "Змінюйте розмір списку для кожного компонування перетягуванням або клавіатурою."
+    ],
+    [
+      "Закріплення списку",
+      "Розташування знизу, ліворуч або праворуч і ширина для кожного компонування."
+    ]
+  ]
+};
+function localEntry(lang,target){const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}

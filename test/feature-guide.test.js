@@ -824,3 +824,8 @@ test('Home and core playlist guidance is explicit in every locale without losing
  const ids=["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","homeCatalogTitle","btnTogglePlaylist","playlistFolder","playlistDuplicates","playlistSearch","btnVisPicker","btnSleep"],langs=["fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
  for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>x.target===id),en=guide.list('en').find(x=>x.target===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===id));}}
 });
+
+test('all Music workspace guide routes are explicitly translated across 20 locales',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
+ for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='player');assert.equal(rows.length,31);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>x.target===row.target);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===row.target));}}
+});
