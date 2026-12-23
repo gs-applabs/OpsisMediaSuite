@@ -117,7 +117,767 @@ const enhancerLocales={
 "ro":[["Îmbunătățire audio, egalizator și efecte","Comutatorul general ocolește efectele fără a șterge setările."],["Coexistență DSP / FxSound","Opțiuni de rutare când sunt disponibile. Evitați procesarea dublă."],["Export Equalizer APO","Exportați setările egalizatorului pentru un instrument extern compatibil."],["Egalizator cu 10 benzi","Reglați frecvențele, folosiți presetări sau resetați."],["Presetări personalizate","Salvați setările actuale ca presetare."],["Normalizare LUFS","Echilibrați volumul perceput între piese; analiza în timp real doar pentru fișiere locale de până la 32 MiB și 10 minute."],["Prezență și balans","Reglați prezența și balansul canalelor."],["Compresor, reverberație, exciter","Activați separat efectele și reglați intensitatea."],["Tempo și înălțime tonală","Reglați tempoul și păstrarea înălțimii tonale."],["Dispozitive audio Windows","Afișează lista dispozitivelor dacă este acceptată."],["Bas, sunet surround și amplificare","Reglați cele trei efecte monitorizând volumul."],["Resetare efecte","Resetați setările de îmbunătățire audio."],["DSP AudioWorklet experimental","Vizibil numai când traseul experimental este disponibil."]],
 "uk":[["Покращення звуку, еквалайзер та ефекти","Головний перемикач обходить ефекти без видалення налаштувань."],["Спільна робота DSP / FxSound","Параметри маршрутизації за наявності підтримки. Уникайте подвійної обробки."],["Експорт Equalizer APO","Експортуйте налаштування еквалайзера для сумісного зовнішнього інструмента."],["10-смуговий еквалайзер","Регулюйте частоти, використовуйте пресети або скидайте налаштування."],["Власні пресети","Збережіть поточні налаштування як пресет."],["Нормалізація LUFS","Вирівнюйте сприйману гучність композицій; аналіз у реальному часі лише для локальних файлів до 32 MiB і 10 хвилин."],["Присутність і баланс","Регулюйте присутність і баланс каналів."],["Компресор, реверберація, ексайтер","Увімкніть ефекти окремо та налаштуйте інтенсивність."],["Темп і висота тону","Налаштуйте темп і збереження висоти тону."],["Аудіопристрої Windows","Показує список пристроїв за наявності підтримки."],["Баси, об’ємний звук і підсилення","Регулюйте три ефекти, стежачи за гучністю."],["Скинути ефекти","Скиньте налаштування покращення звуку."],["Експериментальний DSP AudioWorklet","Видимий лише за доступності експериментального шляху."]]
 };
-function localEntry(lang,target){if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: complete actual Home and core playlist guide rows in every supported locale.
+const homeMusicGuideIds=["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","homeCatalogTitle","btnTogglePlaylist","playlistFolder","playlistDuplicates","playlistSearch","btnVisPicker","btnSleep"];
+const homeMusicGuideLocales={
+  "fr": [
+    [
+      "Lecture en cours",
+      "Informations et commandes du média actuel ; la navigation ne lance pas la lecture."
+    ],
+    [
+      "File d’attente",
+      "Nombre réel d’éléments dans les files de musique et de vidéo."
+    ],
+    [
+      "Espaces de travail",
+      "Cartes de navigation vers les espaces de travail de l’application."
+    ],
+    [
+      "Catalogue multimédia",
+      "Indexer un dossier local sélectionné sans modifier les fichiers."
+    ],
+    [
+      "Liste de lecture et organisation musicale",
+      "Ouvrez la liste pour ajouter, retirer et compléter les informations des morceaux."
+    ],
+    [
+      "Importer un dossier musical",
+      "Choisissez un dossier local. Ajoute jusqu’à 2 000 fichiers sans chemins en double ni lecture automatique. Annulez l’analyse avant l’importation."
+    ],
+    [
+      "Vérifier les chemins en double",
+      "Affiche les morceaux ayant le même chemin. Ne supprime ni fichiers ni entrées."
+    ],
+    [
+      "Rechercher dans la liste musicale",
+      "Filtrez par titre, artiste, album et nom de fichier sans modifier la file ni l’ordre de lecture."
+    ],
+    [
+      "Visualisations musicales",
+      "Choisissez une visualisation du son en cours de lecture."
+    ],
+    [
+      "Minuteur de veille",
+      "Choisissez quand arrêter la lecture."
+    ]
+  ],
+  "de": [
+    [
+      "Aktuelle Wiedergabe",
+      "Informationen und Bedienelemente zum aktuellen Medium; die Navigation startet keine Wiedergabe."
+    ],
+    [
+      "Medienwarteschlange",
+      "Anzahl der tatsächlich vorhandenen Musik- und Videoeinträge in den Warteschlangen."
+    ],
+    [
+      "Arbeitsbereiche",
+      "Navigationskarten für die Arbeitsbereiche der Anwendung."
+    ],
+    [
+      "Medienbibliothek",
+      "Einen ausgewählten lokalen Ordner indizieren, ohne Dateien zu verändern."
+    ],
+    [
+      "Wiedergabeliste und Musikverwaltung",
+      "Öffnen Sie die Liste, um Titel hinzuzufügen, zu entfernen und Titelinformationen zu ergänzen."
+    ],
+    [
+      "Musikordner importieren",
+      "Wählen Sie einen lokalen Ordner. Fügt bis zu 2.000 Dateien ohne doppelte Pfade oder automatische Wiedergabe hinzu. Brechen Sie den Scan vor dem Import ab."
+    ],
+    [
+      "Doppelte Dateipfade prüfen",
+      "Zeigt Titel mit demselben Pfad. Löscht weder Dateien noch Einträge."
+    ],
+    [
+      "Musikwiedergabeliste durchsuchen",
+      "Nach Titel, Interpret, Album und Dateiname filtern, ohne Warteschlange oder Wiedergabereihenfolge zu ändern."
+    ],
+    [
+      "Musikvisualisierungen",
+      "Wählen Sie eine Visualisierung für den wiedergegebenen Ton."
+    ],
+    [
+      "Einschlaftimer",
+      "Legen Sie fest, wann die Wiedergabe endet."
+    ]
+  ],
+  "es": [
+    [
+      "Reproducción actual",
+      "Información y controles del medio actual; navegar no inicia la reproducción."
+    ],
+    [
+      "Cola multimedia",
+      "Recuento de las entradas reales en las colas de música y vídeo."
+    ],
+    [
+      "Espacios de trabajo",
+      "Tarjetas de navegación a los espacios de trabajo de la aplicación."
+    ],
+    [
+      "Catálogo multimedia",
+      "Indexa una carpeta local seleccionada sin modificar los archivos."
+    ],
+    [
+      "Lista y organización musical",
+      "Abre la lista para añadir, quitar y completar los datos de las pistas."
+    ],
+    [
+      "Importar carpeta de música",
+      "Selecciona una carpeta local. Añade hasta 2000 archivos sin rutas duplicadas ni reproducción automática. Cancela el análisis antes de importar."
+    ],
+    [
+      "Revisar rutas duplicadas",
+      "Muestra las pistas con la misma ruta. No elimina archivos ni entradas."
+    ],
+    [
+      "Buscar en la lista musical",
+      "Filtra por título, artista, álbum y nombre de archivo sin cambiar la cola ni el orden de reproducción."
+    ],
+    [
+      "Visualizaciones musicales",
+      "Elige una visualización para el audio que se está reproduciendo."
+    ],
+    [
+      "Temporizador de apagado",
+      "Elige cuándo debe detenerse la reproducción."
+    ]
+  ],
+  "it": [
+    [
+      "In riproduzione",
+      "Informazioni e comandi del contenuto corrente; la navigazione non avvia la riproduzione."
+    ],
+    [
+      "Coda multimediale",
+      "Conteggio delle voci effettive nelle code musicali e video."
+    ],
+    [
+      "Aree di lavoro",
+      "Schede di navigazione verso le aree di lavoro dell’applicazione."
+    ],
+    [
+      "Catalogo multimediale",
+      "Indicizza una cartella locale selezionata senza modificare i file."
+    ],
+    [
+      "Playlist e organizzazione musicale",
+      "Apri la playlist per aggiungere, rimuovere e completare le informazioni dei brani."
+    ],
+    [
+      "Importa cartella musicale",
+      "Scegli una cartella locale. Aggiunge fino a 2000 file senza percorsi duplicati né riproduzione automatica. Annulla la scansione prima dell’importazione."
+    ],
+    [
+      "Controlla percorsi duplicati",
+      "Mostra i brani con lo stesso percorso. Non elimina file né voci."
+    ],
+    [
+      "Cerca nella playlist musicale",
+      "Filtra titolo, artista, album e nome del file senza cambiare coda o ordine di riproduzione."
+    ],
+    [
+      "Visualizzazioni musicali",
+      "Scegli una visualizzazione per l’audio in riproduzione."
+    ],
+    [
+      "Timer di sospensione",
+      "Scegli quando interrompere la riproduzione."
+    ]
+  ],
+  "pt": [
+    [
+      "Em reprodução",
+      "Informações e controlos do conteúdo atual; a navegação não inicia a reprodução."
+    ],
+    [
+      "Fila multimédia",
+      "Contagem das entradas reais nas filas de música e vídeo."
+    ],
+    [
+      "Áreas de trabalho",
+      "Cartões de navegação para as áreas de trabalho da aplicação."
+    ],
+    [
+      "Catálogo multimédia",
+      "Indexa uma pasta local selecionada sem modificar ficheiros."
+    ],
+    [
+      "Lista de reprodução e organização musical",
+      "Abra a lista para adicionar, remover e completar informações das faixas."
+    ],
+    [
+      "Importar pasta de música",
+      "Escolha uma pasta local. Adiciona até 2000 ficheiros sem caminhos duplicados nem reprodução automática. Cancele a análise antes de importar."
+    ],
+    [
+      "Rever caminhos duplicados",
+      "Mostra faixas com o mesmo caminho. Não elimina ficheiros nem entradas."
+    ],
+    [
+      "Pesquisar na lista de música",
+      "Filtre por título, artista, álbum e nome de ficheiro sem alterar a fila ou a ordem de reprodução."
+    ],
+    [
+      "Visualizações musicais",
+      "Escolha uma visualização para o áudio em reprodução."
+    ],
+    [
+      "Temporizador de suspensão",
+      "Escolha quando parar a reprodução."
+    ]
+  ],
+  "ru": [
+    [
+      "Сейчас воспроизводится",
+      "Сведения и элементы управления текущим медиафайлом; переход по разделам не запускает воспроизведение."
+    ],
+    [
+      "Очередь медиа",
+      "Фактическое число элементов в очередях музыки и видео."
+    ],
+    [
+      "Рабочие области",
+      "Карточки перехода в рабочие области приложения."
+    ],
+    [
+      "Медиакаталог",
+      "Индексирование выбранной локальной папки без изменения файлов."
+    ],
+    [
+      "Плейлист и организация музыки",
+      "Откройте список для добавления и удаления композиций и дополнения сведений о них."
+    ],
+    [
+      "Импорт папки с музыкой",
+      "Выберите локальную папку. Добавляет до 2000 файлов без повторяющихся путей и автоматического воспроизведения. Отмените сканирование перед импортом."
+    ],
+    [
+      "Проверка повторяющихся путей",
+      "Показывает композиции с одинаковым путём. Не удаляет файлы или записи."
+    ],
+    [
+      "Поиск в музыкальном плейлисте",
+      "Фильтр по названию, исполнителю, альбому и имени файла без изменения очереди или порядка воспроизведения."
+    ],
+    [
+      "Музыкальные визуализации",
+      "Выберите визуализацию воспроизводимого звука."
+    ],
+    [
+      "Таймер сна",
+      "Укажите время остановки воспроизведения."
+    ]
+  ],
+  "tr": [
+    [
+      "Şimdi oynatılıyor",
+      "Geçerli medyanın bilgileri ve denetimleri; gezinme oynatmayı başlatmaz."
+    ],
+    [
+      "Medya kuyruğu",
+      "Müzik ve video kuyruklarındaki gerçek öğe sayıları."
+    ],
+    [
+      "Çalışma alanları",
+      "Uygulamanın çalışma alanlarına geçiş kartları."
+    ],
+    [
+      "Medya kataloğu",
+      "Seçilen yerel klasörü dosyaları değiştirmeden dizine ekler."
+    ],
+    [
+      "Çalma listesi ve müzik düzenleme",
+      "Parça eklemek, kaldırmak ve bilgilerini tamamlamak için listeyi açın."
+    ],
+    [
+      "Müzik klasörünü içe aktar",
+      "Yerel bir klasör seçin. Yinelenen yollar veya otomatik oynatma olmadan en fazla 2000 dosya ekler. İçe aktarmadan önce taramayı iptal edin."
+    ],
+    [
+      "Yinelenen yolları incele",
+      "Aynı yola sahip parçaları gösterir. Dosyaları veya kayıtları silmez."
+    ],
+    [
+      "Müzik listesinde ara",
+      "Kuyruğu veya oynatma sırasını değiştirmeden başlığa, sanatçıya, albüme ve dosya adına göre filtreleyin."
+    ],
+    [
+      "Müzik görselleştirmeleri",
+      "Çalan ses için bir görselleştirme seçin."
+    ],
+    [
+      "Uyku zamanlayıcısı",
+      "Oynatmanın ne zaman duracağını seçin."
+    ]
+  ],
+  "pl": [
+    [
+      "Teraz odtwarzane",
+      "Informacje i sterowanie bieżącym medium; nawigacja nie uruchamia odtwarzania."
+    ],
+    [
+      "Kolejka multimediów",
+      "Rzeczywista liczba pozycji w kolejkach muzyki i wideo."
+    ],
+    [
+      "Obszary robocze",
+      "Karty nawigacyjne do obszarów roboczych aplikacji."
+    ],
+    [
+      "Katalog multimediów",
+      "Indeksuje wybrany folder lokalny bez modyfikowania plików."
+    ],
+    [
+      "Lista odtwarzania i organizacja muzyki",
+      "Otwórz listę, aby dodawać i usuwać utwory oraz uzupełniać ich informacje."
+    ],
+    [
+      "Importuj folder muzyki",
+      "Wybierz folder lokalny. Dodaje do 2000 plików bez powtarzających się ścieżek i automatycznego odtwarzania. Anuluj skanowanie przed importem."
+    ],
+    [
+      "Sprawdź powtarzające się ścieżki",
+      "Wyświetla utwory o tej samej ścieżce. Nie usuwa plików ani wpisów."
+    ],
+    [
+      "Szukaj na liście muzyki",
+      "Filtruj według tytułu, wykonawcy, albumu i nazwy pliku bez zmiany kolejki ani kolejności odtwarzania."
+    ],
+    [
+      "Wizualizacje muzyczne",
+      "Wybierz wizualizację odtwarzanego dźwięku."
+    ],
+    [
+      "Wyłącznik czasowy",
+      "Wybierz, kiedy odtwarzanie ma się zatrzymać."
+    ]
+  ],
+  "nl": [
+    [
+      "Nu aan het afspelen",
+      "Informatie en bediening van de huidige media; navigeren start het afspelen niet."
+    ],
+    [
+      "Mediawachtrij",
+      "Werkelijke aantallen items in de muziek- en videowachtrijen."
+    ],
+    [
+      "Werkruimten",
+      "Navigatiekaarten naar de werkruimten van de toepassing."
+    ],
+    [
+      "Mediacatalogus",
+      "Indexeer een geselecteerde lokale map zonder bestanden te wijzigen."
+    ],
+    [
+      "Afspeellijst en muziekbeheer",
+      "Open de lijst om nummers toe te voegen, te verwijderen en informatie aan te vullen."
+    ],
+    [
+      "Muziekmap importeren",
+      "Kies een lokale map. Voegt maximaal 2000 bestanden toe zonder dubbele paden of automatisch afspelen. Annuleer de scan vóór het importeren."
+    ],
+    [
+      "Dubbele paden controleren",
+      "Toont nummers met hetzelfde pad. Verwijdert geen bestanden of vermeldingen."
+    ],
+    [
+      "Muziekafspeellijst doorzoeken",
+      "Filter op titel, artiest, album en bestandsnaam zonder de wachtrij of afspeelvolgorde te wijzigen."
+    ],
+    [
+      "Muziekvisualisaties",
+      "Kies een visualisatie voor het geluid dat wordt afgespeeld."
+    ],
+    [
+      "Slaaptimer",
+      "Kies wanneer het afspelen stopt."
+    ]
+  ],
+  "sv": [
+    [
+      "Spelas nu",
+      "Information och kontroller för aktuellt medium; navigering startar inte uppspelning."
+    ],
+    [
+      "Mediekö",
+      "Faktiskt antal objekt i musik- och videoköerna."
+    ],
+    [
+      "Arbetsytor",
+      "Navigeringskort till programmets arbetsytor."
+    ],
+    [
+      "Mediekatalog",
+      "Indexera en vald lokal mapp utan att ändra filerna."
+    ],
+    [
+      "Spellista och musikhantering",
+      "Öppna listan för att lägga till, ta bort och komplettera låtinformation."
+    ],
+    [
+      "Importera musikmapp",
+      "Välj en lokal mapp. Lägger till högst 2000 filer utan dubbla sökvägar eller automatisk uppspelning. Avbryt skanningen före importen."
+    ],
+    [
+      "Granska dubbla sökvägar",
+      "Visar låtar med samma sökväg. Tar inte bort filer eller poster."
+    ],
+    [
+      "Sök i musikspellistan",
+      "Filtrera titel, artist, album och filnamn utan att ändra kön eller uppspelningsordningen."
+    ],
+    [
+      "Musikvisualiseringar",
+      "Välj en visualisering för ljudet som spelas upp."
+    ],
+    [
+      "Insomningstimer",
+      "Välj när uppspelningen ska stanna."
+    ]
+  ],
+  "da": [
+    [
+      "Afspilles nu",
+      "Oplysninger og betjening for det aktuelle medie; navigation starter ikke afspilning."
+    ],
+    [
+      "Mediekø",
+      "Det faktiske antal elementer i musik- og videokøerne."
+    ],
+    [
+      "Arbejdsområder",
+      "Navigationskort til programmets arbejdsområder."
+    ],
+    [
+      "Mediekatalog",
+      "Indeksér en valgt lokal mappe uden at ændre filerne."
+    ],
+    [
+      "Afspilningsliste og musikstyring",
+      "Åbn listen for at tilføje, fjerne og supplere oplysninger om numre."
+    ],
+    [
+      "Importér musikmappe",
+      "Vælg en lokal mappe. Tilføjer op til 2000 filer uden dublerede stier eller automatisk afspilning. Annuller scanningen inden importen."
+    ],
+    [
+      "Gennemgå dublerede stier",
+      "Viser numre med samme sti. Sletter hverken filer eller poster."
+    ],
+    [
+      "Søg i musiklisten",
+      "Filtrér titel, kunstner, album og filnavn uden at ændre køen eller afspilningsrækkefølgen."
+    ],
+    [
+      "Musikvisualiseringer",
+      "Vælg en visualisering af den lyd, der afspilles."
+    ],
+    [
+      "Dvaletimer",
+      "Vælg, hvornår afspilningen skal stoppe."
+    ]
+  ],
+  "no": [
+    [
+      "Spilles nå",
+      "Informasjon og kontroller for gjeldende medium; navigering starter ikke avspilling."
+    ],
+    [
+      "Mediekø",
+      "Faktisk antall elementer i musikk- og videokøene."
+    ],
+    [
+      "Arbeidsområder",
+      "Navigasjonskort til programmets arbeidsområder."
+    ],
+    [
+      "Mediekatalog",
+      "Indekser en valgt lokal mappe uten å endre filene."
+    ],
+    [
+      "Spilleliste og musikkorganisering",
+      "Åpne listen for å legge til, fjerne og utfylle informasjon om spor."
+    ],
+    [
+      "Importer musikkmappe",
+      "Velg en lokal mappe. Legger til opptil 2000 filer uten dupliserte stier eller automatisk avspilling. Avbryt skanningen før import."
+    ],
+    [
+      "Kontroller dupliserte stier",
+      "Viser spor med samme sti. Sletter verken filer eller oppføringer."
+    ],
+    [
+      "Søk i musikklisten",
+      "Filtrer på tittel, artist, album og filnavn uten å endre køen eller avspillingsrekkefølgen."
+    ],
+    [
+      "Musikkvisualiseringer",
+      "Velg en visualisering for lyden som spilles av."
+    ],
+    [
+      "Innsovningstimer",
+      "Velg når avspillingen skal stoppe."
+    ]
+  ],
+  "fi": [
+    [
+      "Nyt toistetaan",
+      "Nykyisen median tiedot ja ohjaimet; siirtyminen ei käynnistä toistoa."
+    ],
+    [
+      "Mediajono",
+      "Musiikki- ja videojonojen kohteiden todelliset määrät."
+    ],
+    [
+      "Työtilat",
+      "Sovelluksen työtiloihin johtavat navigointikortit."
+    ],
+    [
+      "Mediakatalogi",
+      "Indeksoi valittu paikallinen kansio muuttamatta tiedostoja."
+    ],
+    [
+      "Soittolista ja musiikin järjestely",
+      "Avaa lista kappaleiden lisäämistä, poistamista ja tietojen täydentämistä varten."
+    ],
+    [
+      "Tuo musiikkikansio",
+      "Valitse paikallinen kansio. Lisää enintään 2000 tiedostoa ilman päällekkäisiä polkuja tai automaattista toistoa. Peruuta skannaus ennen tuontia."
+    ],
+    [
+      "Tarkista päällekkäiset polut",
+      "Näyttää kappaleet, joilla on sama polku. Ei poista tiedostoja eikä merkintöjä."
+    ],
+    [
+      "Hae musiikin soittolistalta",
+      "Suodata nimen, esittäjän, albumin ja tiedostonimen mukaan muuttamatta jonoa tai toistojärjestystä."
+    ],
+    [
+      "Musiikkivisualisoinnit",
+      "Valitse toistettavan äänen visualisointi."
+    ],
+    [
+      "Uniajastin",
+      "Valitse, milloin toisto pysäytetään."
+    ]
+  ],
+  "cs": [
+    [
+      "Právě se přehrává",
+      "Informace a ovládání aktuálního média; navigace nespouští přehrávání."
+    ],
+    [
+      "Fronta médií",
+      "Skutečné počty položek ve frontách hudby a videa."
+    ],
+    [
+      "Pracovní prostory",
+      "Navigační karty do pracovních prostorů aplikace."
+    ],
+    [
+      "Katalog médií",
+      "Indexuje vybranou místní složku bez změny souborů."
+    ],
+    [
+      "Seznam skladeb a organizace hudby",
+      "Otevřete seznam pro přidávání, odebírání a doplnění údajů o skladbách."
+    ],
+    [
+      "Importovat složku hudby",
+      "Vyberte místní složku. Přidá až 2000 souborů bez duplicitních cest a automatického přehrávání. Před importem zrušte skenování."
+    ],
+    [
+      "Kontrola duplicitních cest",
+      "Zobrazí skladby se stejnou cestou. Neodstraňuje soubory ani položky."
+    ],
+    [
+      "Hledat v seznamu hudby",
+      "Filtrujte podle názvu, interpreta, alba a názvu souboru bez změny fronty či pořadí přehrávání."
+    ],
+    [
+      "Hudební vizualizace",
+      "Vyberte vizualizaci přehrávaného zvuku."
+    ],
+    [
+      "Časovač vypnutí",
+      "Zvolte, kdy se má přehrávání zastavit."
+    ]
+  ],
+  "sk": [
+    [
+      "Práve sa prehráva",
+      "Informácie a ovládanie aktuálneho média; navigácia nespúšťa prehrávanie."
+    ],
+    [
+      "Front médií",
+      "Skutočné počty položiek vo frontoch hudby a videa."
+    ],
+    [
+      "Pracovné priestory",
+      "Navigačné karty do pracovných priestorov aplikácie."
+    ],
+    [
+      "Katalóg médií",
+      "Indexuje vybraný miestny priečinok bez zmeny súborov."
+    ],
+    [
+      "Zoznam skladieb a organizácia hudby",
+      "Otvorte zoznam na pridávanie, odoberanie a dopĺňanie údajov o skladbách."
+    ],
+    [
+      "Importovať priečinok hudby",
+      "Vyberte miestny priečinok. Pridá až 2000 súborov bez duplicitných ciest alebo automatického prehrávania. Pred importom zrušte skenovanie."
+    ],
+    [
+      "Kontrola duplicitných ciest",
+      "Zobrazí skladby s rovnakou cestou. Neodstraňuje súbory ani položky."
+    ],
+    [
+      "Hľadať v zozname hudby",
+      "Filtrujte podľa názvu, interpreta, albumu a názvu súboru bez zmeny frontu alebo poradia prehrávania."
+    ],
+    [
+      "Hudobné vizualizácie",
+      "Vyberte vizualizáciu prehrávaného zvuku."
+    ],
+    [
+      "Časovač vypnutia",
+      "Zvoľte, kedy sa má prehrávanie zastaviť."
+    ]
+  ],
+  "hu": [
+    [
+      "Most játszott",
+      "Az aktuális média adatai és vezérlői; a navigáció nem indítja el a lejátszást."
+    ],
+    [
+      "Médiasor",
+      "A zene- és videóvárólista elemeinek tényleges száma."
+    ],
+    [
+      "Munkaterületek",
+      "Navigációs kártyák az alkalmazás munkaterületeihez."
+    ],
+    [
+      "Médiakatalógus",
+      "A kiválasztott helyi mappa indexelése a fájlok módosítása nélkül."
+    ],
+    [
+      "Lejátszási lista és zenerendezés",
+      "Nyissa meg a listát számok hozzáadásához, eltávolításához és adatainak kiegészítéséhez."
+    ],
+    [
+      "Zenei mappa importálása",
+      "Válasszon helyi mappát. Legfeljebb 2000 fájlt ad hozzá ismétlődő elérési utak és automatikus lejátszás nélkül. Importálás előtt szakítsa meg a keresést."
+    ],
+    [
+      "Ismétlődő elérési utak ellenőrzése",
+      "Azonos elérési útvonalú számokat mutat. Nem töröl fájlokat vagy bejegyzéseket."
+    ],
+    [
+      "Keresés a zenei listában",
+      "Szűrés cím, előadó, album és fájlnév alapján a várólista vagy lejátszási sorrend módosítása nélkül."
+    ],
+    [
+      "Zenei vizualizációk",
+      "Válasszon vizualizációt a lejátszott hanghoz."
+    ],
+    [
+      "Elalvásidőzítő",
+      "Válassza ki, mikor álljon le a lejátszás."
+    ]
+  ],
+  "ro": [
+    [
+      "În redare",
+      "Informații și comenzi pentru conținutul curent; navigarea nu pornește redarea."
+    ],
+    [
+      "Coadă media",
+      "Numărul real de elemente din cozile de muzică și video."
+    ],
+    [
+      "Spații de lucru",
+      "Carduri de navigare către spațiile de lucru ale aplicației."
+    ],
+    [
+      "Catalog media",
+      "Indexează un dosar local selectat fără a modifica fișierele."
+    ],
+    [
+      "Listă de redare și organizarea muzicii",
+      "Deschideți lista pentru a adăuga, elimina și completa informațiile pieselor."
+    ],
+    [
+      "Importă dosarul de muzică",
+      "Alegeți un dosar local. Adaugă până la 2000 de fișiere fără căi duplicate sau redare automată. Anulați scanarea înainte de import."
+    ],
+    [
+      "Verifică traseele duplicate",
+      "Afișează piesele cu aceeași cale. Nu șterge fișiere sau intrări."
+    ],
+    [
+      "Caută în lista de muzică",
+      "Filtrați după titlu, artist, album și numele fișierului fără a modifica ordinea de redare sau coada."
+    ],
+    [
+      "Vizualizări muzicale",
+      "Alegeți o vizualizare pentru sunetul redat."
+    ],
+    [
+      "Temporizator de oprire",
+      "Alegeți când să se oprească redarea."
+    ]
+  ],
+  "uk": [
+    [
+      "Зараз відтворюється",
+      "Відомості й елементи керування поточним медіа; навігація не запускає відтворення."
+    ],
+    [
+      "Черга медіа",
+      "Фактична кількість елементів у чергах музики та відео."
+    ],
+    [
+      "Робочі області",
+      "Навігаційні картки для робочих областей програми."
+    ],
+    [
+      "Медіакаталог",
+      "Індексує вибрану локальну папку без зміни файлів."
+    ],
+    [
+      "Список відтворення та впорядкування музики",
+      "Відкрийте список для додавання, вилучення й доповнення відомостей про композиції."
+    ],
+    [
+      "Імпортувати папку з музикою",
+      "Виберіть локальну папку. Додає до 2000 файлів без повторюваних шляхів і автоматичного відтворення. Скасуйте сканування перед імпортом."
+    ],
+    [
+      "Перевірка повторюваних шляхів",
+      "Показує композиції з однаковим шляхом. Не видаляє файли або записи."
+    ],
+    [
+      "Пошук у музичному списку",
+      "Фільтруйте за назвою, виконавцем, альбомом та іменем файлу без зміни черги чи порядку відтворення."
+    ],
+    [
+      "Музичні візуалізації",
+      "Виберіть візуалізацію звуку, що відтворюється."
+    ],
+    [
+      "Таймер сну",
+      "Виберіть, коли зупинити відтворення."
+    ]
+  ]
+};
+function localEntry(lang,target){const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}

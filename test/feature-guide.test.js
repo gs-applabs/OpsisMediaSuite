@@ -819,3 +819,8 @@ test('temporal feedback is bounded to eight admitted existing mechanisms and FHD
  assert.equal(S.feedbackEligible('plasma',-1,720),false);assert.equal(S.feedbackEligible('plasma',640.5,360),false);
  const r=S.create({feedback:true});assert.deepEqual(r.feedback(),{active:false,frames:0,width:0,height:0,bytes:0});r.setFeedbackAllowed(false);assert.equal(r.feedback().bytes,0);r.setFeedbackAllowed(true);r.reset();assert.equal(r.feedback().bytes,0);
 });
+
+test('Home and core playlist guidance is explicit in every locale without losing canonical routes',()=>{
+ const ids=["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","homeCatalogTitle","btnTogglePlaylist","playlistFolder","playlistDuplicates","playlistSearch","btnVisPicker","btnSleep"],langs=["fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
+ for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>x.target===id),en=guide.list('en').find(x=>x.target===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===id));}}
+});
