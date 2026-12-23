@@ -552,7 +552,7 @@ test('R5 search additions preserve the entire baseline identity set and use loca
   for(const id of added){
    const row=localized.find(r=>r.target===id);assert.equal(row.titleLang,lang);assert.ok(row.title&&row.description);
    assert.ok(guide.list(lang,row.title).some(r=>r.target===id),id+' '+lang);
-   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle","visualTreatmentSeg","workspaceContextToggle","conversionCenterTitle"].includes(id)?lang:lang==='el'?'el':'en');
+   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle","visualTreatmentSeg","workspaceContextToggle","conversionCenterTitle","phGalleryView","phGalleryRatingDistribution"].includes(id)?lang:lang==='el'?'el':'en');
   }
  }
  const oldPrefs={favorites:baseline,rememberRecent:false,recent:[]};
@@ -864,4 +864,9 @@ test('all Converter workspace guide routes are explicitly translated across 20 l
 test('core non-destructive Photo guide is translated in all locales',()=>{
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],ids=["phLook","phCancelExport","phSave","phAuto","phSliders","phCrop","phHistMode","phUndo","phOpen","phResize","phCloseMedia","phClipOverlay","phRecipeCopy","phRecipeSaveNamed"];
  for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>x.target===id),en=guide.list('en').find(x=>x.target===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===id));assert.ok(guide.list(lang,row.title).some(x=>x.target===id));}}
+});
+
+test('advanced Photo and Collage guide is translated in all locales',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],ids=["ph_dehaze","ph_grain","phHslBand","phKeepDate","phZoom","tab:photo","phGalleryView","phGalleryRatingDistribution","phPhotoPrinter","phCollagePrinter","phPhotoPrintPreview","phVirtualCopies","phCollageLayout","phCollageHeading"],key=r=>r.target||'tab:'+r.tab;
+ for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>key(x)===id),en=guide.list('en').find(x=>key(x)===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>key(x)===id));assert.ok(guide.list(lang,row.title).some(x=>key(x)===id));}assert.equal(rows.find(x=>key(x)==='tab:photo').target,null);}
 });

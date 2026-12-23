@@ -10269,7 +10269,1055 @@ const photoCoreGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const photoCore=photoCoreGuideLocales[lang]?.[photoCoreGuideIds.indexOf(target)];if(photoCore)return photoCore;const converterOnline=converterOnlineGuideLocales[lang]?.[converterOnlineGuideIds.indexOf(target)];if(converterOnline)return converterOnline;const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: advanced photo, print and collage guide.
+const photoAdvancedGuideIds=["ph_dehaze","ph_grain","phHslBand","phKeepDate","phZoom","tab:photo","phGalleryView","phGalleryRatingDistribution","phPhotoPrinter","phCollagePrinter","phPhotoPrintPreview","phVirtualCopies","phCollageLayout","phCollageHeading"];
+const photoAdvancedGuideLocales={
+  "fr": [
+    [
+      "Réduction du voile",
+      "Valeurs positives : réduisent le voile neutre estimé ; négatives : ajoutent du voile. Réglage global, pas de carte de profondeur."
+    ],
+    [
+      "Grain argentique",
+      "Réglez quantité et taille du grain. À zéro, les pixels restent inchangés. Aperçu et export partagent le traitement."
+    ],
+    [
+      "TSL sélectif",
+      "Réglez teinte, saturation et luminosité dans six plages chromatiques à transitions douces. Même traitement pour aperçu et export."
+    ],
+    [
+      "Conserver la date EXIF",
+      "Activez la conservation de la seule date de prise de vue JPEG/PNG/WebP dans les exports JPEG/PNG/WebP, sans GPS ni autres tags. Glisser-déposer : vérification du premier Mio uniquement."
+    ],
+    [
+      "Zoom d’aperçu photo",
+      "Zoomez et déplacez uniquement l’aperçu ; l’export ne change pas."
+    ],
+    [
+      "Recadrage libre",
+      "Choisissez le recadrage libre, réglez largeur, hauteur et position X/Y ; même recadrage à l’export."
+    ],
+    [
+      "Vue de galerie",
+      "Choisissez grille ou liste pour la collection sélectionnée."
+    ],
+    [
+      "Répartition des notes",
+      "Statistiques de notes de la collection sélectionnée seulement."
+    ],
+    [
+      "Imprimantes installées · Photo Studio",
+      "Choisissez une imprimante installée ou le dialogue système pour la photo modifiée."
+    ],
+    [
+      "Imprimantes installées · Collage Studio",
+      "Détectez les imprimantes installées et imprimez les collages après confirmation."
+    ],
+    [
+      "Aperçu avant impression photo",
+      "Prévisualisez la photo modifiée sur le papier choisi sans imprimer ni enregistrer."
+    ],
+    [
+      "Copies virtuelles",
+      "Versions de retouche locales d’une même photo sans modification de l’original."
+    ],
+    [
+      "Planche-contact",
+      "Choisissez la planche-contact pour des légendes sous les photos."
+    ],
+    [
+      "Collage photo",
+      "2–12 photos, dispositions, légendes, export et projets."
+    ]
+  ],
+  "de": [
+    [
+      "Dunst entfernen",
+      "Positive Werte reduzieren den geschätzten neutralen Schleier; negative fügen Dunst hinzu. Global, keine Tiefenkarte."
+    ],
+    [
+      "Filmkorn",
+      "Stellen Sie Kornstärke und -größe ein. Bei Null bleiben Pixel unverändert. Vorschau und Export nutzen dieselbe Verarbeitung."
+    ],
+    [
+      "Selektives HSL",
+      "Stellen Sie Farbton, Sättigung und Helligkeit in sechs weich überblendeten Farbbereichen ein. Gleiche Verarbeitung für Vorschau und Export."
+    ],
+    [
+      "EXIF-Aufnahmedatum behalten",
+      "Optional nur Aufnahmedatum aus JPEG/PNG/WebP in JPEG/PNG/WebP-Exporten behalten, keine GPS- oder sonstigen Tags. Ziehen und Ablegen prüft nur das erste MiB."
+    ],
+    [
+      "Foto-Vorschauzoom",
+      "Zoomen und verschieben Sie nur die Vorschau; Export bleibt unverändert."
+    ],
+    [
+      "Freier Zuschnitt",
+      "Wählen Sie freien Zuschnitt, Breite, Höhe und X/Y-Position; derselbe Zuschnitt gilt beim Export."
+    ],
+    [
+      "Galerieansicht",
+      "Wählen Sie Raster oder Liste für die ausgewählte Sammlung."
+    ],
+    [
+      "Bewertungsverteilung",
+      "Bewertungsstatistik nur für die ausgewählte Sammlung."
+    ],
+    [
+      "Installierte Drucker · Photo Studio",
+      "Wählen Sie einen installierten Drucker oder den Systemdruckdialog für das bearbeitete Foto."
+    ],
+    [
+      "Installierte Drucker · Collage Studio",
+      "Ermitteln Sie installierte Drucker und drucken Sie Collagen nach Bestätigung."
+    ],
+    [
+      "Fotodruckvorschau",
+      "Zeigen Sie das bearbeitete Foto auf gewähltem Papier an, ohne zu drucken oder zu speichern."
+    ],
+    [
+      "Virtuelle Kopien",
+      "Lokale Bearbeitungsversionen desselben Fotos ohne Änderung des Originals."
+    ],
+    [
+      "Kontaktbogen",
+      "Wählen Sie Kontaktbogen für Beschriftungen unter den Fotos."
+    ],
+    [
+      "Fotocollage",
+      "2–12 Fotos, Layouts, Beschriftungen, Export und Projekte."
+    ]
+  ],
+  "es": [
+    [
+      "Eliminar neblina",
+      "Valores positivos reducen el velo neutro estimado; negativos añaden neblina. Ajuste global, no mapa de profundidad."
+    ],
+    [
+      "Grano de película",
+      "Ajusta cantidad y tamaño del grano. Cero conserva los píxeles. Vista previa y exportación comparten procesamiento."
+    ],
+    [
+      "HSL selectivo",
+      "Ajusta tono, saturación y luminosidad en seis rangos cromáticos suavemente mezclados. Mismo procesamiento en vista previa y exportación."
+    ],
+    [
+      "Conservar fecha EXIF de captura",
+      "Activa conservar solo la fecha de captura de JPEG/PNG/WebP en exportaciones JPEG/PNG/WebP, sin GPS ni otras etiquetas. Arrastrar y soltar comprueba solo el primer MiB."
+    ],
+    [
+      "Zoom de vista previa",
+      "Amplía y desplaza solo la vista previa; la exportación no cambia."
+    ],
+    [
+      "Recorte libre",
+      "Elige recorte libre, ancho, alto y posición X/Y; la exportación usa el mismo recorte."
+    ],
+    [
+      "Vista de galería",
+      "Elige cuadrícula o lista para la colección seleccionada."
+    ],
+    [
+      "Distribución de valoraciones",
+      "Estadísticas de valoración solo de la colección seleccionada."
+    ],
+    [
+      "Impresoras instaladas · Photo Studio",
+      "Elige una impresora instalada o el diálogo de impresión del sistema para la foto editada."
+    ],
+    [
+      "Impresoras instaladas · Collage Studio",
+      "Detecta impresoras instaladas e imprime collages tras confirmar."
+    ],
+    [
+      "Vista previa de impresión de foto",
+      "Previsualiza la foto editada en el papel elegido sin imprimir ni guardar."
+    ],
+    [
+      "Copias virtuales",
+      "Versiones locales de edición de la misma foto sin modificar el original."
+    ],
+    [
+      "Hoja de contactos",
+      "Elige hoja de contactos para pies de foto debajo de las imágenes."
+    ],
+    [
+      "Collage fotográfico",
+      "2–12 fotos, diseños, pies de foto, exportación y proyectos."
+    ]
+  ],
+  "it": [
+    [
+      "Rimozione foschia",
+      "Valori positivi riducono il velo neutro stimato; negativi aggiungono foschia. Regolazione globale, non mappa di profondità."
+    ],
+    [
+      "Grana pellicola",
+      "Regola quantità e dimensione della grana. A zero i pixel restano invariati. Anteprima ed esportazione condividono l’elaborazione."
+    ],
+    [
+      "HSL selettivo",
+      "Regola tonalità, saturazione e luminosità in sei intervalli cromatici sfumati. Stessa elaborazione per anteprima ed esportazione."
+    ],
+    [
+      "Mantieni data di scatto EXIF",
+      "Attiva la conservazione della sola data di scatto da JPEG/PNG/WebP negli export JPEG/PNG/WebP, non GPS o altri tag. Il trascinamento controlla solo il primo MiB."
+    ],
+    [
+      "Zoom anteprima foto",
+      "Ingrandisci e sposta solo l’anteprima; l’esportazione non cambia."
+    ],
+    [
+      "Ritaglio libero",
+      "Scegli ritaglio libero, larghezza, altezza e posizione X/Y; l’export usa lo stesso ritaglio."
+    ],
+    [
+      "Vista galleria",
+      "Scegli griglia o elenco per la raccolta selezionata."
+    ],
+    [
+      "Distribuzione valutazioni",
+      "Statistiche delle valutazioni solo per la raccolta selezionata."
+    ],
+    [
+      "Stampanti installate · Photo Studio",
+      "Scegli una stampante installata o la finestra di stampa di sistema per la foto modificata."
+    ],
+    [
+      "Stampanti installate · Collage Studio",
+      "Rileva stampanti installate e stampa collage dopo conferma."
+    ],
+    [
+      "Anteprima stampa foto",
+      "Visualizza la foto modificata sulla carta scelta senza stampare o salvare."
+    ],
+    [
+      "Copie virtuali",
+      "Versioni locali di modifica della stessa foto senza cambiare l’originale."
+    ],
+    [
+      "Foglio di provini",
+      "Scegli il foglio di provini per didascalie sotto le foto."
+    ],
+    [
+      "Collage fotografico",
+      "2–12 foto, layout, didascalie, esportazione e progetti."
+    ]
+  ],
+  "pt": [
+    [
+      "Reduzir neblina",
+      "Valores positivos reduzem o véu neutro estimado; negativos acrescentam neblina. Ajuste global, não mapa de profundidade."
+    ],
+    [
+      "Grão de película",
+      "Ajuste quantidade e tamanho do grão. Zero mantém os píxeis. Pré-visualização e exportação partilham processamento."
+    ],
+    [
+      "HSL seletivo",
+      "Ajuste matiz, saturação e luminosidade em seis intervalos cromáticos suavemente misturados. Mesmo processamento na pré-visualização e exportação."
+    ],
+    [
+      "Manter data EXIF de captura",
+      "Ative a conservação apenas da data de captura JPEG/PNG/WebP nas exportações JPEG/PNG/WebP, sem GPS nem outras etiquetas. Arrastar e largar verifica só o primeiro MiB."
+    ],
+    [
+      "Zoom da pré-visualização",
+      "Amplie e desloque apenas a pré-visualização; a exportação não muda."
+    ],
+    [
+      "Recorte livre",
+      "Escolha recorte livre, largura, altura e posição X/Y; a exportação usa o mesmo recorte."
+    ],
+    [
+      "Vista de galeria",
+      "Escolha grelha ou lista para a coleção selecionada."
+    ],
+    [
+      "Distribuição de classificações",
+      "Estatísticas de classificação apenas da coleção selecionada."
+    ],
+    [
+      "Impressoras instaladas · Photo Studio",
+      "Escolha uma impressora instalada ou o diálogo de impressão do sistema para a foto editada."
+    ],
+    [
+      "Impressoras instaladas · Collage Studio",
+      "Detete impressoras instaladas e imprima colagens após confirmação."
+    ],
+    [
+      "Pré-visualização de impressão",
+      "Pré-visualize a foto editada no papel escolhido sem imprimir nem guardar."
+    ],
+    [
+      "Cópias virtuais",
+      "Versões de edição locais da mesma foto sem alterar o original."
+    ],
+    [
+      "Folha de contactos",
+      "Escolha folha de contactos para legendas por baixo das fotos."
+    ],
+    [
+      "Colagem fotográfica",
+      "2–12 fotos, disposições, legendas, exportação e projetos."
+    ]
+  ],
+  "ru": [
+    [
+      "Удаление дымки",
+      "Положительные значения уменьшают оценённую нейтральную пелену; отрицательные добавляют дымку. Общая коррекция, не карта глубины."
+    ],
+    [
+      "Плёночное зерно",
+      "Настройте количество и размер зерна. Ноль оставляет пиксели без изменений. Предпросмотр и экспорт используют общую обработку."
+    ],
+    [
+      "Выборочный HSL",
+      "Настройте оттенок, насыщенность и светлоту в шести плавно смешиваемых цветовых диапазонах. Общая обработка предпросмотра и экспорта."
+    ],
+    [
+      "Сохранить дату съёмки EXIF",
+      "Включите сохранение только даты съёмки JPEG/PNG/WebP при экспорте JPEG/PNG/WebP, без GPS и других тегов. Перетаскивание проверяет только первый МиБ."
+    ],
+    [
+      "Масштаб предпросмотра",
+      "Масштабируйте и перемещайте только предпросмотр; экспорт не меняется."
+    ],
+    [
+      "Свободное кадрирование",
+      "Выберите свободное кадрирование, ширину, высоту и позицию X/Y; экспорт использует тот же кадр."
+    ],
+    [
+      "Вид галереи",
+      "Выберите сетку или список для выбранной коллекции."
+    ],
+    [
+      "Распределение оценок",
+      "Статистика оценок только выбранной коллекции."
+    ],
+    [
+      "Установленные принтеры · Photo Studio",
+      "Выберите установленный принтер или системный диалог печати для отредактированного фото."
+    ],
+    [
+      "Установленные принтеры · Collage Studio",
+      "Обнаружьте установленные принтеры и печатайте коллажи после подтверждения."
+    ],
+    [
+      "Предпросмотр печати фото",
+      "Просмотрите фото на выбранной бумаге без печати и сохранения."
+    ],
+    [
+      "Виртуальные копии",
+      "Локальные версии редактирования одного фото без изменения оригинала."
+    ],
+    [
+      "Контактный лист",
+      "Выберите контактный лист для подписей под фотографиями."
+    ],
+    [
+      "Фотоколлаж",
+      "2–12 фото, макеты, подписи, экспорт и проекты."
+    ]
+  ],
+  "tr": [
+    [
+      "Pus giderme",
+      "Pozitif değerler tahmini nötr perdeyi azaltır; negatif değerler pus ekler. Genel ayar, derinlik haritası değil."
+    ],
+    [
+      "Film greni",
+      "Gren miktarını ve boyutunu ayarlayın. Sıfır miktar pikselleri değiştirmez. Önizleme ve dışa aktarma aynı işlemi kullanır."
+    ],
+    [
+      "Seçici HSL",
+      "Altı yumuşak geçişli renk aralığında ton, doygunluk ve açıklığı ayarlayın. Önizleme ve dışa aktarma aynı işlemi kullanır."
+    ],
+    [
+      "EXIF çekim tarihini koru",
+      "JPEG/PNG/WebP dışa aktarmalarında yalnızca JPEG/PNG/WebP çekim tarihini korumayı seçin; GPS veya diğer etiketler yok. Sürükle bırak yalnızca ilk MiB'yi kontrol eder."
+    ],
+    [
+      "Fotoğraf önizleme yakınlaştırması",
+      "Yalnızca önizlemeyi yakınlaştırın ve kaydırın; çıktı değişmez."
+    ],
+    [
+      "Serbest kırpma",
+      "Serbest kırpma, genişlik, yükseklik ve X/Y konumunu seçin; çıktı aynı kırpmayı kullanır."
+    ],
+    [
+      "Galeri görünümü",
+      "Seçilen koleksiyon için ızgara veya liste seçin."
+    ],
+    [
+      "Puan dağılımı",
+      "Yalnızca seçilen koleksiyonun puan istatistikleri."
+    ],
+    [
+      "Kurulu yazıcılar · Photo Studio",
+      "Düzenlenen fotoğraf için kurulu yazıcıyı veya sistem yazdırma iletişim kutusunu seçin."
+    ],
+    [
+      "Kurulu yazıcılar · Collage Studio",
+      "Kurulu yazıcıları bulun ve onaydan sonra kolajları yazdırın."
+    ],
+    [
+      "Fotoğraf yazdırma önizlemesi",
+      "Düzenlenen fotoğrafı seçilen kâğıtta yazdırmadan veya kaydetmeden önizleyin."
+    ],
+    [
+      "Sanal kopyalar",
+      "Orijinali değiştirmeden aynı fotoğrafın yerel düzenleme sürümleri."
+    ],
+    [
+      "Temas sayfası",
+      "Fotoğrafların altında açıklamalar için temas sayfasını seçin."
+    ],
+    [
+      "Fotoğraf kolajı",
+      "2–12 fotoğraf, düzenler, açıklamalar, dışa aktarma ve projeler."
+    ]
+  ],
+  "pl": [
+    [
+      "Usuwanie zamglenia",
+      "Wartości dodatnie zmniejszają szacowaną neutralną zasłonę; ujemne dodają mgłę. Korekta globalna, nie mapa głębi."
+    ],
+    [
+      "Ziarno filmowe",
+      "Ustaw ilość i rozmiar ziarna. Zero nie zmienia pikseli. Podgląd i eksport korzystają z tego samego przetwarzania."
+    ],
+    [
+      "Selektywne HSL",
+      "Ustaw odcień, nasycenie i jasność w sześciu płynnie mieszanych zakresach barw. To samo przetwarzanie podglądu i eksportu."
+    ],
+    [
+      "Zachowaj datę zdjęcia EXIF",
+      "Włącz zachowanie tylko daty zdjęcia z JPEG/PNG/WebP przy eksporcie JPEG/PNG/WebP, bez GPS i innych tagów. Przeciąganie sprawdza tylko pierwszy MiB."
+    ],
+    [
+      "Powiększenie podglądu",
+      "Powiększaj i przesuwaj tylko podgląd; eksport się nie zmienia."
+    ],
+    [
+      "Swobodne kadrowanie",
+      "Wybierz swobodne kadrowanie, szerokość, wysokość i położenie X/Y; eksport używa tego samego kadru."
+    ],
+    [
+      "Widok galerii",
+      "Wybierz siatkę lub listę dla wybranej kolekcji."
+    ],
+    [
+      "Rozkład ocen",
+      "Statystyki ocen tylko wybranej kolekcji."
+    ],
+    [
+      "Zainstalowane drukarki · Photo Studio",
+      "Wybierz zainstalowaną drukarkę lub systemowe okno drukowania edytowanego zdjęcia."
+    ],
+    [
+      "Zainstalowane drukarki · Collage Studio",
+      "Wykryj zainstalowane drukarki i drukuj kolaże po potwierdzeniu."
+    ],
+    [
+      "Podgląd wydruku zdjęcia",
+      "Zobacz edytowane zdjęcie na wybranym papierze bez drukowania i zapisywania."
+    ],
+    [
+      "Kopie wirtualne",
+      "Lokalne wersje edycji tego samego zdjęcia bez zmiany oryginału."
+    ],
+    [
+      "Arkusz kontaktowy",
+      "Wybierz arkusz kontaktowy dla podpisów pod zdjęciami."
+    ],
+    [
+      "Kolaż zdjęć",
+      "2–12 zdjęć, układy, podpisy, eksport i projekty."
+    ]
+  ],
+  "nl": [
+    [
+      "Nevel verwijderen",
+      "Positieve waarden verminderen de geschatte neutrale sluier; negatieve voegen nevel toe. Globale aanpassing, geen dieptekaart."
+    ],
+    [
+      "Filmkorrel",
+      "Pas hoeveelheid en grootte van korrel aan. Nul laat pixels onveranderd. Voorbeeld en export delen verwerking."
+    ],
+    [
+      "Selectieve HSL",
+      "Pas tint, verzadiging en lichtheid aan in zes vloeiend gemengde kleurbereiken. Dezelfde verwerking voor voorbeeld en export."
+    ],
+    [
+      "EXIF-opnamedatum behouden",
+      "Kies behoud van alleen opnamedatum uit JPEG/PNG/WebP bij JPEG/PNG/WebP-export, geen GPS of andere tags. Slepen controleert alleen de eerste MiB."
+    ],
+    [
+      "Zoom fotovoorbeeld",
+      "Zoom en verschuif alleen het voorbeeld; export blijft onveranderd."
+    ],
+    [
+      "Vrij bijsnijden",
+      "Kies vrij bijsnijden, breedte, hoogte en X/Y-positie; export gebruikt dezelfde uitsnede."
+    ],
+    [
+      "Galerijweergave",
+      "Kies raster of lijst voor de geselecteerde collectie."
+    ],
+    [
+      "Beoordelingsverdeling",
+      "Beoordelingsstatistieken alleen voor de geselecteerde collectie."
+    ],
+    [
+      "Geïnstalleerde printers · Photo Studio",
+      "Kies een geïnstalleerde printer of het systeemafdrukvenster voor de bewerkte foto."
+    ],
+    [
+      "Geïnstalleerde printers · Collage Studio",
+      "Detecteer printers en druk collages na bevestiging af."
+    ],
+    [
+      "Fotoafdrukvoorbeeld",
+      "Bekijk de bewerkte foto op gekozen papier zonder afdrukken of opslaan."
+    ],
+    [
+      "Virtuele kopieën",
+      "Lokale bewerkingsversies van dezelfde foto zonder het origineel te wijzigen."
+    ],
+    [
+      "Contactblad",
+      "Kies contactblad voor bijschriften onder de foto's."
+    ],
+    [
+      "Fotocollage",
+      "2–12 foto's, indelingen, bijschriften, export en projecten."
+    ]
+  ],
+  "sv": [
+    [
+      "Ta bort dis",
+      "Positiva värden minskar uppskattad neutral slöja; negativa lägger till dis. Global justering, inte djupkarta."
+    ],
+    [
+      "Filmkorn",
+      "Justera kornmängd och storlek. Noll lämnar pixlar oförändrade. Förhandsvisning och export delar bearbetning."
+    ],
+    [
+      "Selektiv HSL",
+      "Justera nyans, mättnad och ljushet i sex mjukt blandade färgområden. Samma bearbetning för förhandsvisning och export."
+    ],
+    [
+      "Behåll EXIF-fotodatum",
+      "Välj att endast behålla fotodatum från JPEG/PNG/WebP i JPEG/PNG/WebP-exporter, inte GPS eller andra taggar. Dra och släpp kontrollerar bara första MiB."
+    ],
+    [
+      "Zoom i fotoförhandsvisning",
+      "Zooma och panorera endast förhandsvisningen; exporten ändras inte."
+    ],
+    [
+      "Fri beskärning",
+      "Välj fri beskärning, bredd, höjd och X/Y-position; export använder samma beskärning."
+    ],
+    [
+      "Gallerivy",
+      "Välj rutnät eller lista för vald samling."
+    ],
+    [
+      "Betygsfördelning",
+      "Betygsstatistik endast för vald samling."
+    ],
+    [
+      "Installerade skrivare · Photo Studio",
+      "Välj installerad skrivare eller systemets utskriftsdialog för redigerat foto."
+    ],
+    [
+      "Installerade skrivare · Collage Studio",
+      "Hitta installerade skrivare och skriv ut collage efter bekräftelse."
+    ],
+    [
+      "Förhandsvisa fotoutskrift",
+      "Förhandsvisa redigerat foto på valt papper utan utskrift eller sparning."
+    ],
+    [
+      "Virtuella kopior",
+      "Lokala redigeringsversioner av samma foto utan att ändra originalet."
+    ],
+    [
+      "Kontaktkarta",
+      "Välj kontaktkarta för bildtexter under fotona."
+    ],
+    [
+      "Fotocollage",
+      "2–12 foton, layouter, bildtexter, export och projekt."
+    ]
+  ],
+  "da": [
+    [
+      "Fjern dis",
+      "Positive værdier mindsker anslået neutralt slør; negative tilføjer dis. Global justering, ikke dybdekort."
+    ],
+    [
+      "Filmkorn",
+      "Justér mængde og størrelse af korn. Nul ændrer ikke pixels. Forhåndsvisning og eksport deler behandling."
+    ],
+    [
+      "Selektiv HSL",
+      "Justér nuance, mætning og lyshed i seks blødt blandede farveområder. Samme behandling ved forhåndsvisning og eksport."
+    ],
+    [
+      "Bevar EXIF-optagedato",
+      "Vælg kun at bevare optagedato fra JPEG/PNG/WebP i JPEG/PNG/WebP-eksport, ikke GPS eller andre tags. Træk og slip kontrollerer kun første MiB."
+    ],
+    [
+      "Zoom i fotoforhåndsvisning",
+      "Zoom og flyt kun forhåndsvisningen; eksport ændres ikke."
+    ],
+    [
+      "Fri beskæring",
+      "Vælg fri beskæring, bredde, højde og X/Y-position; eksport bruger samme beskæring."
+    ],
+    [
+      "Gallerivisning",
+      "Vælg gitter eller liste for valgt samling."
+    ],
+    [
+      "Bedømmelsesfordeling",
+      "Bedømmelsesstatistik kun for valgt samling."
+    ],
+    [
+      "Installerede printere · Photo Studio",
+      "Vælg installeret printer eller systemets udskriftsdialog til redigeret foto."
+    ],
+    [
+      "Installerede printere · Collage Studio",
+      "Find installerede printere og udskriv collager efter bekræftelse."
+    ],
+    [
+      "Forhåndsvis fotoudskrift",
+      "Se redigeret foto på valgt papir uden udskrivning eller lagring."
+    ],
+    [
+      "Virtuelle kopier",
+      "Lokale redigeringsversioner af samme foto uden at ændre originalen."
+    ],
+    [
+      "Kontaktark",
+      "Vælg kontaktark til billedtekster under fotos."
+    ],
+    [
+      "Fotocollage",
+      "2–12 fotos, layouts, billedtekster, eksport og projekter."
+    ]
+  ],
+  "no": [
+    [
+      "Fjern dis",
+      "Positive verdier reduserer anslått nøytralt slør; negative tilfører dis. Global justering, ikke dybdekart."
+    ],
+    [
+      "Filmkorn",
+      "Juster mengde og størrelse på korn. Null lar pikslene være uendret. Forhåndsvisning og eksport deler behandling."
+    ],
+    [
+      "Selektiv HSL",
+      "Juster fargetone, metning og lyshet i seks mykt blandede fargeområder. Samme behandling i forhåndsvisning og eksport."
+    ],
+    [
+      "Behold EXIF-opptaksdato",
+      "Velg å beholde kun opptaksdato fra JPEG/PNG/WebP i JPEG/PNG/WebP-eksport, ikke GPS eller andre tagger. Dra og slipp sjekker kun første MiB."
+    ],
+    [
+      "Zoom i fotoforhåndsvisning",
+      "Zoom og panorer bare forhåndsvisningen; eksporten endres ikke."
+    ],
+    [
+      "Fri beskjæring",
+      "Velg fri beskjæring, bredde, høyde og X/Y-posisjon; eksport bruker samme beskjæring."
+    ],
+    [
+      "Gallerivisning",
+      "Velg rutenett eller liste for valgt samling."
+    ],
+    [
+      "Vurderingsfordeling",
+      "Vurderingsstatistikk bare for valgt samling."
+    ],
+    [
+      "Installerte skrivere · Photo Studio",
+      "Velg installert skriver eller systemets utskriftsdialog for redigert foto."
+    ],
+    [
+      "Installerte skrivere · Collage Studio",
+      "Finn installerte skrivere og skriv ut kollasjer etter bekreftelse."
+    ],
+    [
+      "Forhåndsvis fotoutskrift",
+      "Se redigert foto på valgt papir uten utskrift eller lagring."
+    ],
+    [
+      "Virtuelle kopier",
+      "Lokale redigeringsversjoner av samme foto uten å endre originalen."
+    ],
+    [
+      "Kontaktark",
+      "Velg kontaktark for bildetekster under fotoene."
+    ],
+    [
+      "Fotokollasj",
+      "2–12 foto, oppsett, bildetekster, eksport og prosjekter."
+    ]
+  ],
+  "fi": [
+    [
+      "Utuisuuden poisto",
+      "Positiiviset arvot vähentävät arvioitua neutraalia huntua; negatiiviset lisäävät utua. Yleissäätö, ei syvyyskarttaa."
+    ],
+    [
+      "Filmirakeisuus",
+      "Säädä rakeen määrää ja kokoa. Nolla säilyttää pikselit. Esikatselu ja vienti käyttävät samaa käsittelyä."
+    ],
+    [
+      "Valikoiva HSL",
+      "Säädä sävyä, kylläisyyttä ja vaaleutta kuudessa pehmeästi yhdistetyssä värialueessa. Sama käsittely esikatselussa ja viennissä."
+    ],
+    [
+      "Säilytä EXIF-kuvauspäivä",
+      "Säilytä halutessasi vain JPEG/PNG/WebP-kuvauspäivä JPEG/PNG/WebP-vienneissä, ei GPS- tai muita tunnisteita. Vedä ja pudota tarkistaa vain ensimmäisen MiB:n."
+    ],
+    [
+      "Kuvan esikatselun zoomaus",
+      "Zoomaa ja siirrä vain esikatselua; vienti ei muutu."
+    ],
+    [
+      "Vapaa rajaus",
+      "Valitse vapaa rajaus, leveys, korkeus ja X/Y-sijainti; viennissä sama rajaus."
+    ],
+    [
+      "Gallerianäkymä",
+      "Valitse ruudukko tai lista valitulle kokoelmalle."
+    ],
+    [
+      "Arvosanajakauma",
+      "Vain valitun kokoelman arvosanatilastot."
+    ],
+    [
+      "Asennetut tulostimet · Photo Studio",
+      "Valitse asennettu tulostin tai järjestelmän tulostusikkuna muokatulle kuvalle."
+    ],
+    [
+      "Asennetut tulostimet · Collage Studio",
+      "Etsi asennetut tulostimet ja tulosta kollaasit vahvistuksen jälkeen."
+    ],
+    [
+      "Kuvatulostuksen esikatselu",
+      "Esikatsele muokattua kuvaa valitulla paperilla tulostamatta tai tallentamatta."
+    ],
+    [
+      "Virtuaalikopiot",
+      "Saman kuvan paikalliset muokkausversiot muuttamatta alkuperäistä."
+    ],
+    [
+      "Kontaktivedos",
+      "Valitse kontaktivedos kuvateksteille kuvien alla."
+    ],
+    [
+      "Kuvakollaasi",
+      "2–12 kuvaa, asettelut, kuvatekstit, vienti ja projektit."
+    ]
+  ],
+  "cs": [
+    [
+      "Odstranění závoje",
+      "Kladné hodnoty snižují odhadovaný neutrální závoj; záporné přidávají opar. Globální úprava, ne hloubková mapa."
+    ],
+    [
+      "Filmové zrno",
+      "Upravte množství a velikost zrna. Nula nemění pixely. Náhled a export sdílejí zpracování."
+    ],
+    [
+      "Selektivní HSL",
+      "Upravte odstín, sytost a světlost v šesti plynule míchaných barevných oblastech. Stejné zpracování náhledu a exportu."
+    ],
+    [
+      "Zachovat datum pořízení EXIF",
+      "Volitelně zachovejte pouze datum pořízení JPEG/PNG/WebP v exportech JPEG/PNG/WebP, nikoli GPS či jiné tagy. Přetažení kontroluje jen první MiB."
+    ],
+    [
+      "Zoom náhledu fotografie",
+      "Přibližujte a posouvejte pouze náhled; export zůstává stejný."
+    ],
+    [
+      "Volný ořez",
+      "Vyberte volný ořez, šířku, výšku a polohu X/Y; export používá stejný ořez."
+    ],
+    [
+      "Zobrazení galerie",
+      "Vyberte mřížku nebo seznam pro vybranou kolekci."
+    ],
+    [
+      "Rozložení hodnocení",
+      "Statistika hodnocení pouze vybrané kolekce."
+    ],
+    [
+      "Nainstalované tiskárny · Photo Studio",
+      "Vyberte nainstalovanou tiskárnu nebo systémový tiskový dialog pro upravenou fotografii."
+    ],
+    [
+      "Nainstalované tiskárny · Collage Studio",
+      "Vyhledejte tiskárny a tiskněte koláže po potvrzení."
+    ],
+    [
+      "Náhled tisku fotografie",
+      "Prohlédněte upravenou fotografii na vybraném papíru bez tisku či ukládání."
+    ],
+    [
+      "Virtuální kopie",
+      "Místní verze úprav stejné fotografie bez změny originálu."
+    ],
+    [
+      "Kontaktní arch",
+      "Vyberte kontaktní arch pro popisky pod fotografiemi."
+    ],
+    [
+      "Fotografická koláž",
+      "2–12 fotografií, rozložení, popisky, export a projekty."
+    ]
+  ],
+  "sk": [
+    [
+      "Odstránenie závoja",
+      "Kladné hodnoty znižujú odhadovaný neutrálny závoj; záporné pridávajú opar. Globálna úprava, nie hĺbková mapa."
+    ],
+    [
+      "Filmové zrno",
+      "Upravte množstvo a veľkosť zrna. Nula nemení pixely. Náhľad a export zdieľajú spracovanie."
+    ],
+    [
+      "Selektívne HSL",
+      "Upravte odtieň, sýtosť a svetlosť v šiestich plynule miešaných farebných oblastiach. Rovnaké spracovanie náhľadu a exportu."
+    ],
+    [
+      "Zachovať dátum zhotovenia EXIF",
+      "Voliteľne zachovajte iba dátum zhotovenia JPEG/PNG/WebP v exportoch JPEG/PNG/WebP, nie GPS či iné tagy. Pretiahnutie kontroluje len prvý MiB."
+    ],
+    [
+      "Zoom náhľadu fotografie",
+      "Približujte a posúvajte iba náhľad; export zostáva rovnaký."
+    ],
+    [
+      "Voľný orez",
+      "Vyberte voľný orez, šírku, výšku a polohu X/Y; export používa rovnaký orez."
+    ],
+    [
+      "Zobrazenie galérie",
+      "Vyberte mriežku alebo zoznam pre vybranú kolekciu."
+    ],
+    [
+      "Rozloženie hodnotení",
+      "Štatistika hodnotení iba vybranej kolekcie."
+    ],
+    [
+      "Nainštalované tlačiarne · Photo Studio",
+      "Vyberte nainštalovanú tlačiareň alebo systémový dialóg tlače pre upravenú fotografiu."
+    ],
+    [
+      "Nainštalované tlačiarne · Collage Studio",
+      "Vyhľadajte tlačiarne a tlačte koláže po potvrdení."
+    ],
+    [
+      "Náhľad tlače fotografie",
+      "Prezrite upravenú fotografiu na vybranom papieri bez tlače či ukladania."
+    ],
+    [
+      "Virtuálne kópie",
+      "Miestne verzie úprav rovnakej fotografie bez zmeny originálu."
+    ],
+    [
+      "Kontaktný hárok",
+      "Vyberte kontaktný hárok pre popisy pod fotografiami."
+    ],
+    [
+      "Fotografická koláž",
+      "2–12 fotografií, rozloženia, popisy, export a projekty."
+    ]
+  ],
+  "hu": [
+    [
+      "Páramentesítés",
+      "Pozitív értékek csökkentik a becsült semleges fátylat; negatívak párát adnak. Globális beállítás, nem mélységtérkép."
+    ],
+    [
+      "Filmszemcse",
+      "Állítsa be a szemcse mennyiségét és méretét. Nulla esetén a képpontok változatlanok. Az előnézet és export azonos feldolgozást használ."
+    ],
+    [
+      "Szelektív HSL",
+      "Állítsa be a színárnyalatot, telítettséget és világosságot hat finoman kevert színtartományban. Azonos előnézeti és exportfeldolgozás."
+    ],
+    [
+      "EXIF-felvételi dátum megtartása",
+      "Opcionálisan csak a JPEG/PNG/WebP felvételi dátumát tartsa meg JPEG/PNG/WebP-exportban, GPS vagy más címke nélkül. A húzás csak az első MiB-t ellenőrzi."
+    ],
+    [
+      "Fotóelőnézet nagyítása",
+      "Csak az előnézetet nagyítsa és mozgassa; az export változatlan."
+    ],
+    [
+      "Szabad vágás",
+      "Válasszon szabad vágást, szélességet, magasságot és X/Y-helyzetet; az export ugyanazt a vágást használja."
+    ],
+    [
+      "Galérianézet",
+      "Válasszon rácsot vagy listát a kijelölt gyűjteményhez."
+    ],
+    [
+      "Értékeléseloszlás",
+      "Csak a kiválasztott gyűjtemény értékelési statisztikái."
+    ],
+    [
+      "Telepített nyomtatók · Photo Studio",
+      "Válasszon telepített nyomtatót vagy rendszer-nyomtatási párbeszédablakot a szerkesztett fotóhoz."
+    ],
+    [
+      "Telepített nyomtatók · Collage Studio",
+      "Keresse meg a telepített nyomtatókat, és megerősítés után nyomtasson kollázsokat."
+    ],
+    [
+      "Fotónyomtatási előnézet",
+      "Tekintse meg a szerkesztett fotót a kiválasztott papíron nyomtatás vagy mentés nélkül."
+    ],
+    [
+      "Virtuális másolatok",
+      "Ugyanazon fotó helyi szerkesztési verziói az eredeti módosítása nélkül."
+    ],
+    [
+      "Kontaktlap",
+      "Válasszon kontaktlapot a fotók alatti képaláírásokhoz."
+    ],
+    [
+      "Fotókollázs",
+      "2–12 fotó, elrendezések, képaláírások, export és projektek."
+    ]
+  ],
+  "ro": [
+    [
+      "Reducere ceață",
+      "Valorile pozitive reduc voalul neutru estimat; cele negative adaugă ceață. Ajustare globală, nu hartă de adâncime."
+    ],
+    [
+      "Granulație de film",
+      "Reglați cantitatea și dimensiunea granulației. Zero păstrează pixelii. Previzualizarea și exportul folosesc aceeași procesare."
+    ],
+    [
+      "HSL selectiv",
+      "Reglați nuanța, saturația și luminozitatea în șase intervale cromatice amestecate gradual. Aceeași procesare la previzualizare și export."
+    ],
+    [
+      "Păstrează data capturii EXIF",
+      "Activați păstrarea doar a datei capturii JPEG/PNG/WebP în exporturi JPEG/PNG/WebP, fără GPS sau alte etichete. Tragerea verifică doar primul MiB."
+    ],
+    [
+      "Zoom previzualizare foto",
+      "Măriți și deplasați doar previzualizarea; exportul rămâne neschimbat."
+    ],
+    [
+      "Decupare liberă",
+      "Alegeți decupare liberă, lățime, înălțime și poziție X/Y; exportul folosește aceeași decupare."
+    ],
+    [
+      "Vizualizare galerie",
+      "Alegeți grilă sau listă pentru colecția selectată."
+    ],
+    [
+      "Distribuția evaluărilor",
+      "Statistici de evaluare doar pentru colecția selectată."
+    ],
+    [
+      "Imprimante instalate · Photo Studio",
+      "Alegeți o imprimantă instalată sau dialogul de imprimare al sistemului pentru fotografia editată."
+    ],
+    [
+      "Imprimante instalate · Collage Studio",
+      "Detectați imprimantele instalate și imprimați colaje după confirmare."
+    ],
+    [
+      "Previzualizare imprimare foto",
+      "Previzualizați fotografia editată pe hârtia aleasă fără imprimare sau salvare."
+    ],
+    [
+      "Copii virtuale",
+      "Versiuni locale de editare ale aceleiași fotografii fără modificarea originalului."
+    ],
+    [
+      "Foaie de contact",
+      "Alegeți foaia de contact pentru legende sub fotografii."
+    ],
+    [
+      "Colaj foto",
+      "2–12 fotografii, aspecte, legende, export și proiecte."
+    ]
+  ],
+  "uk": [
+    [
+      "Усунення серпанку",
+      "Додатні значення зменшують оцінену нейтральну пелену; від’ємні додають серпанок. Глобальне коригування, не карта глибини."
+    ],
+    [
+      "Плівкове зерно",
+      "Налаштуйте кількість і розмір зерна. Нуль залишає пікселі незмінними. Перегляд і експорт використовують однакову обробку."
+    ],
+    [
+      "Вибіркове HSL",
+      "Налаштуйте відтінок, насиченість і світлість у шести плавно змішаних діапазонах кольорів. Однакова обробка перегляду й експорту."
+    ],
+    [
+      "Зберегти дату знімання EXIF",
+      "За бажанням зберігайте лише дату знімання JPEG/PNG/WebP в експорті JPEG/PNG/WebP, без GPS чи інших тегів. Перетягування перевіряє лише перший МіБ."
+    ],
+    [
+      "Масштаб попереднього перегляду",
+      "Масштабуйте й переміщуйте лише перегляд; експорт незмінний."
+    ],
+    [
+      "Вільне обрізання",
+      "Виберіть вільне обрізання, ширину, висоту й позицію X/Y; експорт використовує те саме обрізання."
+    ],
+    [
+      "Подання галереї",
+      "Виберіть сітку або список для вибраної колекції."
+    ],
+    [
+      "Розподіл оцінок",
+      "Статистика оцінок лише вибраної колекції."
+    ],
+    [
+      "Встановлені принтери · Photo Studio",
+      "Виберіть встановлений принтер або системне вікно друку відредагованого фото."
+    ],
+    [
+      "Встановлені принтери · Collage Studio",
+      "Знайдіть встановлені принтери й друкуйте колажі після підтвердження."
+    ],
+    [
+      "Попередній перегляд фотодруку",
+      "Перегляньте відредаговане фото на вибраному папері без друку чи збереження."
+    ],
+    [
+      "Віртуальні копії",
+      "Локальні версії редагування того самого фото без зміни оригіналу."
+    ],
+    [
+      "Контактний аркуш",
+      "Виберіть контактний аркуш для підписів під фотографіями."
+    ],
+    [
+      "Фотоколаж",
+      "2–12 фото, макети, підписи, експорт і проєкти."
+    ]
+  ]
+};
+function localEntry(lang,target){const photoAdvanced=photoAdvancedGuideLocales[lang]?.[photoAdvancedGuideIds.indexOf(target)];if(photoAdvanced)return photoAdvanced;const photoCore=photoCoreGuideLocales[lang]?.[photoCoreGuideIds.indexOf(target)];if(photoCore)return photoCore;const converterOnline=converterOnlineGuideLocales[lang]?.[converterOnlineGuideIds.indexOf(target)];if(converterOnline)return converterOnline;const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
