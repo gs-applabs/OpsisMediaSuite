@@ -3661,7 +3661,2063 @@ const subtitleGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: complete Video workspace guide routes.
+const videoGuideIds=["vpChapters","vpCopyFrame","vpViewMode","vpPip","vpReveal","vpExportM3u","vpSort","vpGoTime","vpPlaybackStats","vpGPlay","vpCodecs","vpGpuDiagnostics","vpNative","vpBookmark","vpGPic","vpFx","vpResourceDiagnostics","vpOpen","vpSnap","vpNativeDecode","vpAudioDelay","vpNativeAudioTrack","vpCloseMedia","vpABExport","vpSleepVideo","vpReconnect","videoQuickTitle","vpTimeline"];
+const videoGuideLocales={
+  "fr": [
+    [
+      "Chapitres MKV",
+      "Lisez à la demande les chapitres d’un MKV autorisé."
+    ],
+    [
+      "Copier une image",
+      "Copiez une image décodée par Chromium dans le presse-papiers."
+    ],
+    [
+      "Affichage et zoom",
+      "Ajustement, recadrage, étirement et zoom avec Chromium."
+    ],
+    [
+      "Image dans l’image",
+      "Petite fenêtre lorsque Chromium le permet."
+    ],
+    [
+      "Afficher et copier le chemin",
+      "Pour les fichiers locaux autorisés, sans nouvel accès."
+    ],
+    [
+      "Exporter la liste M3U",
+      "Enregistrez chemins et URL dans un nouveau fichier UTF-8."
+    ],
+    [
+      "Trier et réorganiser la liste",
+      "Triez les titres ou déplacez l’élément actif sans relancer la lecture."
+    ],
+    [
+      "Aller à un instant",
+      "Saisissez des secondes ou M:SS/H:MM:SS pour un média actif avec recherche temporelle."
+    ],
+    [
+      "Statistiques de lecture",
+      "Consultez à la demande les compteurs d’images disponibles de Chromium."
+    ],
+    [
+      "Commandes vidéo",
+      "Vitesse, répétition, image par image et A–B dans Lecture."
+    ],
+    [
+      "Packs de codecs et compatibilité",
+      "Consultez les codecs Windows détectés. Leur installation ne garantit pas la lecture."
+    ],
+    [
+      "Diagnostic GPU et ressources",
+      "Vérifiez capacités et diagnostics. Ne modifiez les réglages qu’en cas de besoin."
+    ],
+    [
+      "Lecteur natif alternatif",
+      "Dépend du moteur disponible ; les voies expérimentales ne sont pas garanties."
+    ],
+    [
+      "Signets vidéo",
+      "Enregistrez une position pour y revenir rapidement."
+    ],
+    [
+      "Réglages d’image vidéo",
+      "Luminosité, contraste, saturation, rotation et retournement."
+    ],
+    [
+      "Effets audio sur la vidéo",
+      "Activez les effets compatibles pendant la lecture vidéo."
+    ],
+    [
+      "Diagnostic CPU et RAM",
+      "Consultez un instantané de l’utilisation des ressources."
+    ],
+    [
+      "Ouvrir des fichiers audio et vidéo",
+      "Choisissez les fichiers locaux avec le sélecteur commun."
+    ],
+    [
+      "Capture vidéo",
+      "Enregistrez une capture si le moteur le permet."
+    ],
+    [
+      "Choix du décodeur",
+      "Choisissez le mode LibVLC s’il est disponible."
+    ],
+    [
+      "Synchronisation audio/vidéo",
+      "Réglez le décalage audio dans une session LibVLC active et réinitialisez-le au besoin."
+    ],
+    [
+      "Choix de la piste audio",
+      "Choisissez une piste audio réelle dans une session LibVLC active."
+    ],
+    [
+      "Fermer la vidéo",
+      "Libérez les ressources vidéo sans vider la liste."
+    ],
+    [
+      "Transfert A–B",
+      "Préparez une découpe MKV basée sur les images clés sans lancer la conversion."
+    ],
+    [
+      "Minuteur vidéo",
+      "Ferme seulement la vidéo, pas l’application ni les conversions."
+    ],
+    [
+      "Reconnexion du flux",
+      "Nouvelle tentative HTTP(S) facultative après erreur, trois essais au maximum."
+    ],
+    [
+      "Outils vidéo",
+      "Accès rapide aux chapitres, pistes disponibles et commandes d’affichage."
+    ],
+    [
+      "Chronologie",
+      "Repères A–B précis, position actuelle et chapitres."
+    ]
+  ],
+  "de": [
+    [
+      "MKV-Kapitel",
+      "Lesen Sie bei Bedarf Kapitel einer freigegebenen MKV-Datei."
+    ],
+    [
+      "Einzelbild kopieren",
+      "Kopieren Sie ein von Chromium dekodiertes Bild in die Zwischenablage."
+    ],
+    [
+      "Ansicht und Zoom",
+      "Einpassen, Zuschneiden, Strecken und Zoomen mit Chromium."
+    ],
+    [
+      "Bild im Bild",
+      "Kleines Fenster, sofern Chromium es unterstützt."
+    ],
+    [
+      "Pfad anzeigen und kopieren",
+      "Für freigegebene lokale Dateien ohne neuen Zugriff."
+    ],
+    [
+      "M3U-Liste exportieren",
+      "Speichern Sie Pfade und URLs in einer neuen UTF-8-Datei."
+    ],
+    [
+      "Wiedergabeliste sortieren und umordnen",
+      "Sortieren Sie Titel oder verschieben Sie den aktiven Eintrag ohne Neustart der Wiedergabe."
+    ],
+    [
+      "Zu Zeitposition springen",
+      "Geben Sie Sekunden oder M:SS/H:MM:SS für das aktive Medium mit Suchfunktion ein."
+    ],
+    [
+      "Wiedergabestatistik",
+      "Prüfen Sie bei Bedarf verfügbare Chromium-Bildzähler."
+    ],
+    [
+      "Videowiedergabesteuerung",
+      "Geschwindigkeit, Wiederholung, Einzelbildschritte und A–B unter Wiedergabe."
+    ],
+    [
+      "Codec-Pakete und Kompatibilität",
+      "Prüfen Sie erkannte Windows-Codecs. Installation allein garantiert keine Wiedergabe."
+    ],
+    [
+      "GPU- und Ressourcendiagnose",
+      "Prüfen Sie Fähigkeiten und Diagnosen. Ändern Sie Einstellungen nur bei Bedarf."
+    ],
+    [
+      "Alternativer nativer Player",
+      "Abhängig vom verfügbaren Backend; experimentelle Wege sind nicht garantiert."
+    ],
+    [
+      "Video-Lesezeichen",
+      "Speichern Sie eine Position für die schnelle Rückkehr."
+    ],
+    [
+      "Videobildeinstellungen",
+      "Helligkeit, Kontrast, Sättigung, Drehen und Spiegeln."
+    ],
+    [
+      "Enhancer-Effekte für Video",
+      "Aktivieren Sie kompatible Effekte bei der Videowiedergabe."
+    ],
+    [
+      "CPU- und RAM-Diagnose",
+      "Prüfen Sie eine Momentaufnahme der Ressourcennutzung."
+    ],
+    [
+      "Musik- und Videodateien öffnen",
+      "Wählen Sie lokale Dateien über die gemeinsame Dateiauswahl."
+    ],
+    [
+      "Video-Schnappschuss",
+      "Speichern Sie eine Aufnahme, sofern das Backend dies unterstützt."
+    ],
+    [
+      "Decoder auswählen",
+      "Wählen Sie den LibVLC-Modus, falls verfügbar."
+    ],
+    [
+      "Audio-/Videosynchronisierung",
+      "Stellen Sie die Audioverzögerung in einer aktiven LibVLC-Sitzung ein und setzen Sie sie bei Bedarf zurück."
+    ],
+    [
+      "Audiospur auswählen",
+      "Wählen Sie eine tatsächliche Audiospur in einer aktiven LibVLC-Sitzung."
+    ],
+    [
+      "Video schließen",
+      "Geben Sie Videoressourcen frei, ohne die Wiedergabeliste zu leeren."
+    ],
+    [
+      "A–B-Übertragung",
+      "Bereiten Sie einen MKV-Schnitt anhand von Schlüsselbildern vor, ohne die Konvertierung zu starten."
+    ],
+    [
+      "Video-Einschlaftimer",
+      "Schließt nur das Video, nicht die Anwendung oder Konvertierungsaufträge."
+    ],
+    [
+      "Stream erneut verbinden",
+      "Optionaler HTTP(S)-Neuversuch nach Fehlern, höchstens drei Versuche."
+    ],
+    [
+      "Videowerkzeuge",
+      "Schnellzugriff auf Kapitel, verfügbare Spuren und Ansichtssteuerung."
+    ],
+    [
+      "Zeitleiste",
+      "Präzise A–B-Marken, aktuelle Position und Kapitel."
+    ]
+  ],
+  "es": [
+    [
+      "Capítulos MKV",
+      "Lee los capítulos de un MKV autorizado cuando se solicite."
+    ],
+    [
+      "Copiar fotograma",
+      "Copia al portapapeles un fotograma decodificado por Chromium."
+    ],
+    [
+      "Vista y zoom",
+      "Ajuste, recorte, estiramiento y zoom con Chromium."
+    ],
+    [
+      "Imagen en imagen",
+      "Ventana pequeña cuando Chromium lo permita."
+    ],
+    [
+      "Mostrar y copiar ruta",
+      "Para archivos locales autorizados, sin acceso nuevo."
+    ],
+    [
+      "Exportar lista M3U",
+      "Guarda rutas y URL en un nuevo archivo UTF-8."
+    ],
+    [
+      "Ordenar y reorganizar lista",
+      "Ordena títulos o mueve la entrada activa sin reiniciar la reproducción."
+    ],
+    [
+      "Ir a un instante",
+      "Introduce segundos o M:SS/H:MM:SS para un medio activo que permita desplazarse."
+    ],
+    [
+      "Estadísticas de reproducción",
+      "Consulta los contadores de fotogramas disponibles de Chromium."
+    ],
+    [
+      "Controles de vídeo",
+      "Velocidad, repetición, avance por fotogramas y A–B en Reproducción."
+    ],
+    [
+      "Paquetes de códecs y compatibilidad",
+      "Revisa los códecs de Windows detectados. Instalarlos no garantiza la reproducción."
+    ],
+    [
+      "Diagnóstico de GPU y recursos",
+      "Revisa capacidades y diagnóstico. Cambia ajustes solo si es necesario."
+    ],
+    [
+      "Reproductor nativo alternativo",
+      "Depende del motor disponible; las vías experimentales no están garantizadas."
+    ],
+    [
+      "Marcadores de vídeo",
+      "Guarda una posición para regresar rápidamente."
+    ],
+    [
+      "Ajustes de imagen de vídeo",
+      "Brillo, contraste, saturación, rotación y volteo."
+    ],
+    [
+      "Efectos de audio en vídeo",
+      "Activa efectos compatibles durante la reproducción de vídeo."
+    ],
+    [
+      "Diagnóstico de CPU y RAM",
+      "Consulta una instantánea del uso de recursos."
+    ],
+    [
+      "Abrir archivos de música y vídeo",
+      "Selecciona archivos locales con el selector común."
+    ],
+    [
+      "Captura de vídeo",
+      "Guarda una captura si el motor lo admite."
+    ],
+    [
+      "Selección de decodificador",
+      "Elige el modo LibVLC cuando esté disponible."
+    ],
+    [
+      "Sincronización audio/vídeo",
+      "Ajusta el retardo de audio en una sesión LibVLC activa y restablécelo si es necesario."
+    ],
+    [
+      "Selección de pista de audio",
+      "Elige una pista de audio real en una sesión LibVLC activa."
+    ],
+    [
+      "Cerrar vídeo",
+      "Libera recursos de vídeo sin vaciar la lista."
+    ],
+    [
+      "Transferencia A–B",
+      "Prepara un corte MKV basado en fotogramas clave sin iniciar la conversión."
+    ],
+    [
+      "Temporizador de vídeo",
+      "Cierra solo el vídeo, no la aplicación ni las conversiones."
+    ],
+    [
+      "Reconectar flujo",
+      "Reintento HTTP(S) opcional tras error, hasta tres intentos."
+    ],
+    [
+      "Herramientas de vídeo",
+      "Acceso rápido a capítulos, pistas disponibles y controles de vista."
+    ],
+    [
+      "Línea de tiempo",
+      "Marcadores A–B precisos, posición actual y capítulos."
+    ]
+  ],
+  "it": [
+    [
+      "Capitoli MKV",
+      "Leggi su richiesta i capitoli di un MKV autorizzato."
+    ],
+    [
+      "Copia fotogramma",
+      "Copia negli appunti un fotogramma decodificato da Chromium."
+    ],
+    [
+      "Vista e zoom",
+      "Adatta, ritaglia, estendi e ingrandisci con Chromium."
+    ],
+    [
+      "Picture-in-picture",
+      "Piccola finestra quando Chromium lo consente."
+    ],
+    [
+      "Mostra e copia percorso",
+      "Per file locali autorizzati, senza nuovo accesso."
+    ],
+    [
+      "Esporta playlist M3U",
+      "Salva percorsi e URL in un nuovo file UTF-8."
+    ],
+    [
+      "Ordina e riordina playlist",
+      "Ordina i titoli o sposta la voce attiva senza riavviare la riproduzione."
+    ],
+    [
+      "Vai a un istante",
+      "Inserisci secondi o M:SS/H:MM:SS per il contenuto attivo con ricerca temporale."
+    ],
+    [
+      "Statistiche di riproduzione",
+      "Controlla su richiesta i contatori di fotogrammi disponibili di Chromium."
+    ],
+    [
+      "Controlli video",
+      "Velocità, ripetizione, avanzamento per fotogrammi e A–B in Riproduzione."
+    ],
+    [
+      "Pacchetti codec e compatibilità",
+      "Controlla i codec Windows rilevati. L’installazione non garantisce la riproduzione."
+    ],
+    [
+      "Diagnostica GPU e risorse",
+      "Verifica capacità e diagnostica. Modifica le impostazioni solo se necessario."
+    ],
+    [
+      "Lettore nativo alternativo",
+      "Dipende dal motore disponibile; i percorsi sperimentali non sono garantiti."
+    ],
+    [
+      "Segnalibri video",
+      "Salva una posizione per ritornarvi rapidamente."
+    ],
+    [
+      "Impostazioni immagine video",
+      "Luminosità, contrasto, saturazione, rotazione e ribaltamento."
+    ],
+    [
+      "Effetti audio sul video",
+      "Attiva gli effetti compatibili durante la riproduzione video."
+    ],
+    [
+      "Diagnostica CPU e RAM",
+      "Esamina un’istantanea dell’uso delle risorse."
+    ],
+    [
+      "Apri file musicali e video",
+      "Scegli file locali con il selettore comune."
+    ],
+    [
+      "Istantanea video",
+      "Salva un’istantanea se supportata dal motore."
+    ],
+    [
+      "Selezione decoder",
+      "Scegli la modalità LibVLC quando disponibile."
+    ],
+    [
+      "Sincronizzazione audio/video",
+      "Imposta il ritardo audio in una sessione LibVLC attiva e ripristinalo se necessario."
+    ],
+    [
+      "Selezione traccia audio",
+      "Scegli una traccia audio reale in una sessione LibVLC attiva."
+    ],
+    [
+      "Chiudi video",
+      "Libera le risorse video senza svuotare la playlist."
+    ],
+    [
+      "Trasferimento A–B",
+      "Prepara un taglio MKV basato sui fotogrammi chiave senza avviare la conversione."
+    ],
+    [
+      "Timer video",
+      "Chiude solo il video, non l’applicazione o le conversioni."
+    ],
+    [
+      "Riconnessione flusso",
+      "Tentativo HTTP(S) facoltativo dopo errore, massimo tre tentativi."
+    ],
+    [
+      "Strumenti video",
+      "Accesso rapido a capitoli, tracce disponibili e comandi di visualizzazione."
+    ],
+    [
+      "Timeline",
+      "Marcatori A–B precisi, posizione attuale e capitoli."
+    ]
+  ],
+  "pt": [
+    [
+      "Capítulos MKV",
+      "Leia a pedido os capítulos de um MKV autorizado."
+    ],
+    [
+      "Copiar fotograma",
+      "Copie um fotograma descodificado pelo Chromium para a área de transferência."
+    ],
+    [
+      "Vista e zoom",
+      "Ajustar, recortar, esticar e ampliar com Chromium."
+    ],
+    [
+      "Imagem na imagem",
+      "Pequena janela quando o Chromium o permite."
+    ],
+    [
+      "Mostrar e copiar caminho",
+      "Para ficheiros locais autorizados, sem novo acesso."
+    ],
+    [
+      "Exportar lista M3U",
+      "Guarde caminhos e URL num novo ficheiro UTF-8."
+    ],
+    [
+      "Ordenar e reorganizar lista",
+      "Ordene títulos ou mova a entrada ativa sem reiniciar a reprodução."
+    ],
+    [
+      "Ir para um instante",
+      "Introduza segundos ou M:SS/H:MM:SS para conteúdo ativo que permita pesquisa temporal."
+    ],
+    [
+      "Estatísticas de reprodução",
+      "Consulte a pedido os contadores de fotogramas disponíveis do Chromium."
+    ],
+    [
+      "Controlos de vídeo",
+      "Velocidade, repetição, avanço por fotogramas e A–B em Reprodução."
+    ],
+    [
+      "Pacotes de codecs e compatibilidade",
+      "Verifique os codecs Windows detetados. A instalação não garante a reprodução."
+    ],
+    [
+      "Diagnóstico de GPU e recursos",
+      "Verifique capacidades e diagnósticos. Altere definições só quando necessário."
+    ],
+    [
+      "Leitor nativo alternativo",
+      "Depende do motor disponível; vias experimentais não são garantidas."
+    ],
+    [
+      "Marcadores de vídeo",
+      "Guarde uma posição para regressar rapidamente."
+    ],
+    [
+      "Definições de imagem de vídeo",
+      "Brilho, contraste, saturação, rotação e inversão."
+    ],
+    [
+      "Efeitos de áudio no vídeo",
+      "Ative efeitos compatíveis durante a reprodução de vídeo."
+    ],
+    [
+      "Diagnóstico de CPU e RAM",
+      "Consulte um instantâneo da utilização de recursos."
+    ],
+    [
+      "Abrir ficheiros de música e vídeo",
+      "Escolha ficheiros locais com o seletor comum."
+    ],
+    [
+      "Captura de vídeo",
+      "Guarde uma captura quando suportada pelo motor."
+    ],
+    [
+      "Seleção de descodificador",
+      "Escolha o modo LibVLC quando disponível."
+    ],
+    [
+      "Sincronização áudio/vídeo",
+      "Defina o atraso de áudio numa sessão LibVLC ativa e reponha quando necessário."
+    ],
+    [
+      "Seleção da faixa de áudio",
+      "Escolha uma faixa de áudio real numa sessão LibVLC ativa."
+    ],
+    [
+      "Fechar vídeo",
+      "Liberte recursos de vídeo sem limpar a lista."
+    ],
+    [
+      "Transferência A–B",
+      "Prepare um corte MKV baseado em fotogramas-chave sem iniciar a conversão."
+    ],
+    [
+      "Temporizador de vídeo",
+      "Fecha apenas o vídeo, não a aplicação nem conversões."
+    ],
+    [
+      "Reconexão do fluxo",
+      "Nova tentativa HTTP(S) opcional após erro, no máximo três tentativas."
+    ],
+    [
+      "Ferramentas de vídeo",
+      "Acesso rápido a capítulos, faixas disponíveis e controlos de vista."
+    ],
+    [
+      "Linha temporal",
+      "Marcadores A–B precisos, posição atual e capítulos."
+    ]
+  ],
+  "ru": [
+    [
+      "Главы MKV",
+      "Читайте по запросу главы разрешённого MKV."
+    ],
+    [
+      "Копировать кадр",
+      "Скопируйте декодированный Chromium кадр в буфер обмена."
+    ],
+    [
+      "Вид и масштаб",
+      "Вписывание, обрезка, растяжение и масштабирование в Chromium."
+    ],
+    [
+      "Картинка в картинке",
+      "Небольшое окно при поддержке Chromium."
+    ],
+    [
+      "Показать и скопировать путь",
+      "Для разрешённых локальных файлов без нового доступа."
+    ],
+    [
+      "Экспорт списка M3U",
+      "Сохраните пути и URL в новом файле UTF-8."
+    ],
+    [
+      "Сортировка и порядок списка",
+      "Сортируйте названия или перемещайте активный элемент без перезапуска воспроизведения."
+    ],
+    [
+      "Переход ко времени",
+      "Введите секунды или M:SS/H:MM:SS для активного медиа с перемоткой."
+    ],
+    [
+      "Статистика воспроизведения",
+      "Просматривайте доступные счётчики кадров Chromium по запросу."
+    ],
+    [
+      "Управление видео",
+      "Скорость, повтор, покадровый переход и A–B в разделе воспроизведения."
+    ],
+    [
+      "Пакеты кодеков и совместимость",
+      "Проверьте обнаруженные кодеки Windows. Установка не гарантирует воспроизведение."
+    ],
+    [
+      "Диагностика GPU и ресурсов",
+      "Проверьте возможности и диагностику. Меняйте настройки только при необходимости."
+    ],
+    [
+      "Альтернативный нативный проигрыватель",
+      "Зависит от доступного движка; экспериментальные режимы не гарантированы."
+    ],
+    [
+      "Видеозакладки",
+      "Сохраните позицию для быстрого возврата."
+    ],
+    [
+      "Настройки изображения видео",
+      "Яркость, контраст, насыщенность, поворот и отражение."
+    ],
+    [
+      "Звуковые эффекты для видео",
+      "Включите совместимые эффекты при воспроизведении видео."
+    ],
+    [
+      "Диагностика CPU и RAM",
+      "Просмотрите снимок использования ресурсов."
+    ],
+    [
+      "Открыть музыку и видео",
+      "Выберите локальные файлы общим диалогом выбора."
+    ],
+    [
+      "Снимок видео",
+      "Сохраните снимок, если движок поддерживает это."
+    ],
+    [
+      "Выбор декодера",
+      "Выберите режим LibVLC при наличии."
+    ],
+    [
+      "Синхронизация аудио и видео",
+      "Настройте задержку звука в активной сессии LibVLC и при необходимости сбросьте её."
+    ],
+    [
+      "Выбор звуковой дорожки",
+      "Выберите реальную звуковую дорожку в активной сессии LibVLC."
+    ],
+    [
+      "Закрыть видео",
+      "Освободите видеоресурсы без очистки списка."
+    ],
+    [
+      "Перенос A–B",
+      "Подготовьте обрезку MKV по ключевым кадрам без запуска конвертации."
+    ],
+    [
+      "Таймер видео",
+      "Закрывает только видео, не приложение и не задания конвертации."
+    ],
+    [
+      "Переподключение потока",
+      "Необязательный повтор HTTP(S) после ошибки, не более трёх попыток."
+    ],
+    [
+      "Инструменты видео",
+      "Быстрый доступ к главам, доступным дорожкам и настройкам вида."
+    ],
+    [
+      "Шкала времени",
+      "Точные метки A–B, текущая позиция и главы."
+    ]
+  ],
+  "tr": [
+    [
+      "MKV bölümleri",
+      "Onaylı MKV dosyasının bölümlerini istek üzerine okuyun."
+    ],
+    [
+      "Kareyi kopyala",
+      "Chromium'un çözdüğü kareyi panoya kopyalayın."
+    ],
+    [
+      "Görünüm ve yakınlaştırma",
+      "Chromium ile sığdırma, kırpma, esnetme ve yakınlaştırma."
+    ],
+    [
+      "Resim içinde resim",
+      "Chromium desteklediğinde küçük pencere."
+    ],
+    [
+      "Yolu göster ve kopyala",
+      "Onaylı yerel dosyalar için yeni erişim olmadan."
+    ],
+    [
+      "M3U listesi dışa aktar",
+      "Yolları ve URL'leri yeni UTF-8 dosyasına kaydedin."
+    ],
+    [
+      "Listeyi sırala ve düzenle",
+      "Oynatmayı yeniden başlatmadan başlıkları sıralayın veya etkin öğeyi taşıyın."
+    ],
+    [
+      "Zamana git",
+      "İleri geri sarılabilen etkin medya için saniye veya M:SS/H:MM:SS girin."
+    ],
+    [
+      "Oynatma istatistikleri",
+      "İstek üzerine kullanılabilir Chromium kare sayaçlarını inceleyin."
+    ],
+    [
+      "Video oynatma denetimleri",
+      "Oynatma bölümünde hız, tekrar, kare adımlama ve A–B."
+    ],
+    [
+      "Codec paketleri ve uyumluluk",
+      "Algılanan Windows codec'lerini inceleyin. Kurulum tek başına oynatmayı garanti etmez."
+    ],
+    [
+      "GPU ve kaynak tanılama",
+      "Yetenekleri ve tanılamayı inceleyin. Yalnızca gerektiğinde ayarları değiştirin."
+    ],
+    [
+      "Alternatif yerel oynatıcı",
+      "Kullanılabilir altyapıya bağlıdır; deneysel yollar garanti edilmez."
+    ],
+    [
+      "Video yer işaretleri",
+      "Hızlı dönüş için video konumunu kaydedin."
+    ],
+    [
+      "Video görüntü ayarları",
+      "Parlaklık, kontrast, doygunluk, döndürme ve çevirme."
+    ],
+    [
+      "Videoda ses iyileştirme efektleri",
+      "Video oynatırken uyumlu efektleri etkinleştirin."
+    ],
+    [
+      "CPU ve RAM tanılama",
+      "Kaynak kullanımının anlık durumunu inceleyin."
+    ],
+    [
+      "Müzik ve video dosyalarını aç",
+      "Ortak seçici ile yerel dosyaları seçin."
+    ],
+    [
+      "Video anlık görüntüsü",
+      "Altyapı destekliyorsa anlık görüntü kaydedin."
+    ],
+    [
+      "Kod çözücü seçimi",
+      "Kullanılabiliyorsa LibVLC modunu seçin."
+    ],
+    [
+      "Ses/video eşitleme",
+      "Etkin LibVLC oturumunda ses gecikmesini ayarlayın ve gerektiğinde sıfırlayın."
+    ],
+    [
+      "Ses parçası seçimi",
+      "Etkin LibVLC oturumunda gerçek bir ses parçası seçin."
+    ],
+    [
+      "Videoyu kapat",
+      "Listeyi temizlemeden video kaynaklarını serbest bırakın."
+    ],
+    [
+      "A–B aktarımı",
+      "Dönüştürmeyi başlatmadan ana kare tabanlı MKV kesimi hazırlayın."
+    ],
+    [
+      "Video uyku zamanlayıcısı",
+      "Yalnızca videoyu kapatır; uygulama veya dönüştürme işleri kapanmaz."
+    ],
+    [
+      "Akışa yeniden bağlan",
+      "Hata sonrası isteğe bağlı HTTP(S) yeniden denemesi, en fazla üç deneme."
+    ],
+    [
+      "Video araçları",
+      "Bölümlere, kullanılabilir parçalara ve görünüm denetimlerine hızlı erişim."
+    ],
+    [
+      "Zaman çizelgesi",
+      "Hassas A–B işaretleri, geçerli konum ve bölümler."
+    ]
+  ],
+  "pl": [
+    [
+      "Rozdziały MKV",
+      "Odczytaj na żądanie rozdziały zatwierdzonego MKV."
+    ],
+    [
+      "Kopiuj klatkę",
+      "Skopiuj klatkę zdekodowaną przez Chromium do schowka."
+    ],
+    [
+      "Widok i powiększenie",
+      "Dopasowanie, kadrowanie, rozciąganie i zoom w Chromium."
+    ],
+    [
+      "Obraz w obrazie",
+      "Małe okno, jeśli Chromium je obsługuje."
+    ],
+    [
+      "Pokaż i skopiuj ścieżkę",
+      "Dla zatwierdzonych plików lokalnych bez nowego dostępu."
+    ],
+    [
+      "Eksport listy M3U",
+      "Zapisz ścieżki i URL w nowym pliku UTF-8."
+    ],
+    [
+      "Sortuj i zmieniaj kolejność listy",
+      "Sortuj tytuły lub przenoś aktywną pozycję bez restartu odtwarzania."
+    ],
+    [
+      "Przejdź do czasu",
+      "Wprowadź sekundy lub M:SS/H:MM:SS dla aktywnego medium z przewijaniem."
+    ],
+    [
+      "Statystyki odtwarzania",
+      "Sprawdź na żądanie dostępne liczniki klatek Chromium."
+    ],
+    [
+      "Sterowanie wideo",
+      "Prędkość, powtarzanie, przejście klatkowe i A–B w Odtwarzaniu."
+    ],
+    [
+      "Pakiety kodeków i zgodność",
+      "Sprawdź wykryte kodeki Windows. Sama instalacja nie gwarantuje odtwarzania."
+    ],
+    [
+      "Diagnostyka GPU i zasobów",
+      "Sprawdź możliwości i diagnostykę. Zmieniaj ustawienia tylko w razie potrzeby."
+    ],
+    [
+      "Alternatywny odtwarzacz natywny",
+      "Zależy od dostępnego silnika; tryby eksperymentalne nie są gwarantowane."
+    ],
+    [
+      "Zakładki wideo",
+      "Zapisz pozycję, aby szybko do niej wrócić."
+    ],
+    [
+      "Ustawienia obrazu wideo",
+      "Jasność, kontrast, nasycenie, obrót i odbicie."
+    ],
+    [
+      "Efekty audio w wideo",
+      "Włącz zgodne efekty podczas odtwarzania wideo."
+    ],
+    [
+      "Diagnostyka CPU i RAM",
+      "Sprawdź migawkę użycia zasobów."
+    ],
+    [
+      "Otwórz pliki muzyczne i wideo",
+      "Wybierz lokalne pliki wspólnym selektorem."
+    ],
+    [
+      "Zrzut wideo",
+      "Zapisz zrzut, jeśli silnik go obsługuje."
+    ],
+    [
+      "Wybór dekodera",
+      "Wybierz tryb LibVLC, jeśli jest dostępny."
+    ],
+    [
+      "Synchronizacja audio/wideo",
+      "Ustaw opóźnienie audio w aktywnej sesji LibVLC i zresetuj je w razie potrzeby."
+    ],
+    [
+      "Wybór ścieżki audio",
+      "Wybierz rzeczywistą ścieżkę audio w aktywnej sesji LibVLC."
+    ],
+    [
+      "Zamknij wideo",
+      "Zwolnij zasoby wideo bez czyszczenia listy."
+    ],
+    [
+      "Transfer A–B",
+      "Przygotuj cięcie MKV według klatek kluczowych bez rozpoczynania konwersji."
+    ],
+    [
+      "Wyłącznik czasowy wideo",
+      "Zamyka tylko wideo, nie aplikację ani zadania konwersji."
+    ],
+    [
+      "Ponowne połączenie strumienia",
+      "Opcjonalna ponowna próba HTTP(S) po błędzie, maksymalnie trzy próby."
+    ],
+    [
+      "Narzędzia wideo",
+      "Szybki dostęp do rozdziałów, dostępnych ścieżek i widoku."
+    ],
+    [
+      "Oś czasu",
+      "Precyzyjne znaczniki A–B, bieżąca pozycja i rozdziały."
+    ]
+  ],
+  "nl": [
+    [
+      "MKV-hoofdstukken",
+      "Lees op verzoek hoofdstukken van een goedgekeurd MKV-bestand."
+    ],
+    [
+      "Frame kopiëren",
+      "Kopieer een door Chromium gedecodeerd frame naar het klembord."
+    ],
+    [
+      "Weergave en zoom",
+      "Passend maken, bijsnijden, uitrekken en zoomen met Chromium."
+    ],
+    [
+      "Beeld-in-beeld",
+      "Klein venster wanneer Chromium dit ondersteunt."
+    ],
+    [
+      "Pad tonen en kopiëren",
+      "Voor goedgekeurde lokale bestanden, zonder nieuwe toegang."
+    ],
+    [
+      "M3U-lijst exporteren",
+      "Sla paden en URL's op in een nieuw UTF-8-bestand."
+    ],
+    [
+      "Afspeellijst sorteren en herschikken",
+      "Sorteer titels of verplaats het actieve item zonder opnieuw af te spelen."
+    ],
+    [
+      "Naar tijdstip gaan",
+      "Voer seconden of M:SS/H:MM:SS in voor actieve media waarin zoeken mogelijk is."
+    ],
+    [
+      "Afspeelstatistieken",
+      "Bekijk op verzoek beschikbare Chromium-frametellers."
+    ],
+    [
+      "Videobediening",
+      "Snelheid, herhalen, frame voor frame en A–B onder Afspelen."
+    ],
+    [
+      "Codecpakketten en compatibiliteit",
+      "Controleer gedetecteerde Windows-codecs. Installatie alleen garandeert geen afspelen."
+    ],
+    [
+      "GPU- en bronnendiagnose",
+      "Controleer mogelijkheden en diagnostiek. Wijzig instellingen alleen indien nodig."
+    ],
+    [
+      "Alternatieve native speler",
+      "Afhankelijk van de beschikbare backend; experimentele routes zijn niet gegarandeerd."
+    ],
+    [
+      "Videobladwijzers",
+      "Sla een positie op om snel terug te keren."
+    ],
+    [
+      "Videobeeldinstellingen",
+      "Helderheid, contrast, verzadiging, draaien en spiegelen."
+    ],
+    [
+      "Audio-effecten bij video",
+      "Schakel compatibele effecten in tijdens video."
+    ],
+    [
+      "CPU- en RAM-diagnose",
+      "Bekijk een momentopname van het bronnengebruik."
+    ],
+    [
+      "Muziek- en videobestanden openen",
+      "Kies lokale bestanden met de gedeelde bestandskiezer."
+    ],
+    [
+      "Videosnapshot",
+      "Sla een snapshot op wanneer de backend dit ondersteunt."
+    ],
+    [
+      "Decoderselectie",
+      "Kies de LibVLC-modus indien beschikbaar."
+    ],
+    [
+      "Audio/video-synchronisatie",
+      "Stel audiovertraging in een actieve LibVLC-sessie in en herstel zo nodig."
+    ],
+    [
+      "Audiotrack selecteren",
+      "Kies een echte audiotrack in een actieve LibVLC-sessie."
+    ],
+    [
+      "Video sluiten",
+      "Geef videobronnen vrij zonder de afspeellijst te wissen."
+    ],
+    [
+      "A–B-overdracht",
+      "Bereid een MKV-knip op basis van sleutelframes voor zonder conversie te starten."
+    ],
+    [
+      "Videoslaaptimer",
+      "Sluit alleen video, niet de toepassing of conversietaken."
+    ],
+    [
+      "Stream opnieuw verbinden",
+      "Optionele HTTP(S)-herpoging na fout, maximaal drie pogingen."
+    ],
+    [
+      "Videogereedschap",
+      "Snelle toegang tot hoofdstukken, beschikbare tracks en weergavebediening."
+    ],
+    [
+      "Tijdlijn",
+      "Nauwkeurige A–B-markeringen, huidige positie en hoofdstukken."
+    ]
+  ],
+  "sv": [
+    [
+      "MKV-kapitel",
+      "Läs kapitel från en godkänd MKV på begäran."
+    ],
+    [
+      "Kopiera bildruta",
+      "Kopiera en av Chromium avkodad bildruta till urklipp."
+    ],
+    [
+      "Vy och zoom",
+      "Anpassa, beskär, sträck och zooma i Chromium."
+    ],
+    [
+      "Bild-i-bild",
+      "Litet fönster när Chromium stöder det."
+    ],
+    [
+      "Visa och kopiera sökväg",
+      "För godkända lokala filer utan ny åtkomst."
+    ],
+    [
+      "Exportera M3U-lista",
+      "Spara sökvägar och URL:er i en ny UTF-8-fil."
+    ],
+    [
+      "Sortera och ordna spellista",
+      "Sortera titlar eller flytta aktiv post utan omstart av uppspelning."
+    ],
+    [
+      "Gå till tid",
+      "Ange sekunder eller M:SS/H:MM:SS för aktivt sökbart medium."
+    ],
+    [
+      "Uppspelningsstatistik",
+      "Granska tillgängliga bildruteräknare i Chromium på begäran."
+    ],
+    [
+      "Videokontroller",
+      "Hastighet, upprepning, bildrutesteg och A–B under Uppspelning."
+    ],
+    [
+      "Codec-paket och kompatibilitet",
+      "Granska upptäckta Windows-codecs. Installation garanterar inte uppspelning."
+    ],
+    [
+      "GPU- och resursdiagnostik",
+      "Granska kapacitet och diagnostik. Ändra bara inställningar vid behov."
+    ],
+    [
+      "Alternativ inbyggd spelare",
+      "Beror på tillgänglig motor; experimentella vägar garanteras inte."
+    ],
+    [
+      "Videobokmärken",
+      "Spara en position för snabb återgång."
+    ],
+    [
+      "Videobildinställningar",
+      "Ljusstyrka, kontrast, mättnad, rotation och spegling."
+    ],
+    [
+      "Ljudeffekter för video",
+      "Aktivera kompatibla effekter vid videouppspelning."
+    ],
+    [
+      "CPU- och RAM-diagnostik",
+      "Granska en ögonblicksbild av resursanvändningen."
+    ],
+    [
+      "Öppna musik- och videofiler",
+      "Välj lokala filer med gemensam filväljare."
+    ],
+    [
+      "Videoögonblicksbild",
+      "Spara en bild när motorn stöder det."
+    ],
+    [
+      "Välj avkodare",
+      "Välj LibVLC-läge när det finns tillgängligt."
+    ],
+    [
+      "Ljud/video-synkronisering",
+      "Ställ in ljudfördröjning i en aktiv LibVLC-session och återställ vid behov."
+    ],
+    [
+      "Välj ljudspår",
+      "Välj ett verkligt ljudspår i en aktiv LibVLC-session."
+    ],
+    [
+      "Stäng video",
+      "Frigör videoresurser utan att tömma spellistan."
+    ],
+    [
+      "A–B-överföring",
+      "Förbered MKV-klippning baserad på nyckelbildrutor utan att starta konvertering."
+    ],
+    [
+      "Videosömntimer",
+      "Stänger bara videon, inte programmet eller konverteringsjobb."
+    ],
+    [
+      "Återanslut ström",
+      "Valfritt HTTP(S)-omförsök efter fel, högst tre försök."
+    ],
+    [
+      "Videoverktyg",
+      "Snabb åtkomst till kapitel, tillgängliga spår och vykontroller."
+    ],
+    [
+      "Tidslinje",
+      "Exakta A–B-markörer, aktuell position och kapitel."
+    ]
+  ],
+  "da": [
+    [
+      "MKV-kapitler",
+      "Læs kapitler fra en godkendt MKV efter behov."
+    ],
+    [
+      "Kopiér videobillede",
+      "Kopiér et af Chromium afkodet billede til udklipsholderen."
+    ],
+    [
+      "Visning og zoom",
+      "Tilpas, beskær, stræk og zoom i Chromium."
+    ],
+    [
+      "Billede-i-billede",
+      "Lille vindue, når Chromium understøtter det."
+    ],
+    [
+      "Vis og kopiér sti",
+      "For godkendte lokale filer uden ny adgang."
+    ],
+    [
+      "Eksportér M3U-liste",
+      "Gem stier og URL'er i en ny UTF-8-fil."
+    ],
+    [
+      "Sortér og omarrangér liste",
+      "Sortér titler eller flyt aktiv post uden genstart af afspilning."
+    ],
+    [
+      "Gå til tidspunkt",
+      "Angiv sekunder eller M:SS/H:MM:SS for aktivt medie med søgning."
+    ],
+    [
+      "Afspilningsstatistik",
+      "Undersøg tilgængelige Chromium-billedtællere efter behov."
+    ],
+    [
+      "Videobetjening",
+      "Hastighed, gentagelse, billedtrin og A–B under Afspilning."
+    ],
+    [
+      "Codec-pakker og kompatibilitet",
+      "Undersøg fundne Windows-codecs. Installation alene garanterer ikke afspilning."
+    ],
+    [
+      "GPU- og ressourcediagnostik",
+      "Undersøg muligheder og diagnostik. Ændr kun indstillinger ved behov."
+    ],
+    [
+      "Alternativ indbygget afspiller",
+      "Afhænger af tilgængelig motor; eksperimentelle veje er ikke garanteret."
+    ],
+    [
+      "Videobogmærker",
+      "Gem en position for hurtigt at vende tilbage."
+    ],
+    [
+      "Videobilledindstillinger",
+      "Lysstyrke, kontrast, mætning, rotation og spejling."
+    ],
+    [
+      "Lydeffekter på video",
+      "Aktivér kompatible effekter under videoafspilning."
+    ],
+    [
+      "CPU- og RAM-diagnostik",
+      "Undersøg et øjebliksbillede af ressourceforbruget."
+    ],
+    [
+      "Åbn musik- og videofiler",
+      "Vælg lokale filer med fælles filvælger."
+    ],
+    [
+      "Videoøjebliksbillede",
+      "Gem et billede, når motoren understøtter det."
+    ],
+    [
+      "Vælg dekoder",
+      "Vælg LibVLC-tilstand, når den er tilgængelig."
+    ],
+    [
+      "Lyd/video-synkronisering",
+      "Indstil lydforsinkelse i en aktiv LibVLC-session og nulstil efter behov."
+    ],
+    [
+      "Vælg lydspor",
+      "Vælg et faktisk lydspor i en aktiv LibVLC-session."
+    ],
+    [
+      "Luk video",
+      "Frigør videoressourcer uden at rydde afspilningslisten."
+    ],
+    [
+      "A–B-overførsel",
+      "Forbered MKV-klip baseret på nøglebilleder uden at starte konvertering."
+    ],
+    [
+      "Videodvaletimer",
+      "Lukker kun videoen, ikke programmet eller konverteringsjob."
+    ],
+    [
+      "Genforbind stream",
+      "Valgfrit HTTP(S)-forsøg efter fejl, højst tre forsøg."
+    ],
+    [
+      "Videoværktøjer",
+      "Hurtig adgang til kapitler, tilgængelige spor og visningskontroller."
+    ],
+    [
+      "Tidslinje",
+      "Præcise A–B-markører, aktuel position og kapitler."
+    ]
+  ],
+  "no": [
+    [
+      "MKV-kapitler",
+      "Les kapitler fra en godkjent MKV ved behov."
+    ],
+    [
+      "Kopier videobilde",
+      "Kopier et bilde dekodet av Chromium til utklippstavlen."
+    ],
+    [
+      "Visning og zoom",
+      "Tilpass, beskjær, strekk og zoom i Chromium."
+    ],
+    [
+      "Bilde-i-bilde",
+      "Lite vindu når Chromium støtter det."
+    ],
+    [
+      "Vis og kopier sti",
+      "For godkjente lokale filer uten ny tilgang."
+    ],
+    [
+      "Eksporter M3U-liste",
+      "Lagre stier og URL-er i en ny UTF-8-fil."
+    ],
+    [
+      "Sorter og omorganiser spilleliste",
+      "Sorter titler eller flytt aktiv oppføring uten å starte avspillingen på nytt."
+    ],
+    [
+      "Gå til tidspunkt",
+      "Angi sekunder eller M:SS/H:MM:SS for aktivt medium som kan spoles."
+    ],
+    [
+      "Avspillingsstatistikk",
+      "Undersøk tilgjengelige Chromium-bildetellere ved behov."
+    ],
+    [
+      "Videokontroller",
+      "Hastighet, gjentakelse, bildetrinn og A–B under Avspilling."
+    ],
+    [
+      "Kodekpakker og kompatibilitet",
+      "Undersøk oppdagede Windows-kodeker. Installasjon alene garanterer ikke avspilling."
+    ],
+    [
+      "GPU- og ressursdiagnostikk",
+      "Undersøk funksjoner og diagnostikk. Endre innstillinger bare ved behov."
+    ],
+    [
+      "Alternativ innebygd spiller",
+      "Avhenger av tilgjengelig motor; eksperimentelle veier garanteres ikke."
+    ],
+    [
+      "Videobokmerker",
+      "Lagre en posisjon for rask retur."
+    ],
+    [
+      "Videobildeinnstillinger",
+      "Lysstyrke, kontrast, metning, rotasjon og speiling."
+    ],
+    [
+      "Lydeffekter på video",
+      "Aktiver kompatible effekter ved videoavspilling."
+    ],
+    [
+      "CPU- og RAM-diagnostikk",
+      "Undersøk et øyeblikksbilde av ressursbruken."
+    ],
+    [
+      "Åpne musikk- og videofiler",
+      "Velg lokale filer med felles filvelger."
+    ],
+    [
+      "Videoøyeblikksbilde",
+      "Lagre et bilde når motoren støtter det."
+    ],
+    [
+      "Velg dekoder",
+      "Velg LibVLC-modus når den er tilgjengelig."
+    ],
+    [
+      "Lyd/video-synkronisering",
+      "Still inn lydforsinkelse i en aktiv LibVLC-økt og tilbakestill ved behov."
+    ],
+    [
+      "Velg lydspor",
+      "Velg et faktisk lydspor i en aktiv LibVLC-økt."
+    ],
+    [
+      "Lukk video",
+      "Frigjør videoressurser uten å tømme spillelisten."
+    ],
+    [
+      "A–B-overføring",
+      "Forbered MKV-klipp basert på nøkkelbilder uten å starte konvertering."
+    ],
+    [
+      "Videotimer",
+      "Lukker bare videoen, ikke programmet eller konverteringsjobber."
+    ],
+    [
+      "Koble til strømmen på nytt",
+      "Valgfritt HTTP(S)-forsøk etter feil, høyst tre forsøk."
+    ],
+    [
+      "Videoverktøy",
+      "Rask tilgang til kapitler, tilgjengelige spor og visningskontroller."
+    ],
+    [
+      "Tidslinje",
+      "Nøyaktige A–B-markører, gjeldende posisjon og kapitler."
+    ]
+  ],
+  "fi": [
+    [
+      "MKV-luvut",
+      "Lue hyväksytyn MKV-tiedoston luvut pyydettäessä."
+    ],
+    [
+      "Kopioi ruutu",
+      "Kopioi Chromiumin dekoodaama ruutu leikepöydälle."
+    ],
+    [
+      "Näkymä ja zoomaus",
+      "Sovitus, rajaus, venytys ja zoomaus Chromiumissa."
+    ],
+    [
+      "Kuva kuvassa",
+      "Pieni ikkuna, jos Chromium tukee sitä."
+    ],
+    [
+      "Näytä ja kopioi polku",
+      "Hyväksytyille paikallisille tiedostoille ilman uutta käyttöoikeutta."
+    ],
+    [
+      "Vie M3U-soittolista",
+      "Tallenna polut ja URL-osoitteet uuteen UTF-8-tiedostoon."
+    ],
+    [
+      "Lajittele ja järjestä lista",
+      "Lajittele nimet tai siirrä aktiivista kohdetta käynnistämättä toistoa uudelleen."
+    ],
+    [
+      "Siirry aikaan",
+      "Anna sekunnit tai M:SS/H:MM:SS aktiiviselle medialle, jossa siirtyminen on mahdollista."
+    ],
+    [
+      "Toistotilastot",
+      "Tarkista käytettävissä olevat Chromiumin ruutulaskurit pyydettäessä."
+    ],
+    [
+      "Videon ohjaus",
+      "Nopeus, toisto, ruutuaskel ja A–B Toisto-osiossa."
+    ],
+    [
+      "Koodekkipaketit ja yhteensopivuus",
+      "Tarkista havaitut Windows-koodekit. Asennus ei takaa toistoa."
+    ],
+    [
+      "GPU- ja resurssidiagnostiikka",
+      "Tarkista ominaisuudet ja diagnostiikka. Muuta asetuksia vain tarvittaessa."
+    ],
+    [
+      "Vaihtoehtoinen natiivisoitin",
+      "Riippuu käytettävissä olevasta taustajärjestelmästä; kokeellisia reittejä ei taata."
+    ],
+    [
+      "Videokirjanmerkit",
+      "Tallenna sijainti nopeaa paluuta varten."
+    ],
+    [
+      "Videokuvan asetukset",
+      "Kirkkaus, kontrasti, kylläisyys, kierto ja peilaus."
+    ],
+    [
+      "Äänitehosteet videolle",
+      "Ota yhteensopivat tehosteet käyttöön videotoistossa."
+    ],
+    [
+      "CPU- ja RAM-diagnostiikka",
+      "Tarkista resurssikäytön tilannekuva."
+    ],
+    [
+      "Avaa musiikki- ja videotiedostot",
+      "Valitse paikalliset tiedostot yhteisellä valitsimella."
+    ],
+    [
+      "Videon kuvakaappaus",
+      "Tallenna kuva, jos taustajärjestelmä tukee sitä."
+    ],
+    [
+      "Valitse dekooderi",
+      "Valitse LibVLC-tila, jos se on saatavilla."
+    ],
+    [
+      "Äänen ja videon synkronointi",
+      "Aseta äänen viive aktiivisessa LibVLC-istunnossa ja nollaa tarvittaessa."
+    ],
+    [
+      "Valitse ääniraita",
+      "Valitse todellinen ääniraita aktiivisessa LibVLC-istunnossa."
+    ],
+    [
+      "Sulje video",
+      "Vapauta videoresurssit tyhjentämättä soittolistaa."
+    ],
+    [
+      "A–B-siirto",
+      "Valmistele avainruutuihin perustuva MKV-leikkaus aloittamatta muunnosta."
+    ],
+    [
+      "Videon uniajastin",
+      "Sulkee vain videon, ei sovellusta tai muunnostöitä."
+    ],
+    [
+      "Yhdistä suoratoisto uudelleen",
+      "Valinnainen HTTP(S)-uudelleenyritys virheen jälkeen, enintään kolme kertaa."
+    ],
+    [
+      "Videotyökalut",
+      "Nopea pääsy lukuihin, saatavilla oleviin raitoihin ja näkymäohjaimiin."
+    ],
+    [
+      "Aikajana",
+      "Tarkat A–B-merkit, nykyinen sijainti ja luvut."
+    ]
+  ],
+  "cs": [
+    [
+      "Kapitoly MKV",
+      "Na požádání načtěte kapitoly schváleného MKV."
+    ],
+    [
+      "Kopírovat snímek",
+      "Zkopírujte snímek dekódovaný Chromium do schránky."
+    ],
+    [
+      "Zobrazení a zoom",
+      "Přizpůsobení, ořez, roztažení a zoom v Chromium."
+    ],
+    [
+      "Obraz v obraze",
+      "Malé okno, pokud jej Chromium podporuje."
+    ],
+    [
+      "Zobrazit a kopírovat cestu",
+      "Pro schválené místní soubory bez nového přístupu."
+    ],
+    [
+      "Export seznamu M3U",
+      "Uložte cesty a URL do nového souboru UTF-8."
+    ],
+    [
+      "Seřadit a přeskupit seznam",
+      "Seřaďte názvy nebo přesuňte aktivní položku bez restartu přehrávání."
+    ],
+    [
+      "Přejít na čas",
+      "Zadejte sekundy nebo M:SS/H:MM:SS pro aktivní médium s posunem."
+    ],
+    [
+      "Statistiky přehrávání",
+      "Na požádání zkontrolujte dostupná počítadla snímků Chromium."
+    ],
+    [
+      "Ovládání videa",
+      "Rychlost, opakování, krok po snímcích a A–B v Přehrávání."
+    ],
+    [
+      "Balíčky kodeků a kompatibilita",
+      "Zkontrolujte zjištěné kodeky Windows. Instalace sama nezaručuje přehrávání."
+    ],
+    [
+      "Diagnostika GPU a prostředků",
+      "Zkontrolujte možnosti a diagnostiku. Nastavení měňte pouze v případě potřeby."
+    ],
+    [
+      "Alternativní nativní přehrávač",
+      "Závisí na dostupném backendu; experimentální režimy nejsou zaručeny."
+    ],
+    [
+      "Záložky videa",
+      "Uložte pozici pro rychlý návrat."
+    ],
+    [
+      "Nastavení obrazu videa",
+      "Jas, kontrast, sytost, otočení a převrácení."
+    ],
+    [
+      "Zvukové efekty ve videu",
+      "Zapněte kompatibilní efekty při přehrávání videa."
+    ],
+    [
+      "Diagnostika CPU a RAM",
+      "Zkontrolujte okamžitý stav využití prostředků."
+    ],
+    [
+      "Otevřít hudební a video soubory",
+      "Vyberte místní soubory společným výběrem."
+    ],
+    [
+      "Snímek videa",
+      "Uložte snímek, pokud to backend podporuje."
+    ],
+    [
+      "Výběr dekodéru",
+      "Zvolte režim LibVLC, je-li dostupný."
+    ],
+    [
+      "Synchronizace zvuku a videa",
+      "Nastavte zpoždění zvuku v aktivní relaci LibVLC a podle potřeby je resetujte."
+    ],
+    [
+      "Výběr zvukové stopy",
+      "Vyberte skutečnou zvukovou stopu v aktivní relaci LibVLC."
+    ],
+    [
+      "Zavřít video",
+      "Uvolněte prostředky videa bez vymazání seznamu."
+    ],
+    [
+      "Přenos A–B",
+      "Připravte střih MKV podle klíčových snímků bez spuštění konverze."
+    ],
+    [
+      "Časovač videa",
+      "Zavře pouze video, nikoli aplikaci nebo úlohy konverze."
+    ],
+    [
+      "Obnovit připojení streamu",
+      "Volitelný pokus HTTP(S) po chybě, nejvýše tři pokusy."
+    ],
+    [
+      "Nástroje videa",
+      "Rychlý přístup ke kapitolám, dostupným stopám a zobrazení."
+    ],
+    [
+      "Časová osa",
+      "Přesné značky A–B, aktuální pozice a kapitoly."
+    ]
+  ],
+  "sk": [
+    [
+      "Kapitoly MKV",
+      "Na požiadanie načítajte kapitoly schváleného MKV."
+    ],
+    [
+      "Kopírovať snímku",
+      "Skopírujte snímku dekódovanú Chromium do schránky."
+    ],
+    [
+      "Zobrazenie a zoom",
+      "Prispôsobenie, orezanie, roztiahnutie a zoom v Chromium."
+    ],
+    [
+      "Obraz v obraze",
+      "Malé okno, ak ho Chromium podporuje."
+    ],
+    [
+      "Zobraziť a kopírovať cestu",
+      "Pre schválené miestne súbory bez nového prístupu."
+    ],
+    [
+      "Export zoznamu M3U",
+      "Uložte cesty a URL do nového súboru UTF-8."
+    ],
+    [
+      "Zoradiť a preskupiť zoznam",
+      "Zoraďte názvy alebo presuňte aktívnu položku bez reštartu prehrávania."
+    ],
+    [
+      "Prejsť na čas",
+      "Zadajte sekundy alebo M:SS/H:MM:SS pre aktívne médium s posunom."
+    ],
+    [
+      "Štatistiky prehrávania",
+      "Na požiadanie skontrolujte dostupné počítadlá snímok Chromium."
+    ],
+    [
+      "Ovládanie videa",
+      "Rýchlosť, opakovanie, krok po snímkach a A–B v Prehrávaní."
+    ],
+    [
+      "Balíky kodekov a kompatibilita",
+      "Skontrolujte zistené kodeky Windows. Inštalácia sama nezaručuje prehrávanie."
+    ],
+    [
+      "Diagnostika GPU a prostriedkov",
+      "Skontrolujte možnosti a diagnostiku. Nastavenia meňte iba podľa potreby."
+    ],
+    [
+      "Alternatívny natívny prehrávač",
+      "Závisí od dostupného backendu; experimentálne režimy nie sú zaručené."
+    ],
+    [
+      "Záložky videa",
+      "Uložte pozíciu na rýchly návrat."
+    ],
+    [
+      "Nastavenia obrazu videa",
+      "Jas, kontrast, sýtosť, otočenie a prevrátenie."
+    ],
+    [
+      "Zvukové efekty vo videu",
+      "Zapnite kompatibilné efekty pri prehrávaní videa."
+    ],
+    [
+      "Diagnostika CPU a RAM",
+      "Skontrolujte okamžitý stav využitia prostriedkov."
+    ],
+    [
+      "Otvoriť hudobné a video súbory",
+      "Vyberte miestne súbory spoločným výberom."
+    ],
+    [
+      "Snímka videa",
+      "Uložte snímku, ak to backend podporuje."
+    ],
+    [
+      "Výber dekodéra",
+      "Zvoľte režim LibVLC, ak je dostupný."
+    ],
+    [
+      "Synchronizácia zvuku a videa",
+      "Nastavte oneskorenie zvuku v aktívnej relácii LibVLC a podľa potreby ho obnovte."
+    ],
+    [
+      "Výber zvukovej stopy",
+      "Vyberte skutočnú zvukovú stopu v aktívnej relácii LibVLC."
+    ],
+    [
+      "Zavrieť video",
+      "Uvoľnite zdroje videa bez vymazania zoznamu."
+    ],
+    [
+      "Prenos A–B",
+      "Pripravte strih MKV podľa kľúčových snímok bez spustenia konverzie."
+    ],
+    [
+      "Časovač videa",
+      "Zavrie iba video, nie aplikáciu alebo úlohy konverzie."
+    ],
+    [
+      "Obnoviť pripojenie streamu",
+      "Voliteľný pokus HTTP(S) po chybe, najviac tri pokusy."
+    ],
+    [
+      "Nástroje videa",
+      "Rýchly prístup ku kapitolám, dostupným stopám a zobrazeniu."
+    ],
+    [
+      "Časová os",
+      "Presné značky A–B, aktuálna pozícia a kapitoly."
+    ]
+  ],
+  "hu": [
+    [
+      "MKV-fejezetek",
+      "Igény szerint olvassa be a jóváhagyott MKV fejezeteit."
+    ],
+    [
+      "Képkocka másolása",
+      "Másolja a Chromium által dekódolt képkockát a vágólapra."
+    ],
+    [
+      "Nézet és nagyítás",
+      "Illesztés, vágás, nyújtás és nagyítás Chromiumban."
+    ],
+    [
+      "Kép a képben",
+      "Kis ablak, ha a Chromium támogatja."
+    ],
+    [
+      "Elérési út megjelenítése és másolása",
+      "Jóváhagyott helyi fájlokhoz új hozzáférés nélkül."
+    ],
+    [
+      "M3U-lista exportálása",
+      "Mentse az elérési utakat és URL-eket új UTF-8-fájlba."
+    ],
+    [
+      "Lista rendezése és átrendezése",
+      "Rendezze a címeket vagy mozgassa az aktív elemet a lejátszás újraindítása nélkül."
+    ],
+    [
+      "Ugrás időpontra",
+      "Adjon meg másodpercet vagy M:SS/H:MM:SS értéket a tekerhető aktív médiához."
+    ],
+    [
+      "Lejátszási statisztika",
+      "Igény szerint ellenőrizze a Chromium elérhető képkockaszámlálóit."
+    ],
+    [
+      "Videólejátszás vezérlése",
+      "Sebesség, ismétlés, képkockalépés és A–B a Lejátszás részen."
+    ],
+    [
+      "Kodekcsomagok és kompatibilitás",
+      "Ellenőrizze az észlelt Windows-kodekeket. A telepítés nem garantálja a lejátszást."
+    ],
+    [
+      "GPU- és erőforrás-diagnosztika",
+      "Ellenőrizze a képességeket és diagnosztikát. Csak szükség esetén módosítson beállításokat."
+    ],
+    [
+      "Alternatív natív lejátszó",
+      "Az elérhető motortól függ; a kísérleti utak nem garantáltak."
+    ],
+    [
+      "Videókönyvjelzők",
+      "Mentsen pozíciót a gyors visszatéréshez."
+    ],
+    [
+      "Videókép-beállítások",
+      "Fényerő, kontraszt, telítettség, forgatás és tükrözés."
+    ],
+    [
+      "Hangeffektek videóhoz",
+      "Kapcsolja be a kompatibilis effekteket videólejátszáskor."
+    ],
+    [
+      "CPU- és RAM-diagnosztika",
+      "Ellenőrizze az erőforrás-használat pillanatképét."
+    ],
+    [
+      "Zenei és videófájlok megnyitása",
+      "Válasszon helyi fájlokat a közös fájlválasztóval."
+    ],
+    [
+      "Videópillanatkép",
+      "Mentsen képet, ha a motor támogatja."
+    ],
+    [
+      "Dekóder kiválasztása",
+      "Válassza a LibVLC módot, ha elérhető."
+    ],
+    [
+      "Hang/videó szinkronizálása",
+      "Állítsa be a hangkésleltetést aktív LibVLC-munkamenetben, és szükség szerint állítsa vissza."
+    ],
+    [
+      "Hangsáv kiválasztása",
+      "Válasszon valódi hangsávot aktív LibVLC-munkamenetben."
+    ],
+    [
+      "Videó bezárása",
+      "Szabadítsa fel a videó erőforrásait a lista törlése nélkül."
+    ],
+    [
+      "A–B átvitel",
+      "Készítsen elő kulcsképkockákon alapuló MKV-vágást a konvertálás indítása nélkül."
+    ],
+    [
+      "Videóelalvás-időzítő",
+      "Csak a videót zárja be, nem az alkalmazást vagy konvertálási feladatokat."
+    ],
+    [
+      "Stream újracsatlakoztatása",
+      "Opcionális HTTP(S)-újrapróbálkozás hiba után, legfeljebb három kísérlet."
+    ],
+    [
+      "Videóeszközök",
+      "Gyors hozzáférés fejezetekhez, elérhető sávokhoz és nézetvezérlőkhöz."
+    ],
+    [
+      "Idővonal",
+      "Pontos A–B jelölők, aktuális pozíció és fejezetek."
+    ]
+  ],
+  "ro": [
+    [
+      "Capitole MKV",
+      "Citiți la cerere capitolele unui MKV autorizat."
+    ],
+    [
+      "Copiază cadrul",
+      "Copiați în clipboard un cadru decodat de Chromium."
+    ],
+    [
+      "Vizualizare și zoom",
+      "Încadrare, decupare, întindere și zoom în Chromium."
+    ],
+    [
+      "Imagine în imagine",
+      "Fereastră mică atunci când Chromium o acceptă."
+    ],
+    [
+      "Afișează și copiază calea",
+      "Pentru fișiere locale autorizate, fără acces nou."
+    ],
+    [
+      "Exportă lista M3U",
+      "Salvați căile și URL-urile într-un fișier UTF-8 nou."
+    ],
+    [
+      "Sortează și reordonează lista",
+      "Sortați titlurile sau mutați intrarea activă fără repornirea redării."
+    ],
+    [
+      "Mergi la moment",
+      "Introduceți secunde sau M:SS/H:MM:SS pentru conținutul activ care permite deplasarea."
+    ],
+    [
+      "Statistici de redare",
+      "Consultați la cerere contoarele de cadre disponibile în Chromium."
+    ],
+    [
+      "Comenzi video",
+      "Viteză, repetare, avans pe cadre și A–B în Redare."
+    ],
+    [
+      "Pachete de codecuri și compatibilitate",
+      "Verificați codecurile Windows detectate. Instalarea nu garantează redarea."
+    ],
+    [
+      "Diagnostic GPU și resurse",
+      "Verificați capacitățile și diagnosticul. Modificați setările doar dacă este necesar."
+    ],
+    [
+      "Player nativ alternativ",
+      "Depinde de motorul disponibil; rutele experimentale nu sunt garantate."
+    ],
+    [
+      "Marcaje video",
+      "Salvați o poziție pentru revenire rapidă."
+    ],
+    [
+      "Setări imagine video",
+      "Luminozitate, contrast, saturație, rotire și răsturnare."
+    ],
+    [
+      "Efecte audio pentru video",
+      "Activați efectele compatibile în timpul redării video."
+    ],
+    [
+      "Diagnostic CPU și RAM",
+      "Consultați o imagine instantanee a utilizării resurselor."
+    ],
+    [
+      "Deschide fișiere muzicale și video",
+      "Alegeți fișiere locale cu selectorul comun."
+    ],
+    [
+      "Captură video",
+      "Salvați o captură dacă motorul o acceptă."
+    ],
+    [
+      "Selectare decodor",
+      "Alegeți modul LibVLC când este disponibil."
+    ],
+    [
+      "Sincronizare audio/video",
+      "Setați întârzierea audio într-o sesiune LibVLC activă și resetați-o la nevoie."
+    ],
+    [
+      "Selectare pistă audio",
+      "Alegeți o pistă audio reală într-o sesiune LibVLC activă."
+    ],
+    [
+      "Închide videoclipul",
+      "Eliberați resursele video fără a goli lista."
+    ],
+    [
+      "Transfer A–B",
+      "Pregătiți o tăiere MKV pe baza cadrelor-cheie fără a porni conversia."
+    ],
+    [
+      "Temporizator video",
+      "Închide doar videoclipul, nu aplicația sau sarcinile de conversie."
+    ],
+    [
+      "Reconectare flux",
+      "Reîncercare HTTP(S) opțională după eroare, maximum trei încercări."
+    ],
+    [
+      "Instrumente video",
+      "Acces rapid la capitole, piste disponibile și comenzi de vizualizare."
+    ],
+    [
+      "Cronologie",
+      "Marcaje A–B precise, poziție curentă și capitole."
+    ]
+  ],
+  "uk": [
+    [
+      "Розділи MKV",
+      "Читайте на вимогу розділи дозволеного MKV."
+    ],
+    [
+      "Копіювати кадр",
+      "Скопіюйте декодований Chromium кадр до буфера обміну."
+    ],
+    [
+      "Подання та масштабування",
+      "Вписування, обрізання, розтягування й масштабування в Chromium."
+    ],
+    [
+      "Картинка в картинці",
+      "Мале вікно, якщо Chromium підтримує його."
+    ],
+    [
+      "Показати й копіювати шлях",
+      "Для дозволених локальних файлів без нового доступу."
+    ],
+    [
+      "Експорт списку M3U",
+      "Збережіть шляхи й URL у новому файлі UTF-8."
+    ],
+    [
+      "Сортувати й упорядкувати список",
+      "Сортуйте назви або переміщуйте активний запис без перезапуску відтворення."
+    ],
+    [
+      "Перейти до часу",
+      "Введіть секунди або M:SS/H:MM:SS для активного медіа з можливістю перемотування."
+    ],
+    [
+      "Статистика відтворення",
+      "Переглядайте доступні лічильники кадрів Chromium на вимогу."
+    ],
+    [
+      "Керування відео",
+      "Швидкість, повтор, покадровий перехід і A–B у розділі відтворення."
+    ],
+    [
+      "Пакети кодеків і сумісність",
+      "Перевірте виявлені кодеки Windows. Встановлення не гарантує відтворення."
+    ],
+    [
+      "Діагностика GPU й ресурсів",
+      "Перевірте можливості й діагностику. Змінюйте налаштування лише за потреби."
+    ],
+    [
+      "Альтернативний нативний програвач",
+      "Залежить від доступного рушія; експериментальні режими не гарантовані."
+    ],
+    [
+      "Відеозакладки",
+      "Збережіть позицію для швидкого повернення."
+    ],
+    [
+      "Налаштування зображення відео",
+      "Яскравість, контраст, насиченість, обертання й віддзеркалення."
+    ],
+    [
+      "Звукові ефекти для відео",
+      "Увімкніть сумісні ефекти під час відтворення відео."
+    ],
+    [
+      "Діагностика CPU й RAM",
+      "Перегляньте знімок використання ресурсів."
+    ],
+    [
+      "Відкрити музичні та відеофайли",
+      "Виберіть локальні файли спільним засобом вибору."
+    ],
+    [
+      "Знімок відео",
+      "Збережіть знімок, якщо рушій підтримує це."
+    ],
+    [
+      "Вибір декодера",
+      "Виберіть режим LibVLC за наявності."
+    ],
+    [
+      "Синхронізація аудіо й відео",
+      "Налаштуйте затримку звуку в активному сеансі LibVLC і скиньте за потреби."
+    ],
+    [
+      "Вибір звукової доріжки",
+      "Виберіть справжню звукову доріжку в активному сеансі LibVLC."
+    ],
+    [
+      "Закрити відео",
+      "Звільніть ресурси відео без очищення списку."
+    ],
+    [
+      "Передавання A–B",
+      "Підготуйте обрізання MKV за ключовими кадрами без запуску перетворення."
+    ],
+    [
+      "Таймер відео",
+      "Закриває лише відео, а не програму чи завдання перетворення."
+    ],
+    [
+      "Повторне підключення потоку",
+      "Необов’язкова повторна спроба HTTP(S) після помилки, не більше трьох спроб."
+    ],
+    [
+      "Інструменти відео",
+      "Швидкий доступ до розділів, доступних доріжок і керування поданням."
+    ],
+    [
+      "Шкала часу",
+      "Точні мітки A–B, поточна позиція й розділи."
+    ]
+  ]
+};
+function localEntry(lang,target){const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
