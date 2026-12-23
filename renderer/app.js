@@ -2309,6 +2309,7 @@ syncHomeLabels();
  const musicSync=OpsisFeatureGuide.createCatalogMusicSync({
   open:(rev,relative)=>window.waveframe.catalogOpen(rev,relative),
   append:paths=>appendMusicFolderPaths(paths).added,
+  refresh:paths=>refreshWatchedMusicPaths(paths),
   onChange:()=>renderMusicSync()
  });
  function renderMusicSync(){
@@ -2972,12 +2973,13 @@ document.getElementById('metadataFingerprint').addEventListener('click',()=>comp
 document.getElementById('metadataCover').addEventListener('click',()=>completeMusicTags('cover'));
 document.getElementById('metadataLegacy').addEventListener('click',()=>completeMusicTags('legacy'));
 
-const metadataReads=new WeakMap(),musicArtCache=new Map(),noArtwork=new WeakSet();
+const metadataReads=new WeakMap(),musicArtCache=new Map(),noArtwork=new WeakSet(),metadataGeneration=new WeakMap(),metadataNeedsFresh=new WeakSet();
 let metadataRenderTimer=0,metadataSaveTimer=0,metadataScanBusy=false,metadataScanRevision=0;
 const metadataQueue=OpsisFeatureGuide.createSerialQueue(async item=>{
   if(!playlist.includes(item))return null;
-  const meta=await window.waveframe.readMetadata(item.path);
-  if(!meta||!playlist.includes(item))return null;
+  const source=item.path,generation=metadataGeneration.get(item)||0;
+  const meta=await window.waveframe.readMetadata(source);
+  if(!meta||!playlist.includes(item)||item.path!==source||(metadataGeneration.get(item)||0)!==generation)return null;
   if(meta.picture){noArtwork.delete(item);retainMusicArt(item,meta.picture);}else{noArtwork.add(item);musicArtCache.delete(item);}
   const {picture,...text}=meta;return text;
 },64);
@@ -3013,8 +3015,8 @@ async function enrichTrackMetadata(item,force=false) {
   if (!item.path||!playlist.includes(item)) return;
   let task=metadataReads.get(item);
   if(!task||force){
-    task=metadataQueue.request(item,force,force);
-    metadataReads.set(item,task);
+    task=metadataQueue.request(item,force,force||metadataNeedsFresh.has(item));
+    metadataNeedsFresh.delete(item);metadataReads.set(item,task);
   }
   const meta=await task;
   if(metadataReads.get(item)!==task||!playlist.includes(item))return;
@@ -3229,6 +3231,18 @@ for(const button of libraryViewGroup.querySelectorAll('[data-library-view]'))but
 });
 const renderedMusicRows=new WeakMap();
 // Single append path for explicit folder imports and authorized catalogue sync.
+// Invalidate only the existing occurrences of changed admitted paths. The
+// serial metadata owner performs the new reads; no playback, delete or re-add.
+function refreshWatchedMusicPaths(paths){
+ const keys=new Set(paths.map(OpsisFeatureGuide.musicPathKey).filter(Boolean));let count=0;
+ for(const item of playlist){
+  if(!keys.has(OpsisFeatureGuide.musicPathKey(item.path)))continue;
+  metadataGeneration.set(item,(metadataGeneration.get(item)||0)+1);
+  metadataNeedsFresh.add(item);metadataReads.delete(item);metadataQueue.remove(item);count++;
+ }
+ if(count)scheduleMetadataScan();
+ return count;
+}
 function appendMusicFolderPaths(paths){
  const existing=new Set(playlist.map(x=>OpsisFeatureGuide.musicPathKey(x.path)).filter(Boolean));
  let added=0,duplicates=0;

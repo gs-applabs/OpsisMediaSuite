@@ -12001,12 +12001,14 @@ const catalogMusicLabels={"el":["Αυτόματη προσθήκη μουσικ�
 const metadataCacheLabels={"el":["Εκκαθάριση cache μεταδεδομένων","Η τοπική cache εκκαθαρίστηκε. Θα δημιουργηθεί ξανά κατά την ανάγνωση.","Δεν ήταν δυνατή η εκκαθάριση της cache."],"en":["Clear metadata cache","Local cache cleared. It will rebuild when files are read.","The cache could not be cleared."],"fr":["Vider le cache des métadonnées","Cache local vidé. Il sera reconstruit lors de la lecture.","Impossible de vider le cache."],"de":["Metadaten-Cache leeren","Lokaler Cache geleert. Er wird beim Lesen neu aufgebaut.","Der Cache konnte nicht geleert werden."],"es":["Borrar caché de metadatos","Caché local borrada. Se reconstruirá al leer los archivos.","No se pudo borrar la caché."],"it":["Svuota cache metadati","Cache locale svuotata. Verrà ricreata alla lettura.","Impossibile svuotare la cache."],"pt":["Limpar cache de metadados","Cache local limpa. Será reconstruída durante a leitura.","Não foi possível limpar a cache."],"ru":["Очистить кэш метаданных","Локальный кэш очищен. Он будет восстановлен при чтении.","Не удалось очистить кэш."],"tr":["Meta veri önbelleğini temizle","Yerel önbellek temizlendi. Dosyalar okunurken yeniden oluşturulur.","Önbellek temizlenemedi."],"pl":["Wyczyść pamięć podręczną metadanych","Wyczyszczono pamięć lokalną. Zostanie odbudowana przy odczycie.","Nie udało się wyczyścić pamięci."],"nl":["Metadatacache wissen","Lokale cache gewist. Deze wordt bij het lezen opnieuw opgebouwd.","De cache kon niet worden gewist."],"sv":["Rensa metadatacache","Lokal cache rensad. Den byggs upp igen vid läsning.","Cachen kunde inte rensas."],"da":["Ryd metadatacache","Lokal cache ryddet. Den gendannes ved læsning.","Cachen kunne ikke ryddes."],"no":["Tøm metadatabuffer","Lokal buffer tømt. Den bygges opp igjen ved lesing.","Kunne ikke tømme bufferen."],"fi":["Tyhjennä metatietovälimuisti","Paikallinen välimuisti tyhjennetty. Se luodaan uudelleen luettaessa.","Välimuistia ei voitu tyhjentää."],"cs":["Vymazat mezipaměť metadat","Místní mezipaměť vymazána. Obnoví se při čtení.","Mezipaměť se nepodařilo vymazat."],"sk":["Vymazať vyrovnávaciu pamäť metadát","Miestna pamäť vymazaná. Obnoví sa pri čítaní.","Pamäť sa nepodarilo vymazať."],"hu":["Metaadat-gyorsítótár törlése","A helyi gyorsítótár törölve. Olvasáskor újraépül.","A gyorsítótár nem törölhető."],"ro":["Golește memoria cache a metadatelor","Memoria locală a fost golită. Se va reconstrui la citire.","Memoria cache nu a putut fi golită."],"uk":["Очистити кеш метаданих","Локальний кеш очищено. Його буде відновлено під час читання.","Не вдалося очистити кеш."]};
 function metadataCacheUi(lang){const [title,cleared,failed]=metadataCacheLabels[lang]||metadataCacheLabels.en;return {title,cleared,failed};}
 function catalogMusicUi(lang){const [title,hint,counts,waiting,partial]=catalogMusicLabels[lang]||catalogMusicLabels.en;return {title,hint,counts,waiting,partial};}
-function createCatalogMusicSync({open,append,onChange=()=>{},limit=10000}){
- const seen=new Set(),extensions=/\.(?:mp3|wav|flac|ogg|m4a|opus|wma)$/i;
- let state=null,enabled=false,running=null,attempted=null,generation=0,added=0,failed=0,limited=false;
- const eligible=()=>!!state?.attached&&state.watching===true&&!state.busy&&Number.isSafeInteger(state.rootEpoch)&&Number.isSafeInteger(state.revision)&&state.snapshot?.complete===true&&validCatalogSnapshot(state.snapshot);
- const candidates=()=>eligible()?state.snapshot.rows.filter(r=>r.kind==='audio'&&extensions.test(r.name)&&!seen.has(r.relative)):[];
- const status=()=>({enabled,running:!!running,added,failed,limited,waiting:enabled&&!eligible(),pending:candidates().length});
+function createCatalogMusicSync({open,append,refresh=()=>0,onChange=()=>{},limit=10000}){
+ // Only successfully admitted relative paths are retained for this root session.
+ const seen=new Map(),extensions=/\.(?:mp3|wav|flac|ogg|m4a|opus|wma)$/i;
+ let state=null,stable=false,enabled=false,running=null,attempted=null,generation=0,added=0,refreshed=0,failed=0,limited=false;
+ const eligible=()=>stable;
+ const stamp=r=>JSON.stringify([r.size,r.modified]);
+ const candidates=()=>eligible()?state.snapshot.rows.filter(r=>r.kind==='audio'&&extensions.test(r.name)&&(!seen.has(r.relative)||seen.get(r.relative)!==stamp(r))):[];
+ const status=()=>({enabled,running:!!running,added,refreshed,failed,limited,waiting:enabled&&!eligible(),pending:candidates().length});
  const notify=()=>onChange(status());
  const same=(g,rev,root)=>enabled&&eligible()&&generation===g&&state.revision===rev&&state.rootEpoch===root;
  async function run(){
@@ -12014,18 +12016,28 @@ function createCatalogMusicSync({open,append,onChange=()=>{},limit=10000}){
    const g=generation,rev=state.revision,root=state.rootEpoch,rows=candidates();
    failed=0;
    for(let i=0;i<rows.length;){
-    const paths=[],accepted=[];
+    const paths=[],updates=[],accepted=[],changed=[];
     for(let j=0;j<24&&i<rows.length;j++,i++){
      if(!same(g,rev,root))break;
-     if(seen.size+accepted.length>=limit){limited=true;break;}
-     const row=rows[i];let selected=null;
+     const row=rows[i],known=seen.has(row.relative);
+     if(!known&&seen.size+accepted.length>=limit){limited=true;break;}
+     let selected=null;
      try{selected=await open(rev,row.relative);}catch{}
      if(!same(g,rev,root))break;
-     if(selected?.kind==='audio'&&typeof selected.path==='string'&&extensions.test(selected.path)){paths.push(selected.path);accepted.push(row.relative);}else failed++;
+     if(selected?.kind==='audio'&&typeof selected.path==='string'&&extensions.test(selected.path)){
+      if(known){updates.push(selected.path);changed.push(row);}
+      else{paths.push(selected.path);accepted.push(row);}
+     }else failed++;
     }
     if(!same(g,rev,root))break;
+    // Refresh existing occurrences (including manually imported tracks); never
+    // append a previously admitted path again, even if it was removed by the user.
+    if(updates.length){
+     try{const n=refresh(updates);if(!Number.isSafeInteger(n)||n<0)throw Error('invalid refresh count');refreshed+=n;for(const row of changed)seen.set(row.relative,stamp(row));}
+     catch{failed+=updates.length;}
+    }
     if(paths.length){
-     try{const n=append(paths);if(!Number.isSafeInteger(n)||n<0||n>paths.length)throw Error('invalid append count');added+=n;for(const relative of accepted)seen.add(relative);}
+     try{const n=append(paths);if(!Number.isSafeInteger(n)||n<0||n>paths.length)throw Error('invalid append count');added+=n;for(const row of accepted)seen.set(row.relative,stamp(row));}
      catch{failed+=paths.length;}
     }
     if(limited){enabled=false;generation++;break;}
@@ -12040,8 +12052,14 @@ function createCatalogMusicSync({open,append,onChange=()=>{},limit=10000}){
  }
  function receive(next){
   const rootChanged=state?.rootEpoch!==next?.rootEpoch;
-  if(rootChanged){enabled=false;generation++;seen.clear();attempted=null;added=failed=0;limited=false;}
+  if(rootChanged){enabled=false;generation++;seen.clear();attempted=null;added=refreshed=failed=0;limited=false;}
   state=next;
+  // Validate a complete snapshot once, not once per asynchronous admission.
+  stable=!!state?.attached&&state.watching===true&&!state.busy&&Number.isSafeInteger(state.rootEpoch)&&Number.isSafeInteger(state.revision)&&state.snapshot?.complete===true&&validCatalogSnapshot(state.snapshot);
+  if(stable){
+   const present=new Set(state.snapshot.rows.map(r=>r.relative));
+   for(const relative of seen.keys())if(!present.has(relative))seen.set(relative,null);
+  }
   if(!state?.attached||state.watching!==true){if(enabled){enabled=false;generation++;}}
   notify();pump();
  }

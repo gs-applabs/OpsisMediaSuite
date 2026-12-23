@@ -1095,9 +1095,20 @@ function createWindow() {
         const before=await js("playlist.length"),priorIndex=await js("currentTrackIndex");
         await js("document.getElementById('homeCatalogMusicSync').click();1");
         check('music watch adds existing authorized audio without playback',await until("playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'sample.wav'))+")&&playlist.length==="+(before+1)+"&&currentTrackIndex==="+priorIndex));
+        // Real RIFF INFO title edit on a fixture only. The same path remains
+        // in the queue, while its metadata must be re-read after the watch scan.
+        const title=Buffer.from('Watched title\0','ascii'),info=Buffer.alloc(4+8+title.length+(title.length%2));
+        info.write('INFO',0);info.write('INAM',4);info.writeUInt32LE(title.length,8);title.copy(info,12);
+        const chunk=Buffer.alloc(8);chunk.write('LIST');chunk.writeUInt32LE(info.length,4);
+        const changedWave=Buffer.concat([wave,chunk,info]);changedWave.writeUInt32LE(changedWave.length-8,4);
+        const watchedPath=path.join(root,'sample.wav');
+        check('music watch initial metadata scan settles',await until("!metadataScanBusy&&metadataQueue.diagnostics().active===0&&metadataQueue.diagnostics().pending===0",12000));
+        fs.writeFileSync(watchedPath,changedWave);
+        check('music watch refreshes real changed WAV title without replacing queue',await until("playlist.some(x=>x.path==="+JSON.stringify(watchedPath)+"&&x.title==='Watched title')&&playlist.length==="+(before+1)+"&&currentTrackIndex==="+priorIndex,12000));
         fs.writeFileSync(path.join(root,'watch-new.wav'),wave);
         check('music watch appends newly discovered real WAV',await until("playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+")&&playlist.length==="+(before+2),12000));
         await js("(()=>{const i=playlist.findIndex(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+");if(i>=0)removeMusicOccurrence(i);return 1;})()");
+        fs.writeFileSync(path.join(root,'watch-new.wav'),changedWave);
         await js("waveframe.catalogRefresh()");
         check('music watch does not re-add a manually removed occurrence',await until("!document.getElementById('homeCatalogRefresh').disabled&&playlist.length==="+(before+1)+"&&!playlist.some(x=>x.path==="+JSON.stringify(path.join(root,'watch-new.wav'))+")"));
         await js("document.getElementById('homeCatalogMusicSync').click();1");

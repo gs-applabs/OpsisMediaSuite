@@ -996,3 +996,32 @@ test('catalogue music sync discards stale asynchronous admission and retries onl
  retry.receive(state(1,[b]));await retry.whenIdle();assert.equal(attempts,1);retry.receive(state(2,[b],{busy:true}));await retry.whenIdle();assert.equal(attempts,1);retry.receive(state(2,[b]));await retry.whenIdle();assert.equal(attempts,2);assert.equal(retry.status().added,1);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=guide.catalogMusicUi(lang);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v.trim()));assert.ok(ui.counts.includes('{n}')&&ui.counts.includes('{p}'));}
 });
+
+test('watched music refreshes modified or restored paths without adding occurrences again',async()=>{
+ const row=(name,modified=1,size=10)=>({relative:name,name,kind:'audio',modified,size});
+ const state=(revision,rows,extra={})=>({attached:true,watching:true,busy:false,rootEpoch:1,revision,snapshot:{root:'Music',checked:revision,complete:true,rows},...extra});
+ const added=[],refreshed=[],opened=[],a=row('a.wav'),b=row('b.wav');
+ const sync=guide.createCatalogMusicSync({open:async(rev,relative)=>{opened.push([rev,relative]);return {kind:'audio',path:'C:/Music/'+relative};},append:paths=>{added.push(...paths);return paths.length;},refresh:paths=>{refreshed.push(...paths);return paths.length;}});
+ sync.receive(state(1,[a,b]));sync.setEnabled(true);await sync.whenIdle();
+ assert.equal(added.length,2);assert.equal(refreshed.length,0);
+ sync.receive(state(2,[row('a.wav',2),b]));await sync.whenIdle();
+ assert.deepEqual(refreshed,['C:/Music/a.wav']);assert.equal(added.length,2);assert.equal(sync.status().refreshed,1);
+ sync.receive(state(3,[row('a.wav',2),b]));await sync.whenIdle();assert.equal(refreshed.length,1);
+ sync.receive(state(4,[row('a.wav',2)]));await sync.whenIdle();
+ sync.receive(state(5,[row('a.wav',2),b]));await sync.whenIdle();assert.deepEqual(refreshed,['C:/Music/a.wav','C:/Music/b.wav']);assert.equal(added.length,2);
+ sync.setEnabled(false);sync.receive(state(6,[row('a.wav',2,20),b]));await sync.whenIdle();assert.equal(refreshed.length,2);
+ sync.setEnabled(true);await sync.whenIdle();assert.equal(refreshed.length,3);
+ sync.receive(state(7,[a],{rootEpoch:2}));await sync.whenIdle();assert.equal(sync.status().refreshed,0);assert.equal(sync.status().enabled,false);
+});
+test('watched music refresh discards stale admission and retries a failed callback on new revision',async()=>{
+ const row=modified=>({relative:'a.wav',name:'a.wav',kind:'audio',size:10,modified});
+ const state=(revision,modified,extra={})=>({attached:true,watching:true,busy:false,rootEpoch:1,revision,snapshot:{root:'Music',checked:revision,complete:true,rows:[row(modified)]},...extra});
+ let resolve,delay=false,fail=false,added=0,refreshed=0,opened=0;
+ const sync=guide.createCatalogMusicSync({open:async()=>{opened++;return delay?new Promise(r=>resolve=r):{kind:'audio',path:'C:/Music/a.wav'};},append:p=>{added+=p.length;return p.length;},refresh:p=>{if(fail)throw Error('fixture');refreshed+=p.length;return p.length;}});
+ sync.receive(state(1,1));sync.setEnabled(true);await sync.whenIdle();assert.equal(added,1);
+ delay=true;sync.receive(state(2,2));await Promise.resolve();assert.equal(typeof resolve,'function');
+ sync.setEnabled(false);resolve({kind:'audio',path:'C:/Music/a.wav'});await sync.whenIdle();assert.equal(refreshed,0);
+ delay=false;fail=true;sync.setEnabled(true);await sync.whenIdle();assert.equal(sync.status().failed,1);
+ fail=false;sync.receive(state(3,2));await sync.whenIdle();assert.equal(refreshed,1);assert.equal(added,1);
+ assert.equal(opened,4);
+});
