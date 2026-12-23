@@ -16,11 +16,12 @@ test('real MP3 completion preserves payload and original backup',async(t)=>{
  execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','sine=frequency=440:duration=1','-c:a','libmp3lame','-id3v2_version','3','-metadata','album=Existing album',file]);
  const before=await fs.readFile(file);
  const payload=b=>b.subarray(b.toString('ascii',0,3)==='ID3'?10+b.subarray(6,10).reduce((a,x)=>a*128+x,0):0);
- const result=await complete(file,{title:'Ελληνικός τίτλος',artist:'Artist',album:'Do not overwrite'});
+ const result=await complete(file,{title:'Ελληνικός τίτλος',artist:'Artist',album:'Do not overwrite',year:'1999',albumartist:'Various Artists',composer:'Composer',lyricist:'Lyricist'});
  assert.equal(result.status,'updated');assert.deepEqual(await fs.readFile(result.backup),before);
  assert.deepEqual(payload(await fs.readFile(file)),payload(before));
  const mm=await import('music-metadata');const m=await mm.parseFile(file);
  assert.equal(m.common.title,'Ελληνικός τίτλος');assert.equal(m.common.album,'Existing album');
+ assert.deepEqual(require('../music-tags').libraryTagFields(m.common),{genre:null,year:'1999',albumartist:'Various Artists',composer:'Composer',lyricist:'Lyricist'});
  assert.equal((await complete(file,{title:'Other'})).status,'skipped');
 });
 
@@ -282,4 +283,14 @@ test('shared cross-media catalogue enumerates local types and reconciles real fi
  await fs.writeFile(path.join(dir,'photo.jpg'),'changed photo');await fs.unlink(path.join(dir,'clip.mp4'));await fs.writeFile(path.join(dir,'new.wav'),'new audio');
  const after=await scanMediaFolder(dir);assert.deepEqual(catalogDelta(before.rows,after.rows,true),{added:1,changed:1,removed:1});assert.equal(catalogDelta(before.rows,after.rows,false).removed,null);
  assert.equal(await fs.readFile(path.join(dir,'album','a.mp3'),'utf8'),'audio');assert.equal((await scanMediaFolder(dir,{maxFiles:1})).truncated,true);
+});
+
+test('library metadata projection bounds year and multi-value text without changing parser data',()=>{
+ const {libraryTagFields}=require('../music-tags');
+ const common={genre:['Rock'],year:1999,albumartist:'Various Artists',composer:['A','B'],lyricist:['C','D']},before=JSON.stringify(common);
+ assert.deepEqual(libraryTagFields(common),{genre:'Rock',year:'1999',albumartist:'Various Artists',composer:'A / B',lyricist:'C / D'});assert.equal(JSON.stringify(common),before);
+ for(const year of ['0000','bad','2020-01-01',12345,null,1999.5])assert.equal(libraryTagFields({year}).year,null);
+ assert.equal(libraryTagFields({year:' 2020 '}).year,'2020');assert.equal(libraryTagFields({composer:['  A\nB ',null,{},'C']}).composer,'A B / C');
+ assert.ok(libraryTagFields({lyricist:Array(12).fill('X'.repeat(300))}).lyricist.length<=512);
+ assert.equal(libraryTagFields({albumartist:{text:'invalid'}}).albumartist,null);assert.equal(libraryTagFields({}).year,null);
 });

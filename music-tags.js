@@ -45,6 +45,19 @@ function readTrackText(metadata){
  };
  return {title:repair(common.title),artist:repair(common.artist),album:repair(common.album)};
 }
+// Bounded text projection for the existing read-only library IPC.
+// A multi-value tag retains its first eight textual values, without modifying files.
+function libraryTagFields(common={}){
+ const safe=value=>{
+  const values=Array.isArray(value)?value.slice(0,8):[value];
+  const text=values.filter(v=>typeof v==='string').map(v=>v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,200)).filter(Boolean).join(' / ').slice(0,512);
+  return text||null;
+ };
+ const year=typeof common.year==='string'?common.year.trim():Number.isInteger(common.year)?String(common.year):'';
+ return {genre:Array.isArray(common.genre)?common.genre.filter(v=>typeof v==='string').slice(0,8).map(v=>v.slice(0,200)).join(' / ').slice(0,512):null,
+  year:/^[0-9]{4}$/.test(year)&&year!=='0000'?year:null,
+  albumartist:safe(common.albumartist),composer:safe(common.composer),lyricist:safe(common.lyricist)};
+}
 // Share the existing canonical local-path and media-ticket identity policies.
 // Do not deliver metadata from a replaced file or a renderer which lost admission
 // during the asynchronous parser load/read. This is read-only, not a file grant.
@@ -367,4 +380,4 @@ function lyricsText(common){
  const parts=(Array.isArray(common?.lyrics)?common.lyrics:[]).slice(0,10).map(l=>typeof l==='string'?l:typeof l?.text==='string'&&l.text?l.text:Array.isArray(l?.syncText)?l.syncText.slice(0,2000).map(x=>typeof x?.text==='string'?x.text:'').join('\n'):'').filter(Boolean);
  return parts.join('\n\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g,' ').slice(0,20000).trim();
 }
-module.exports={selectedTagPreview,lyricsText,readLocalCover,infer,clean,readTrackText,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};
+module.exports={selectedTagPreview,lyricsText,readLocalCover,infer,clean,readTrackText,libraryTagFields,readStableTrackMetadata,previewLegacyGreek,patchTag,complete,syncWrite,patchFlac,validateCover,oggCRC,patchMp4};

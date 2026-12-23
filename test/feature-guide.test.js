@@ -926,3 +926,19 @@ test('shortcut layout backup includes validated maps and rejects collisions with
  assert.ok(backup.persist(storage,key,raw));assert.ok(backup.persist(storage,other,JSON.stringify(d)));assert.equal(backup.collect(storage)[key],raw);assert.equal(backup.readPreference(storage,key),raw);assert.equal(JSON.parse(backup.readPreference(storage,other)).mute,'m');
  assert.equal(backup.persist(storage,key,JSON.stringify({...d,mute:'n'})),false);assert.equal(backup.readPreference(storage,key),raw);assert.equal(backup.sanitize({[key]:'{}'}),null);assert.deepEqual(backup.sanitize({[key]:raw}),{[key]:raw});assert.ok(backup.restore(storage,{[other]:raw}));assert.equal(JSON.parse(backup.readPreference(storage,other)).mute,'q');
 });
+
+test('expanded library collections use real tag fields, preserve unknowns and match keyboard aliases',()=>{
+ const rows=[{name:'One',year:1999,albumartist:'Various Artists',composer:'Głośność',lyricist:'Kırpma',path:'C:/a.mp3'},{name:'Two',year:'1999',albumartist:'various artists',composer:'Głośność',path:'C:/b.mp3'},{name:'Three',year:'2020',albumartist:'Other'},{name:'Four',year:'0000'},{name:'Five',year:20200}],original=JSON.stringify(rows);
+ assert.deepEqual(guide.musicGroups(rows,'year'),[{key:'g:1999',label:'1999',count:2},{key:'g:2020',label:'2020',count:1},{key:'unknown',label:'',count:2}]);
+ assert.equal(guide.musicGroups(rows,'albumartist').find(v=>v.key==='g:various artists').count,2);assert.equal(guide.musicGroups(rows,'composer').find(v=>v.key==='g:głośność').count,2);assert.equal(guide.musicGroups(rows,'lyricist').find(v=>v.key==='g:kırpma').count,1);
+ assert.equal(guide.trackMatches(rows[0],'GLOSNOSC KIRPMA 1999'),true);assert.equal(guide.trackMatches(rows[1],'KIRPMA'),false);
+ assert.equal(guide.trackMatches({name:'Other',title:'Straße'},'STRASSE'),true);assert.equal(JSON.stringify(rows),original);
+ const rule={name:'Nineties',query:'',field:'year',group:'g:1999',duplicates:false};assert.ok(guide.validMusicViews([rule]));assert.deepEqual(rows.filter(v=>guide.musicViewMatches(rule,v)),rows.slice(0,2));
+ for(const group of ['g:0000','g:19990','g:invalid'])assert.equal(guide.validMusicViews([{...rule,group}]),false);
+});
+test('editing a saved collection replaces its exact rule atomically and respects backup validation',()=>{
+ const B=require('../renderer/backup'),a={name:'Old',query:'',field:'year',group:'g:1999',duplicates:false},b={name:'Other',query:'other',field:'',group:'',duplicates:false},c={...a,name:'New',field:'albumartist',group:'g:various artists'},rows=[a,b],before=JSON.stringify(rows);
+ assert.deepEqual(guide.replaceMusicView(rows,a,c),[c,b]);assert.equal(guide.replaceMusicView(rows,{...a},c),null);assert.equal(guide.replaceMusicView(rows,a,{...c,name:'other'}),null);assert.equal(guide.replaceMusicView(rows,a,{...c,field:'saved'}),null);assert.equal(JSON.stringify(rows),before);
+ const next=guide.replaceMusicView(rows,a,c);assert.deepEqual(B.sanitize({'waveframe.musicViews':JSON.stringify(next)}),{'waveframe.musicViews':JSON.stringify(next)});
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.equal(guide.rankedList(lang,guide.musicViewEditLabel(lang))[0].target,'playlistGroupField');
+});
