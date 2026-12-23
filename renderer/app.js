@@ -3639,8 +3639,10 @@ for(const id of ['Level','Metric','Window'])document.getElementById('enhancerABT
 function syncABReference(){
  const $=id=>document.getElementById('enhancerAB'+id),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.abReferenceUi(lang),common=OpsisFeatureGuide.catalogUi(lang);
  const source=OpsisFeatureGuide.abSourceUi(lang);
- $('FileLabel').textContent=source.title;$('FileNote').textContent=source.note;$('FileReset').textContent=source.reset;
- $('File').disabled=abMeasureBusy;$('FileReset').disabled=abMeasureBusy||!abReferenceFile;
+ $('FileLabel').textContent=source.title;$('FileNote').textContent=source.note;$('FileReset').textContent=source.reset;$('FilePick').textContent=source.pick;
+ const fileName=abReferenceFile?abReferenceFile.name:source.synthetic;
+ if($('FileName').textContent!==fileName)$('FileName').textContent=fileName;
+ $('File').disabled=abMeasureBusy;$('FilePick').disabled=abMeasureBusy;$('FileReset').disabled=abMeasureBusy||!abReferenceFile;
  $('ReferenceTitle').textContent=ui.title;$('ReferenceNote').textContent=abReferenceFile?source.note:ui.note;
  $('FileNote').hidden=!!abReferenceFile;$('Measure').textContent=ui.title;$('Measure').disabled=abMeasureBusy||!enhancerAB.A||!enhancerAB.B;
  $('Measures').hidden=!abMeasured;
@@ -3662,6 +3664,7 @@ async function decodeABReference(file){
 function changeABReference(file){
  abReferenceFile=file||null;abMeasureEpoch++;abMeasured=null;abMeasureError=false;syncABReference();
 }
+document.getElementById('enhancerABFilePick').addEventListener('click',()=>{if(!abMeasureBusy)document.getElementById('enhancerABFile').click();});
 document.getElementById('enhancerABFile').addEventListener('change',e=>changeABReference(e.target.files?.[0]));
 document.getElementById('enhancerABFileReset').addEventListener('click',()=>{document.getElementById('enhancerABFile').value='';changeABReference(null);});
 async function runABReference(){
@@ -5584,11 +5587,16 @@ window.__selfTest = async function () {
         const fixture=new AudioBuffer({length:48000*4,numberOfChannels:1,sampleRate:48000});
         const data=fixture.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=.08*Math.sin(2*Math.PI*440*i/48000);
         const input=document.getElementById('enhancerABFile'),selectFile=file=>{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
+        const picker=document.getElementById('enhancerABFilePick'),name=document.getElementById('enhancerABFileName'),sourceUi=OpsisFeatureGuide.abSourceUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+        let pickerClicks=0;input.addEventListener('click',e=>{e.preventDefault();pickerClicks++;},{once:true});picker.click();
+        check('A/B localized picker uses the original file input without losing the current measurement',input.hidden&&pickerClicks===1&&picker.textContent===sourceUi.pick&&name.textContent===sourceUi.synthetic&&!!abMeasured);
         const file=new File([encodeWavBuffer(fixture)],'reference.wav',{type:'audio/wav'});
-        selectFile(file);check('A/B actual WAV selection invalidates old reference measurements',abReferenceFile?.name===file.name&&abReferenceFile.size===file.size&&!abMeasured);
+        selectFile(file);check('A/B actual WAV selection invalidates old reference measurements',abReferenceFile?.name===file.name&&abReferenceFile.size===file.size&&!abMeasured&&name.textContent===file.name);
         const excerpt=await decodeABReference(abReferenceFile);
         check('A/B actual decoded PCM reference crops and duplicates mono',excerpt.length===144000&&excerpt.numberOfChannels===2&&excerpt.getChannelData(0)[501]===excerpt.getChannelData(1)[501]);
-        await runABReference();
+        const pendingReference=runABReference();
+        check('A/B picker and reset are locked during the reference measurement',picker.disabled&&input.disabled&&document.getElementById('enhancerABFileReset').disabled);
+        await pendingReference;
         check('A/B actual WAV reference measures and matches without changing live state',!!abMeasured&&abMeasured.B.lufs-abMeasured.A.lufs>4&&Math.abs(abMeasured.A.matched-abMeasured.B.matched)<.15&&JSON.stringify(engine.state)===before);
         check('A/B measured matched peak is displayed without exceeding target ceiling',document.getElementById('enhancerABBMatchedPeak').textContent===abMeasured?.B.matchedPeak.toFixed(2)&&abMeasured.B.matchedPeak<=-.99);
         const chart=document.getElementById('enhancerABTemporal'),mode=document.getElementById('enhancerABTemporalLevel'),metric=document.getElementById('enhancerABTemporalMetric'),slider=document.getElementById('enhancerABTemporalWindow');
@@ -5600,7 +5608,7 @@ window.__selfTest = async function () {
         selectFile(new File([new Uint8Array(64)],'bad.wav',{type:'audio/wav'}));await runABReference();
         check('A/B malformed WAV is rejected without synthetic fallback',abMeasureError&&!abMeasured&&document.getElementById('enhancerABMeasures').hidden);
         document.getElementById('enhancerABFileReset').click();
-        check('A/B reference reset restores synthetic default',abReferenceFile===null&&!input.files.length&&!abMeasureError);
+        check('A/B reference reset restores synthetic default',abReferenceFile===null&&!input.files.length&&!abMeasureError&&!picker.disabled&&name.textContent===sourceUi.synthetic);
         check('A/B temporal chart reset removes old plotted measurements',chart.hidden&&!document.getElementById('enhancerABTemporalB').hasAttribute('d')&&!document.getElementById('enhancerABTemporalValues').textContent);
 
       }finally{engine.setVolumeBoostDb(old);}

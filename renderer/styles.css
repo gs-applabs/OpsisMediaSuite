@@ -1963,3 +1963,8 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 #enhancerABTemporalWindow{display:block;width:100%;margin-block:5px}
 #enhancerABTemporalValues{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 @media(forced-colors:active){.ab-line-a{stroke:Highlight}.ab-line-b{stroke:CanvasText}.ab-legend-a::before{border-color:Highlight}}
+
+/* R5 localized A/B picker: retain the native chooser but localize the visible control. */
+#enhancerABFile[hidden]{display:none}
+#enhancerABFileLabel,#enhancerABFileName{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+#enhancerABFileName{flex:1 1 11rem;font-variant-numeric:tabular-nums;unicode-bidi:isolate}

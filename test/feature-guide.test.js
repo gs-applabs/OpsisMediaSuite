@@ -1047,3 +1047,18 @@ test('observed peak hold labels cover all locales and distinguish sampled window
  assert.match(guide.observedPeakUi('en').note,/Not continuous/);
  assert.deepEqual(guide.observedPeakUi('unknown'),guide.observedPeakUi('en'));
 });
+
+
+test('A/B reference picker localizes visible choice and synthetic state in every supported language',()=>{
+ const langs=['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'];
+ const picks=new Set(),states=new Set();
+ for(const lang of langs){const ui=guide.abSourceUi(lang);assert.equal(Object.keys(ui).length,6);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v.trim().length));assert.ok(ui.pick.includes('WAV'));picks.add(ui.pick);states.add(ui.synthetic);}
+ assert.equal(picks.size,20);assert.equal(states.size,20);assert.deepEqual(guide.abSourceUi('unknown'),guide.abSourceUi('en'));
+ const html=fs.readFileSync(path.join(__dirname,'..','renderer','index.html'),'utf8'),app=fs.readFileSync(path.join(__dirname,'..','renderer','app.js'),'utf8');
+ assert.match(html,/<input type="file" id="enhancerABFile"[^>]+ hidden>/);
+ assert.match(html,/<button type="button"[^>]+id="enhancerABFilePick"/);
+ assert.match(html,/<output id="enhancerABFileName"[^>]+aria-live="polite"/);
+ assert.ok(app.includes("if(!abMeasureBusy)document.getElementById('enhancerABFile').click()"));
+ assert.ok(app.includes("abReferenceFile?abReferenceFile.name:source.synthetic"));
+ assert.ok(app.includes("if($('FileName').textContent!==fileName)$('FileName').textContent=fileName"));
+});
