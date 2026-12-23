@@ -849,3 +849,9 @@ test('all Settings workspace guide routes are explicitly translated across 20 lo
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
  for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='settings');assert.equal(rows.length,19);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>x.target===row.target);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===row.target));assert.ok(guide.list(lang,row.title).some(x=>x.target===row.target));}}
 });
+
+test('core converter guide is translated in all locales and tab-only navigation stays null',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],ids=["tab:converter","convFormat","convFromPlaylist","convTrimStart","convNorm","convOut","vidPresets","vidOperation","vidGamma","vidCodec","vidSubtitle","vidAudioCodec","vidOut","convNativeDsp","convStart","vidStart"];
+ const key=r=>r.target||'tab:'+r.tab;
+ for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);for(const id of ids){const row=rows.find(x=>key(x)===id),en=guide.list('en').find(x=>key(x)===id);assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>key(x)===id));assert.ok(guide.list(lang,row.title).some(x=>key(x)===id));}assert.equal(rows.find(x=>key(x)==='tab:converter').target,null);assert.equal(rows.find(x=>key(x)==='tab:photo').target,null);}
+});

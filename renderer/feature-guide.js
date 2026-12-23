@@ -7125,7 +7125,1199 @@ const settingsGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: core converter guide. Tab-only entries use a stable internal lookup key; navigation targets remain unchanged.
+const converterCoreGuideIds=["tab:converter","convFormat","convFromPlaylist","convTrimStart","convNorm","convOut","vidPresets","vidOperation","vidGamma","vidCodec","vidSubtitle","vidAudioCodec","vidOut","convNativeDsp","convStart","vidStart"];
+const converterCoreGuideLocales={
+  "fr": [
+    [
+      "Conversion audio et vidéo",
+      "Choisissez format, qualité, destination et file. Certains formats nécessitent FFmpeg."
+    ],
+    [
+      "Format et qualité audio",
+      "Choisissez format, débit ou profondeur, fréquence d’échantillonnage et canaux."
+    ],
+    [
+      "Convertir les pistes de la liste",
+      "Ajoutez les pistes musicales à la file de conversion."
+    ],
+    [
+      "Découpage audio",
+      "Définissez le début et la fin du segment."
+    ],
+    [
+      "Normalisation et effets",
+      "Choisissez normalisation ou effets pour l’export ; l’original est préservé."
+    ],
+    [
+      "Destination audio",
+      "Choisissez dossier et suffixe. Les fichiers existants ne sont pas écrasés."
+    ],
+    [
+      "Préréglages vidéo",
+      "Choisissez un préréglage appareil, web, archive, GIF ou audio."
+    ],
+    [
+      "Export d’images et remux",
+      "Choisissez copie MKV, affiche PNG, planche-contact ou séquence PNG. Le découpage remux suit les images clés."
+    ],
+    [
+      "Filtres de conversion vidéo",
+      "Réglez gamma, netteté ou désentrelacement pour l’encodage vidéo normal."
+    ],
+    [
+      "Codec et résolution vidéo",
+      "Choisissez codec disponible, résolution, FPS, qualité et vitesse."
+    ],
+    [
+      "Exporter les sous-titres",
+      "Choisissez intégration ou incrustation dans un format compatible."
+    ],
+    [
+      "Pistes audio vidéo",
+      "Choisissez piste, codec ou suppression de l’audio."
+    ],
+    [
+      "Destination vidéo",
+      "Choisissez un dossier et vérifiez la taille estimée avant conversion."
+    ],
+    [
+      "Export DSP natif expérimental",
+      "Nécessite un adaptateur compatible ; limites de format et durée."
+    ],
+    [
+      "File de conversion audio",
+      "Vérifiez les réglages avant de démarrer ; annulez si nécessaire."
+    ],
+    [
+      "File de conversion vidéo",
+      "Suivez la progression et annulez depuis le même onglet."
+    ]
+  ],
+  "de": [
+    [
+      "Audio- und Videokonvertierung",
+      "Wählen Sie Format, Qualität, Ziel und Warteschlange. Einige Formate benötigen FFmpeg."
+    ],
+    [
+      "Audioformat und Qualität",
+      "Wählen Sie Format, Bitrate oder Bittiefe, Abtastrate und Kanäle."
+    ],
+    [
+      "Titel der Wiedergabeliste konvertieren",
+      "Fügen Sie Musiktitel der Konvertierungswarteschlange hinzu."
+    ],
+    [
+      "Audio zuschneiden",
+      "Legen Sie Anfang und Ende des Abschnitts fest."
+    ],
+    [
+      "Normalisieren und Effekte anwenden",
+      "Wählen Sie Normalisierung oder Effekte für den Export; das Original bleibt erhalten."
+    ],
+    [
+      "Audio-Ausgabeort",
+      "Wählen Sie Ordner und Dateinamensuffix. Vorhandene Ausgaben werden nicht überschrieben."
+    ],
+    [
+      "Videovorgaben",
+      "Wählen Sie eine Geräte-, Web-, Archiv-, GIF- oder Audiovorgabe."
+    ],
+    [
+      "Einzelbildexport und Remux",
+      "Wählen Sie MKV-Streamkopie, PNG-Poster, Kontaktbogen oder PNG-Sequenz. Remux-Schnitt erfolgt an Schlüsselbildern."
+    ],
+    [
+      "Videokonvertierungsfilter",
+      "Stellen Sie Gamma, Schärfung oder Deinterlacing für normale Videokodierung ein."
+    ],
+    [
+      "Videocodec und Auflösung",
+      "Wählen Sie verfügbaren Codec, Auflösung, FPS, Qualität und Geschwindigkeit."
+    ],
+    [
+      "Untertitel exportieren",
+      "Wählen Sie Einbetten oder Einbrennen in einem kompatiblen Format."
+    ],
+    [
+      "Videotonspuren",
+      "Wählen Sie Audiospur, Codec oder Entfernen."
+    ],
+    [
+      "Video-Ausgabeort",
+      "Wählen Sie einen Ordner und prüfen Sie die geschätzte Größe vor der Konvertierung."
+    ],
+    [
+      "Experimenteller nativer DSP-Export",
+      "Erfordert kompatiblen Adapter; Format- und Dauergrenzen gelten."
+    ],
+    [
+      "Audiokonvertierungswarteschlange",
+      "Prüfen Sie die Einstellungen vor dem Start; bei Bedarf abbrechen."
+    ],
+    [
+      "Videokonvertierungswarteschlange",
+      "Verfolgen Sie den Fortschritt und brechen Sie im selben Tab ab."
+    ]
+  ],
+  "es": [
+    [
+      "Conversión de audio y vídeo",
+      "Elige formato, calidad, destino y cola. Algunos formatos requieren FFmpeg."
+    ],
+    [
+      "Formato y calidad de audio",
+      "Elige formato, tasa de bits o profundidad, frecuencia de muestreo y canales."
+    ],
+    [
+      "Convertir pistas de la lista",
+      "Añade pistas musicales a la cola de conversión."
+    ],
+    [
+      "Recorte de audio",
+      "Define inicio y final del segmento."
+    ],
+    [
+      "Normalizar y aplicar efectos",
+      "Elige normalización o efectos para exportar; se conserva el original."
+    ],
+    [
+      "Destino de audio",
+      "Elige carpeta y sufijo. No se sobrescriben archivos existentes."
+    ],
+    [
+      "Preajustes de vídeo",
+      "Elige un preajuste de dispositivo, web, archivo, GIF o audio."
+    ],
+    [
+      "Exportar fotogramas y remux",
+      "Elige copia MKV, póster PNG, hoja de contactos o secuencia PNG. El corte remux usa fotogramas clave."
+    ],
+    [
+      "Filtros de conversión de vídeo",
+      "Ajusta gamma, nitidez o desentrelazado para la codificación normal."
+    ],
+    [
+      "Códec y resolución de vídeo",
+      "Elige códec disponible, resolución, FPS, calidad y velocidad."
+    ],
+    [
+      "Exportar subtítulos",
+      "Elige incrustación como pista o en la imagen en un formato compatible."
+    ],
+    [
+      "Pistas de audio de vídeo",
+      "Elige pista, códec o eliminación de audio."
+    ],
+    [
+      "Destino de vídeo",
+      "Elige una carpeta y revisa el tamaño estimado antes de convertir."
+    ],
+    [
+      "Exportación DSP nativa experimental",
+      "Requiere adaptador compatible; se aplican límites de formato y duración."
+    ],
+    [
+      "Cola de conversión de audio",
+      "Revisa los ajustes antes de iniciar; cancela si es necesario."
+    ],
+    [
+      "Cola de conversión de vídeo",
+      "Supervisa el progreso y cancela desde la misma pestaña."
+    ]
+  ],
+  "it": [
+    [
+      "Conversione audio e video",
+      "Scegli formato, qualità, destinazione e coda. Alcuni formati richiedono FFmpeg."
+    ],
+    [
+      "Formato e qualità audio",
+      "Scegli formato, bitrate o profondità, frequenza di campionamento e canali."
+    ],
+    [
+      "Converti brani della playlist",
+      "Aggiungi i brani alla coda di conversione."
+    ],
+    [
+      "Taglio audio",
+      "Imposta inizio e fine del segmento."
+    ],
+    [
+      "Normalizza e applica effetti",
+      "Scegli normalizzazione o effetti per l’esportazione; l’originale è preservato."
+    ],
+    [
+      "Destinazione audio",
+      "Scegli cartella e suffisso. I file esistenti non vengono sovrascritti."
+    ],
+    [
+      "Preset video",
+      "Scegli un preset dispositivo, web, archivio, GIF o audio."
+    ],
+    [
+      "Esporta fotogrammi e remux",
+      "Scegli copia MKV, poster PNG, provini o sequenza PNG. Il taglio remux usa fotogrammi chiave."
+    ],
+    [
+      "Filtri di conversione video",
+      "Regola gamma, nitidezza o deinterlacciamento per la codifica normale."
+    ],
+    [
+      "Codec e risoluzione video",
+      "Scegli codec disponibile, risoluzione, FPS, qualità e velocità."
+    ],
+    [
+      "Esporta sottotitoli",
+      "Scegli incorporazione come traccia o impressa nell’immagine in un formato compatibile."
+    ],
+    [
+      "Tracce audio video",
+      "Scegli traccia, codec o rimozione dell’audio."
+    ],
+    [
+      "Destinazione video",
+      "Scegli cartella e verifica la dimensione stimata prima della conversione."
+    ],
+    [
+      "Esportazione DSP nativa sperimentale",
+      "Richiede adattatore compatibile; limiti di formato e durata."
+    ],
+    [
+      "Coda conversione audio",
+      "Verifica le impostazioni prima di avviare; annulla se necessario."
+    ],
+    [
+      "Coda conversione video",
+      "Controlla l’avanzamento e annulla dalla stessa scheda."
+    ]
+  ],
+  "pt": [
+    [
+      "Conversão de áudio e vídeo",
+      "Escolha formato, qualidade, destino e fila. Alguns formatos requerem FFmpeg."
+    ],
+    [
+      "Formato e qualidade de áudio",
+      "Escolha formato, taxa de bits ou profundidade, frequência de amostragem e canais."
+    ],
+    [
+      "Converter faixas da lista",
+      "Adicione faixas musicais à fila de conversão."
+    ],
+    [
+      "Corte de áudio",
+      "Defina início e fim do segmento."
+    ],
+    [
+      "Normalizar e aplicar efeitos",
+      "Escolha normalização ou efeitos para exportação; o original é preservado."
+    ],
+    [
+      "Destino de áudio",
+      "Escolha pasta e sufixo. Ficheiros existentes não são substituídos."
+    ],
+    [
+      "Predefinições de vídeo",
+      "Escolha uma predefinição de dispositivo, web, arquivo, GIF ou áudio."
+    ],
+    [
+      "Exportação de fotogramas e remux",
+      "Escolha cópia MKV, cartaz PNG, folha de contactos ou sequência PNG. O corte remux usa fotogramas-chave."
+    ],
+    [
+      "Filtros de conversão de vídeo",
+      "Ajuste gama, nitidez ou desentrelaçamento para codificação normal."
+    ],
+    [
+      "Codec e resolução de vídeo",
+      "Escolha codec disponível, resolução, FPS, qualidade e velocidade."
+    ],
+    [
+      "Exportar legendas",
+      "Escolha inclusão como faixa ou gravação na imagem num formato compatível."
+    ],
+    [
+      "Faixas de áudio do vídeo",
+      "Escolha faixa, codec ou remoção do áudio."
+    ],
+    [
+      "Destino de vídeo",
+      "Escolha pasta e verifique o tamanho estimado antes de converter."
+    ],
+    [
+      "Exportação DSP nativa experimental",
+      "Requer adaptador compatível; aplicam-se limites de formato e duração."
+    ],
+    [
+      "Fila de conversão de áudio",
+      "Verifique as definições antes de iniciar; cancele se necessário."
+    ],
+    [
+      "Fila de conversão de vídeo",
+      "Acompanhe o progresso e cancele no mesmo separador."
+    ]
+  ],
+  "ru": [
+    [
+      "Конвертация аудио и видео",
+      "Выберите формат, качество, папку назначения и очередь. Для некоторых форматов нужен FFmpeg."
+    ],
+    [
+      "Формат и качество аудио",
+      "Выберите формат, битрейт или разрядность, частоту дискретизации и каналы."
+    ],
+    [
+      "Конвертация композиций плейлиста",
+      "Добавьте композиции в очередь конвертации."
+    ],
+    [
+      "Обрезка аудио",
+      "Задайте начало и конец отрезка."
+    ],
+    [
+      "Нормализация и эффекты",
+      "Выберите нормализацию или эффекты для экспорта; оригинал сохраняется."
+    ],
+    [
+      "Папка вывода аудио",
+      "Выберите папку и суффикс имени. Существующие файлы не перезаписываются."
+    ],
+    [
+      "Предустановки видео",
+      "Выберите профиль устройства, веб, архива, GIF или аудио."
+    ],
+    [
+      "Экспорт кадров и ремультиплексирование",
+      "Выберите копирование потока MKV, постер PNG, лист кадров или последовательность PNG. Обрезка remux выполняется по ключевым кадрам."
+    ],
+    [
+      "Фильтры конвертации видео",
+      "Настройте гамму, резкость или деинтерлейсинг для обычного кодирования."
+    ],
+    [
+      "Видеокодек и разрешение",
+      "Выберите доступный кодек, разрешение, FPS, качество и скорость."
+    ],
+    [
+      "Экспорт субтитров",
+      "Выберите отдельную встроенную дорожку или наложение на изображение в совместимом формате."
+    ],
+    [
+      "Звуковые дорожки видео",
+      "Выберите дорожку, кодек или удаление звука."
+    ],
+    [
+      "Папка вывода видео",
+      "Выберите папку и проверьте оценку размера перед конвертацией."
+    ],
+    [
+      "Экспериментальный нативный экспорт DSP",
+      "Требуется совместимый адаптер; действуют ограничения формата и длительности."
+    ],
+    [
+      "Очередь конвертации аудио",
+      "Проверьте настройки перед запуском; при необходимости отмените."
+    ],
+    [
+      "Очередь конвертации видео",
+      "Следите за ходом и отменяйте задания в той же вкладке."
+    ]
+  ],
+  "tr": [
+    [
+      "Ses ve video dönüştürme",
+      "Biçim, kalite, hedef ve kuyruk seçin. Bazı biçimler FFmpeg gerektirir."
+    ],
+    [
+      "Ses biçimi ve kalitesi",
+      "Biçim, bit hızı veya bit derinliği, örnekleme hızı ve kanalları seçin."
+    ],
+    [
+      "Çalma listesi parçalarını dönüştür",
+      "Müzik parçalarını dönüştürme kuyruğuna ekleyin."
+    ],
+    [
+      "Ses kırpma",
+      "Bölümün başlangıcını ve sonunu ayarlayın."
+    ],
+    [
+      "Normalizasyon ve efektler",
+      "Dışa aktarma için normalizasyon veya efekt seçin; orijinal korunur."
+    ],
+    [
+      "Ses çıktı konumu",
+      "Klasör ve dosya adı son ekini seçin. Mevcut çıktılar üzerine yazılmaz."
+    ],
+    [
+      "Video ön ayarları",
+      "Cihaz, web, arşiv, GIF veya ses ön ayarı seçin."
+    ],
+    [
+      "Kare dışa aktarma ve remux",
+      "MKV akış kopyası, PNG poster, temas sayfası veya PNG dizisi seçin. Remux kırpma ana karelere dayanır."
+    ],
+    [
+      "Video dönüştürme filtreleri",
+      "Normal video kodlaması için gama, keskinlik veya tarama düzeltmesini ayarlayın."
+    ],
+    [
+      "Video codec ve çözünürlük",
+      "Kullanılabilir codec, çözünürlük, FPS, kalite ve hız seçin."
+    ],
+    [
+      "Altyazıları dışa aktar",
+      "Uyumlu biçimde altyazıyı parça olarak ekleme veya görüntüye gömme seçin."
+    ],
+    [
+      "Video ses parçaları",
+      "Ses parçası, codec veya sesi kaldırma seçin."
+    ],
+    [
+      "Video çıktı konumu",
+      "Klasör seçin ve dönüştürmeden önce tahmini boyutu inceleyin."
+    ],
+    [
+      "Deneysel yerel DSP dışa aktarma",
+      "Uyumlu adaptör gerektirir; biçim ve süre sınırları geçerlidir."
+    ],
+    [
+      "Ses dönüştürme kuyruğu",
+      "Başlatmadan önce ayarları inceleyin; gerekirse iptal edin."
+    ],
+    [
+      "Video dönüştürme kuyruğu",
+      "İlerlemeyi izleyin ve aynı sekmeden iptal edin."
+    ]
+  ],
+  "pl": [
+    [
+      "Konwersja audio i wideo",
+      "Wybierz format, jakość, miejsce docelowe i kolejkę. Niektóre formaty wymagają FFmpeg."
+    ],
+    [
+      "Format i jakość audio",
+      "Wybierz format, bitrate lub głębię bitową, częstotliwość próbkowania i kanały."
+    ],
+    [
+      "Konwertuj utwory z listy",
+      "Dodaj utwory do kolejki konwersji."
+    ],
+    [
+      "Przycinanie audio",
+      "Ustaw początek i koniec fragmentu."
+    ],
+    [
+      "Normalizacja i efekty",
+      "Wybierz normalizację lub efekty do eksportu; oryginał pozostaje bez zmian."
+    ],
+    [
+      "Miejsce zapisu audio",
+      "Wybierz folder i przyrostek nazwy. Istniejące pliki nie są nadpisywane."
+    ],
+    [
+      "Ustawienia wstępne wideo",
+      "Wybierz profil urządzenia, sieci, archiwum, GIF lub audio."
+    ],
+    [
+      "Eksport klatek i remux",
+      "Wybierz kopiowanie strumienia MKV, plakat PNG, arkusz kontaktowy lub sekwencję PNG. Cięcie remux opiera się na klatkach kluczowych."
+    ],
+    [
+      "Filtry konwersji wideo",
+      "Dostosuj gammę, ostrość lub usuwanie przeplotu dla zwykłego kodowania."
+    ],
+    [
+      "Kodek i rozdzielczość wideo",
+      "Wybierz dostępny kodek, rozdzielczość, FPS, jakość i szybkość."
+    ],
+    [
+      "Eksport napisów",
+      "Wybierz osadzenie jako ścieżki lub wtopienie w obraz w zgodnym formacie."
+    ],
+    [
+      "Ścieżki audio wideo",
+      "Wybierz ścieżkę audio, kodek lub usunięcie dźwięku."
+    ],
+    [
+      "Miejsce zapisu wideo",
+      "Wybierz folder i sprawdź szacowany rozmiar przed konwersją."
+    ],
+    [
+      "Eksperymentalny natywny eksport DSP",
+      "Wymaga zgodnego adaptera; obowiązują limity formatu i czasu."
+    ],
+    [
+      "Kolejka konwersji audio",
+      "Sprawdź ustawienia przed rozpoczęciem; anuluj w razie potrzeby."
+    ],
+    [
+      "Kolejka konwersji wideo",
+      "Monitoruj postęp i anuluj w tej samej karcie."
+    ]
+  ],
+  "nl": [
+    [
+      "Audio- en videoconversie",
+      "Kies formaat, kwaliteit, bestemming en wachtrij. Sommige formaten vereisen FFmpeg."
+    ],
+    [
+      "Audioformaat en kwaliteit",
+      "Kies formaat, bitrate of bitdiepte, samplefrequentie en kanalen."
+    ],
+    [
+      "Afspeellijsttracks converteren",
+      "Voeg muzieknummers toe aan de conversiewachtrij."
+    ],
+    [
+      "Audio bijsnijden",
+      "Stel begin en einde van het segment in."
+    ],
+    [
+      "Normaliseren en effecten toepassen",
+      "Kies normalisatie of effecten voor export; het origineel blijft behouden."
+    ],
+    [
+      "Audio-uitvoerlocatie",
+      "Kies map en achtervoegsel. Bestaande bestanden worden niet overschreven."
+    ],
+    [
+      "Videovoorinstellingen",
+      "Kies een apparaat-, web-, archief-, GIF- of audioprofiel."
+    ],
+    [
+      "Frames exporteren en remux",
+      "Kies MKV-streamkopie, PNG-poster, contactblad of PNG-reeks. Remux-knippen gebruikt sleutelframes."
+    ],
+    [
+      "Videoconversiefilters",
+      "Pas gamma, verscherping of de-interlacing aan voor normale videocodering."
+    ],
+    [
+      "Videocodec en resolutie",
+      "Kies beschikbare codec, resolutie, FPS, kwaliteit en snelheid."
+    ],
+    [
+      "Ondertitels exporteren",
+      "Kies insluiten als spoor of inbranden in een compatibel formaat."
+    ],
+    [
+      "Audio bij video",
+      "Kies audiotrack, codec of verwijderen van geluid."
+    ],
+    [
+      "Video-uitvoerlocatie",
+      "Kies een map en controleer geschatte grootte vóór conversie."
+    ],
+    [
+      "Experimentele native DSP-export",
+      "Vereist compatibele adapter; formaat- en duurlimieten gelden."
+    ],
+    [
+      "Audioconversiewachtrij",
+      "Controleer instellingen vóór start; annuleer indien nodig."
+    ],
+    [
+      "Videoconversiewachtrij",
+      "Volg de voortgang en annuleer vanuit hetzelfde tabblad."
+    ]
+  ],
+  "sv": [
+    [
+      "Ljud- och videokonvertering",
+      "Välj format, kvalitet, mål och kö. Vissa format kräver FFmpeg."
+    ],
+    [
+      "Ljudformat och kvalitet",
+      "Välj format, bithastighet eller bitdjup, samplingsfrekvens och kanaler."
+    ],
+    [
+      "Konvertera låtar i spellistan",
+      "Lägg till musikspår i konverteringskön."
+    ],
+    [
+      "Trimma ljud",
+      "Ange början och slutet av segmentet."
+    ],
+    [
+      "Normalisera och använd effekter",
+      "Välj normalisering eller effekter för export; originalet bevaras."
+    ],
+    [
+      "Ljudets målplats",
+      "Välj mapp och filnamnssuffix. Befintliga filer skrivs inte över."
+    ],
+    [
+      "Videoförinställningar",
+      "Välj förinställning för enhet, webb, arkiv, GIF eller ljud."
+    ],
+    [
+      "Bildruteexport och remux",
+      "Välj MKV-strömkopia, PNG-affisch, kontaktkarta eller PNG-sekvens. Remux-klippning använder nyckelbildrutor."
+    ],
+    [
+      "Videokonverteringsfilter",
+      "Justera gamma, skärpa eller avflätning för vanlig videokodning."
+    ],
+    [
+      "Videocodec och upplösning",
+      "Välj tillgänglig codec, upplösning, FPS, kvalitet och hastighet."
+    ],
+    [
+      "Exportera undertexter",
+      "Välj inbäddning som spår eller inbränning i kompatibelt format."
+    ],
+    [
+      "Videons ljudspår",
+      "Välj ljudspår, codec eller borttagning av ljud."
+    ],
+    [
+      "Videons målplats",
+      "Välj mapp och kontrollera uppskattad storlek före konvertering."
+    ],
+    [
+      "Experimentell inbyggd DSP-export",
+      "Kräver kompatibel adapter; format- och tidsgränser gäller."
+    ],
+    [
+      "Ljudkonverteringskö",
+      "Granska inställningar före start; avbryt vid behov."
+    ],
+    [
+      "Videokonverteringskö",
+      "Följ förloppet och avbryt från samma flik."
+    ]
+  ],
+  "da": [
+    [
+      "Lyd- og videokonvertering",
+      "Vælg format, kvalitet, destination og kø. Nogle formater kræver FFmpeg."
+    ],
+    [
+      "Lydformat og kvalitet",
+      "Vælg format, bithastighed eller bitdybde, samplingsfrekvens og kanaler."
+    ],
+    [
+      "Konvertér numre fra afspilningslisten",
+      "Tilføj musiknumre til konverteringskøen."
+    ],
+    [
+      "Beskær lyd",
+      "Angiv start og slut på segmentet."
+    ],
+    [
+      "Normalisér og anvend effekter",
+      "Vælg normalisering eller effekter til eksport; originalen bevares."
+    ],
+    [
+      "Lydens outputplacering",
+      "Vælg mappe og filnavnssuffiks. Eksisterende filer overskrives ikke."
+    ],
+    [
+      "Videoforudindstillinger",
+      "Vælg profil til enhed, web, arkiv, GIF eller lyd."
+    ],
+    [
+      "Eksport af billeder og remux",
+      "Vælg MKV-strømkopi, PNG-plakat, kontaktark eller PNG-sekvens. Remux-klipning bruger nøglebilleder."
+    ],
+    [
+      "Videokonverteringsfiltre",
+      "Justér gamma, skarphed eller deinterlacing til normal videokodning."
+    ],
+    [
+      "Videocodec og opløsning",
+      "Vælg tilgængelig codec, opløsning, FPS, kvalitet og hastighed."
+    ],
+    [
+      "Eksportér undertekster",
+      "Vælg indlejring som spor eller indbrænding i et kompatibelt format."
+    ],
+    [
+      "Videolydspor",
+      "Vælg lydspor, codec eller fjernelse af lyd."
+    ],
+    [
+      "Videoens outputplacering",
+      "Vælg mappe og kontrollér anslået størrelse før konvertering."
+    ],
+    [
+      "Eksperimentel indbygget DSP-eksport",
+      "Kræver kompatibel adapter; format- og tidsgrænser gælder."
+    ],
+    [
+      "Lydkonverteringskø",
+      "Gennemgå indstillinger før start; annullér ved behov."
+    ],
+    [
+      "Videokonverteringskø",
+      "Følg fremdriften og annullér fra samme fane."
+    ]
+  ],
+  "no": [
+    [
+      "Lyd- og videokonvertering",
+      "Velg format, kvalitet, mål og kø. Noen formater krever FFmpeg."
+    ],
+    [
+      "Lydformat og kvalitet",
+      "Velg format, bithastighet eller bitdybde, samplingsfrekvens og kanaler."
+    ],
+    [
+      "Konverter spor fra spillelisten",
+      "Legg musikkspor til konverteringskøen."
+    ],
+    [
+      "Klipp lyd",
+      "Angi start og slutt på segmentet."
+    ],
+    [
+      "Normaliser og bruk effekter",
+      "Velg normalisering eller effekter for eksport; originalen bevares."
+    ],
+    [
+      "Lydens målplassering",
+      "Velg mappe og filnavnsuffiks. Eksisterende filer overskrives ikke."
+    ],
+    [
+      "Videoforhåndsinnstillinger",
+      "Velg profil for enhet, nett, arkiv, GIF eller lyd."
+    ],
+    [
+      "Bildeeksport og remux",
+      "Velg MKV-strømkopi, PNG-plakat, kontaktark eller PNG-sekvens. Remux-klipping bruker nøkkelbilder."
+    ],
+    [
+      "Videokonverteringsfiltre",
+      "Juster gamma, skarphet eller deinterlacing for vanlig videokoding."
+    ],
+    [
+      "Videokodek og oppløsning",
+      "Velg tilgjengelig kodek, oppløsning, FPS, kvalitet og hastighet."
+    ],
+    [
+      "Eksporter undertekster",
+      "Velg innebygging som spor eller innbrenning i kompatibelt format."
+    ],
+    [
+      "Videoens lydspor",
+      "Velg lydspor, kodek eller fjerning av lyd."
+    ],
+    [
+      "Videoens målplassering",
+      "Velg mappe og sjekk estimert størrelse før konvertering."
+    ],
+    [
+      "Eksperimentell innebygd DSP-eksport",
+      "Krever kompatibel adapter; format- og tidsgrenser gjelder."
+    ],
+    [
+      "Lydkonverteringskø",
+      "Kontroller innstillinger før start; avbryt ved behov."
+    ],
+    [
+      "Videokonverteringskø",
+      "Følg fremdriften og avbryt fra samme fane."
+    ]
+  ],
+  "fi": [
+    [
+      "Äänen ja videon muunnos",
+      "Valitse muoto, laatu, kohde ja jono. Jotkin muodot vaativat FFmpeg:n."
+    ],
+    [
+      "Äänimuoto ja laatu",
+      "Valitse muoto, bittinopeus tai bittisyvyys, näytteenottotaajuus ja kanavat."
+    ],
+    [
+      "Muunna soittolistan kappaleet",
+      "Lisää musiikkikappaleet muunnosjonoon."
+    ],
+    [
+      "Äänen leikkaus",
+      "Aseta jakson alku ja loppu."
+    ],
+    [
+      "Normalisointi ja tehosteet",
+      "Valitse vientiin normalisointi tai tehosteet; alkuperäinen säilyy."
+    ],
+    [
+      "Äänen tallennuskohde",
+      "Valitse kansio ja tiedostonimen jälkiliite. Olemassa olevia tiedostoja ei korvata."
+    ],
+    [
+      "Videon esiasetukset",
+      "Valitse laite-, verkko-, arkisto-, GIF- tai ääniprofiili."
+    ],
+    [
+      "Ruutujen vienti ja remux",
+      "Valitse MKV-virtakopio, PNG-juliste, kontaktivedos tai PNG-sarja. Remux-leikkaus käyttää avainruutuja."
+    ],
+    [
+      "Videomuunnoksen suodattimet",
+      "Säädä gammaa, terävöitystä tai lomituksen poistoa tavallisessa videokoodauksessa."
+    ],
+    [
+      "Videokoodekki ja tarkkuus",
+      "Valitse saatavilla oleva koodekki, tarkkuus, FPS, laatu ja nopeus."
+    ],
+    [
+      "Vie tekstitykset",
+      "Valitse upotus raitana tai poltto kuvaan yhteensopivassa muodossa."
+    ],
+    [
+      "Videon ääniraidat",
+      "Valitse ääniraita, koodekki tai äänen poisto."
+    ],
+    [
+      "Videon tallennuskohde",
+      "Valitse kansio ja tarkista arvioitu koko ennen muunnosta."
+    ],
+    [
+      "Kokeellinen natiivi DSP-vienti",
+      "Vaatii yhteensopivan sovittimen; muoto- ja kestorajoitukset pätevät."
+    ],
+    [
+      "Äänen muunnosjono",
+      "Tarkista asetukset ennen aloittamista; peruuta tarvittaessa."
+    ],
+    [
+      "Videon muunnosjono",
+      "Seuraa etenemistä ja peruuta samalta välilehdeltä."
+    ]
+  ],
+  "cs": [
+    [
+      "Konverze zvuku a videa",
+      "Vyberte formát, kvalitu, cíl a frontu. Některé formáty vyžadují FFmpeg."
+    ],
+    [
+      "Formát a kvalita zvuku",
+      "Vyberte formát, datový tok nebo bitovou hloubku, vzorkovací frekvenci a kanály."
+    ],
+    [
+      "Konvertovat skladby ze seznamu",
+      "Přidejte skladby do fronty konverze."
+    ],
+    [
+      "Střih zvuku",
+      "Nastavte začátek a konec úseku."
+    ],
+    [
+      "Normalizace a efekty",
+      "Vyberte normalizaci nebo efekty pro export; originál zůstává zachován."
+    ],
+    [
+      "Cílové umístění zvuku",
+      "Vyberte složku a příponu názvu. Existující soubory se nepřepisují."
+    ],
+    [
+      "Předvolby videa",
+      "Vyberte profil zařízení, webu, archivu, GIF nebo zvuku."
+    ],
+    [
+      "Export snímků a remux",
+      "Vyberte kopii toku MKV, plakát PNG, kontaktní arch nebo sekvenci PNG. Střih remux používá klíčové snímky."
+    ],
+    [
+      "Filtry konverze videa",
+      "Upravte gamu, ostrost nebo odstranění prokládání pro běžné kódování videa."
+    ],
+    [
+      "Kodek a rozlišení videa",
+      "Vyberte dostupný kodek, rozlišení, FPS, kvalitu a rychlost."
+    ],
+    [
+      "Export titulků",
+      "Vyberte vložení jako stopu nebo vypálení do obrazu v kompatibilním formátu."
+    ],
+    [
+      "Zvukové stopy videa",
+      "Vyberte zvukovou stopu, kodek nebo odstranění zvuku."
+    ],
+    [
+      "Cílové umístění videa",
+      "Vyberte složku a zkontrolujte odhad velikosti před konverzí."
+    ],
+    [
+      "Experimentální nativní export DSP",
+      "Vyžaduje kompatibilní adaptér; platí omezení formátu a délky."
+    ],
+    [
+      "Fronta konverze zvuku",
+      "Zkontrolujte nastavení před spuštěním; podle potřeby zrušte."
+    ],
+    [
+      "Fronta konverze videa",
+      "Sledujte průběh a rušte úlohy ze stejné karty."
+    ]
+  ],
+  "sk": [
+    [
+      "Konverzia zvuku a videa",
+      "Vyberte formát, kvalitu, cieľ a front. Niektoré formáty vyžadujú FFmpeg."
+    ],
+    [
+      "Formát a kvalita zvuku",
+      "Vyberte formát, dátový tok alebo bitovú hĺbku, vzorkovaciu frekvenciu a kanály."
+    ],
+    [
+      "Konvertovať skladby zo zoznamu",
+      "Pridajte skladby do frontu konverzie."
+    ],
+    [
+      "Strih zvuku",
+      "Nastavte začiatok a koniec úseku."
+    ],
+    [
+      "Normalizácia a efekty",
+      "Vyberte normalizáciu alebo efekty na export; originál zostáva zachovaný."
+    ],
+    [
+      "Cieľové umiestnenie zvuku",
+      "Vyberte priečinok a príponu názvu. Existujúce súbory sa neprepisujú."
+    ],
+    [
+      "Predvoľby videa",
+      "Vyberte profil zariadenia, webu, archívu, GIF alebo zvuku."
+    ],
+    [
+      "Export snímok a remux",
+      "Vyberte kópiu toku MKV, plagát PNG, kontaktný hárok alebo sekvenciu PNG. Strih remux používa kľúčové snímky."
+    ],
+    [
+      "Filtre konverzie videa",
+      "Upravte gamu, ostrosť alebo odstránenie prekladania pre bežné kódovanie."
+    ],
+    [
+      "Kodek a rozlíšenie videa",
+      "Vyberte dostupný kodek, rozlíšenie, FPS, kvalitu a rýchlosť."
+    ],
+    [
+      "Export titulkov",
+      "Vyberte vloženie ako stopu alebo vypálenie do obrazu v kompatibilnom formáte."
+    ],
+    [
+      "Zvukové stopy videa",
+      "Vyberte zvukovú stopu, kodek alebo odstránenie zvuku."
+    ],
+    [
+      "Cieľové umiestnenie videa",
+      "Vyberte priečinok a skontrolujte odhad veľkosti pred konverziou."
+    ],
+    [
+      "Experimentálny natívny export DSP",
+      "Vyžaduje kompatibilný adaptér; platia obmedzenia formátu a dĺžky."
+    ],
+    [
+      "Front konverzie zvuku",
+      "Skontrolujte nastavenia pred spustením; podľa potreby zrušte."
+    ],
+    [
+      "Front konverzie videa",
+      "Sledujte priebeh a rušte úlohy z rovnakej karty."
+    ]
+  ],
+  "hu": [
+    [
+      "Hang- és videókonvertálás",
+      "Válasszon formátumot, minőséget, célt és várólistát. Egyes formátumokhoz FFmpeg kell."
+    ],
+    [
+      "Hangformátum és minőség",
+      "Válasszon formátumot, bitrátát vagy bitmélységet, mintavételi frekvenciát és csatornákat."
+    ],
+    [
+      "Lejátszási lista számainak konvertálása",
+      "Adja hozzá a zeneszámokat a konvertálási várólistához."
+    ],
+    [
+      "Hangvágás",
+      "Állítsa be a szakasz elejét és végét."
+    ],
+    [
+      "Normalizálás és effektek",
+      "Válasszon normalizálást vagy effekteket az exporthoz; az eredeti megmarad."
+    ],
+    [
+      "Hangkimenet helye",
+      "Válasszon mappát és fájlnév-utótagot. A meglévő fájlokat nem írja felül."
+    ],
+    [
+      "Videó-előbeállítások",
+      "Válasszon eszköz-, web-, archívum-, GIF- vagy hangprofilt."
+    ],
+    [
+      "Képkockaexport és remux",
+      "Válasszon MKV-adatfolyam-másolást, PNG-posztert, kontaktlapot vagy PNG-sorozatot. A remux-vágás kulcsképkockák alapján történik."
+    ],
+    [
+      "Videókonvertálási szűrők",
+      "Állítsa be a gammát, élesítést vagy váltottsorosság megszüntetését normál videókódoláshoz."
+    ],
+    [
+      "Videókodek és felbontás",
+      "Válasszon elérhető kodeket, felbontást, FPS-t, minőséget és sebességet."
+    ],
+    [
+      "Feliratok exportálása",
+      "Válasszon beágyazott sávot vagy képbe égetést kompatibilis formátumban."
+    ],
+    [
+      "Videó hangsávjai",
+      "Válasszon hangsávot, kodeket vagy hangtörlést."
+    ],
+    [
+      "Videókimenet helye",
+      "Válasszon mappát és ellenőrizze a becsült méretet a konvertálás előtt."
+    ],
+    [
+      "Kísérleti natív DSP-export",
+      "Kompatibilis adapter kell; formátum- és időtartamkorlátok érvényesek."
+    ],
+    [
+      "Hangkonvertálási várólista",
+      "Ellenőrizze a beállításokat indítás előtt; szükség esetén szakítsa meg."
+    ],
+    [
+      "Videókonvertálási várólista",
+      "Kövesse a folyamatot és szakítsa meg ugyanazon a lapon."
+    ]
+  ],
+  "ro": [
+    [
+      "Conversie audio și video",
+      "Alegeți formatul, calitatea, destinația și coada. Unele formate necesită FFmpeg."
+    ],
+    [
+      "Format și calitate audio",
+      "Alegeți format, rată de biți sau adâncime, frecvență de eșantionare și canale."
+    ],
+    [
+      "Convertește piesele listei",
+      "Adăugați piesele muzicale în coada de conversie."
+    ],
+    [
+      "Decupare audio",
+      "Stabiliți începutul și sfârșitul segmentului."
+    ],
+    [
+      "Normalizare și efecte",
+      "Alegeți normalizare sau efecte pentru export; originalul este păstrat."
+    ],
+    [
+      "Locație ieșire audio",
+      "Alegeți dosarul și sufixul numelui. Fișierele existente nu sunt suprascrise."
+    ],
+    [
+      "Presetări video",
+      "Alegeți un profil pentru dispozitiv, web, arhivă, GIF sau audio."
+    ],
+    [
+      "Export de cadre și remux",
+      "Alegeți copiere flux MKV, poster PNG, foaie de contact sau secvență PNG. Tăierea remux folosește cadre-cheie."
+    ],
+    [
+      "Filtre de conversie video",
+      "Reglați gama, claritatea sau dezîntrețeserea pentru codare video normală."
+    ],
+    [
+      "Codec și rezoluție video",
+      "Alegeți codec disponibil, rezoluție, FPS, calitate și viteză."
+    ],
+    [
+      "Exportă subtitrări",
+      "Alegeți includere ca pistă sau imprimare pe imagine într-un format compatibil."
+    ],
+    [
+      "Piste audio video",
+      "Alegeți pista audio, codecul sau eliminarea sunetului."
+    ],
+    [
+      "Locație ieșire video",
+      "Alegeți dosarul și verificați dimensiunea estimată înainte de conversie."
+    ],
+    [
+      "Export DSP nativ experimental",
+      "Necesită adaptor compatibil; se aplică limite de format și durată."
+    ],
+    [
+      "Coadă conversie audio",
+      "Verificați setările înainte de pornire; anulați la nevoie."
+    ],
+    [
+      "Coadă conversie video",
+      "Urmăriți progresul și anulați din aceeași filă."
+    ]
+  ],
+  "uk": [
+    [
+      "Перетворення аудіо й відео",
+      "Виберіть формат, якість, призначення й чергу. Деякі формати потребують FFmpeg."
+    ],
+    [
+      "Формат і якість аудіо",
+      "Виберіть формат, бітрейт або бітову глибину, частоту дискретизації та канали."
+    ],
+    [
+      "Перетворити композиції зі списку",
+      "Додайте музичні композиції до черги перетворення."
+    ],
+    [
+      "Обрізання аудіо",
+      "Задайте початок і кінець відрізка."
+    ],
+    [
+      "Нормалізація та ефекти",
+      "Виберіть нормалізацію чи ефекти для експорту; оригінал зберігається."
+    ],
+    [
+      "Місце виводу аудіо",
+      "Виберіть папку й суфікс назви. Наявні файли не перезаписуються."
+    ],
+    [
+      "Передустановки відео",
+      "Виберіть профіль пристрою, веб, архіву, GIF або аудіо."
+    ],
+    [
+      "Експорт кадрів і remux",
+      "Виберіть копію потоку MKV, постер PNG, контактний аркуш або послідовність PNG. Обрізання remux виконується за ключовими кадрами."
+    ],
+    [
+      "Фільтри перетворення відео",
+      "Налаштуйте гаму, різкість або усунення черезрядковості для звичайного кодування."
+    ],
+    [
+      "Відеокодек і роздільна здатність",
+      "Виберіть доступний кодек, роздільну здатність, FPS, якість і швидкість."
+    ],
+    [
+      "Експорт субтитрів",
+      "Виберіть вбудовування доріжкою або накладання на зображення в сумісному форматі."
+    ],
+    [
+      "Звукові доріжки відео",
+      "Виберіть аудіодоріжку, кодек або видалення звуку."
+    ],
+    [
+      "Місце виводу відео",
+      "Виберіть папку й перевірте оцінений розмір перед перетворенням."
+    ],
+    [
+      "Експериментальний нативний експорт DSP",
+      "Потрібен сумісний адаптер; діють обмеження формату й тривалості."
+    ],
+    [
+      "Черга перетворення аудіо",
+      "Перевірте налаштування перед запуском; за потреби скасуйте."
+    ],
+    [
+      "Черга перетворення відео",
+      "Слідкуйте за перебігом і скасовуйте з тієї самої вкладки."
+    ]
+  ]
+};
+function localEntry(lang,target){const converterCore=converterCoreGuideLocales[lang]?.[converterCoreGuideIds.indexOf(target)];if(converterCore)return converterCore;const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
@@ -7135,7 +8327,7 @@ function categoryLabel(tab,lang,dictionary={}){
 function list(lang,query='',dictionary={}){
  const el=lang==='el',q=normalizeGuideText(query).trim();
  return entries.map(([tab,target,gr,en,gdesc,edesc])=>{
-  const local=localEntry(lang,target),r5=Object.hasOwn(r5Titles,target)?r5Titles[target](lang):null;
+  const local=localEntry(lang,target||'tab:'+tab),r5=Object.hasOwn(r5Titles,target)?r5Titles[target](lang):null;
   const category=categoryLabel(tab,lang,dictionary),controlLabel=dictionary[labelKeys[target]]||'';
   const collage=target==='phCollageHeading',title=collage&&dictionary['collage.name']||r5||local?.[0]||(el?gr:en);
   const description=collage&&dictionary['collage.hint']||local?.[1]||(el?gdesc:edesc);
