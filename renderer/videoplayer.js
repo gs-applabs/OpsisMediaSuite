@@ -1627,10 +1627,11 @@
       else if (sub && current()) say(t('vp.dropSubUseButton'));
     });
     document.addEventListener('keydown', (e) => {
-      const intent=window.OpsisFeatureGuide.mediaShortcutIntent(e,mediaShortcutTab(),'video',!!document.querySelector('.tutorial-overlay.open,dialog[open]'));
+      const bindings=readMediaShortcuts();
+      const intent=window.OpsisFeatureGuide.mediaShortcutIntent(e,mediaShortcutTab(),'video',!!document.querySelector('.tutorial-overlay.open,dialog[open]'),bindings);
       if(intent==='ignore')return;
       if(intent==='suppress'){e.preventDefault();return;}
-      const k = e.key; let used = true;
+      const k = window.OpsisFeatureGuide.mediaShortcutKey(e,'video',bindings); let used = true;
       if(handoff){
         if(k.toLowerCase()==='f'){void toggleVideoFullscreen();e.preventDefault();return;}
         if(k.toLowerCase()==='s'&&handoff.engine==='libvlc'){void snapshot(false);e.preventDefault();return;}

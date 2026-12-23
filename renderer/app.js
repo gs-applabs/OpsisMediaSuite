@@ -2060,11 +2060,12 @@ document.getElementById('btnExportApo').addEventListener('click', () => {
 
 /* ---- in-app keyboard shortcuts ---- */
 window.addEventListener('keydown', (e) => {
-  const intent=OpsisFeatureGuide.mediaShortcutIntent(e,mediaShortcutTab(),'player',!!document.querySelector('.tutorial-overlay.open,dialog[open]'));
+  const bindings=readMediaShortcuts();
+  const intent=OpsisFeatureGuide.mediaShortcutIntent(e,mediaShortcutTab(),'player',!!document.querySelector('.tutorial-overlay.open,dialog[open]'),bindings);
   if(intent==='ignore')return;
   e.preventDefault();
   if(intent==='suppress')return;
-  switch (e.key) {
+  switch (OpsisFeatureGuide.mediaShortcutKey(e,'player',bindings)) {
     case ' ':
       e.preventDefault();
       routeMediaCommand('playpause');
@@ -4205,7 +4206,7 @@ function applyLayout(layout) {
   WaveframeBackup.persist(localStorage,'waveframe.layout',layout);
   restorePlaylistHeight(layout);restorePlaylistDock(layout);
   setLayoutContextExpanded(WaveframeBackup.readPreference(localStorage,OpsisFeatureGuide.layoutContextKey(layout),'1')==='1');
-  syncLayoutLabels();
+  syncLayoutLabels();renderMediaShortcutEditor();
   requestAnimationFrame(()=>{resizeCanvas();resizeEqCurve();});
   return true;
 }
@@ -4216,6 +4217,57 @@ layoutSeg.addEventListener('click',e=>{
   if(!btn||!layoutSeg.contains(btn))return;
   applyLayout(btn.dataset.layout);
 });
+
+// Layout-local in-app bindings. Never register system shortcuts or execute arbitrary commands.
+function readMediaShortcuts(){
+ const key=OpsisFeatureGuide.mediaShortcutsKey(activeLayout);
+ const raw=WaveframeBackup.readPreference(localStorage,key);
+ if(raw!==null)try{const value=JSON.parse(raw);if(OpsisFeatureGuide.validMediaShortcuts(value))return value;}catch{}
+ return OpsisFeatureGuide.defaultMediaShortcuts();
+}
+const mediaShortcutLabelKeys=Object.freeze({
+ playpause:'player.playPause',seekBack:'vp.seek',seekForward:'vp.seek',volumeUp:'vp.volume',volumeDown:'vp.volume',mute:'vp.mute',next:'vp.next',previous:'vp.prev',start:'vp.seek',end:'vp.seek',fullscreen:'vp.fullscreen',bookmark:'vp.addBookmark',frameNext:'vp.frameNext',framePrevious:'vp.framePrev',ab:'vp.abLoop',snapshot:'vp.snapshot'
+});
+const mediaShortcutActionSuffix=Object.freeze({seekBack:' ←',seekForward:' →',volumeUp:' +',volumeDown:' −',start:' |←',end:' →|'});
+function mediaShortcutDisplayKey(key){return ({' ':'Space',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Home:'Home',End:'End'})[key]||key.toUpperCase();}
+function renderMediaShortcutEditor(){
+ const rows=document.getElementById('mediaShortcutRows'),title=document.getElementById('mediaShortcutTitle');
+ const lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.mediaShortcutUi(lang),layout=OpsisFeatureGuide.layoutUi(lang)[activeLayout];
+ const bindings=readMediaShortcuts();
+ title.textContent=ui.title+' · '+layout;
+ document.getElementById('mediaShortcutHint').textContent=ui.hint;
+ document.getElementById('mediaShortcutReset').textContent=ui.reset;
+ if(!rows.children.length){
+  for(const id of Object.keys(OpsisFeatureGuide.mediaShortcutActions)){
+   const row=document.createElement('label'),name=document.createElement('span'),select=document.createElement('select');
+   row.className='media-shortcut-row';name.className='media-shortcut-name';select.dataset.mediaShortcut=id;
+   select.setAttribute('aria-describedby','mediaShortcutHint');
+   for(const key of OpsisFeatureGuide.mediaShortcutChoices){const option=document.createElement('option');option.value=key;option.textContent=mediaShortcutDisplayKey(key);select.append(option);}
+   row.append(name,select);rows.append(row);
+  }
+ }
+ for(const row of rows.children){
+  const select=row.querySelector('select'),id=select.dataset.mediaShortcut;
+  const label=t(mediaShortcutLabelKeys[id])+(mediaShortcutActionSuffix[id]||'');
+  row.querySelector('span').textContent=label;
+  select.value=bindings[id];
+  for(const option of select.options)option.disabled=Object.keys(bindings).some(other=>other!==id&&bindings[other]===option.value);
+ }
+}
+function persistMediaShortcuts(value){
+ const key=OpsisFeatureGuide.mediaShortcutsKey(activeLayout),ok=OpsisFeatureGuide.validMediaShortcuts(value)&&WaveframeBackup.persist(localStorage,key,JSON.stringify(value));
+ renderMediaShortcutEditor();
+ const ui=OpsisFeatureGuide.mediaShortcutUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ document.getElementById('mediaShortcutStatus').textContent=ok?ui.saved:ui.failed;
+ return ok;
+}
+document.getElementById('mediaShortcutRows').addEventListener('change',e=>{
+ const select=e.target.closest('select[data-media-shortcut]');
+ if(select)persistMediaShortcuts(OpsisFeatureGuide.updateMediaShortcut(readMediaShortcuts(),select.dataset.mediaShortcut,select.value));
+});
+document.getElementById('mediaShortcutReset').addEventListener('click',()=>persistMediaShortcuts(OpsisFeatureGuide.defaultMediaShortcuts()));
+document.addEventListener('waveframe:language-changed',()=>{document.getElementById('mediaShortcutStatus').textContent='';renderMediaShortcutEditor();});
+renderMediaShortcutEditor();
 
 const btnStyleSeg = document.getElementById('btnStyleSeg');
 function applyBtnStyle(style) {
@@ -5603,6 +5655,32 @@ window.__selfTest = async function () {
       }finally{
         editor.remove();videoSlider.value=String(Math.round(savedVideo.volume*100));videoSlider.dispatchEvent(new Event('input'));if(videoEl.muted!==savedVideo.muted)videoMute.click();
         els.volume.value=savedMusic.volume;els.volume.dispatchEvent(new Event('input'));if(engine.state.muted!==savedMusic.muted)els.btnMute.click();showTab('player');
+      }
+    }
+    // Real settings controls and active keyboard transport; restore all prior layout values.
+    {
+      const priorLayout=activeLayout,priorMute=engine.state.muted,priorKeys=Object.fromEntries(['default','classic','compact'].map(layout=>[layout,localStorage.getItem(OpsisFeatureGuide.mediaShortcutsKey(layout))]));
+      const select=()=>document.querySelector('#mediaShortcutRows select[data-media-shortcut="mute"]');
+      const send=key=>{const event=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true});document.body.dispatchEvent(event);return event;};
+      try{
+        applyLayout('default');document.getElementById('mediaShortcutReset').click();
+        check('shortcut editor has 16 canonical actions',document.querySelectorAll('#mediaShortcutRows select').length===16);
+        check('shortcut editor disables duplicate assignments',Array.from(select().options).find(o=>o.value==='n').disabled);
+        select().value='q';select().dispatchEvent(new Event('change',{bubbles:true}));
+        check('shortcut editor saves actual active layout',readMediaShortcuts().mute==='q'&&select().value==='q');
+        showTab('player');const before=engine.state.muted,oldKey=send('m'),newKey=send('q');
+        check('custom key reaches existing music mute owner',mediaShortcutTab()==='player'&&!oldKey.defaultPrevented&&newKey.defaultPrevented&&engine.state.muted!==before);
+        applyLayout('classic');document.getElementById('mediaShortcutReset').click();
+        check('classic has independent default bindings',readMediaShortcuts().mute==='m');
+        applyLayout('default');check('return to default restores custom binding',readMediaShortcuts().mute==='q');
+        document.getElementById('mediaShortcutReset').click();
+        check('shortcut reset restores defaults',readMediaShortcuts().mute==='m'&&select().value==='m');
+      }finally{
+        for(const [layout,raw] of Object.entries(priorKeys)){
+          const key=OpsisFeatureGuide.mediaShortcutsKey(layout);
+          if(raw===null)WaveframeBackup.remove(localStorage,key);else WaveframeBackup.persist(localStorage,key,raw);
+        }
+        applyLayout(priorLayout);if(engine.state.muted!==priorMute)els.btnMute.click();showTab('player');
       }
     }
     showTab('player');

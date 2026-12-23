@@ -11,7 +11,7 @@ const WaveframeBackup = (() => {
   ].map((key) => 'waveframe.' + key);
   // The selected tab of each panel built by sections.js.
   const sectionKeys = ['video', 'subtitles', 'subtitle-online', 'photo-work', 'photo-side', 'collage', 'collage-texts', 'enhance', 'settings'].map((name) => 'waveframe.section.' + name);
-  keys.push(...sectionKeys);
+  keys.push(...sectionKeys,...['default','classic','compact'].map(layout=>'waveframe.mediaShortcuts.'+layout));
   const allowed = new Set([...keys,'waveframe.finderPreferences','waveframe.workspace','waveframe.musicLibraryView','waveframe.enhancerView','waveframe.photoGalleryView','waveframe.photo.virtualCopies','waveframe.mediaCatalog','waveframe.audio.outputProfiles','waveframe.layoutHeight.classic','waveframe.layoutHeight.compact','waveframe.layoutContext.default','waveframe.layoutContext.classic','waveframe.layoutContext.compact','waveframe.visualTreatment',...['default','classic','compact'].flatMap(layout=>['waveframe.playlistDock.'+layout,'waveframe.playlistDockWidth.'+layout])]);
   const outputFolders = new Set(['waveframe.destFolder', 'waveframe.vidDestFolder']);
   const maxBytes = 8 * 1024 * 1024;
@@ -68,6 +68,7 @@ const WaveframeBackup = (() => {
   }
   const mixedLib=()=>typeof module!=='undefined'&&module.exports?require('./vplib'):globalThis.WaveframeVp;
   const schemas = {
+    ...Object.fromEntries(['default','classic','compact'].map(layout=>['waveframe.mediaShortcuts.'+layout,data=>(typeof module!=='undefined'&&module.exports?require('./feature-guide'):globalThis.OpsisFeatureGuide).validMediaShortcuts(data)])),
     'waveframe.playlist': (list) => Array.isArray(list) && list.every((item) =>
       isRecord(item) && typeof item.name === 'string' &&
       (typeof item.path === 'string' || typeof item.url === 'string')),

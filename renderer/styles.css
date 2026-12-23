@@ -1922,3 +1922,10 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .vis-preview-note{margin:2px 6px;font-size:.73rem}.vis-picker-grid:not(.dep-hidden):has(.vis-card-preview){grid-template-columns:repeat(auto-fit,minmax(min(100%,126px),1fr));max-height:min(320px,44vh)}.vis-picker-card:has(.vis-card-preview){min-height:100px;justify-content:center}.vis-card-preview{flex:none}.vis-picker-card.active .vis-card-preview{outline:2px solid var(--accent);outline-offset:1px}@media(forced-colors:active){.vis-picker-card.active .vis-card-preview{outline-color:Highlight}}
 
 .ph-look-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ph-look-preview-grid figure{margin:0;min-width:0}.ph-look-preview-grid canvas{display:block;width:100%;height:auto;max-height:150px;object-fit:contain;background:var(--panel-solid);border-radius:6px}.ph-look-preview-grid figcaption{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere;margin-top:3px}.ph-look-preview-grid canvas[width="0"]{display:none}
+
+/* R5: layout-local keyboard editor, using existing appearance tokens. */
+#mediaShortcutRows { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:8px 12px; margin:10px 0; }
+.media-shortcut-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(72px,auto); align-items:center; gap:8px; min-width:0; }
+.media-shortcut-name { overflow-wrap:anywhere; font-size:12px; color:var(--text); }
+.media-shortcut-row select { width:100%; min-width:0; min-height:34px; padding:4px 8px; border:1px solid var(--panel-border); border-radius:8px; background:var(--panel-solid); color:var(--text); }
+#mediaShortcutStatus { overflow-wrap:anywhere; }

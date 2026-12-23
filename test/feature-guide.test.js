@@ -902,7 +902,27 @@ test('media keyboard policy suppresses one-shot repeat without consuming text en
 });
 test('both actual media handlers share policy and suppress repeat before their action paths',()=>{
  const app=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),video=fs.readFileSync(path.join(__dirname,'../renderer/videoplayer.js'),'utf8');
- assert.match(app,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'player'[\s\S]{0,250}intent==='suppress'\)return;[\s\S]{0,60}switch \(e.key\)/);
- assert.match(video,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'video'[\s\S]{0,250}intent==='suppress'\)\{e.preventDefault\(\);return;\}[\s\S]{0,90}if\(handoff\)/);
+ assert.match(app,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'player'[\s\S]{0,250}intent==='suppress'\)return;[\s\S]{0,60}switch \(OpsisFeatureGuide\.mediaShortcutKey\(e,'player',bindings\)\)/);
+ assert.match(video,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'video'[\s\S]{0,250}intent==='suppress'\)\{e.preventDefault\(\);return;\}[\s\S]{0,100}mediaShortcutKey\(e,'video',bindings\);[\s\S]{0,60}if\(handoff\)/);
  assert.ok(app.includes('music mute keyboard press acts once')&&app.includes('video mute keyboard press acts once'));
+});
+
+test('layout media shortcuts are complete collision-free bounded maps with stable defaults',()=>{
+ const g=guide,d=g.defaultMediaShortcuts(),ids=Object.keys(g.mediaShortcutActions);assert.equal(ids.length,16);assert.ok(g.validMediaShortcuts(d));assert.deepEqual(d,g.mediaShortcutActions);assert.notEqual(d,g.defaultMediaShortcuts());
+ for(const layout of ['default','classic','compact'])assert.equal(g.mediaShortcutsKey(layout),'waveframe.mediaShortcuts.'+layout);
+ assert.equal(g.mediaShortcutsKey('unknown'),null);
+ for(const invalid of [null,[],{}, {...d,extra:'q'},{...d,mute:'n'},{...d,mute:'Q'},{...d,mute:'Escape'},{...d,mute:'Ctrl+q'},{...d,mute:'F1'},{...d,mute:1}])assert.equal(g.validMediaShortcuts(invalid),false);
+ for(const id of ids){assert.equal(g.updateMediaShortcut(d,id,'Escape'),null);assert.deepEqual(g.updateMediaShortcut(d,id,d[id]),d);}
+ assert.equal(g.updateMediaShortcut(d,'__proto__','q'),null);assert.equal(g.updateMediaShortcut(d,'mute','n'),null);
+ const custom=g.updateMediaShortcut(d,'mute','q');assert.equal(d.mute,'m');assert.equal(custom.mute,'q');assert.ok(g.validMediaShortcuts(custom));
+ for(const owner of ['player','video']){assert.equal(g.mediaShortcutKey({key:'Q'},owner,custom),'m');assert.equal(g.mediaShortcutKey({key:'m'},owner,custom),null);assert.equal(g.mediaShortcutIntent({key:'q',repeat:true},owner,owner,false,custom),'suppress');assert.equal(g.mediaShortcutIntent({key:'q',ctrlKey:true},owner,owner,false,custom),'ignore');assert.equal(g.mediaShortcutIntent({key:'q',isComposing:true},owner,owner,false,custom),'ignore');}
+ const seek=g.updateMediaShortcut(custom,'seekForward','r');assert.equal(g.mediaShortcutIntent({key:'r',repeat:true},'video','video',false,seek),'dispatch');assert.equal(g.mediaShortcutKey({key:'r'},'video',seek),'ArrowRight');assert.equal(g.mediaShortcutKey({key:'ArrowRight'},'video',seek),null);
+ assert.equal(g.mediaShortcutKey({key:'f'},'player',d),null);assert.equal(g.mediaShortcutKey({key:'f'},'video',d),'f');assert.equal(g.mediaShortcutKey({key:'m'},'player',{}),'m');
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){const ui=g.mediaShortcutUi(lang);assert.ok(Object.values(ui).every(v=>typeof v==='string'&&v.trim()));if(lang!=='en')assert.notEqual(ui.title,g.mediaShortcutUi('en').title);assert.equal(g.rankedList(lang,ui.title)[0].target,'layoutSeg');}
+});
+test('shortcut layout backup includes validated maps and rejects collisions without changing existing values',()=>{
+ const backup=require('../renderer/backup'),data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+ const d=guide.defaultMediaShortcuts(),custom=guide.updateMediaShortcut(d,'mute','q'),key=guide.mediaShortcutsKey('default'),other=guide.mediaShortcutsKey('classic'),raw=JSON.stringify(custom);
+ assert.ok(backup.persist(storage,key,raw));assert.ok(backup.persist(storage,other,JSON.stringify(d)));assert.equal(backup.collect(storage)[key],raw);assert.equal(backup.readPreference(storage,key),raw);assert.equal(JSON.parse(backup.readPreference(storage,other)).mute,'m');
+ assert.equal(backup.persist(storage,key,JSON.stringify({...d,mute:'n'})),false);assert.equal(backup.readPreference(storage,key),raw);assert.equal(backup.sanitize({[key]:'{}'}),null);assert.deepEqual(backup.sanitize({[key]:raw}),{[key]:raw});assert.ok(backup.restore(storage,{[other]:raw}));assert.equal(JSON.parse(backup.readPreference(storage,other)).mute,'q');
 });
