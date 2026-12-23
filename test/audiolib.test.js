@@ -302,3 +302,31 @@ test('invalid peak data cannot authorize positive normalization gain',()=>{
  assert.equal(lib.truePeakDb([new Float32Array(10)]),-Infinity);
  assert.ok(Number.isFinite(lib.truePeakDb([new Float32Array([0,.5,0])])));
 });
+
+// Header fixtures exercise admission only; the actual Electron self-test
+// feeds an encoded PCM file through Chromium decoding and the real DSP graph.
+function abWavFixture({rate=48000,channels=2,seconds=1}={}){
+ const size=rate*seconds*channels*2,bytes=new Uint8Array(44+size),v=new DataView(bytes.buffer);
+ const ascii=(o,s)=>{for(let i=0;i<s.length;i++)bytes[o+i]=s.charCodeAt(i);};
+ ascii(0,'RIFF');v.setUint32(4,bytes.length-8,true);ascii(8,'WAVE');ascii(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);v.setUint16(32,channels*2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,size,true);
+ return bytes;
+}
+test('A/B WAV admission accepts bounded PCM mono and stereo across sample rates',()=>{
+ for(const channels of [1,2])for(const rate of [8000,44100,48000,96000]){
+  const bytes=abWavFixture({rate,channels,seconds:.5});
+  assert.deepEqual(lib.abWavReferenceInfo(bytes),{channels,sampleRate:rate,frames:rate/2,seconds:.5});
+ }
+ const max=abWavFixture({rate:8000,channels:1,seconds:30});assert.equal(lib.abWavReferenceInfo(max).seconds,30);
+ assert.equal(lib.abWavReferenceInfo(abWavFixture({rate:96000,channels:2,seconds:30})),null);
+});
+test('A/B WAV admission rejects compressed malformed oversize and truncated references',()=>{
+ const bad=(offset,method,value)=>{const a=abWavFixture();new DataView(a.buffer)[method](offset,value,true);return a;};
+ for(const a of [null,{},new Uint8Array(43),new Uint8Array(8*1024*1024+1),abWavFixture({seconds:.25}),abWavFixture({rate:8000,channels:1,seconds:31}),bad(4,'setUint32',0),bad(16,'setUint32',17),bad(20,'setUint16',3),bad(22,'setUint16',6),bad(24,'setUint32',200000),bad(28,'setUint32',1),bad(32,'setUint16',1),bad(34,'setUint16',24),bad(40,'setUint32',0xffffffff),abWavFixture().subarray(0,-1)])assert.equal(lib.abWavReferenceInfo(a),null);
+});
+test('A/B WAV admission respects aligned extra chunks and rejects ambiguous duplicate chunks',()=>{
+ const old=abWavFixture({channels:1,rate:8000}),extra=new Uint8Array([74,85,78,75,3,0,0,0,1,2,3,0]);
+ const withChunk=new Uint8Array(old.length+extra.length);withChunk.set(old.subarray(0,12));withChunk.set(extra,12);withChunk.set(old.subarray(12),12+extra.length);new DataView(withChunk.buffer).setUint32(4,withChunk.length-8,true);
+ assert.equal(lib.abWavReferenceInfo(withChunk).frames,8000);
+ const duplicate=new Uint8Array(old.length+24);duplicate.set(old.subarray(0,36));duplicate.set(old.subarray(12,36),36);duplicate.set(old.subarray(36),60);new DataView(duplicate.buffer).setUint32(4,duplicate.length-8,true);assert.equal(lib.abWavReferenceInfo(duplicate),null);
+ const malformed=withChunk.slice();new DataView(malformed.buffer).setUint32(16,0xffffffff,true);assert.equal(lib.abWavReferenceInfo(malformed),null);
+});

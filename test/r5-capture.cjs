@@ -100,6 +100,35 @@ async function capture(){
   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
  }
  console.log('PASS actual shortcut editor screenshot 1/1');
+ // Actual decoded WAV fixture and offline A/B measurement; no live graph.
+ manifest.abWavReference=[];
+ {
+  const state=await evaluate(`(async()=>{
+   applyLayout('default');applySkin('midnight');setLanguage('el');showTab('enhance');
+   const box=document.getElementById('enhancerABReference'),input=document.getElementById('enhancerABFile');
+   OpsisSections.reveal(box);for(let p=box;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+   const prior=engine.state.volumeBoost;
+   try{
+    engine.setVolumeBoostDb(0);document.querySelector('[data-ab-capture="A"]').click();
+    engine.setVolumeBoostDb(6);document.querySelector('[data-ab-capture="B"]').click();
+   }finally{engine.setVolumeBoostDb(prior);}
+   const fixture=new AudioBuffer({length:48000*3,numberOfChannels:1,sampleRate:48000});
+   const samples=fixture.getChannelData(0);for(let i=0;i<samples.length;i++)samples[i]=.08*Math.sin(2*Math.PI*440*i/48000);
+   const dt=new DataTransfer();dt.items.add(new File([encodeWavBuffer(fixture)],'reference.wav',{type:'audio/wav'}));
+   input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+   const before=JSON.stringify(engine.state);await runABReference();
+   box.scrollIntoView({block:'center',behavior:'instant'});
+   const rect=box.getBoundingClientRect();
+   return {measured:abMeasured,source:abReferenceFile?.name,unchanged:JSON.stringify(engine.state)===before,visible:rect.width>0&&rect.bottom>0&&rect.top<innerHeight};})()`);
+  if(!state.visible||!state.unchanged||state.source!=='reference.wav'||!state.measured||Math.abs(state.measured.A.matched-state.measured.B.matched)>.15)throw Error('Actual WAV A/B measurement '+JSON.stringify(state));
+  await delay(350);
+  const img=await win.webContents.capturePage(),file='enhancer-ab-wav-el.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty WAV A/B capture');
+  fs.writeFileSync(path.join(output,file),bytes);manifest.abWavReference.push({file,state,fixture:'original synthetic PCM WAV decoded by Chromium, no endpoint',sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  await evaluate("(()=>{document.getElementById('enhancerABFileReset').click();enhancerAB.A=null;enhancerAB.B=null;lastABAction=null;syncEnhancerAB();})()");
+ }
+ console.log('PASS actual WAV A/B reference screenshot 1/1');
+
  manifest.printers=[];manifest.selectedPrinters=[];
  const isolatedQueues=[process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].filter(Boolean);
  await evaluate("(async()=>{applyLayout('default');setLanguage('el');showTab('photo');await loadPhoto();})()");

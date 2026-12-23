@@ -3578,7 +3578,7 @@ wireSwitch(els.swMasterEnable, (on) => engine.setMasterEnable(on), engine.state.
 // Two explicit, immutable session snapshots. Reuse the established preset
 // application path; no parallel audio graph, no change to the routing policy.
 const enhancerAB={A:null,B:null};
-let lastABAction=null,abMeasureEpoch=0,abMeasureBusy=false,abMeasureError=false,abMeasured=null;
+let lastABAction=null,abMeasureEpoch=0,abMeasureBusy=false,abMeasureError=false,abMeasured=null,abReferenceFile=null;
 function enhancerLabels(){return OpsisFeatureGuide.enhancerUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));}
 function syncEnhancerAB(){
  const labels=enhancerLabels();
@@ -3607,23 +3607,47 @@ for(const slot of ['A','B']){
 }
 function syncABReference(){
  const $=id=>document.getElementById('enhancerAB'+id),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.abReferenceUi(lang),common=OpsisFeatureGuide.catalogUi(lang);
- $('ReferenceTitle').textContent=ui.title;$('ReferenceNote').textContent=ui.note;$('Measure').textContent=ui.title;$('Measure').disabled=abMeasureBusy||!enhancerAB.A||!enhancerAB.B;
+ const source=OpsisFeatureGuide.abSourceUi(lang);
+ $('FileLabel').textContent=source.title;$('FileNote').textContent=source.note;$('FileReset').textContent=source.reset;
+ $('File').disabled=abMeasureBusy;$('FileReset').disabled=abMeasureBusy||!abReferenceFile;
+ $('ReferenceTitle').textContent=ui.title;$('ReferenceNote').textContent=abReferenceFile?source.note:ui.note;
+ $('FileNote').hidden=!!abReferenceFile;$('Measure').textContent=ui.title;$('Measure').disabled=abMeasureBusy||!enhancerAB.A||!enhancerAB.B;
  $('Measures').hidden=!abMeasured;
- $('ReferenceStatus').textContent=abMeasureBusy?common.scanning:abMeasureError?common.error:abMeasured?'Δ LUFS = '+Math.abs(abMeasured.A.matched-abMeasured.B.matched).toFixed(2):'';
+ $('ReferenceStatus').textContent=abMeasureBusy?common.scanning:abMeasureError?(abReferenceFile?source.error:common.error):abMeasured?'Δ LUFS = '+Math.abs(abMeasured.A.matched-abMeasured.B.matched).toFixed(2):'';
  if(abMeasured)for(const slot of ['A','B'])for(const [id,k] of [['Original','lufs'],['Peak','peak'],['Attenuation','attenuation'],['Matched','matched']])$(slot+id).textContent=abMeasured[slot][k].toFixed(2);
 }
+async function decodeABReference(file){
+ if(!file||!Number.isSafeInteger(file.size)||file.size<44||file.size>8*1024*1024)throw Error('reference-size');
+ const bytes=await file.arrayBuffer(),info=WaveframeAudio.abWavReferenceInfo(new Uint8Array(bytes));
+ if(!info)throw Error('reference-format');
+ const rate=48000,decoded=await new OfflineAudioContext(1,1,rate).decodeAudioData(bytes);
+ if(decoded.numberOfChannels!==info.channels||decoded.sampleRate!==rate||Math.abs(decoded.duration-info.seconds)>.02||decoded.length>rate*30+1)throw Error('reference-decode');
+ const frames=Math.min(decoded.length,rate*3),buffer=new AudioBuffer({length:frames,numberOfChannels:2,sampleRate:rate});
+ // Duplicate mono to stereo, as the normal graph does; never retain source bytes.
+ for(let ch=0;ch<2;ch++)buffer.copyToChannel(decoded.getChannelData(Math.min(ch,info.channels-1)).subarray(0,frames),ch);
+ return buffer;
+}
+function changeABReference(file){
+ abReferenceFile=file||null;abMeasureEpoch++;abMeasured=null;abMeasureError=false;syncABReference();
+}
+document.getElementById('enhancerABFile').addEventListener('change',e=>changeABReference(e.target.files?.[0]));
+document.getElementById('enhancerABFileReset').addEventListener('click',()=>{document.getElementById('enhancerABFile').value='';changeABReference(null);});
 async function runABReference(){
  if(abMeasureBusy||!enhancerAB.A||!enhancerAB.B)return;
- const epoch=abMeasureEpoch,snapshots={...enhancerAB};abMeasureBusy=true;abMeasureError=false;abMeasured=null;syncABReference();
+ const epoch=abMeasureEpoch,snapshots={...enhancerAB},reference=abReferenceFile;abMeasureBusy=true;abMeasureError=false;abMeasured=null;syncABReference();
  try{
-  // Original bounded stereo reference: identical inputs, no device, no file,
-  // no microphone, no audible playback, no writes. Use the existing offline
-  // DSP and existing integrated LUFS / peak implementation.
-  const rate=48000,frames=rate*3,buffer=new AudioBuffer({length:frames,numberOfChannels:2,sampleRate:rate});
-  for(let ch=0;ch<2;ch++){
-   const data=buffer.getChannelData(ch);
-   for(let i=0;i<frames;i++){const t=i/rate,fade=Math.max(0,Math.min(1,t/.04,(3-t)/.04));data[i]=fade*(.065*Math.sin(2*Math.PI*80*t)+.055*Math.sin(2*Math.PI*440*t+ch*.3)+.035*Math.sin(2*Math.PI*3200*t+ch*.7))*(.8+.2*Math.sin(2*Math.PI*.7*t));}
+  const rate=48000;
+  let buffer;
+  if(reference)buffer=await decodeABReference(reference);
+  else{
+   // Default original bounded stereo reference, no file or audible playback.
+   const frames=rate*3;buffer=new AudioBuffer({length:frames,numberOfChannels:2,sampleRate:rate});
+   for(let ch=0;ch<2;ch++){
+    const data=buffer.getChannelData(ch);
+    for(let i=0;i<frames;i++){const t=i/rate,fade=Math.max(0,Math.min(1,t/.04,(3-t)/.04));data[i]=fade*(.065*Math.sin(2*Math.PI*80*t)+.055*Math.sin(2*Math.PI*440*t+ch*.3)+.035*Math.sin(2*Math.PI*3200*t+ch*.7))*(.8+.2*Math.sin(2*Math.PI*.7*t));}
+   }
   }
+  if(epoch!==abMeasureEpoch)return;
   const results={};
   for(const slot of ['A','B']){
    if(epoch!==abMeasureEpoch)return;
@@ -5507,6 +5531,20 @@ window.__selfTest = async function () {
         check('A/B actual remeasurement matches loudness without amplification',!!abMeasured&&Math.abs(abMeasured.A.matched-abMeasured.B.matched)<.15&&abMeasured.A.attenuation<=0&&abMeasured.B.attenuation<=0);
         check('A/B diagnostic leaves live processing and output route unchanged',JSON.stringify(engine.state)===before);
         check('A/B actual measured values appear in workbench',!document.getElementById('enhancerABMeasures').hidden&&document.getElementById('enhancerABBMatched').textContent!=='—');
+        const fixture=new AudioBuffer({length:48000*4,numberOfChannels:1,sampleRate:48000});
+        const data=fixture.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=.08*Math.sin(2*Math.PI*440*i/48000);
+        const input=document.getElementById('enhancerABFile'),selectFile=file=>{const dt=new DataTransfer();dt.items.add(file);input.files=dt.files;input.dispatchEvent(new Event('change',{bubbles:true}));};
+        const file=new File([encodeWavBuffer(fixture)],'reference.wav',{type:'audio/wav'});
+        selectFile(file);check('A/B actual WAV selection invalidates old reference measurements',abReferenceFile?.name===file.name&&abReferenceFile.size===file.size&&!abMeasured);
+        const excerpt=await decodeABReference(abReferenceFile);
+        check('A/B actual decoded PCM reference crops and duplicates mono',excerpt.length===144000&&excerpt.numberOfChannels===2&&excerpt.getChannelData(0)[501]===excerpt.getChannelData(1)[501]);
+        await runABReference();
+        check('A/B actual WAV reference measures and matches without changing live state',!!abMeasured&&abMeasured.B.lufs-abMeasured.A.lufs>4&&Math.abs(abMeasured.A.matched-abMeasured.B.matched)<.15&&JSON.stringify(engine.state)===before);
+        selectFile(new File([new Uint8Array(64)],'bad.wav',{type:'audio/wav'}));await runABReference();
+        check('A/B malformed WAV is rejected without synthetic fallback',abMeasureError&&!abMeasured&&document.getElementById('enhancerABMeasures').hidden);
+        document.getElementById('enhancerABFileReset').click();
+        check('A/B reference reset restores synthetic default',abReferenceFile===null&&!input.files.length&&!abMeasureError);
+
       }finally{engine.setVolumeBoostDb(old);}
     }
     // Actual Chromium audio graph with different signed stereo levels.

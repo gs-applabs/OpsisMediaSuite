@@ -236,5 +236,33 @@
     return Math.max(0,Math.min(requested,(duration-position)/rate));
   }
   function routeBypass(mode,defaultIsFxSound) { return mode==='external'||(mode==='auto'&&defaultIsFxSound===true); }
-  return { normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  // Strict, bounded PCM reference admission before browser decoding. This is
+  // a header/length check, not a second audio decoder. No compressed/RF64 WAV.
+  function abWavReferenceInfo(bytes){
+    if(!(bytes instanceof Uint8Array)||bytes.length<44||bytes.length>8*1024*1024)return null;
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),n=bytes.length;
+    const ascii=(o,s)=>o+s.length<=n&&[...s].every((c,i)=>bytes[o+i]===c.charCodeAt(0));
+    if(!ascii(0,'RIFF')||!ascii(8,'WAVE')||v.getUint32(4,true)!==n-8)return null;
+    let format=null,data=null,offset=12,chunks=0;
+    while(offset<n){
+      if(++chunks>128||offset+8>n)return null;
+      const length=v.getUint32(offset+4,true),start=offset+8,end=start+length,next=end+(length&1);
+      if(next>n)return null;
+      if(ascii(offset,'fmt ')){
+        if(format||!(length===16||length===18&&v.getUint16(start+16,true)===0)||v.getUint16(start,true)!==1)return null;
+        const channels=v.getUint16(start+2,true),rate=v.getUint32(start+4,true),byteRate=v.getUint32(start+8,true),align=v.getUint16(start+12,true),bits=v.getUint16(start+14,true);
+        if(![1,2].includes(channels)||rate<8000||rate>96000||bits!==16||align!==channels*2||byteRate!==rate*align)return null;
+        format={channels,rate,align};
+      }else if(ascii(offset,'data')){
+        if(data!==null||!format)return null;
+        data=length;
+      }
+      offset=next;
+    }
+    if(!format||data===null||data%format.align)return null;
+    const frames=data/format.align,seconds=frames/format.rate;
+    if(seconds<.5||seconds>30)return null;
+    return {channels:format.channels,sampleRate:format.rate,frames,seconds};
+  }
+  return { abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });

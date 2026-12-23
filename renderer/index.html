@@ -375,6 +375,12 @@
             <details id="enhancerABReference" class="enhancer-device-profiles">
               <summary id="enhancerABReferenceTitle">Μέτρηση αναφοράς A/B</summary>
               <p id="enhancerABReferenceNote" class="hint"></p>
+              <div class="enhancer-device-controls">
+                <label for="enhancerABFile" id="enhancerABFileLabel">Προαιρετικό αρχείο WAV αναφοράς</label>
+                <input type="file" id="enhancerABFile" accept=".wav,audio/wav,audio/x-wav" aria-describedby="enhancerABFileNote">
+                <button type="button" class="small-btn" id="enhancerABFileReset" disabled>Επαναφορά συνθετικού σήματος</button>
+              </div>
+              <p id="enhancerABFileNote" class="hint"></p>
               <button type="button" class="small-btn" id="enhancerABMeasure" disabled>Μέτρηση</button>
               <div class="enhancer-ab-measures" id="enhancerABMeasures" hidden>
                 <div></div><strong>A</strong><strong>B</strong>
