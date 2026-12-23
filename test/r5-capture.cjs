@@ -137,6 +137,18 @@ async function capture(){
   manifest.signalLocality.push({mode,...result});
  }
  console.log('PASS eight actual per-bin or phase locality checks and clean history reset');
+ // Stateful temporal effect: different preceding audio, identical final
+ // input and frame count. Confirm causal history, isolation, teardown and
+ // no feedback for diagnostic modes. Use actual integrated WebGL2.
+ manifest.feedbackEvidence=[];
+ for(const mode of ['plasma','tunnel','particles','starfield','fireworks','spiral','vortex','auroraRibbons']){
+  const data=await evaluate("(()=>{const mode="+JSON.stringify(mode)+",c=document.createElement('canvas');c.width=640;c.height=360;const g=c.getContext('2d',{willReadFrequently:true}),r=OpsisSharedVisualizers.create({allowSoftware:true,feedback:true}),a=new Uint8Array(1024).fill(25),b=new Uint8Array(1024).fill(220),f=Uint8Array.from({length:1024},(_,i)=>Math.round(128+85*Math.sin(i/17))),t=Uint8Array.from({length:1024},(_,i)=>Math.round(128+60*Math.sin(i/19)));function draw(id,v){r.draw(id,g,640,360,v,t);if(r.status().backend!=='webgl2')throw Error('feedback shader '+JSON.stringify(r.diagnostics()));return g.getImageData(0,0,640,360).data;}function diff(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])+Math.abs(a[i+3]-b[i+3])>16)n++;return n;}try{const clean=draw(mode,f);r.reset();for(let i=0;i<12;i++)draw(mode,a);const p=draw(mode,f);r.reset();for(let i=0;i<12;i++)draw(mode,b);const q=draw(mode,f),state=r.feedback(),png=c.toDataURL('image/png').split(',')[1];r.reset();const cleanAgain=draw(mode,f);draw('bars',f);const diagnostic=r.feedback();r.reset();return {historyChanged:diff(p,q),resetChanged:diff(clean,cleanAgain),state,diagnostic,released:r.feedback(),png};}finally{r.reset();c.width=c.height=0;}})()");
+  if(data.historyChanged<50||data.resetChanged!==0||!data.state.active||data.state.frames!==13||data.state.bytes!==640*360*8||data.diagnostic.active||data.released.bytes!==0)throw Error('Actual temporal feedback failed '+mode+' '+JSON.stringify({...data,png:undefined}));
+  const {png,...metrics}=data,bytes=Buffer.from(png,'base64'),file='feedback-'+mode+'.png';
+  fs.writeFileSync(path.join(output,file),bytes);
+  manifest.feedbackEvidence.push({mode,...metrics,file,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+ }
+ console.log('PASS eight actual temporal feedback mechanisms, history isolation and teardown');
  manifest.nativeResolutionEvidence=[];
  const resolutionResults=await evaluate("(()=>{const c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),r=OpsisSharedVisualizers.create({allowSoftware:true,maxResolution:'uhd',adaptive:false}),f=Uint8Array.from({length:1024},(_,i)=>Math.round(140+80*Math.sin(i/17))),t=Uint8Array.from({length:1024},(_,i)=>Math.round(128+75*Math.sin(i/19))),out=[];try{for(const [mode,w,h] of [['bars',2560,1440],['wave',3840,2160]]){c.width=w;c.height=h;const start=performance.now();r.draw(mode,g,w,h,f,t);const resolution=r.resolution(),diagnostic=r.diagnostics(),pixels=g.getImageData(0,0,w,h).data;let visible=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i])visible++;out.push({mode,width:w,height:h,resolution,diagnostic,visible,elapsedMs:performance.now()-start,png:c.toDataURL('image/png').split(',')[1]});}return out;}finally{r.reset();c.width=c.height=0;}})()");
  if(resolutionResults.length!==2)throw Error('Incomplete native-resolution evidence');

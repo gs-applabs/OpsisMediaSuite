@@ -4431,7 +4431,7 @@ const VIS_MODES = [
 VIS_MODES.push(...OpsisSharedVisualizers.creativeAssets.map(a=>({key:a.id,path:a.icon,label:a.label})));
 let visMode = WaveframeBackup.readPreference(localStorage,'waveframe.visMode','bars');
 if (!VIS_MODES.some(m => m.key === visMode)) visMode = 'bars';
-const sharedVisualizer=OpsisSharedVisualizers.create({maxResolution:'uhd'});
+const sharedVisualizer=OpsisSharedVisualizers.create({maxResolution:'uhd',feedback:true});
 
 const canvas = els.visualizer;
 const vctx = canvas.getContext('2d');
@@ -5101,7 +5101,7 @@ function renderLoop(now=performance.now()){
   }
   if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual();
 }
-visualMotionQuery.addEventListener('change',invalidateVisual);
+visualMotionQuery.addEventListener('change',()=>{sharedVisualizer.reset();invalidateVisual();});
 for(const ev of ['waveframe:audio-activity','waveframe:visual-changed'])window.addEventListener(ev,invalidateVisual);
 document.addEventListener('visibilitychange',invalidateVisual);
 const visualObserver=new MutationObserver(invalidateVisual);

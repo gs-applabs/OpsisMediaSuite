@@ -809,3 +809,13 @@ test('automatic visualizer budget has asymmetric hysteresis and deterministic re
  b.reset();assert.equal(b.tier(),0);assert.equal(S.createRenderBudget(3,false).tier(),3);
  const r=S.create();assert.deepEqual(r.resolution(),{width:0,height:0,tier:0,ceiling:0});
 });
+
+test('temporal feedback is bounded to eight admitted existing mechanisms and FHD allocation',()=>{
+ const S=require('../renderer/shared-visualizers');
+ assert.equal(Object.keys(S.feedbackProfiles).length,8);
+ assert.ok(Object.isFrozen(S.feedbackProfiles));
+ for(const mode of Object.keys(S.feedbackProfiles)){assert.ok(S.modes.includes(mode));assert.ok(S.feedbackEligible(mode,1920,1080));assert.equal(S.feedbackEligible(mode,3840,2160),false);}
+ for(const mode of ['bars','wave','stereoConstellation','waterfall','frequencyTerrain','pulseRings'])assert.equal(S.feedbackEligible(mode,640,360),false);
+ assert.equal(S.feedbackEligible('plasma',-1,720),false);assert.equal(S.feedbackEligible('plasma',640.5,360),false);
+ const r=S.create({feedback:true});assert.deepEqual(r.feedback(),{active:false,frames:0,width:0,height:0,bytes:0});r.reset();assert.equal(r.feedback().bytes,0);
+});
