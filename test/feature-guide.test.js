@@ -26,7 +26,7 @@ test('guide is grouped in tab order',()=>{const rows=guide.list('en'),order=Obje
 
 test('keyboard ownership never crosses tabs or interactive controls',()=>{const f=guide.shortcutAllowed;assert.equal(f({},'player','player'),true);assert.equal(f({},'video','player'),false);assert.equal(f({},'settings','player'),false);for(const k of ['defaultPrevented','ctrlKey','altKey','metaKey','interactive','modal'])assert.equal(f({[k]:true},'video','video'),false);});
 
-test('localized existing control labels are searchable without replacing curated meaning',()=>{const r=guide.list('de','Dateien öffnen',{'vp.openFiles':'Dateien öffnen'});assert.equal(r.length,1);assert.equal(r[0].target,'vpOpen');assert.equal(r[0].controlLabel,'Dateien öffnen');});
+test('localized existing control labels are searchable without replacing curated meaning',()=>{const dictionary={'vp.openFiles':'Dateien öffnen'},r=guide.rankedList('de','Dateien öffnen',dictionary);assert.deepEqual(r.map(x=>x.target),['vpOpen','phGalleryPick']);assert.equal(r[0].controlLabel,'Dateien öffnen');assert.equal(r[0].description,guide.list('de').find(x=>x.target==='vpOpen').description);assert.notEqual(r[0].title,r[0].controlLabel);assert.ok(r[1].description.includes('TIFF/TIF'));assert.deepEqual(new Set(guide.list('de','Dateien öffnen',dictionary).map(x=>x.target)),new Set(r.map(x=>x.target)));});
 
 test('all supported languages have localized finder guidance and welcome route',()=>{for(const lang of ["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"]){const u=guide.ui(lang);for(const k of ['hint','placeholder','results','loadFailed','availability','experimental','clear','welcome'])assert.ok(u[k]);if(lang!=='en')assert.notEqual(u.welcome,guide.ui('en').welcome);}});
 test('priority metadata descriptions translated without losing English search or prerequisites',()=>{for(const lang of ['fr','de','es','it']){const r=guide.list(lang,'AcoustID').find(x=>x.target==='metadataFingerprint');assert.equal(r.descriptionLang,lang);assert.match(r.description,/AcoustID/);assert.notEqual(r.title,guide.list('en').find(x=>x.target===r.target).title);}assert.equal(guide.list('sv').find(x=>x.target==='metadataFingerprint').descriptionLang,'sv');});
@@ -875,4 +875,16 @@ test('complete guide has 173 explicit titles and descriptions in every supported
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"],key=r=>r.target||'tab:'+r.tab;
  const expected=guide.list('en').map(key),counts={home:4,player:31,enhance:20,converter:28,video:28,subtitles:13,photo:30,settings:19};
  for(const lang of langs){const rows=guide.list(lang);assert.equal(rows.length,173);assert.equal(new Set(rows.map(key)).size,173);assert.deepEqual(rows.map(key),expected);for(const [tab,n] of Object.entries(counts))assert.equal(rows.filter(r=>r.tab===tab).length,n);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);assert.ok(row.title.trim()&&row.description.trim());assert.ok(guide.list(lang,row.title).some(x=>key(x)===key(row)));}const gallery=rows.find(x=>x.target==='phGalleryPick');if(lang!=='el'&&lang!=='en'){for(const token of ["TIFF/TIF","FFmpeg","16 MP / 64 MiB","8 MP / 8 MiB","RAW/ICC","96","0–5","3","JPEG/PNG","WebP/BMP/GIF","AVIF","A4/A5/Letter/4×6"])assert.ok(gallery.description.includes(token),lang+' '+token);assert.ok(gallery.description.length>900);}}
+});
+
+test('finder folds Turkish I, German sharp s, Polish l and Nordic o consistently',()=>{
+ for(const [lang,query,id] of [["tr","KIRPMA VE GEOMETRI","phCrop"],["tr","ALTYAZI MERKEZİ","subtitleCenterHeading"],["de","Video schliessen","vpCloseMedia"],["pl","GLOSNOSC I WYCISZENIE","mixedVolume"],["no","SOK I MUSIKKLISTEN","playlistSearch"]])assert.equal(guide.rankedList(lang,query)[0].target,id,lang+' '+query);
+ const f=guide.highlightParts;
+ for(const [source,query] of [['Kırpma','KIRPMA'],['schließen','SCHLIESSEN'],['Głośność','GLOSNOSC'],['Søk','SOK'],['œuvre','OEUVRE'],['Æ','AE']])assert.deepEqual(f(source,query),[{text:source,match:true}]);
+ assert.deepEqual(f('Straße','s'),[{text:'S',match:true},{text:'tra',match:false},{text:'ß',match:true},{text:'e',match:false}]);
+ assert.equal(f('Kırpma ve geometri','KIRPMA').map(p=>p.text).join(''),'Kırpma ve geometri');
+});
+test('catalogue folded search returns original distinct filenames without changing stored identity',()=>{
+ const rows=[{relative:'Album/Straße.mp3',name:'Straße.mp3',kind:'audio',size:10,modified:1},{relative:'Album/Strasse.mp3',name:'Strasse.mp3',kind:'audio',size:10,modified:1}],snapshot={root:'Music',checked:1,complete:true,rows,delta:{added:2,changed:0,removed:0}};
+ const before=JSON.stringify(snapshot);assert.ok(guide.validCatalogSnapshot(snapshot));assert.deepEqual(guide.catalogPage(snapshot,'STRASSE','all',0).rows,rows);assert.equal(JSON.stringify(snapshot),before);
 });
