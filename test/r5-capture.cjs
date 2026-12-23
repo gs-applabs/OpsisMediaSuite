@@ -128,6 +128,35 @@ async function capture(){
   await evaluate("(()=>{document.getElementById('enhancerABFileReset').click();enhancerAB.A=null;enhancerAB.B=null;lastABAction=null;syncEnhancerAB();})()");
  }
  console.log('PASS actual WAV A/B reference screenshot 1/1');
+ // Measured offline stereo fixture, not a physical output or invented reading.
+ manifest.observedPeakHold=[];
+ {
+  const state=await evaluate(`(async()=>{
+   showTab('enhance');
+   const box=document.querySelector('.enhancer-peak-hold');
+   OpsisSections.reveal(box);for(let p=box;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;
+   const rate=48000,frames=rate/4,offline=new OfflineAudioContext(2,frames,rate);
+   const source=offline.createBufferSource(),buffer=offline.createBuffer(2,frames,rate);
+   buffer.getChannelData(0).fill(1.1);buffer.getChannelData(1).fill(-.5);source.buffer=buffer;
+   source.connect(offline.destination);const meter=OpsisFeatureGuide.attachStereoMeter(offline,source);
+   source.start();const suspended=offline.suspend(.125),rendered=offline.startRendering();await suspended;
+   const left=new Float32Array(2048),right=new Float32Array(2048);
+   meter.left.getFloatTimeDomainData(left);meter.right.getFloatTimeDomainData(right);
+   const a=OpsisFeatureGuide.sampleMeter(left),b=OpsisFeatureGuide.sampleMeter(right);
+   await offline.resume();await rendered;
+   observedPeakHold.reset();observedPeakHold.observe([a,b],[OpsisFeatureGuide.interSampleEstimate(left),OpsisFeatureGuide.interSampleEstimate(right)],null);
+   renderObservedPeakHold();box.scrollIntoView({block:'center',behavior:'instant'});
+   const rect=box.getBoundingClientRect();
+   return {held:observedPeakHold.read(),left:document.getElementById('enhancerHoldLeft').textContent,right:document.getElementById('enhancerHoldRight').textContent,warning:document.getElementById('enhancerHoldState').textContent,visible:rect.width>0&&rect.bottom>0&&rect.top<innerHeight};})()`);
+  if(!state.visible||!state.held.over||Math.abs(state.held.left-20*Math.log10(1.1))>.2||Math.abs(state.held.right-20*Math.log10(.5))>.2||!state.warning||state.held.reduction!==null)throw Error('Actual observed peaks '+JSON.stringify(state));
+  await delay(350);
+  const img=await win.webContents.capturePage(),file='enhancer-observed-peaks-el.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty observed peak capture');
+  fs.writeFileSync(path.join(output,file),bytes);manifest.observedPeakHold.push({file,state,fixture:'actual offline Chromium stereo analyser windows, no physical output',sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  await evaluate("document.getElementById('enhancerHoldReset').click()");
+ }
+ console.log('PASS actual observed peak hold screenshot 1/1');
+
 
  manifest.printers=[];manifest.selectedPrinters=[];
  const isolatedQueues=[process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].filter(Boolean);

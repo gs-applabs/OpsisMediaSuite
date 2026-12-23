@@ -5224,6 +5224,19 @@ const meterBars = els.miniMeter ? Array.from(els.miniMeter.children) : [];
 const stereoSamples=[new Float32Array(2048),new Float32Array(2048)];
 const stereoNodes=['Left','Right'].map((side,i)=>({channel:i?'R':'L',fill:document.getElementById('enhancer'+side+'Fill'),peak:document.getElementById('enhancer'+side+'Peak'),rms:document.getElementById('enhancer'+side+'Rms'),estimate:document.getElementById('enhancer'+side+'True')}));
 let stereoReading=null;
+const observedPeakHold=OpsisFeatureGuide.createObservedPeakHold();
+function renderObservedPeakHold(){
+ const $=id=>document.getElementById('enhancerHold'+id),state=observedPeakHold.read(),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.observedPeakUi(lang),base=enhancerLabels();
+ const fmt=(value,unit)=>value===null?'—':(Number.isFinite(value)?value.toFixed(1):'−∞')+' '+unit;
+ $('Title').textContent=ui.title;$('Note').textContent=ui.note;$('Reset').textContent=OpsisFeatureGuide.enhancerResetUi(lang).reset;
+ $('LeftLabel').textContent=$('RightLabel').textContent=base.peak;$('ReductionLabel').textContent=base.reduction;
+ $('Left').textContent=fmt(state.left,'dBFS');$('Right').textContent=fmt(state.right,'dBFS');$('Reduction').textContent=fmt(state.reduction,'dB');
+ $('State').textContent=state.over?OpsisFeatureGuide.stereoMeterUi(lang).over:'';
+ $('State').classList.toggle('over',state.over);
+ $('Reset').disabled=state.left===null&&state.right===null&&state.reduction===null&&!state.over;
+}
+document.getElementById('enhancerHoldReset').addEventListener('click',()=>{observedPeakHold.reset();renderObservedPeakHold();});
+document.addEventListener('waveframe:language-changed',renderObservedPeakHold);renderObservedPeakHold();
 function syncStereoLabels(){
  const lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),l=OpsisFeatureGuide.stereoMeterUi(lang),base=enhancerLabels();
  document.getElementById('enhancerStereoTitle').textContent=l.title;document.getElementById('enhancerStereoNote').textContent=l.note;
@@ -5236,8 +5249,11 @@ function updateStereoMeter(available,refresh){
  else stereoSamples.forEach(s=>s.fill(0));
  const readings=stereoSamples.map(s=>OpsisFeatureGuide.sampleMeter(s));
  for(const [i,n] of stereoNodes.entries()){n.fill.style.width=(active?readings[i].level*100:0).toFixed(1)+'%';n.fill.classList.toggle('over',active&&readings[i].over);}
+ if(active)observedPeakHold.observe(readings,null,engine.limiter?.reduction);
  if(!refresh&&active===!!stereoReading)return;
  const estimates=active?stereoSamples.map(s=>OpsisFeatureGuide.interSampleEstimate(s)):[null,null];
+ if(active)observedPeakHold.observe(null,estimates,null);
+ renderObservedPeakHold();
  stereoReading=active?{over:readings.some(r=>r.over)||estimates.some(r=>r?.over)}:null;
  const fmt=(value,unit)=>active&&value!==undefined?(Number.isFinite(value)?value.toFixed(1):'−∞')+' '+unit:'—';
  for(const [i,n] of stereoNodes.entries()){n.peak.textContent=fmt(readings[i].peakDb,'dBFS');n.rms.textContent=fmt(readings[i].rmsDb,'dBFS');n.estimate.textContent=fmt(estimates[i]?.interpolated?estimates[i].db:undefined,'dBTP ≈');}
@@ -5556,6 +5572,14 @@ window.__selfTest = async function () {
       source.start();const suspended=offline.suspend(.125),rendered=offline.startRendering();await suspended;
       const left=new Float32Array(2048),right=new Float32Array(2048);meter.left.getFloatTimeDomainData(left);meter.right.getFloatTimeDomainData(right);
       const a=OpsisFeatureGuide.sampleMeter(left),b=OpsisFeatureGuide.sampleMeter(right);
+      // Feed the measured offline channels into the same hold accumulator and
+      // DOM display as the live meter. No simulated endpoint or output change.
+      observedPeakHold.reset();
+      observedPeakHold.observe([a,b],[OpsisFeatureGuide.interSampleEstimate(left),OpsisFeatureGuide.interSampleEstimate(right)],null);
+      renderObservedPeakHold();
+      check('observed peak hold displays actual offline stereo measurements',document.getElementById('enhancerHoldLeft').textContent===a.peakDb.toFixed(1)+' dBFS'&&document.getElementById('enhancerHoldRight').textContent===b.peakDb.toFixed(1)+' dBFS'&&document.getElementById('enhancerHoldReduction').textContent==='—');
+      document.getElementById('enhancerHoldReset').click();
+      check('peak hold reset clears only observed measurements',observedPeakHold.read().left===null&&observedPeakHold.read().right===null&&document.getElementById('enhancerHoldLeft').textContent==='—'&&document.getElementById('enhancerHoldReset').disabled);
       check('actual Chromium stereo analysis separates left and right',Math.abs(a.peakDb-20*Math.log10(.25))<.2&&Math.abs(b.peakDb-20*Math.log10(.5))<.2,JSON.stringify([a,b]));
       await offline.resume();const result=await rendered;
       check('stereo measurement branch never sums back into actual output',Math.abs(result.getChannelData(0)[4000]-.25)<1e-6&&Math.abs(result.getChannelData(1)[4000]+.5)<1e-6);

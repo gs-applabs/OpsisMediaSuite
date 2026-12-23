@@ -1025,3 +1025,25 @@ test('watched music refresh discards stale admission and retries a failed callba
  fail=false;sync.receive(state(3,2));await sync.whenIdle();assert.equal(refreshed,1);assert.equal(added,1);
  assert.equal(opened,4);
 });
+
+test('observed peak hold retains actual channel maxima, deepest limiter reduction and latched over-range until reset',()=>{
+ const h=guide.createObservedPeakHold();
+ assert.deepEqual(h.read(),{left:null,right:null,reduction:null,over:false});
+ h.observe([guide.sampleMeter(new Float32Array([.25,-.25])),guide.sampleMeter(new Float32Array([.5,-.5]))],null,-3);
+ const initial=h.read();assert.ok(Math.abs(initial.left-20*Math.log10(.25))<1e-6);assert.ok(Math.abs(initial.right-20*Math.log10(.5))<1e-6);assert.equal(initial.reduction,-3);assert.equal(initial.over,false);
+ h.observe([guide.sampleMeter(new Float32Array([.125])),guide.sampleMeter(new Float32Array([.75]))],null,-7);
+ assert.equal(h.read().left,initial.left);assert.ok(Math.abs(h.read().right-20*Math.log10(.75))<1e-6);assert.equal(h.read().reduction,-7);
+ h.observe(null,[{interpolated:false,db:2},{interpolated:true,db:.1}],null);assert.equal(h.read().over,true);
+ h.observe([{peakDb:-Infinity},{peakDb:NaN}],null,-1);assert.equal(h.read().over,true);assert.equal(h.read().reduction,-7);assert.equal(h.read().left,initial.left);
+ const copy=h.read();copy.left=99;assert.equal(h.read().left,initial.left);
+ h.reset();assert.deepEqual(h.read(),{left:null,right:null,reduction:null,over:false});
+ h.observe([{peakDb:-Infinity},{peakDb:NaN}],[{interpolated:false,db:2}],5);assert.deepEqual(h.read(),{left:-Infinity,right:null,reduction:null,over:false});
+ h.observe([{peakDb:0}],null,0);assert.equal(h.read().over,true);assert.equal(h.read().reduction,0);
+});
+test('observed peak hold labels cover all locales and distinguish sampled windows from continuous recording',()=>{
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){
+  const ui=guide.observedPeakUi(lang);assert.ok(ui.title.length>0&&ui.note.length>20);
+ }
+ assert.match(guide.observedPeakUi('en').note,/Not continuous/);
+ assert.deepEqual(guide.observedPeakUi('unknown'),guide.observedPeakUi('en'));
+});

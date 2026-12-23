@@ -1938,3 +1938,10 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .music-rule-row > select, .music-rule-row > input { flex:1 1 125px; width:0; min-width:min(100%,125px); max-width:100%; min-height:34px; }
 #playlistRuleMode, .music-rule-row > select, .music-rule-row > input { border:1px solid var(--panel-border); border-radius:8px; padding:5px 8px; background:var(--panel-solid); color:var(--text); font:inherit; }
 .music-rule-row > button { white-space:normal; flex:0 1 auto; max-width:100%; }
+
+/* R5 observed meter maxima: existing signal cards, no new measurement graph. */
+.enhancer-peak-hold { margin-top:12px; padding-top:10px; border-top:1px solid var(--panel-border); min-width:0; }
+.enhancer-peak-hold .enhancer-signal-values { margin-bottom:8px; }
+.enhancer-peak-hold :is(output,span,p,button) { overflow-wrap:anywhere; }
+#enhancerHoldState.over { color:var(--danger); font-weight:600; }
+@media(forced-colors:active){#enhancerHoldState.over{color:CanvasText;text-decoration:underline}}

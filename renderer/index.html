@@ -363,6 +363,17 @@
               <div class="enhancer-stereo-row"><strong>R</strong><div class="enhancer-signal-track" aria-hidden="true"><div class="enhancer-channel-fill" id="enhancerRightFill"></div></div><output id="enhancerRightPeak" aria-label="R · Peak">—</output><output id="enhancerRightRms" aria-label="R · RMS">—</output><output id="enhancerRightTrue" aria-label="R · 4× estimate">—</output></div>
               <p class="hint" id="enhancerStereoNote">Εκτίμηση 4× ανά παράθυρο, όχι πιστοποιημένο true peak ή μέτρηση φυσικής εξόδου.</p>
               <p class="hint" id="enhancerStereoState"></p>
+              <div class="enhancer-peak-hold" aria-labelledby="enhancerHoldTitle">
+                <h4 id="enhancerHoldTitle">Παρατηρηθέντα μέγιστα</h4>
+                <div class="enhancer-signal-values">
+                  <div><span>L · <span id="enhancerHoldLeftLabel">Κορυφή</span></span><output id="enhancerHoldLeft">—</output></div>
+                  <div><span>R · <span id="enhancerHoldRightLabel">Κορυφή</span></span><output id="enhancerHoldRight">—</output></div>
+                  <div><span id="enhancerHoldReductionLabel">Μείωση limiter</span><output id="enhancerHoldReduction">—</output></div>
+                </div>
+                <button type="button" class="small-btn" id="enhancerHoldReset">Επαναφορά</button>
+                <output class="hint" id="enhancerHoldState"></output>
+                <p class="hint" id="enhancerHoldNote"></p>
+              </div>
             </div>
           </section>
           <section class="enhancer-ab" aria-labelledby="enhancerABTitle">
