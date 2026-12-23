@@ -3249,19 +3249,63 @@ const playHistory=OpsisPlayHistory.parse(localStorage.getItem('waveframe.playHis
 const playlistHistoryClear=document.getElementById('playlistHistoryClear');
 const MUSIC_VIEWS_KEY='waveframe.musicViews';
 const playlistSaveView=document.getElementById('playlistSaveView'),playlistDeleteView=document.getElementById('playlistDeleteView');
-let musicViews=[],editingMusicView=null;
+let musicViews=[],editingMusicView=null,musicRuleDraft=null;
 const playlistEditView=document.getElementById('playlistEditView'),playlistCancelEditView=document.getElementById('playlistCancelEditView');
 try{const rows=JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY));if(OpsisFeatureGuide.validMusicViews(rows))musicViews=rows;}catch{}
 function persistMusicViews(next){
  if(!OpsisFeatureGuide.validMusicViews(next)||!WaveframeBackup.persist(localStorage,MUSIC_VIEWS_KEY,JSON.stringify(next)))return false;
  musicViews=next;return true;
 }
+const playlistAdvancedView=document.getElementById('playlistAdvancedView'),playlistRuleEditor=document.getElementById('playlistRuleEditor'),playlistRuleRows=document.getElementById('playlistRuleRows'),playlistRuleMode=document.getElementById('playlistRuleMode'),playlistRuleAdd=document.getElementById('playlistRuleAdd');
+const ruleFieldLabels={query:'pld.search',artist:'pld.artist',album:'pld.album',genre:'pld.genre',folder:'pld.folder',year:'tag.year',albumartist:'tag.albumartist',composer:'tag.composer',lyricist:'tag.lyricist',history:'pld.history',duplicates:'pld.duplicates'};
+const ruleUi=()=>OpsisFeatureGuide.musicRuleUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+function renderMusicRuleEditor(){
+ const ui=ruleUi();
+ playlistRuleEditor.hidden=!musicRuleDraft;
+ playlistAdvancedView.textContent=ui.title;
+ if(!musicRuleDraft){playlistRuleRows.replaceChildren();return;}
+ document.getElementById('playlistRuleTitle').textContent=ui.title;
+ playlistRuleMode.options[0].textContent=ui.all;playlistRuleMode.options[1].textContent=ui.any;playlistRuleMode.value=musicRuleDraft.mode;
+ playlistRuleAdd.textContent=ui.add;playlistRuleAdd.disabled=musicRuleDraft.rules.length>=OpsisFeatureGuide.MAX_MUSIC_RULES;
+ playlistRuleRows.replaceChildren();
+ const option=(select,value,label)=>{const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);};
+ musicRuleDraft.rules.forEach((rule,index)=>{
+  const row=document.createElement('div'),field=document.createElement('select'),remove=document.createElement('button');
+  row.className='music-rule-row';field.setAttribute('aria-label',ui.title+' '+(index+1));
+  for(const key of OpsisFeatureGuide.musicRuleFields)option(field,key,t(ruleFieldLabels[key]));
+  field.value=rule.field;
+  const value=document.createElement(rule.field==='query'?'input':'select');
+  value.setAttribute('aria-label',t(ruleFieldLabels[rule.field])+' '+(index+1));
+  if(rule.field==='query'){value.type='search';value.maxLength=160;value.value=rule.value;value.addEventListener('input',()=>{rule.value=value.value;renderPlaylist(false);});}
+  else{
+   option(value,'',ui.choose);
+   const groups=rule.field==='history'?historyGroups():rule.field==='duplicates'?[{key:'yes',label:ui.duplicates},{key:'no',label:ui.unique}]:OpsisFeatureGuide.musicGroups(playlist,rule.field);
+   if(rule.value&&!groups.some(g=>g.key===rule.value))groups.push({key:rule.value,label:rule.value==='unknown'?'':rule.value.replace(/^g:/,''),count:0});
+   for(const g of groups)option(value,g.key,(g.label||t('pld.unknown'))+(Number.isInteger(g.count)?' ('+g.count+')':''));
+   value.value=rule.value;value.addEventListener('change',()=>{rule.value=value.value;renderPlaylist(false);});
+  }
+  field.addEventListener('change',()=>{rule.field=field.value;rule.value='';renderMusicRuleEditor();renderPlaylist(false);playlistRuleRows.children[index]?.querySelector('select')?.focus();});
+  remove.type='button';remove.className='small-btn';remove.textContent=ui.remove;remove.disabled=musicRuleDraft.rules.length<=1;
+  remove.addEventListener('click',()=>{musicRuleDraft.rules.splice(index,1);renderMusicRuleEditor();renderPlaylist(false);playlistRuleAdd.focus();});
+  row.append(field,value,remove);playlistRuleRows.append(row);
+ });
+}
+function openMusicRuleEditor(row){
+ musicRuleDraft=OpsisFeatureGuide.musicViewRuleSet(row);
+ selectedAlbum='';renderMusicRuleEditor();renderPlaylist(false);playlistRuleMode.focus();
+}
+playlistAdvancedView.addEventListener('click',()=>{
+ if(musicRuleDraft||playlistGroupField.value==='saved')return;
+ openMusicRuleEditor({query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked});
+});
+playlistRuleMode.addEventListener('change',()=>{if(musicRuleDraft){musicRuleDraft.mode=playlistRuleMode.value;renderPlaylist(false);}});
+playlistRuleAdd.addEventListener('click',()=>{if(!musicRuleDraft||musicRuleDraft.rules.length>=OpsisFeatureGuide.MAX_MUSIC_RULES)return;musicRuleDraft.rules.push({field:'query',value:''});renderMusicRuleEditor();renderPlaylist(false);playlistRuleRows.lastElementChild?.querySelector('select')?.focus();});
 function savedGroups(){
- const now=Date.now(),duplicates=musicViews.some(v=>v.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
- return musicViews.map(v=>({key:v.name,label:v.name,count:playlist.filter(item=>OpsisFeatureGuide.musicViewMatches(v,item,duplicates,playHistory,now)).length}));
+ const now=Date.now(),duplicates=musicViews.some(OpsisFeatureGuide.musicViewNeedsDuplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+ return musicViews.map(v=>({key:v.name,label:v.name,count:playlist.filter(OpsisFeatureGuide.musicViewMatcher(v,duplicates,playHistory,now)).length}));
 }
 function selectSavedMusicView(row){
- editingMusicView=null;selectedAlbum='';playlistSearch.value='';playlistDuplicates.checked=false;
+ editingMusicView=null;musicRuleDraft=null;renderMusicRuleEditor();selectedAlbum='';playlistSearch.value='';playlistDuplicates.checked=false;
  playlistGroupField.value='saved';playlistGroupValue.value='';renderPlaylist(false);
  playlistGroupValue.value=row?.name||'';renderPlaylist(false);
 }
@@ -3274,29 +3318,32 @@ function saveCurrentView(name,filter,original=null){
 playlistEditView.addEventListener('click',()=>{
  const row=playlistGroupField.value==='saved'?musicViews.find(v=>v.name===playlistGroupValue.value):null;
  if(!row||editingMusicView)return;
- editingMusicView=row;selectedAlbum='';playlistSearch.value=row.query;playlistDuplicates.checked=row.duplicates;
+ editingMusicView=row;
+ if(Array.isArray(row.rules)){openMusicRuleEditor(row);return;}
+ selectedAlbum='';playlistSearch.value=row.query;playlistDuplicates.checked=row.duplicates;
  playlistGroupField.value=row.field;playlistGroupValue.value='';renderPlaylist(false);
  playlistGroupValue.value=row.group;renderPlaylist(false);
  playlistSearch.focus();
 });
 playlistCancelEditView.addEventListener('click',()=>{
- if(!editingMusicView)return;
+ if(!editingMusicView&&!musicRuleDraft)return;
+ if(!editingMusicView){musicRuleDraft=null;renderMusicRuleEditor();renderPlaylist(false);playlistAdvancedView.focus();return;}
  const original=editingMusicView;
  selectSavedMusicView(musicViews.includes(original)?original:null);
  playlistEditView.focus();
 });
 playlistSaveView.addEventListener('click',async()=>{
- if(playlistGroupField.value==='saved')return;
- const original=editingMusicView;
- const filter={query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked};
- if(!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog(t('player.savedViews'),t('player.viewChoose'));return;}
+ if(playlistGroupField.value==='saved'&&!musicRuleDraft)return;
+ const original=editingMusicView,draft=musicRuleDraft;
+ const filter=draft?OpsisFeatureGuide.musicViewRuleSet(draft):{query:playlistSearch.value,field:playlistGroupField.value,group:playlistGroupValue.value,duplicates:playlistDuplicates.checked};
+ if(draft?!OpsisFeatureGuide.validMusicRuleSet(filter):!filter.query.trim()&&!filter.group&&!filter.duplicates){await showAlertDialog(t('player.savedViews'),t('player.viewChoose'));return;}
  const name=await showInputDialog(t('player.viewName'),original?.name||'');
- if(typeof name!=='string'||!name.trim()||editingMusicView!==original)return;
+ if(typeof name!=='string'||!name.trim()||editingMusicView!==original||musicRuleDraft!==draft)return;
  if(!saveCurrentView(name,filter,original))await showAlertDialog(t('player.savedViews'),t('player.viewInvalid'));
 });
 playlistDeleteView.addEventListener('click',async()=>{
  const original=playlistGroupField.value==='saved'?musicViews.find(v=>v.name===playlistGroupValue.value):null;
- if(!original||editingMusicView||!await showConfirmDialog(t('player.savedViews'),t('player.viewDeleteConfirm'))||!musicViews.includes(original))return;
+ if(!original||editingMusicView||musicRuleDraft||!await showConfirmDialog(t('player.savedViews'),t('player.viewDeleteConfirm'))||!musicViews.includes(original))return;
  if(persistMusicViews(musicViews.filter(v=>v!==original))){playlistGroupValue.value='';renderPlaylist(false);}
  else await showAlertDialog(t('player.savedViews'),t('player.viewSaveFailed'));
 });
@@ -3307,7 +3354,7 @@ function historyGroups(){
 function notePlay(item){
  if(!WaveframeBackup.canPersist('waveframe.playHistory')||!OpsisPlayHistory.record(playHistory,OpsisFeatureGuide.musicPathKey(item?.path),Date.now()))return;
  OpsisFeatureGuide.setIfChanged(localStorage,'waveframe.playHistory',OpsisPlayHistory.serialize(playHistory));
- if(['history','saved'].includes(playlistGroupField.value))renderPlaylist(false);
+ if(musicRuleDraft||['history','saved'].includes(playlistGroupField.value))renderPlaylist(false);
 }
 playlistHistoryClear.addEventListener('click',()=>{
  if(!WaveframeBackup.canPersist('waveframe.playHistory'))return;
@@ -3328,17 +3375,22 @@ function refreshMusicGroups(){
   for(const group of groups){const opt=document.createElement('option');opt.value=group.key;opt.textContent=(group.label||t('pld.unknown'))+' ('+group.count+')';playlistGroupValue.append(opt);}
   if(groups.some(g=>g.key===selected))playlistGroupValue.value=selected;
  }
- playlistGroupValue.disabled=!field;
+ playlistGroupField.disabled=!!musicRuleDraft;playlistGroupValue.disabled=!field||!!musicRuleDraft;
+ playlistSearch.disabled=playlistDuplicates.disabled=!!musicRuleDraft;
+ document.getElementById('playlistSearchClear').disabled=!!musicRuleDraft;
  const savedSelected=field==='saved'&&!!playlistGroupValue.value;
  playlistGroupField.querySelector('option[value="saved"]').disabled=!!editingMusicView;
- playlistSaveView.hidden=field==='saved';playlistDeleteView.hidden=!savedSelected||!!editingMusicView;
- playlistEditView.hidden=!savedSelected||!!editingMusicView;
+ playlistSaveView.hidden=field==='saved'&&!musicRuleDraft;playlistSaveView.disabled=!!musicRuleDraft&&!OpsisFeatureGuide.validMusicRuleSet(musicRuleDraft);
+ playlistDeleteView.hidden=!savedSelected||!!editingMusicView||!!musicRuleDraft;
+ playlistEditView.hidden=!savedSelected||!!editingMusicView||!!musicRuleDraft;
+ playlistAdvancedView.hidden=field==='saved'||!!musicRuleDraft;playlistAdvancedView.textContent=ruleUi().title;
+ playlistHistoryClear.disabled=!!musicRuleDraft;
  playlistEditView.textContent=OpsisFeatureGuide.musicViewEditLabel(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
- playlistCancelEditView.hidden=!editingMusicView;
+ playlistCancelEditView.hidden=!editingMusicView&&!musicRuleDraft;
  playlistSaveView.textContent=t('player.saveView')+(editingMusicView?' · '+editingMusicView.name:'');
 }
 playlistGroupField.addEventListener('change',()=>{playlistGroupValue.value='';renderPlaylist(false);});
-document.addEventListener('waveframe:language-changed',()=>{musicGroupSignature='';renderPlaylist(false);});
+document.addEventListener('waveframe:language-changed',()=>{musicGroupSignature='';renderMusicRuleEditor();renderPlaylist(false);});
 playlistGroupValue.addEventListener('change',()=>renderPlaylist(false));
 const playlistDuplicates=document.getElementById('playlistDuplicates');
 playlistDuplicates.addEventListener('change',()=>renderPlaylist(false));
@@ -3374,12 +3426,14 @@ function renderPlaylist(persist=true) {
   refreshMusicGroups();
   const query=playlistSearch.value,groupField=playlistGroupField.value,groupKey=playlistGroupValue.value;let visible=0;
   const savedView=groupField==='saved'?musicViews.find(v=>v.name===groupKey):null,now=Date.now();
-  const duplicateKeys=(playlistDuplicates.checked||savedView?.duplicates)?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
+  const duplicateKeys=(playlistDuplicates.checked||OpsisFeatureGuide.musicViewNeedsDuplicates(musicRuleDraft||savedView))?OpsisFeatureGuide.duplicateMusicPaths(playlist):null;
   const duplicates=playlistDuplicates.checked?duplicateKeys:null;
+  const viewMatcher=musicRuleDraft||savedView?OpsisFeatureGuide.musicViewMatcher(musicRuleDraft||savedView,duplicateKeys,playHistory,now):null;
   els.playlistEmptyHint.style.display = playlist.length ? 'none' : 'block';
   const candidates=[];
   playlist.forEach((item, idx) => {
-    const inGroup=!groupKey||(savedView?OpsisFeatureGuide.musicViewMatches(savedView,item,duplicateKeys,playHistory,now):groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,now):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
+    if(musicRuleDraft){if(viewMatcher(item))candidates.push({item,idx});return;}
+    const inGroup=!groupKey||(savedView?viewMatcher(item):groupField==='history'?OpsisPlayHistory.matches(playHistory,OpsisFeatureGuide.musicPathKey(item.path),groupKey,now):OpsisFeatureGuide.musicGroupKey(item,groupField)===groupKey);
     if(!OpsisFeatureGuide.trackMatches(item,query)||!inGroup||(duplicates&&!duplicates.has(OpsisFeatureGuide.musicPathKey(item.path))))return;
     candidates.push({item,idx});
   });
@@ -3419,7 +3473,7 @@ function renderPlaylist(persist=true) {
     els.playlist.appendChild(li);
   }
   renderTrackInspector();
-  document.getElementById('playlistSearchCount').textContent=query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
+  document.getElementById('playlistSearchCount').textContent=musicRuleDraft||query.trim()||duplicates||groupKey?visible+' / '+playlist.length:'';
   const empty=document.getElementById('playlistNoMatch');empty.textContent=labels.empty;empty.hidden=!playlist.length||visible!==0;
   document.getElementById('playlistLibraryTotal').textContent=visible+' / '+playlist.length;
   els.playlist.scrollTop=scroll;
@@ -5334,7 +5388,20 @@ window.__selfTest = async function () {
       check('saved music view deletion cancellation retains filter',musicViews.length===1&&names()==='history-b');
       playlistDeleteView.click();inputModalOk.click();await Promise.resolve();await Promise.resolve();
       check('delete saved music view button removes only filter',musicViews.length===0&&names()==='history-a,history-b'&&playlist.length===2&&JSON.parse(localStorage.getItem(MUSIC_VIEWS_KEY)||'[]').length===0);
-      editingMusicView=null;musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
+      playlistGroupField.value='';playlistGroupField.dispatchEvent(new Event('change'));playlistSearch.value='history-a';playlistAdvancedView.click();
+      playlistRuleAdd.click();
+      const last=()=>playlistRuleRows.lastElementChild;
+      last().querySelector('select').value='year';last().querySelector('select').dispatchEvent(new Event('change'));
+      last().querySelectorAll('select')[1].value='g:2020';last().querySelectorAll('select')[1].dispatchEvent(new Event('change'));
+      check('advanced collection AND intersects real playlist rules',names()===''&&playlistSearch.disabled);
+      playlistRuleMode.value='any';playlistRuleMode.dispatchEvent(new Event('change'));
+      check('advanced collection OR combines real playlist rules',names()==='history-a,history-b');
+      playlistSaveView.click();inputModalField.value='Advanced view';inputModalOk.click();await Promise.resolve();await Promise.resolve();
+      check('advanced collection saves and selects exact rule set',musicViews.length===1&&musicViews[0]?.mode==='any'&&musicViews[0]?.rules.length===2&&names()==='history-a,history-b');
+      playlistEditView.click();playlistRuleMode.value='all';playlistRuleMode.dispatchEvent(new Event('change'));
+      check('advanced collection editing previews without persistence',names()===''&&musicViews[0]?.mode==='any');
+      playlistCancelEditView.click();check('advanced collection cancel restores saved rules',musicRuleDraft===null&&names()==='history-a,history-b'&&!playlistSearch.disabled);
+      editingMusicView=null;musicRuleDraft=null;renderMusicRuleEditor();musicViews=priorViews;if(priorStored===null)localStorage.removeItem(MUSIC_VIEWS_KEY);else localStorage.setItem(MUSIC_VIEWS_KEY,priorStored);
       playlistSearch.value=oldSearch;playlistDuplicates.checked=oldDuplicates;
       playlist=saved;playlistGroupField.value=field;playlistGroupValue.value='';renderPlaylist(false);
     }

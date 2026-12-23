@@ -60,6 +60,46 @@ async function capture(){
  }finally{win.webContents.setZoomFactor(originalZoom);await evaluate("setPlaylistDrawer(false);setPlaylistDock('bottom',360,true)").catch(()=>{});}
  if(manifest.docks.length!==6)throw Error('Incomplete docking evidence');
  console.log('PASS actual docking screenshots 6/6');
+ // Real controls with explicitly synthetic, memory-only metadata; no file access,
+ // playback, persisted collection or simulated screenshot.
+ manifest.musicRules=[];
+ try{
+  win.webContents.setZoomFactor(.85);await delay(200);
+  for(const config of [{lang:'el',skin:'midnight'},{lang:'en',skin:'light'}]){
+   const state=await evaluate(`(()=>{const c=${JSON.stringify(config)};
+    if(playlist.length||editingMusicView||musicRuleDraft)throw Error('Expected isolated empty music library');
+    setLanguage(c.lang);applySkin(c.skin);applyLayout('default');showTab('player');setPlaylistDrawer(true);setPlaylistDock('right',480);
+    window.__r5RuleCaptureState={playlist,field:playlistGroupField.value,group:playlistGroupValue.value,query:playlistSearch.value,duplicates:playlistDuplicates.checked,album:selectedAlbum};
+    playlist=[{name:'Studio Alpha',artist:'Fixture Artist',genre:'Rock',year:'1999'},{name:'Studio Beta',artist:'Fixture Artist',genre:'Jazz',year:'2020'},{name:'Studio Gamma',genre:'Jazz',year:'2024'}];
+    selectedAlbum='';playlistGroupField.value='';playlistGroupValue.value='';playlistSearch.value='Alpha';playlistDuplicates.checked=false;renderPlaylist(false);playlistAdvancedView.click();playlistRuleAdd.click();
+    let row=playlistRuleRows.lastElementChild;row.querySelector('select').value='year';row.querySelector('select').dispatchEvent(new Event('change'));
+    row=playlistRuleRows.lastElementChild;row.querySelectorAll('select')[1].value='g:2020';row.querySelectorAll('select')[1].dispatchEvent(new Event('change'));
+    playlistRuleMode.value='any';playlistRuleMode.dispatchEvent(new Event('change'));playlistRuleEditor.scrollIntoView({block:'center',behavior:'instant'});
+    const rect=playlistRuleEditor.getBoundingClientRect();
+    return {mode:musicRuleDraft.mode,rules:musicRuleDraft.rules.length,matched:[...els.playlist.querySelectorAll('.playlist-track-name')].map(n=>n.textContent),total:document.getElementById('playlistLibraryTotal').textContent,visible:!playlistRuleEditor.hidden&&rect.width>0&&rect.bottom>0&&rect.top<innerHeight};})()`);
+   if(!state.visible||state.mode!=='any'||state.rules!==2||state.matched.join()!=='Studio Alpha,Studio Beta'||state.total!=='2 / 3')throw Error('Actual collection editor state '+JSON.stringify(state));
+   await delay(350);
+   const img=await win.webContents.capturePage(),file='music-rules-'+config.lang+'-'+config.skin+'.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty music rule capture');
+   fs.writeFileSync(path.join(output,file),bytes);manifest.musicRules.push({file,...config,state,fixture:'synthetic metadata only; no source files',sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+   await evaluate("(()=>{const old=window.__r5RuleCaptureState;musicRuleDraft=null;renderMusicRuleEditor();playlist=old.playlist;selectedAlbum=old.album;playlistSearch.value=old.query;playlistDuplicates.checked=old.duplicates;playlistGroupField.value=old.field;playlistGroupValue.value='';renderPlaylist(false);playlistGroupValue.value=old.group;renderPlaylist(false);delete window.__r5RuleCaptureState;})()");
+  }
+ }finally{
+  win.webContents.setZoomFactor(originalZoom);
+  await evaluate("(()=>{const old=window.__r5RuleCaptureState;if(old){musicRuleDraft=null;renderMusicRuleEditor();playlist=old.playlist;selectedAlbum=old.album;playlistSearch.value=old.query;playlistDuplicates.checked=old.duplicates;playlistGroupField.value=old.field;playlistGroupValue.value='';renderPlaylist(false);playlistGroupValue.value=old.group;renderPlaylist(false);delete window.__r5RuleCaptureState;}setPlaylistDrawer(false);setPlaylistDock('bottom',360);})()").catch(()=>{});
+ }
+ if(manifest.musicRules.length!==2)throw Error('Incomplete collection editor screenshots');
+ console.log('PASS actual collection editor screenshots 2/2');
+ manifest.shortcutEditor=[];
+ {
+  const state=await evaluate("(()=>{applyLayout('default');applySkin('midnight');setLanguage('el');showTab('settings');const box=document.getElementById('mediaShortcutEditor');OpsisSections.reveal(box);for(let p=box;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;box.scrollIntoView({block:'start',behavior:'instant'});return {rows:box.querySelectorAll('select[data-media-shortcut]').length,visible:box.getClientRects().length>0};})()");
+  if(!state.visible||state.rows!==16)throw Error('Actual shortcut editor state '+JSON.stringify(state));
+  await delay(350);
+  const img=await win.webContents.capturePage(),file='shortcut-editor-el.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty shortcut editor capture');
+  fs.writeFileSync(path.join(output,file),bytes);manifest.shortcutEditor.push({file,state,sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+ }
+ console.log('PASS actual shortcut editor screenshot 1/1');
  manifest.printers=[];manifest.selectedPrinters=[];
  const isolatedQueues=[process.env.OPSIS_R5_PRINT_QUEUE_PORTRAIT,process.env.OPSIS_R5_PRINT_QUEUE_LANDSCAPE].filter(Boolean);
  await evaluate("(async()=>{applyLayout('default');setLanguage('el');showTab('photo');await loadPhoto();})()");

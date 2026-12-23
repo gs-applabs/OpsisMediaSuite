@@ -1929,3 +1929,12 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .media-shortcut-name { overflow-wrap:anywhere; font-size:12px; color:var(--text); }
 .media-shortcut-row select { width:100%; min-width:0; min-height:34px; padding:4px 8px; border:1px solid var(--panel-border); border-radius:8px; background:var(--panel-solid); color:var(--text); }
 #mediaShortcutStatus { overflow-wrap:anywhere; }
+
+/* R5 advanced collection rules, existing appearance tokens and bounded rows. */
+#playlistRuleEditor { margin:6px 0; }
+#playlistRuleEditor[hidden] { display:none; }
+#playlistRuleRows { display:grid; gap:6px; margin:8px 0; }
+.music-rule-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
+.music-rule-row > select, .music-rule-row > input { flex:1 1 125px; width:0; min-width:min(100%,125px); max-width:100%; min-height:34px; }
+#playlistRuleMode, .music-rule-row > select, .music-rule-row > input { border:1px solid var(--panel-border); border-radius:8px; padding:5px 8px; background:var(--panel-solid); color:var(--text); font:inherit; }
+.music-rule-row > button { white-space:normal; flex:0 1 auto; max-width:100%; }

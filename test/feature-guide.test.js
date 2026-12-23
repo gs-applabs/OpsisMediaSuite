@@ -942,3 +942,32 @@ test('editing a saved collection replaces its exact rule atomically and respects
  const next=guide.replaceMusicView(rows,a,c);assert.deepEqual(B.sanitize({'waveframe.musicViews':JSON.stringify(next)}),{'waveframe.musicViews':JSON.stringify(next)});
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.equal(guide.rankedList(lang,guide.musicViewEditLabel(lang))[0].target,'playlistGroupField');
 });
+
+test('advanced music views combine metadata, history, duplicates and query with ALL or ANY without mutating tracks',()=>{
+ const H=require('../renderer/play-history'),history=new Map(),now=123456;
+ const rows=[{name:'Alpha',year:1999,genre:'Rock',path:'C:/a.mp3'},{name:'Beta',year:1999,genre:'Jazz',path:'C:/b.mp3'},{name:'Alpha',year:2020,genre:'Rock',path:'C:/a.mp3'},{name:'Gamma',genre:'Jazz',path:'C:/c.mp3'}],before=JSON.stringify(rows);
+ H.record(history,guide.musicPathKey(rows[0].path),now);
+ const duplicates=guide.duplicateMusicPaths(rows),a={name:'Rock 1999',mode:'all',rules:[{field:'year',value:'g:1999'},{field:'genre',value:'g:rock'}]};
+ const matching=view=>rows.filter(r=>guide.musicViewMatches(view,r,duplicates,history,now));
+ assert.deepEqual(matching(a),[rows[0]]);assert.deepEqual(matching({...a,mode:'any'}),rows.slice(0,3));
+ const b={name:'Listened alpha',mode:'all',rules:[{field:'query',value:'alpha'},{field:'history',value:'recent'},{field:'duplicates',value:'yes'}]};
+ assert.deepEqual(matching(b),[rows[0],rows[2]]);assert.equal(guide.musicViewNeedsDuplicates(b),true);
+ assert.deepEqual(matching({mode:'all',rules:[{field:'duplicates',value:'no'}]}),[rows[1],rows[3]]);
+ assert.equal(guide.musicViewNeedsDuplicates(a),false);assert.equal(JSON.stringify(rows),before);
+ const predicate=guide.musicViewMatcher(a,duplicates,history,now);const original=a.rules[0].value;a.rules[0].value='g:2020';assert.deepEqual(rows.filter(predicate),[rows[0]]);a.rules[0].value=original;
+ assert.equal(guide.musicViewMatches({mode:'all',rules:null},rows[0]),false);
+ assert.ok(guide.validMusicViews([a,b]));
+});
+test('advanced music view validation preserves old shape, rejects malformed rules and round trips backups',()=>{
+ const B=require('../renderer/backup'),old={name:'Old',query:'alpha',field:'year',group:'g:1999',duplicates:true};
+ const draft=guide.musicViewRuleSet(old),next={name:'New',...draft},rows=[old,next];
+ assert.deepEqual(draft,{mode:'all',rules:[{field:'query',value:'alpha'},{field:'year',value:'g:1999'},{field:'duplicates',value:'yes'}]});
+ assert.ok(guide.validMusicViews(rows));assert.deepEqual(B.sanitize({'waveframe.musicViews':JSON.stringify(rows)}),{'waveframe.musicViews':JSON.stringify(rows)});
+ assert.equal(guide.validMusicViews([old,{...next,name:'old'}]),false);
+ for(const bad of [{mode:'bad',rules:draft.rules},{mode:'all',rules:[]},{mode:'any',rules:Array.from({length:7},(_,i)=>({field:'query',value:String(i)}))},{mode:'all',rules:[draft.rules[0],draft.rules[0]]},{mode:'all',rules:[{field:'year',value:'g:0000'}]},{mode:'all',rules:[{field:'history',value:'today'}]},{mode:'all',rules:[{field:'query',value:' '} ]},{mode:'all',rules:[{field:'folder',value:'../bad'}]},{mode:'all',rules:[{field:'duplicates',value:'true'}]},{mode:'all',rules:[{field:'query',value:'x',extra:1}]}]){
+  assert.equal(guide.validMusicRuleSet(bad),false);assert.equal(guide.validMusicViews([{name:'Bad',...bad}]),false);assert.equal(guide.musicViewMatches(bad,{name:'alpha'}),false);assert.equal(B.sanitize({'waveframe.musicViews':JSON.stringify([{name:'Bad',...bad}])}),null);
+ }
+ const copy=guide.musicViewRuleSet(next);copy.rules[0].value='beta';assert.equal(next.rules[0].value,'alpha');
+ assert.deepEqual(guide.replaceMusicView([old],old,next),[next]);assert.equal(guide.replaceMusicView([old],{...old},next),null);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk']){assert.ok(Object.values(guide.musicRuleUi(lang)).every(v=>typeof v==='string'&&v.trim()));assert.equal(guide.rankedList(lang,guide.musicRuleUi(lang).title)[0].target,'playlistGroupField');}
+});
