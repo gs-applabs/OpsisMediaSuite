@@ -888,3 +888,21 @@ test('catalogue folded search returns original distinct filenames without changi
  const rows=[{relative:'Album/Straße.mp3',name:'Straße.mp3',kind:'audio',size:10,modified:1},{relative:'Album/Strasse.mp3',name:'Strasse.mp3',kind:'audio',size:10,modified:1}],snapshot={root:'Music',checked:1,complete:true,rows,delta:{added:2,changed:0,removed:0}};
  const before=JSON.stringify(snapshot);assert.ok(guide.validCatalogSnapshot(snapshot));assert.deepEqual(guide.catalogPage(snapshot,'STRASSE','all',0).rows,rows);assert.equal(JSON.stringify(snapshot),before);
 });
+
+test('media keyboard policy suppresses one-shot repeat without consuming text entry or other workspaces',()=>{
+ const f=guide.mediaShortcutIntent,plain={closest:()=>null};
+ for(const owner of ['player','video']){
+  for(const key of [' ','m','M','n','P']){assert.equal(f({key,target:plain},owner,owner),'dispatch');assert.equal(f({key,repeat:true,target:plain},owner,owner),'suppress');}
+  for(const key of ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'])assert.equal(f({key,repeat:true,shiftKey:true,target:plain},owner,owner),'dispatch');
+  for(const prop of ['defaultPrevented','ctrlKey','altKey','metaKey','isComposing'])assert.equal(f({key:'m',[prop]:true,target:plain},owner,owner),'ignore');
+  assert.equal(f({key:'m',keyCode:229},owner,owner),'ignore');assert.equal(f({key:'m'},owner,owner,true),'ignore');assert.equal(f({key:'m'},'settings',owner),'ignore');assert.equal(f({key:'m'},owner==='player'?'video':'player',owner),'ignore');assert.equal(f({key:'x',repeat:true},owner,owner),'ignore');
+  assert.equal(f({key:'m',target:{isContentEditable:true}},owner,owner),'ignore');assert.equal(f({key:'m',target:{closest:s=>s.includes('[contenteditable]:not([contenteditable="false"])')?{}:null}},owner,owner),'ignore');assert.equal(f({key:'m',target:{closest:s=>s.includes('[role="textbox"]')?{}:null}},owner,owner),'ignore');
+ }
+ for(const key of ['f','s','b','l','.',',','Home','End']){assert.equal(f({key},'video','video'),'dispatch');assert.equal(f({key,repeat:true},'video','video'),'suppress');assert.equal(f({key},'player','player'),'ignore');}
+});
+test('both actual media handlers share policy and suppress repeat before their action paths',()=>{
+ const app=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8'),video=fs.readFileSync(path.join(__dirname,'../renderer/videoplayer.js'),'utf8');
+ assert.match(app,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'player'[\s\S]{0,250}intent==='suppress'\)return;[\s\S]{0,60}switch \(e.key\)/);
+ assert.match(video,/mediaShortcutIntent\(e,mediaShortcutTab\(\),'video'[\s\S]{0,250}intent==='suppress'\)\{e.preventDefault\(\);return;\}[\s\S]{0,90}if\(handoff\)/);
+ assert.ok(app.includes('music mute keyboard press acts once')&&app.includes('video mute keyboard press acts once'));
+});

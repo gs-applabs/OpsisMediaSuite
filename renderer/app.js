@@ -2060,9 +2060,10 @@ document.getElementById('btnExportApo').addEventListener('click', () => {
 
 /* ---- in-app keyboard shortcuts ---- */
 window.addEventListener('keydown', (e) => {
-  const interactive=!!e.target?.closest?.('input,textarea,select,button,a,[contenteditable="true"],[role="button"],[role="switch"],[role="slider"],summary');
-  const modal=!!document.querySelector('.tutorial-overlay.open');
-  if(!OpsisFeatureGuide.shortcutAllowed({defaultPrevented:e.defaultPrevented,ctrlKey:e.ctrlKey,altKey:e.altKey,metaKey:e.metaKey,interactive,modal},mediaShortcutTab(),'player'))return;
+  const intent=OpsisFeatureGuide.mediaShortcutIntent(e,mediaShortcutTab(),'player',!!document.querySelector('.tutorial-overlay.open,dialog[open]'));
+  if(intent==='ignore')return;
+  e.preventDefault();
+  if(intent==='suppress')return;
   switch (e.key) {
     case ' ':
       e.preventDefault();
@@ -5576,6 +5577,34 @@ window.__selfTest = async function () {
       vpList.children[0].dispatchEvent(new DragEvent('drop',{dataTransfer:new DataTransfer(),bubbles:true,cancelable:true}));
       check('external drag cannot reorder video playlist',order()[0]===names[3]&&order().length===4&&videoPlayer.diagnostics().selected===-1);
     }finally{vpClear.click();}
+    // Actual DOM keyboard dispatch on the existing music/video transport.
+    {
+      const send=(key,extra={},target=document.body)=>{const event=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...extra});target.dispatchEvent(event);return event;};
+      const editor=document.createElement('div');editor.contentEditable='plaintext-only';document.body.append(editor);
+      const videoEl=document.getElementById('vpVideo'),videoSlider=document.getElementById('vpVolume'),videoMute=document.getElementById('vpMute');
+      const savedVideo={volume:videoEl.volume,muted:videoEl.muted},savedMusic={volume:els.volume.value,muted:engine.state.muted};
+      try{
+        showTab('video');videoSlider.value='40';videoSlider.dispatchEvent(new Event('input'));
+        check('video keyboard test owns visible video stage',mediaShortcutTab()==='video');
+        const vm=videoEl.muted,first=send('m'),held=send('m',{repeat:true});
+        check('video mute keyboard press acts once and held key is consumed',first.defaultPrevented&&held.defaultPrevented&&videoEl.muted!==vm&&engine.state.muted===savedMusic.muted);
+        const after=videoEl.muted;send('m',{isComposing:true});send('m',{},editor);
+        check('video shortcut ignores IME and plaintext editor',videoEl.muted===after);
+        videoSlider.value='40';videoSlider.dispatchEvent(new Event('input'));send('ArrowUp');send('ArrowUp',{repeat:true});
+        check('video repeat volume arrows remain functional',Math.round(videoEl.volume*100)===50);
+        showTab('player');els.volume.value='40';els.volume.dispatchEvent(new Event('input'));
+        check('music keyboard test owns visible music stage',mediaShortcutTab()==='player');
+        const mm=engine.state.muted,videoBefore=videoEl.muted,press=send('m'),repeat=send('m',{repeat:true});
+        check('music mute keyboard press acts once and held key is consumed',press.defaultPrevented&&repeat.defaultPrevented&&engine.state.muted!==mm&&videoEl.muted===videoBefore);
+        const now=engine.state.muted;send('m',{isComposing:true});send('m',{},editor);
+        check('music shortcut ignores IME and plaintext editor',engine.state.muted===now);
+        send('ArrowUp');send('ArrowUp',{repeat:true});check('music repeat volume arrows remain functional',els.volume.value==='50');
+        showTab('settings');send('m');check('non-media workspace does not consume transport shortcut',engine.state.muted===now&&videoEl.muted===videoBefore);
+      }finally{
+        editor.remove();videoSlider.value=String(Math.round(savedVideo.volume*100));videoSlider.dispatchEvent(new Event('input'));if(videoEl.muted!==savedVideo.muted)videoMute.click();
+        els.volume.value=savedMusic.volume;els.volume.dispatchEvent(new Event('input'));if(engine.state.muted!==savedMusic.muted)els.btnMute.click();showTab('player');
+      }
+    }
     showTab('player');
     // loudness through a REAL decoded AudioBuffer: stereo 997 Hz sine at -23 dBFS must read -23 LUFS and need +5 dB to reach -18
     const fs = 48000, ctx = new OfflineAudioContext(2, fs * 6, fs);
