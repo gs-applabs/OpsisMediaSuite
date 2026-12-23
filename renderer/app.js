@@ -5076,6 +5076,7 @@ function updateMiniMeter(active,now) {
 const tabPlayerEl = document.getElementById('tab-player');
 let lastVisualFrame=0,visualFrameId=0,visualDirty=true;
 const visualMotionQuery=window.matchMedia('(prefers-reduced-motion: reduce)');
+sharedVisualizer.setFeedbackAllowed(!visualMotionQuery.matches);
 const enhanceTabEl=document.getElementById('tab-enhance');
 function visibleVisualizer(){const mini=document.body.classList.contains('mini-mode');return (mini?!document.body.classList.contains('mini-video-owner'):commonMediaStageVisible('player'))&&visMode!=='none';}
 function visibleMeter(){return meterBars.length>0&&enhanceTabEl.classList.contains('active')&&!document.body.classList.contains('mini-mode');}
@@ -5101,7 +5102,7 @@ function renderLoop(now=performance.now()){
   }
   if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual();
 }
-visualMotionQuery.addEventListener('change',()=>{sharedVisualizer.reset();invalidateVisual();});
+visualMotionQuery.addEventListener('change',()=>{sharedVisualizer.setFeedbackAllowed(!visualMotionQuery.matches);invalidateVisual();});
 for(const ev of ['waveframe:audio-activity','waveframe:visual-changed'])window.addEventListener(ev,invalidateVisual);
 document.addEventListener('visibilitychange',invalidateVisual);
 const visualObserver=new MutationObserver(invalidateVisual);

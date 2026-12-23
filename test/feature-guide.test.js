@@ -817,5 +817,5 @@ test('temporal feedback is bounded to eight admitted existing mechanisms and FHD
  for(const mode of Object.keys(S.feedbackProfiles)){assert.ok(S.modes.includes(mode));assert.ok(S.feedbackEligible(mode,1920,1080));assert.equal(S.feedbackEligible(mode,3840,2160),false);}
  for(const mode of ['bars','wave','stereoConstellation','waterfall','frequencyTerrain','pulseRings'])assert.equal(S.feedbackEligible(mode,640,360),false);
  assert.equal(S.feedbackEligible('plasma',-1,720),false);assert.equal(S.feedbackEligible('plasma',640.5,360),false);
- const r=S.create({feedback:true});assert.deepEqual(r.feedback(),{active:false,frames:0,width:0,height:0,bytes:0});r.reset();assert.equal(r.feedback().bytes,0);
+ const r=S.create({feedback:true});assert.deepEqual(r.feedback(),{active:false,frames:0,width:0,height:0,bytes:0});r.setFeedbackAllowed(false);assert.equal(r.feedback().bytes,0);r.setFeedbackAllowed(true);r.reset();assert.equal(r.feedback().bytes,0);
 });
