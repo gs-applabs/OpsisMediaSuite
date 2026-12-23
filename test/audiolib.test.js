@@ -330,3 +330,37 @@ test('A/B WAV admission respects aligned extra chunks and rejects ambiguous dupl
  const duplicate=new Uint8Array(old.length+24);duplicate.set(old.subarray(0,36));duplicate.set(old.subarray(12,36),36);duplicate.set(old.subarray(36),60);new DataView(duplicate.buffer).setUint32(4,duplicate.length-8,true);assert.equal(lib.abWavReferenceInfo(duplicate),null);
  const malformed=withChunk.slice();new DataView(malformed.buffer).setUint32(16,0xffffffff,true);assert.equal(lib.abWavReferenceInfo(malformed),null);
 });
+
+test('A/B temporal envelope measures pooled stereo RMS and sample peaks over exact non-overlapping windows',()=>{
+ const rate=8000,left=new Float32Array(rate),right=new Float32Array(rate);
+ left.fill(.25,0,rate/2);right.fill(-.5,0,rate/2);left.fill(.75,rate/2);right.fill(.75,rate/2);
+ const e=lib.abTemporalEnvelope([left,right],rate,2);
+ assert.equal(e.duration,1);assert.equal(e.windows.length,2);
+ assert.equal(e.windows[0].start,0);assert.equal(e.windows[0].end,.5);
+ assert.ok(Math.abs(e.windows[0].peak-20*Math.log10(.5))<1e-10);
+ assert.ok(Math.abs(e.windows[0].rms-20*Math.log10(Math.sqrt((.25**2+.5**2)/2)))<1e-10);
+ assert.equal(e.windows[1].start,.5);assert.equal(e.windows[1].end,1);
+ assert.ok(Math.abs(e.windows[1].peak-20*Math.log10(.75))<1e-10);
+ assert.ok(Math.abs(e.windows[1].rms-e.windows[1].peak)<1e-10);
+ assert.equal(left[0],.25);assert.equal(right[0],-.5);
+});
+test('A/B temporal envelope represents silence, retains tail, handles uneven windows and attenuation',()=>{
+ const rate=48000,frames=4*rate+1,source=new Float32Array(frames);
+ source.fill(.25,0,rate*3);
+ const original=lib.abTemporalEnvelope([source],rate),matched=lib.abTemporalEnvelope([Float32Array.from(source,v=>v*.5)],rate);
+ assert.equal(original.windows.length,80);assert.equal(original.windows[0].start,0);
+ assert.equal(original.windows.at(-1).end,frames/rate);
+ for(let i=1;i<80;i++)assert.equal(original.windows[i].start,original.windows[i-1].end);
+ assert.equal(original.windows.at(-1).peak,null);assert.equal(original.windows.at(-1).rms,null);
+ assert.ok(Math.abs(matched.windows[1].rms-original.windows[1].rms+20*Math.log10(2))<1e-10);
+ assert.ok(Math.abs(matched.windows[1].peak-original.windows[1].peak+20*Math.log10(2))<1e-10);
+ const serialized=JSON.parse(JSON.stringify(original));assert.equal(serialized.windows.at(-1).rms,null);
+});
+test('A/B temporal envelope rejects mismatched, nonfinite or unbounded inputs and preserves over-range',()=>{
+ const data=new Float32Array(8000);data[0]=1.25;
+ assert.ok(lib.abTemporalEnvelope([data],8000).windows[0].peak>0);
+ for(const args of [[null,8000],[[data,data,data],8000],[[data,new Float32Array(10)],8000],[[data],7999],[[data],96001],[[data],8000,121],[[data],8000,0],[[new Float32Array(4*8000+2)],8000],[[Array.from(data)],8000],[[new Float32Array([0])],8000]]){
+  assert.equal(lib.abTemporalEnvelope(...args),null);
+ }
+ data[5]=NaN;assert.equal(lib.abTemporalEnvelope([data],8000),null);
+});

@@ -3605,6 +3605,37 @@ for(const slot of ['A','B']){
   applyUserPreset(snapshot);lastABAction={slot,kind:'applied'};syncEnhancerAB();
  });
 }
+function renderABTemporal(){
+ const $=id=>document.getElementById('enhancerABTemporal'+id),ui=OpsisFeatureGuide.abTemporalUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
+ const box=$(''),level=$('Level'),metric=$('Metric'),slider=$('Window');
+ $('Title').textContent=ui.title;$('Time').textContent=ui.time;$('Note').textContent=ui.note;
+ level.options[0].textContent=ui.matched;level.options[1].textContent=ui.original;
+ metric.options[0].textContent=ui.rms;metric.options[1].textContent=ui.peak;
+ level.setAttribute('aria-label',ui.matched+' / '+ui.original);metric.setAttribute('aria-label',ui.rms+' / '+ui.peak);
+ const kind=level.value==='original'?'original':'matched',measure=metric.value==='peak'?'peak':'rms';
+ const a=abMeasured?.A?.envelope?.[kind],b=abMeasured?.B?.envelope?.[kind];
+ box.hidden=!a||!b||a.duration!==b.duration||a.windows.length!==b.windows.length;
+ if(box.hidden){$('A').removeAttribute('d');$('B').removeAttribute('d');$('Values').textContent='';$('Grid').replaceChildren();slider.value='0';return;}
+ const width=312,height=136,x0=40,y0=8,floor=-72;
+ const highest=Math.max(0,...[a,b].flatMap(e=>e.windows.map(w=>w[measure]??floor)));
+ const ceiling=Math.max(0,Math.ceil(highest/6)*6),x=t=>x0+t/a.duration*width,y=v=>y0+(ceiling-Math.max(floor,v??floor))/(ceiling-floor)*height;
+ const element=(tag,attrs,text)=>{const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;};
+ const grid=$('Grid');grid.replaceChildren();
+ for(const tick of [...new Set([ceiling,0,-18,-36,-54,floor])]){
+  const yy=y(tick);grid.append(element('line',{x1:x0,x2:x0+width,y1:yy,y2:yy,class:'ab-grid-line'}),element('text',{x:x0-4,y:yy+3,'text-anchor':'end',class:'ab-axis-text'},String(tick)));
+ }
+ for(let i=0;i<=4;i++){
+  const t=a.duration*i/4,xx=x(t);grid.append(element('line',{x1:xx,x2:xx,y1:y0,y2:y0+height,class:'ab-grid-line'}),element('text',{x:xx,y:161,'text-anchor':i===0?'start':i===4?'end':'middle',class:'ab-axis-text'},t.toFixed(2)+' s'));
+ }
+ const path=e=>e.windows.map((w,i)=>(i?'L':'M')+x(w.start).toFixed(2)+' '+y(w[measure]).toFixed(2)+' H'+x(w.end).toFixed(2)).join(' ');
+ $('A').setAttribute('d',path(a));$('B').setAttribute('d',path(b));
+ slider.max=String(a.windows.length-1);const index=Math.max(0,Math.min(a.windows.length-1,Number(slider.value)||0));slider.value=String(index);
+ const wa=a.windows[index],wb=b.windows[index],xx=x((wa.start+wa.end)/2);
+ $('Cursor').setAttribute('x1',String(xx));$('Cursor').setAttribute('x2',String(xx));
+ const fmt=v=>v===null?'−∞':v.toFixed(1),value=wa.start.toFixed(3)+'–'+wa.end.toFixed(3)+' s · A '+fmt(wa[measure])+' / B '+fmt(wb[measure])+' dBFS';
+ $('Values').textContent=value;slider.setAttribute('aria-valuetext',value);
+}
+for(const id of ['Level','Metric','Window'])document.getElementById('enhancerABTemporal'+id).addEventListener(id==='Window'?'input':'change',renderABTemporal);
 function syncABReference(){
  const $=id=>document.getElementById('enhancerAB'+id),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.abReferenceUi(lang),common=OpsisFeatureGuide.catalogUi(lang);
  const source=OpsisFeatureGuide.abSourceUi(lang);
@@ -3614,7 +3645,8 @@ function syncABReference(){
  $('FileNote').hidden=!!abReferenceFile;$('Measure').textContent=ui.title;$('Measure').disabled=abMeasureBusy||!enhancerAB.A||!enhancerAB.B;
  $('Measures').hidden=!abMeasured;
  $('ReferenceStatus').textContent=abMeasureBusy?common.scanning:abMeasureError?(abReferenceFile?source.error:common.error):abMeasured?'Δ LUFS = '+Math.abs(abMeasured.A.matched-abMeasured.B.matched).toFixed(2):'';
- if(abMeasured)for(const slot of ['A','B'])for(const [id,k] of [['Original','lufs'],['Peak','peak'],['Attenuation','attenuation'],['Matched','matched']])$(slot+id).textContent=abMeasured[slot][k].toFixed(2);
+ if(abMeasured)for(const slot of ['A','B'])for(const [id,k] of [['Original','lufs'],['Peak','peak'],['Attenuation','attenuation'],['Matched','matched'],['MatchedPeak','matchedPeak']])$(slot+id).textContent=abMeasured[slot][k].toFixed(2);
+ renderABTemporal();
 }
 async function decodeABReference(file){
  if(!file||!Number.isSafeInteger(file.size)||file.size<44||file.size>8*1024*1024)throw Error('reference-size');
@@ -3665,7 +3697,9 @@ async function runABReference(){
    const attenuated=r.channels.map(c=>Float32Array.from(c,v=>v*gain));
    const matched=WaveframeAudio.integratedLufs(attenuated,rate),matchedPeak=WaveframeAudio.truePeakDb(attenuated);
    if(!Number.isFinite(matched)||!Number.isFinite(matchedPeak)||matchedPeak>-.99)throw Error('unmeasurable');
-   measured[slot]={lufs:r.lufs,peak:r.peak,attenuation:plan[slot],matched,matchedPeak};
+   const originalEnvelope=WaveframeAudio.abTemporalEnvelope(r.channels,rate),matchedEnvelope=WaveframeAudio.abTemporalEnvelope(attenuated,rate);
+   if(!originalEnvelope||!matchedEnvelope)throw Error('unmeasurable-envelope');
+   measured[slot]={lufs:r.lufs,peak:r.peak,attenuation:plan[slot],matched,matchedPeak,envelope:{original:originalEnvelope,matched:matchedEnvelope}};
   }
   if(epoch===abMeasureEpoch)abMeasured=measured;
  }catch{if(epoch===abMeasureEpoch)abMeasureError=true;}
@@ -5556,10 +5590,18 @@ window.__selfTest = async function () {
         check('A/B actual decoded PCM reference crops and duplicates mono',excerpt.length===144000&&excerpt.numberOfChannels===2&&excerpt.getChannelData(0)[501]===excerpt.getChannelData(1)[501]);
         await runABReference();
         check('A/B actual WAV reference measures and matches without changing live state',!!abMeasured&&abMeasured.B.lufs-abMeasured.A.lufs>4&&Math.abs(abMeasured.A.matched-abMeasured.B.matched)<.15&&JSON.stringify(engine.state)===before);
+        check('A/B measured matched peak is displayed without exceeding target ceiling',document.getElementById('enhancerABBMatchedPeak').textContent===abMeasured?.B.matchedPeak.toFixed(2)&&abMeasured.B.matchedPeak<=-.99);
+        const chart=document.getElementById('enhancerABTemporal'),mode=document.getElementById('enhancerABTemporalLevel'),metric=document.getElementById('enhancerABTemporalMetric'),slider=document.getElementById('enhancerABTemporalWindow');
+        const env=abMeasured?.B.envelope,raw=env?.original.windows[20],matched=env?.matched.windows[20];
+        check('A/B actual rendered temporal envelopes include tail and matched samples',env?.original.windows.length===80&&env.original.duration===4&&Number.isFinite(raw?.rms)&&Math.abs(raw.rms+abMeasured.B.attenuation-matched.rms)<.001&&!chart.hidden);
+        mode.value='original';mode.dispatchEvent(new Event('change'));metric.value='peak';metric.dispatchEvent(new Event('change'));slider.value='20';slider.dispatchEvent(new Event('input'));
+        check('A/B temporal chart uses selected measured window and metric',document.getElementById('enhancerABTemporalValues').textContent.includes(raw.peak.toFixed(1)+' dBFS')&&document.getElementById('enhancerABTemporalB').getAttribute('d').split('H').length===81);
+        mode.value='matched';metric.value='rms';slider.value='0';renderABTemporal();
         selectFile(new File([new Uint8Array(64)],'bad.wav',{type:'audio/wav'}));await runABReference();
         check('A/B malformed WAV is rejected without synthetic fallback',abMeasureError&&!abMeasured&&document.getElementById('enhancerABMeasures').hidden);
         document.getElementById('enhancerABFileReset').click();
         check('A/B reference reset restores synthetic default',abReferenceFile===null&&!input.files.length&&!abMeasureError);
+        check('A/B temporal chart reset removes old plotted measurements',chart.hidden&&!document.getElementById('enhancerABTemporalB').hasAttribute('d')&&!document.getElementById('enhancerABTemporalValues').textContent);
 
       }finally{engine.setVolumeBoostDb(old);}
     }

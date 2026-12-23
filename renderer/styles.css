@@ -1945,3 +1945,21 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .enhancer-peak-hold :is(output,span,p,button) { overflow-wrap:anywhere; }
 #enhancerHoldState.over { color:var(--danger); font-weight:600; }
 @media(forced-colors:active){#enhancerHoldState.over{color:CanvasText;text-decoration:underline}}
+
+/* R5 actual A/B envelope, existing theme tokens and redundant stroke styles. */
+#enhancerABTemporal{margin-top:12px;padding-top:10px;border-top:1px solid var(--panel-border);min-width:0}
+#enhancerABTemporal[hidden]{display:none}
+#enhancerABTemporalPlot{display:block;width:100%;height:auto;max-height:230px;color:var(--text);overflow:visible}
+.ab-grid-line{stroke:currentColor;opacity:.16;stroke-width:.7}
+.ab-axis-text{fill:currentColor;font-size:9px;opacity:.8}
+.ab-line-a,.ab-line-b{stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.ab-line-a{stroke:var(--accent)}
+.ab-line-b{stroke:currentColor;stroke-dasharray:4 3}
+.ab-cursor{stroke:currentColor;stroke-width:1;opacity:.65}
+.ab-temporal-legend span{font-size:.78rem}
+.ab-legend-a,.ab-legend-b{display:inline-flex;align-items:center;gap:6px}
+.ab-legend-a::before,.ab-legend-b::before{content:'';display:inline-block;width:22px;border-top:2px solid currentColor}
+.ab-legend-a::before{border-color:var(--accent)}.ab-legend-b::before{border-top-style:dashed}
+#enhancerABTemporalWindow{display:block;width:100%;margin-block:5px}
+#enhancerABTemporalValues{display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(forced-colors:active){.ab-line-a{stroke:Highlight}.ab-line-b{stroke:CanvasText}.ab-legend-a::before{border-color:Highlight}}

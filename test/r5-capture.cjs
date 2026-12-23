@@ -125,6 +125,14 @@ async function capture(){
   const img=await win.webContents.capturePage(),file='enhancer-ab-wav-el.png',bytes=img.toPNG();if(img.isEmpty())throw Error('Empty WAV A/B capture');
   fs.writeFileSync(path.join(output,file),bytes);manifest.abWavReference.push({file,state,fixture:'original synthetic PCM WAV decoded by Chromium, no endpoint',sha256:crypto.createHash('sha256').update(bytes).digest('hex')});
   fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  manifest.abTemporal=[];
+  const temporal=await evaluate("(()=>{const box=document.getElementById('enhancerABTemporal'),mode=document.getElementById('enhancerABTemporalLevel'),metric=document.getElementById('enhancerABTemporalMetric'),slider=document.getElementById('enhancerABTemporalWindow');mode.value='original';metric.value='rms';slider.value='20';renderABTemporal();box.scrollIntoView({block:'center',behavior:'instant'});const r=box.getBoundingClientRect();return {visible:!box.hidden&&r.width>0&&r.top<innerHeight&&r.bottom>0,windows:abMeasured.B.envelope.original.windows.length,duration:abMeasured.B.envelope.original.duration,values:document.getElementById('enhancerABTemporalValues').textContent,paths:['A','B'].map(id=>document.getElementById('enhancerABTemporal'+id).getAttribute('d').split('H').length-1),level:mode.value,metric:metric.value};})()");
+  if(!temporal.visible||temporal.windows!==80||temporal.duration!==4||temporal.paths.some(n=>n!==80)||!temporal.values.includes('dBFS'))throw Error('Actual temporal A/B evidence '+JSON.stringify(temporal));
+  await delay(350);
+  const graph=await win.webContents.capturePage(),graphFile='enhancer-ab-temporal-el.png',graphBytes=graph.toPNG();if(graph.isEmpty())throw Error('Empty temporal A/B capture');
+  fs.writeFileSync(path.join(output,graphFile),graphBytes);manifest.abTemporal.push({file:graphFile,state:temporal,fixture:'actual offline DSP output from the same generated PCM reference',sha256:crypto.createHash('sha256').update(graphBytes).digest('hex')});
+  fs.writeFileSync(path.join(output,'manifest.json'),JSON.stringify(manifest,null,2));
+  console.log('PASS actual temporal A/B reference screenshot 1/1');
   await evaluate("(()=>{document.getElementById('enhancerABFileReset').click();enhancerAB.A=null;enhancerAB.B=null;lastABAction=null;syncEnhancerAB();})()");
  }
  console.log('PASS actual WAV A/B reference screenshot 1/1');

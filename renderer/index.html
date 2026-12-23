@@ -399,8 +399,27 @@
                 <span>dBTP ≈</span><output id="enhancerABAPeak">—</output><output id="enhancerABBPeak">—</output>
                 <span>Δ dB</span><output id="enhancerABAAttenuation">—</output><output id="enhancerABBAttenuation">—</output>
                 <span>LUFS ↓</span><output id="enhancerABAMatched">—</output><output id="enhancerABBMatched">—</output>
+                <span>dBTP ≈ ↓</span><output id="enhancerABAMatchedPeak">—</output><output id="enhancerABBMatchedPeak">—</output>
               </div>
               <p id="enhancerABReferenceStatus" class="hint" role="status"></p>
+              <section id="enhancerABTemporal" hidden aria-labelledby="enhancerABTemporalTitle">
+                <h4 id="enhancerABTemporalTitle">Χρονική σύγκριση A/B</h4>
+                <div class="enhancer-device-controls">
+                  <select id="enhancerABTemporalLevel" aria-label="Στάθμη"><option value="matched">Εξισωμένη στάθμη</option><option value="original">Αρχική στάθμη</option></select>
+                  <select id="enhancerABTemporalMetric" aria-label="Μέτρηση"><option value="rms">RMS</option><option value="peak">Κορυφές δείγματος</option></select>
+                </div>
+                <svg id="enhancerABTemporalPlot" viewBox="0 0 360 174" role="img" aria-labelledby="enhancerABTemporalTitle">
+                  <g id="enhancerABTemporalGrid"></g>
+                  <path id="enhancerABTemporalA" class="ab-line-a" fill="none"/>
+                  <path id="enhancerABTemporalB" class="ab-line-b" fill="none"/>
+                  <line id="enhancerABTemporalCursor" class="ab-cursor" y1="8" y2="144"/>
+                </svg>
+                <div class="enhancer-device-controls ab-temporal-legend"><span class="ab-legend-a">A</span><span class="ab-legend-b">B</span><span>dBFS</span></div>
+                <label for="enhancerABTemporalWindow" id="enhancerABTemporalTime">Χρόνος</label>
+                <input type="range" id="enhancerABTemporalWindow" min="0" max="79" step="1" value="0">
+                <output id="enhancerABTemporalValues"></output>
+                <p id="enhancerABTemporalNote" class="hint"></p>
+              </section>
             </details>
             <details id="enhancerDeviceProfiles" class="enhancer-device-profiles">
               <summary id="enhancerDeviceTitle">Προφίλ συσκευών ήχου</summary>

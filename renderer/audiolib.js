@@ -264,5 +264,24 @@
     if(seconds<.5||seconds>30)return null;
     return {channels:format.channels,sampleRate:format.rate,frames,seconds};
   }
-  return { abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  // Bounded temporal envelope of the existing rendered A/B buffer.
+  // Non-overlapping windows; sample peak and unweighted pooled RMS (not LUFS).
+  // Silence is null so the summary can be serialized without fake finite values.
+  function abTemporalEnvelope(channels,rate,bins=80){
+    if(!Array.isArray(channels)||channels.length<1||channels.length>2||!Number.isInteger(rate)||rate<8000||rate>96000||!Number.isInteger(bins)||bins<1||bins>120)return null;
+    const n=channels[0]?.length;
+    if(!Number.isSafeInteger(n)||n<bins||n>4*rate+1||channels.some(c=>!(c instanceof Float32Array)||c.length!==n))return null;
+    const windows=[],db=v=>v===0?null:20*Math.log10(v);
+    for(let i=0;i<bins;i++){
+      const start=Math.floor(i*n/bins),end=Math.floor((i+1)*n/bins);
+      let peak=0,sum=0;
+      for(const c of channels)for(let k=start;k<end;k++){
+        const v=c[k];if(!Number.isFinite(v))return null;
+        peak=Math.max(peak,Math.abs(v));sum+=v*v;
+      }
+      windows.push({start:start/rate,end:end/rate,peak:db(peak),rms:db(Math.sqrt(sum/((end-start)*channels.length)))});
+    }
+    return {duration:n/rate,windows};
+  }
+  return { abTemporalEnvelope,abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });
