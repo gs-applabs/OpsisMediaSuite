@@ -552,7 +552,7 @@ test('R5 search additions preserve the entire baseline identity set and use loca
   for(const id of added){
    const row=localized.find(r=>r.target===id);assert.equal(row.titleLang,lang);assert.ok(row.title&&row.description);
    assert.ok(guide.list(lang,row.title).some(r=>r.target===id),id+' '+lang);
-   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle"].includes(id)?lang:lang==='el'?'el':'en');
+   assert.equal(row.descriptionLang,["homeNowTitle","homeQueueTitle","homeWorkspacesTitle","playlistLibraryView","playlistResizeHandle","enhancerViewMode","enhancerABTitle","enhancerSignalTitle","subtitleCenterHeading","videoQuickTitle","visualTreatmentSeg","workspaceContextToggle"].includes(id)?lang:lang==='el'?'el':'en');
   }
  }
  const oldPrefs={favorites:baseline,rememberRecent:false,recent:[]};
@@ -843,4 +843,9 @@ test('all Subtitle Center guide routes are explicitly translated across 20 local
 test('all Video workspace guide routes are explicitly translated across 20 locales',()=>{
  const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
  for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='video');assert.equal(rows.length,28);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>x.target===row.target);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===row.target));assert.ok(guide.list(lang,row.title).some(x=>x.target===row.target));}}
+});
+
+test('all Settings workspace guide routes are explicitly translated across 20 locales',()=>{
+ const langs=["el","en","fr","de","es","it","pt","ru","tr","pl","nl","sv","da","no","fi","cs","sk","hu","ro","uk"];
+ for(const lang of langs){const rows=guide.list(lang).filter(x=>x.tab==='settings');assert.equal(rows.length,19);for(const row of rows){assert.equal(row.descriptionLang,lang);assert.equal(row.titleLang,lang);const en=guide.list('en').find(x=>x.target===row.target);if(lang!=='en')assert.notEqual(row.description,en.description);assert.ok(guide.list(lang,en.title).some(x=>x.target===row.target));assert.ok(guide.list(lang,row.title).some(x=>x.target===row.target));}}
 });

@@ -5717,7 +5717,1415 @@ const videoGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: complete Settings workspace guide routes.
+const settingsGuideIds=["depsPanel","btnBackupExport","btnShowTutorial","swNotifyUpdates","langTrack","skinGrid","bgGrid","swAutostart","swTrackNotif","btnOpenHelp","btnOpenFamily","layoutSeg","btnStyleSeg","accentColorPicker","hueModeSeg","btnBackupImport","btnMediaFlyout","visualTreatmentSeg","workspaceContextToggle"];
+const settingsGuideLocales={
+  "fr": [
+    [
+      "Dépendances et FFmpeg",
+      "Vérifiez la disponibilité et installez seulement après confirmation."
+    ],
+    [
+      "Sauvegarde des paramètres",
+      "Exportez et restaurez les paramètres et la liste de lecture."
+    ],
+    [
+      "Guide de bienvenue et historique",
+      "Rouvrez le guide, l’aide ou la famille Opsis."
+    ],
+    [
+      "Mises à jour de l’application",
+      "Recherchez les nouvelles versions sans installation automatique."
+    ],
+    [
+      "Langue de l’application",
+      "Choisissez parmi les langues disponibles."
+    ],
+    [
+      "Thèmes d’apparence",
+      "Choisissez thème, disposition, style des boutons et couleur d’accent."
+    ],
+    [
+      "Arrière-plans animés",
+      "Choisissez l’arrière-plan, la teinte ou désactivez-le."
+    ],
+    [
+      "Démarrage Windows",
+      "Choisissez si l’application démarre avec Windows."
+    ],
+    [
+      "Notifications de piste",
+      "Choisissez d’afficher ou non une notification lors du changement de piste."
+    ],
+    [
+      "Aide et historique des versions",
+      "Ouvrez les instructions, l’historique des versions et les licences."
+    ],
+    [
+      "Famille OPSIS",
+      "Consultez les applications compatibles de la famille."
+    ],
+    [
+      "Disposition de fenêtre",
+      "Choisissez la disposition par défaut ou classique."
+    ],
+    [
+      "Style des boutons",
+      "Choisissez l’apparence des boutons de lecture."
+    ],
+    [
+      "Couleur d’accent",
+      "Personnalisez l’accent ou réinitialisez le thème."
+    ],
+    [
+      "Teinte de l’arrière-plan animé",
+      "Choisissez une teinte automatique ou manuelle."
+    ],
+    [
+      "Restaurer les paramètres",
+      "Sélectionnez une sauvegarde des paramètres. L’application se recharge."
+    ],
+    [
+      "Commandes multimédias flottantes locales",
+      "Ouvrez les commandes flottantes audio/vidéo avec déplacement temporel, volume et sourdine. Affichage automatique facultatif au changement de titre ; ne commande pas les autres applications."
+    ],
+    [
+      "Traitement visuel",
+      "Choisissez le traitement visuel indépendamment du thème, de la disposition et du matériau de fenêtre."
+    ],
+    [
+      "Raccourcis",
+      "Réduisez ou développez la barre de raccourcis pour chaque disposition."
+    ]
+  ],
+  "de": [
+    [
+      "Abhängigkeiten und FFmpeg",
+      "Prüfen Sie die Verfügbarkeit und installieren Sie erst nach Bestätigung."
+    ],
+    [
+      "Einstellungssicherung",
+      "Exportieren und restaurieren Sie Einstellungen und Wiedergabeliste."
+    ],
+    [
+      "Willkommensanleitung und Verlauf",
+      "Öffnen Sie die Anleitung, Hilfe oder Opsis-Familie erneut."
+    ],
+    [
+      "Anwendungsupdates",
+      "Suchen Sie nach Versionen ohne automatische Installation."
+    ],
+    [
+      "Anwendungssprache",
+      "Wählen Sie eine der verfügbaren Sprachen."
+    ],
+    [
+      "Darstellungsthemen",
+      "Wählen Sie Thema, Layout, Schaltflächenstil und Akzentfarbe."
+    ],
+    [
+      "Animierte Hintergründe",
+      "Wählen Sie Hintergrund und Farbton oder deaktivieren Sie ihn."
+    ],
+    [
+      "Windows-Start",
+      "Wählen Sie, ob die Anwendung mit Windows startet."
+    ],
+    [
+      "Titelbenachrichtigungen",
+      "Wählen Sie, ob beim Titelwechsel Benachrichtigungen erscheinen."
+    ],
+    [
+      "Hilfe und Versionsverlauf",
+      "Öffnen Sie Anleitungen, Versionsverlauf und Lizenzen."
+    ],
+    [
+      "OPSIS-Familie",
+      "Sehen Sie die kompatiblen Familienanwendungen an."
+    ],
+    [
+      "Fensterlayout",
+      "Wählen Sie Standard- oder klassisches Layout."
+    ],
+    [
+      "Schaltflächenstil",
+      "Wählen Sie das Aussehen der Wiedergabeschaltflächen."
+    ],
+    [
+      "Akzentfarbe",
+      "Passen Sie die Akzentfarbe an oder setzen Sie das Thema zurück."
+    ],
+    [
+      "Farbton animierter Hintergründe",
+      "Wählen Sie automatischen oder manuellen Farbton."
+    ],
+    [
+      "Einstellungen wiederherstellen",
+      "Wählen Sie eine Einstellungssicherung. Die Anwendung wird neu geladen."
+    ],
+    [
+      "Lokale schwebende Mediensteuerung",
+      "Öffnen Sie schwebende Musik-/Videosteuerung mit Zeitsuche, Lautstärke und Stummschaltung. Optionale automatische Anzeige bei neuem Titel; steuert keine anderen Anwendungen."
+    ],
+    [
+      "Visuelle Gestaltung",
+      "Wählen Sie die visuelle Gestaltung unabhängig von Skin, Layout und Fenstermaterial."
+    ],
+    [
+      "Verknüpfungen",
+      "Klappen Sie die Verknüpfungsleiste pro Layout ein oder aus."
+    ]
+  ],
+  "es": [
+    [
+      "Dependencias y FFmpeg",
+      "Comprueba la disponibilidad e instala solo tras confirmar."
+    ],
+    [
+      "Copia de seguridad de ajustes",
+      "Exporta y restaura ajustes y lista de reproducción."
+    ],
+    [
+      "Guía de bienvenida e historial",
+      "Vuelve a abrir la guía, la ayuda o la familia Opsis."
+    ],
+    [
+      "Actualizaciones de la aplicación",
+      "Busca versiones sin instalación automática."
+    ],
+    [
+      "Idioma de la aplicación",
+      "Elige entre los idiomas disponibles."
+    ],
+    [
+      "Temas de apariencia",
+      "Elige tema, diseño, estilo de botones y color de acento."
+    ],
+    [
+      "Fondos animados",
+      "Elige el fondo, el matiz o desactívalo."
+    ],
+    [
+      "Inicio con Windows",
+      "Elige si la aplicación se inicia con Windows."
+    ],
+    [
+      "Notificaciones de pista",
+      "Elige si se muestran notificaciones al cambiar de pista."
+    ],
+    [
+      "Ayuda e historial de versiones",
+      "Abre instrucciones, historial de versiones y licencias."
+    ],
+    [
+      "Familia OPSIS",
+      "Consulta las aplicaciones compatibles de la familia."
+    ],
+    [
+      "Diseño de ventana",
+      "Elige el diseño predeterminado o clásico."
+    ],
+    [
+      "Estilo de botones",
+      "Elige el aspecto de los botones de reproducción."
+    ],
+    [
+      "Color de acento",
+      "Personaliza el acento o restablece el tema."
+    ],
+    [
+      "Matiz del fondo animado",
+      "Elige matiz automático o manual."
+    ],
+    [
+      "Restaurar ajustes",
+      "Selecciona una copia de ajustes. La aplicación se recarga."
+    ],
+    [
+      "Controles multimedia flotantes locales",
+      "Abre controles flotantes de música/vídeo con desplazamiento temporal, volumen y silencio. Aparición automática opcional al cambiar el título; no controla otras aplicaciones."
+    ],
+    [
+      "Tratamiento visual",
+      "Elige el tratamiento visual independientemente del tema, diseño y material de ventana."
+    ],
+    [
+      "Atajos",
+      "Contrae o expande la barra de atajos por diseño."
+    ]
+  ],
+  "it": [
+    [
+      "Dipendenze e FFmpeg",
+      "Verifica la disponibilità e installa solo dopo conferma."
+    ],
+    [
+      "Backup delle impostazioni",
+      "Esporta e ripristina impostazioni e playlist."
+    ],
+    [
+      "Guida introduttiva e cronologia",
+      "Riapri la guida, la Guida in linea o la famiglia Opsis."
+    ],
+    [
+      "Aggiornamenti applicazione",
+      "Verifica le versioni senza installazione automatica."
+    ],
+    [
+      "Lingua applicazione",
+      "Scegli tra le lingue disponibili."
+    ],
+    [
+      "Temi di aspetto",
+      "Scegli tema, layout, stile dei pulsanti e colore di accento."
+    ],
+    [
+      "Sfondi animati",
+      "Scegli sfondo e tonalità oppure disattivalo."
+    ],
+    [
+      "Avvio con Windows",
+      "Scegli se avviare l’applicazione con Windows."
+    ],
+    [
+      "Notifiche brani",
+      "Scegli se mostrare notifiche al cambio del brano."
+    ],
+    [
+      "Guida e cronologia versioni",
+      "Apri istruzioni, cronologia versioni e licenze."
+    ],
+    [
+      "Famiglia OPSIS",
+      "Visualizza le applicazioni compatibili della famiglia."
+    ],
+    [
+      "Layout finestra",
+      "Scegli il layout predefinito o classico."
+    ],
+    [
+      "Stile dei pulsanti",
+      "Scegli l’aspetto dei pulsanti di riproduzione."
+    ],
+    [
+      "Colore di accento",
+      "Personalizza l’accento o ripristina il tema."
+    ],
+    [
+      "Tonalità sfondo animato",
+      "Scegli tonalità automatica o manuale."
+    ],
+    [
+      "Ripristina impostazioni",
+      "Seleziona un backup delle impostazioni. L’applicazione si ricarica."
+    ],
+    [
+      "Controlli multimediali mobili locali",
+      "Apri controlli mobili musica/video con ricerca temporale, volume e silenziamento. Visualizzazione automatica facoltativa al nuovo titolo; non controlla altre applicazioni."
+    ],
+    [
+      "Trattamento visivo",
+      "Scegli il trattamento visivo indipendentemente da tema, layout e materiale della finestra."
+    ],
+    [
+      "Scorciatoie",
+      "Comprimi o espandi la barra delle scorciatoie per layout."
+    ]
+  ],
+  "pt": [
+    [
+      "Dependências e FFmpeg",
+      "Verifique a disponibilidade e instale apenas após confirmação."
+    ],
+    [
+      "Cópia de segurança das definições",
+      "Exporte e restaure definições e lista de reprodução."
+    ],
+    [
+      "Guia de boas-vindas e histórico",
+      "Reabra o guia, a Ajuda ou a família Opsis."
+    ],
+    [
+      "Atualizações da aplicação",
+      "Procure versões sem instalação automática."
+    ],
+    [
+      "Idioma da aplicação",
+      "Escolha entre os idiomas disponíveis."
+    ],
+    [
+      "Temas de aparência",
+      "Escolha tema, disposição, estilo dos botões e cor de destaque."
+    ],
+    [
+      "Fundos animados",
+      "Escolha fundo e tonalidade ou desative-o."
+    ],
+    [
+      "Arranque com Windows",
+      "Escolha se a aplicação inicia com o Windows."
+    ],
+    [
+      "Notificações de faixa",
+      "Escolha se pretende mostrar notificações ao mudar de faixa."
+    ],
+    [
+      "Ajuda e histórico de versões",
+      "Abra instruções, histórico de versões e licenças."
+    ],
+    [
+      "Família OPSIS",
+      "Veja as aplicações compatíveis da família."
+    ],
+    [
+      "Disposição da janela",
+      "Escolha a disposição predefinida ou clássica."
+    ],
+    [
+      "Estilo dos botões",
+      "Escolha o aspeto dos botões de reprodução."
+    ],
+    [
+      "Cor de destaque",
+      "Personalize o destaque ou reponha o tema."
+    ],
+    [
+      "Tonalidade do fundo animado",
+      "Escolha tonalidade automática ou manual."
+    ],
+    [
+      "Restaurar definições",
+      "Selecione uma cópia das definições. A aplicação é recarregada."
+    ],
+    [
+      "Controlos multimédia flutuantes locais",
+      "Abra controlos flutuantes de música/vídeo com pesquisa temporal, volume e silenciamento. Apresentação automática opcional ao mudar de título; não controla outras aplicações."
+    ],
+    [
+      "Tratamento visual",
+      "Escolha o tratamento visual independentemente do tema, disposição e material da janela."
+    ],
+    [
+      "Atalhos",
+      "Recolha ou expanda a barra de atalhos por disposição."
+    ]
+  ],
+  "ru": [
+    [
+      "Зависимости и FFmpeg",
+      "Проверьте доступность и устанавливайте только после подтверждения."
+    ],
+    [
+      "Резервная копия настроек",
+      "Экспортируйте и восстанавливайте настройки и плейлист."
+    ],
+    [
+      "Вводное руководство и история",
+      "Снова откройте руководство, справку или семейство Opsis."
+    ],
+    [
+      "Обновления приложения",
+      "Проверяйте версии без автоматической установки."
+    ],
+    [
+      "Язык приложения",
+      "Выберите из доступных языков."
+    ],
+    [
+      "Темы оформления",
+      "Выберите тему, компоновку, стиль кнопок и акцентный цвет."
+    ],
+    [
+      "Анимированные фоны",
+      "Выберите фон, оттенок или отключите его."
+    ],
+    [
+      "Запуск с Windows",
+      "Выберите, запускать ли приложение вместе с Windows."
+    ],
+    [
+      "Уведомления о композициях",
+      "Выберите, показывать ли уведомления при смене композиции."
+    ],
+    [
+      "Справка и история версий",
+      "Откройте инструкции, историю версий и лицензии."
+    ],
+    [
+      "Семейство OPSIS",
+      "Просмотрите совместимые приложения семейства."
+    ],
+    [
+      "Компоновка окна",
+      "Выберите стандартную или классическую компоновку."
+    ],
+    [
+      "Стиль кнопок",
+      "Выберите внешний вид кнопок воспроизведения."
+    ],
+    [
+      "Акцентный цвет",
+      "Настройте акцент или сбросьте тему."
+    ],
+    [
+      "Оттенок анимированного фона",
+      "Выберите автоматический или ручной оттенок."
+    ],
+    [
+      "Восстановить настройки",
+      "Выберите резервную копию настроек. Приложение перезагрузится."
+    ],
+    [
+      "Локальная плавающая панель медиа",
+      "Откройте плавающее управление музыкой и видео с перемоткой, громкостью и отключением звука. Возможен автоматический показ при смене названия; другие приложения не управляются."
+    ],
+    [
+      "Визуальная обработка",
+      "Выберите визуальную обработку независимо от темы, компоновки и материала окна."
+    ],
+    [
+      "Ярлыки",
+      "Сверните или разверните панель ярлыков для каждой компоновки."
+    ]
+  ],
+  "tr": [
+    [
+      "Bağımlılıklar ve FFmpeg",
+      "Kullanılabilirliği kontrol edin ve yalnızca onaydan sonra yükleyin."
+    ],
+    [
+      "Ayar yedeği",
+      "Ayarları ve çalma listesini dışa aktarın ve geri yükleyin."
+    ],
+    [
+      "Karşılama kılavuzu ve geçmiş",
+      "Kılavuzu, Yardım'ı veya Opsis ailesini yeniden açın."
+    ],
+    [
+      "Uygulama güncellemeleri",
+      "Otomatik kurulum olmadan sürümleri kontrol edin."
+    ],
+    [
+      "Uygulama dili",
+      "Kullanılabilir dillerden birini seçin."
+    ],
+    [
+      "Görünüm temaları",
+      "Tema, düzen, düğme stili ve vurgu rengini seçin."
+    ],
+    [
+      "Hareketli arka planlar",
+      "Arka planı, renk tonunu seçin veya devre dışı bırakın."
+    ],
+    [
+      "Windows başlangıcı",
+      "Uygulamanın Windows ile başlatılıp başlatılmayacağını seçin."
+    ],
+    [
+      "Parça bildirimleri",
+      "Parça değiştiğinde bildirim gösterilip gösterilmeyeceğini seçin."
+    ],
+    [
+      "Yardım ve sürüm geçmişi",
+      "Talimatları, sürüm geçmişini ve lisansları açın."
+    ],
+    [
+      "OPSIS ailesi",
+      "Uyumlu aile uygulamalarını görüntüleyin."
+    ],
+    [
+      "Pencere düzeni",
+      "Varsayılan veya klasik düzeni seçin."
+    ],
+    [
+      "Düğme stili",
+      "Oynatma düğmelerinin görünümünü seçin."
+    ],
+    [
+      "Vurgu rengi",
+      "Vurgu rengini özelleştirin veya temayı sıfırlayın."
+    ],
+    [
+      "Hareketli arka plan tonu",
+      "Otomatik veya manuel renk tonunu seçin."
+    ],
+    [
+      "Ayarları geri yükle",
+      "Bir ayar yedeği seçin. Uygulama yeniden yüklenir."
+    ],
+    [
+      "Yerel kayan medya denetimleri",
+      "Zaman konumu, ses düzeyi ve sessiz denetimli kayan müzik/video panelini açın. Yeni başlıkta isteğe bağlı otomatik gösterim; diğer uygulamaları denetlemez."
+    ],
+    [
+      "Görsel işleme",
+      "Görsel işlemeyi tema, düzen ve pencere malzemesinden bağımsız seçin."
+    ],
+    [
+      "Kısayollar",
+      "Her düzen için kısayol çubuğunu daraltın veya genişletin."
+    ]
+  ],
+  "pl": [
+    [
+      "Zależności i FFmpeg",
+      "Sprawdź dostępność i instaluj dopiero po potwierdzeniu."
+    ],
+    [
+      "Kopia zapasowa ustawień",
+      "Eksportuj i przywracaj ustawienia i listę odtwarzania."
+    ],
+    [
+      "Przewodnik powitalny i historia",
+      "Otwórz ponownie przewodnik, Pomoc lub rodzinę Opsis."
+    ],
+    [
+      "Aktualizacje aplikacji",
+      "Sprawdzaj wersje bez automatycznej instalacji."
+    ],
+    [
+      "Język aplikacji",
+      "Wybierz spośród dostępnych języków."
+    ],
+    [
+      "Motywy wyglądu",
+      "Wybierz motyw, układ, styl przycisków i kolor akcentu."
+    ],
+    [
+      "Animowane tła",
+      "Wybierz tło, odcień lub wyłącz je."
+    ],
+    [
+      "Uruchamianie z Windows",
+      "Wybierz, czy aplikacja uruchamia się wraz z Windows."
+    ],
+    [
+      "Powiadomienia o utworach",
+      "Wybierz, czy wyświetlać powiadomienia przy zmianie utworu."
+    ],
+    [
+      "Pomoc i historia wersji",
+      "Otwórz instrukcje, historię wersji i licencje."
+    ],
+    [
+      "Rodzina OPSIS",
+      "Zobacz zgodne aplikacje rodziny."
+    ],
+    [
+      "Układ okna",
+      "Wybierz układ domyślny lub klasyczny."
+    ],
+    [
+      "Styl przycisków",
+      "Wybierz wygląd przycisków odtwarzania."
+    ],
+    [
+      "Kolor akcentu",
+      "Dostosuj akcent lub zresetuj motyw."
+    ],
+    [
+      "Odcień animowanego tła",
+      "Wybierz odcień automatyczny lub ręczny."
+    ],
+    [
+      "Przywróć ustawienia",
+      "Wybierz kopię ustawień. Aplikacja przeładuje się."
+    ],
+    [
+      "Lokalny pływający panel multimediów",
+      "Otwórz pływające sterowanie muzyką i wideo z przewijaniem, głośnością i wyciszeniem. Opcjonalne automatyczne wyświetlanie przy nowym tytule; nie steruje innymi aplikacjami."
+    ],
+    [
+      "Efekt wizualny",
+      "Wybierz efekt wizualny niezależnie od motywu, układu i materiału okna."
+    ],
+    [
+      "Skróty",
+      "Zwiń lub rozwiń pasek skrótów dla układu."
+    ]
+  ],
+  "nl": [
+    [
+      "Afhankelijkheden en FFmpeg",
+      "Controleer beschikbaarheid en installeer pas na bevestiging."
+    ],
+    [
+      "Instellingenback-up",
+      "Exporteer en herstel instellingen en afspeellijst."
+    ],
+    [
+      "Welkomstgids en geschiedenis",
+      "Open de gids, Help of de Opsis-familie opnieuw."
+    ],
+    [
+      "Toepassingsupdates",
+      "Controleer versies zonder automatische installatie."
+    ],
+    [
+      "Toepassingstaal",
+      "Kies uit de beschikbare talen."
+    ],
+    [
+      "Uiterlijkthema's",
+      "Kies thema, indeling, knopstijl en accentkleur."
+    ],
+    [
+      "Geanimeerde achtergronden",
+      "Kies achtergrond, tint of schakel deze uit."
+    ],
+    [
+      "Starten met Windows",
+      "Kies of de toepassing met Windows start."
+    ],
+    [
+      "Trackmeldingen",
+      "Kies of meldingen bij trackwisselingen worden getoond."
+    ],
+    [
+      "Help en versiegeschiedenis",
+      "Open instructies, versiegeschiedenis en licenties."
+    ],
+    [
+      "OPSIS-familie",
+      "Bekijk de compatibele familietoepassingen."
+    ],
+    [
+      "Vensterindeling",
+      "Kies de standaard- of klassieke indeling."
+    ],
+    [
+      "Knopstijl",
+      "Kies het uiterlijk van afspeelknoppen."
+    ],
+    [
+      "Accentkleur",
+      "Pas het accent aan of herstel het thema."
+    ],
+    [
+      "Tint geanimeerde achtergrond",
+      "Kies automatische of handmatige tint."
+    ],
+    [
+      "Instellingen herstellen",
+      "Selecteer een instellingenback-up. De toepassing wordt opnieuw geladen."
+    ],
+    [
+      "Lokale zwevende mediabediening",
+      "Open zwevende muziek-/videobediening met tijdpositie, volume en dempen. Optionele automatische weergave bij nieuwe titel; bedient geen andere toepassingen."
+    ],
+    [
+      "Visuele behandeling",
+      "Kies de visuele behandeling onafhankelijk van skin, indeling en venstermateriaal."
+    ],
+    [
+      "Snelkoppelingen",
+      "Klap de snelkoppelingsbalk per indeling in of uit."
+    ]
+  ],
+  "sv": [
+    [
+      "Beroenden och FFmpeg",
+      "Kontrollera tillgänglighet och installera först efter bekräftelse."
+    ],
+    [
+      "Säkerhetskopia av inställningar",
+      "Exportera och återställ inställningar och spellista."
+    ],
+    [
+      "Välkomstguide och historik",
+      "Öppna guiden, Hjälp eller Opsis-familjen igen."
+    ],
+    [
+      "Programuppdateringar",
+      "Sök efter versioner utan automatisk installation."
+    ],
+    [
+      "Programspråk",
+      "Välj bland tillgängliga språk."
+    ],
+    [
+      "Utseendeteman",
+      "Välj tema, layout, knappstil och accentfärg."
+    ],
+    [
+      "Animerade bakgrunder",
+      "Välj bakgrund, nyans eller inaktivera den."
+    ],
+    [
+      "Start med Windows",
+      "Välj om programmet ska starta med Windows."
+    ],
+    [
+      "Spåraviseringar",
+      "Välj om aviseringar ska visas vid spårbyte."
+    ],
+    [
+      "Hjälp och versionshistorik",
+      "Öppna instruktioner, versionshistorik och licenser."
+    ],
+    [
+      "OPSIS-familjen",
+      "Visa kompatibla familjeprogram."
+    ],
+    [
+      "Fönsterlayout",
+      "Välj standardlayout eller klassisk layout."
+    ],
+    [
+      "Knappstil",
+      "Välj uppspelningsknapparnas utseende."
+    ],
+    [
+      "Accentfärg",
+      "Anpassa accentfärgen eller återställ temat."
+    ],
+    [
+      "Nyans för animerad bakgrund",
+      "Välj automatisk eller manuell nyans."
+    ],
+    [
+      "Återställ inställningar",
+      "Välj en säkerhetskopia av inställningarna. Programmet läses in på nytt."
+    ],
+    [
+      "Lokala flytande mediekontroller",
+      "Öppna flytande musik-/videokontroller med tidsposition, volym och ljud av. Valfri automatisk visning vid ny titel; styr inte andra program."
+    ],
+    [
+      "Visuell behandling",
+      "Välj visuell behandling oberoende av tema, layout och fönstermaterial."
+    ],
+    [
+      "Genvägar",
+      "Fäll ihop eller expandera genvägsfältet per layout."
+    ]
+  ],
+  "da": [
+    [
+      "Afhængigheder og FFmpeg",
+      "Kontrollér tilgængelighed, og installér først efter bekræftelse."
+    ],
+    [
+      "Sikkerhedskopi af indstillinger",
+      "Eksportér og gendan indstillinger og afspilningsliste."
+    ],
+    [
+      "Velkomstguide og historik",
+      "Åbn guiden, Hjælp eller Opsis-familien igen."
+    ],
+    [
+      "Programopdateringer",
+      "Søg efter versioner uden automatisk installation."
+    ],
+    [
+      "Programsprog",
+      "Vælg blandt tilgængelige sprog."
+    ],
+    [
+      "Udseendetemaer",
+      "Vælg tema, layout, knapstil og accentfarve."
+    ],
+    [
+      "Animerede baggrunde",
+      "Vælg baggrund, farvetone eller deaktivér den."
+    ],
+    [
+      "Start med Windows",
+      "Vælg, om programmet starter med Windows."
+    ],
+    [
+      "Nummernotifikationer",
+      "Vælg, om notifikationer skal vises ved nummerskift."
+    ],
+    [
+      "Hjælp og versionshistorik",
+      "Åbn instruktioner, versionshistorik og licenser."
+    ],
+    [
+      "OPSIS-familien",
+      "Se kompatible familieprogrammer."
+    ],
+    [
+      "Vindueslayout",
+      "Vælg standardlayout eller klassisk layout."
+    ],
+    [
+      "Knapstil",
+      "Vælg afspilningsknappernes udseende."
+    ],
+    [
+      "Accentfarve",
+      "Tilpas accentfarven eller nulstil temaet."
+    ],
+    [
+      "Farvetone for animeret baggrund",
+      "Vælg automatisk eller manuel farvetone."
+    ],
+    [
+      "Gendan indstillinger",
+      "Vælg en sikkerhedskopi af indstillinger. Programmet indlæses igen."
+    ],
+    [
+      "Lokale flydende mediekontroller",
+      "Åbn flydende musik-/videokontroller med tidsposition, lydstyrke og lyd fra. Valgfri automatisk visning ved ny titel; styrer ikke andre programmer."
+    ],
+    [
+      "Visuel behandling",
+      "Vælg visuel behandling uafhængigt af tema, layout og vinduesmateriale."
+    ],
+    [
+      "Genveje",
+      "Skjul eller udvid genvejslinjen pr. layout."
+    ]
+  ],
+  "no": [
+    [
+      "Avhengigheter og FFmpeg",
+      "Kontroller tilgjengelighet og installer først etter bekreftelse."
+    ],
+    [
+      "Sikkerhetskopi av innstillinger",
+      "Eksporter og gjenopprett innstillinger og spilleliste."
+    ],
+    [
+      "Velkomstveiledning og historikk",
+      "Åpne veiledningen, Hjelp eller Opsis-familien på nytt."
+    ],
+    [
+      "Programoppdateringer",
+      "Søk etter versjoner uten automatisk installasjon."
+    ],
+    [
+      "Programspråk",
+      "Velg blant tilgjengelige språk."
+    ],
+    [
+      "Utseendetemaer",
+      "Velg tema, oppsett, knappestil og aksentfarge."
+    ],
+    [
+      "Animerte bakgrunner",
+      "Velg bakgrunn, fargetone eller deaktiver den."
+    ],
+    [
+      "Start med Windows",
+      "Velg om programmet starter med Windows."
+    ],
+    [
+      "Sporvarsler",
+      "Velg om varsler skal vises ved sporbytte."
+    ],
+    [
+      "Hjelp og versjonshistorikk",
+      "Åpne instruksjoner, versjonshistorikk og lisenser."
+    ],
+    [
+      "OPSIS-familien",
+      "Vis kompatible familieprogrammer."
+    ],
+    [
+      "Vindusoppsett",
+      "Velg standardoppsett eller klassisk oppsett."
+    ],
+    [
+      "Knappestil",
+      "Velg utseendet til avspillingsknappene."
+    ],
+    [
+      "Aksentfarge",
+      "Tilpass aksentfargen eller tilbakestill temaet."
+    ],
+    [
+      "Fargetone for animert bakgrunn",
+      "Velg automatisk eller manuell fargetone."
+    ],
+    [
+      "Gjenopprett innstillinger",
+      "Velg en sikkerhetskopi av innstillingene. Programmet lastes på nytt."
+    ],
+    [
+      "Lokale flytende mediekontroller",
+      "Åpne flytende musikk-/videokontroller med tidsposisjon, volum og demping. Valgfri automatisk visning ved ny tittel; styrer ikke andre programmer."
+    ],
+    [
+      "Visuell behandling",
+      "Velg visuell behandling uavhengig av tema, oppsett og vindusmateriale."
+    ],
+    [
+      "Snarveier",
+      "Skjul eller utvid snarveilinjen per oppsett."
+    ]
+  ],
+  "fi": [
+    [
+      "Riippuvuudet ja FFmpeg",
+      "Tarkista saatavuus ja asenna vasta vahvistuksen jälkeen."
+    ],
+    [
+      "Asetusten varmuuskopio",
+      "Vie ja palauta asetukset ja soittolista."
+    ],
+    [
+      "Tervetulo-opas ja historia",
+      "Avaa opas, Ohje tai Opsis-perhe uudelleen."
+    ],
+    [
+      "Sovelluspäivitykset",
+      "Tarkista julkaisut ilman automaattista asennusta."
+    ],
+    [
+      "Sovelluksen kieli",
+      "Valitse käytettävissä olevista kielistä."
+    ],
+    [
+      "Ulkoasuteemat",
+      "Valitse teema, asettelu, painiketyyli ja korostusväri."
+    ],
+    [
+      "Animoidut taustat",
+      "Valitse tausta, sävy tai poista se käytöstä."
+    ],
+    [
+      "Käynnistys Windowsin mukana",
+      "Valitse, käynnistyykö sovellus Windowsin mukana."
+    ],
+    [
+      "Kappaleilmoitukset",
+      "Valitse, näytetäänkö ilmoituksia kappaleen vaihtuessa."
+    ],
+    [
+      "Ohje ja versiohistoria",
+      "Avaa ohjeet, versiohistoria ja lisenssit."
+    ],
+    [
+      "OPSIS-perhe",
+      "Näytä yhteensopivat perheen sovellukset."
+    ],
+    [
+      "Ikkunan asettelu",
+      "Valitse oletus- tai perinteinen asettelu."
+    ],
+    [
+      "Painiketyyli",
+      "Valitse toistopainikkeiden ulkoasu."
+    ],
+    [
+      "Korostusväri",
+      "Mukauta korostusta tai palauta teema."
+    ],
+    [
+      "Animoidun taustan sävy",
+      "Valitse automaattinen tai manuaalinen sävy."
+    ],
+    [
+      "Palauta asetukset",
+      "Valitse asetusten varmuuskopio. Sovellus ladataan uudelleen."
+    ],
+    [
+      "Paikalliset kelluvat mediaohjaimet",
+      "Avaa kelluvat musiikki- ja video-ohjaimet, joissa on aikasiirtymä, äänenvoimakkuus ja mykistys. Valinnainen automaattinen näyttö nimen vaihtuessa; ei ohjaa muita sovelluksia."
+    ],
+    [
+      "Visuaalinen käsittely",
+      "Valitse visuaalinen käsittely teemasta, asettelusta ja ikkunamateriaalista riippumatta."
+    ],
+    [
+      "Pikavalinnat",
+      "Supista tai laajenna pikavalintapalkki asettelukohtaisesti."
+    ]
+  ],
+  "cs": [
+    [
+      "Závislosti a FFmpeg",
+      "Zkontrolujte dostupnost a instalujte až po potvrzení."
+    ],
+    [
+      "Záloha nastavení",
+      "Exportujte a obnovujte nastavení a seznam skladeb."
+    ],
+    [
+      "Úvodní průvodce a historie",
+      "Znovu otevřete průvodce, Nápovědu nebo rodinu Opsis."
+    ],
+    [
+      "Aktualizace aplikace",
+      "Kontrolujte vydání bez automatické instalace."
+    ],
+    [
+      "Jazyk aplikace",
+      "Vyberte z dostupných jazyků."
+    ],
+    [
+      "Motivy vzhledu",
+      "Zvolte motiv, rozložení, styl tlačítek a barvu zvýraznění."
+    ],
+    [
+      "Animovaná pozadí",
+      "Zvolte pozadí, odstín nebo je vypněte."
+    ],
+    [
+      "Spuštění s Windows",
+      "Zvolte, zda se aplikace spouští s Windows."
+    ],
+    [
+      "Oznámení o skladbách",
+      "Zvolte, zda zobrazovat oznámení při změně skladby."
+    ],
+    [
+      "Nápověda a historie verzí",
+      "Otevřete pokyny, historii verzí a licence."
+    ],
+    [
+      "Rodina OPSIS",
+      "Zobrazte kompatibilní aplikace rodiny."
+    ],
+    [
+      "Rozložení okna",
+      "Zvolte výchozí nebo klasické rozložení."
+    ],
+    [
+      "Styl tlačítek",
+      "Zvolte vzhled tlačítek přehrávání."
+    ],
+    [
+      "Barva zvýraznění",
+      "Přizpůsobte zvýraznění nebo obnovte motiv."
+    ],
+    [
+      "Odstín animovaného pozadí",
+      "Zvolte automatický nebo ruční odstín."
+    ],
+    [
+      "Obnovit nastavení",
+      "Vyberte zálohu nastavení. Aplikace se znovu načte."
+    ],
+    [
+      "Místní plovoucí ovládání médií",
+      "Otevřete plovoucí ovládání hudby a videa s posunem, hlasitostí a ztlumením. Volitelné automatické zobrazení při novém názvu; neovládá jiné aplikace."
+    ],
+    [
+      "Vizuální úprava",
+      "Zvolte vizuální úpravu nezávisle na motivu, rozložení a materiálu okna."
+    ],
+    [
+      "Zkratky",
+      "Sbalte nebo rozbalte panel zkratek pro rozložení."
+    ]
+  ],
+  "sk": [
+    [
+      "Závislosti a FFmpeg",
+      "Skontrolujte dostupnosť a inštalujte až po potvrdení."
+    ],
+    [
+      "Záloha nastavení",
+      "Exportujte a obnovujte nastavenia a zoznam skladieb."
+    ],
+    [
+      "Úvodný sprievodca a história",
+      "Znova otvorte sprievodcu, Pomocníka alebo rodinu Opsis."
+    ],
+    [
+      "Aktualizácie aplikácie",
+      "Kontrolujte vydania bez automatickej inštalácie."
+    ],
+    [
+      "Jazyk aplikácie",
+      "Vyberte z dostupných jazykov."
+    ],
+    [
+      "Motívy vzhľadu",
+      "Zvoľte motív, rozloženie, štýl tlačidiel a farbu zvýraznenia."
+    ],
+    [
+      "Animované pozadia",
+      "Zvoľte pozadie, odtieň alebo ho vypnite."
+    ],
+    [
+      "Spustenie s Windows",
+      "Zvoľte, či sa aplikácia spúšťa s Windows."
+    ],
+    [
+      "Oznámenia o skladbách",
+      "Zvoľte, či sa majú zobrazovať oznámenia pri zmene skladby."
+    ],
+    [
+      "Pomocník a história verzií",
+      "Otvorte pokyny, históriu verzií a licencie."
+    ],
+    [
+      "Rodina OPSIS",
+      "Zobrazte kompatibilné aplikácie rodiny."
+    ],
+    [
+      "Rozloženie okna",
+      "Zvoľte predvolené alebo klasické rozloženie."
+    ],
+    [
+      "Štýl tlačidiel",
+      "Zvoľte vzhľad tlačidiel prehrávania."
+    ],
+    [
+      "Farba zvýraznenia",
+      "Prispôsobte zvýraznenie alebo obnovte motív."
+    ],
+    [
+      "Odtieň animovaného pozadia",
+      "Zvoľte automatický alebo ručný odtieň."
+    ],
+    [
+      "Obnoviť nastavenia",
+      "Vyberte zálohu nastavení. Aplikácia sa znova načíta."
+    ],
+    [
+      "Miestne plávajúce ovládanie médií",
+      "Otvorte plávajúce ovládanie hudby a videa s posunom, hlasitosťou a stlmením. Voliteľné automatické zobrazenie pri novom názve; neovláda iné aplikácie."
+    ],
+    [
+      "Vizuálna úprava",
+      "Zvoľte vizuálnu úpravu nezávisle od motívu, rozloženia a materiálu okna."
+    ],
+    [
+      "Skratky",
+      "Zbaľte alebo rozbaľte panel skratiek pre rozloženie."
+    ]
+  ],
+  "hu": [
+    [
+      "Függőségek és FFmpeg",
+      "Ellenőrizze az elérhetőséget, és csak megerősítés után telepítsen."
+    ],
+    [
+      "Beállítások biztonsági mentése",
+      "Exportálja és állítsa vissza a beállításokat és a lejátszási listát."
+    ],
+    [
+      "Üdvözlő útmutató és előzmények",
+      "Nyissa meg újra az útmutatót, a Súgót vagy az Opsis családot."
+    ],
+    [
+      "Alkalmazásfrissítések",
+      "Ellenőrizze a kiadásokat automatikus telepítés nélkül."
+    ],
+    [
+      "Alkalmazás nyelve",
+      "Válasszon az elérhető nyelvek közül."
+    ],
+    [
+      "Megjelenési témák",
+      "Válasszon témát, elrendezést, gombstílust és kiemelőszínt."
+    ],
+    [
+      "Animált hátterek",
+      "Válasszon hátteret, színárnyalatot vagy kapcsolja ki."
+    ],
+    [
+      "Indítás Windowszal",
+      "Válassza ki, hogy az alkalmazás a Windowszal induljon-e."
+    ],
+    [
+      "Számértesítések",
+      "Válassza ki, hogy számváltáskor legyen-e értesítés."
+    ],
+    [
+      "Súgó és verzióelőzmények",
+      "Nyissa meg az útmutatókat, verzióelőzményeket és licenceket."
+    ],
+    [
+      "OPSIS család",
+      "Tekintse meg a kompatibilis családi alkalmazásokat."
+    ],
+    [
+      "Ablakelrendezés",
+      "Válasszon alapértelmezett vagy klasszikus elrendezést."
+    ],
+    [
+      "Gombstílus",
+      "Válassza ki a lejátszógombok megjelenését."
+    ],
+    [
+      "Kiemelőszín",
+      "Szabja testre a kiemelést vagy állítsa vissza a témát."
+    ],
+    [
+      "Animált háttér színárnyalata",
+      "Válasszon automatikus vagy kézi színárnyalatot."
+    ],
+    [
+      "Beállítások visszaállítása",
+      "Válasszon biztonsági mentést a beállításokhoz. Az alkalmazás újratöltődik."
+    ],
+    [
+      "Helyi lebegő médiavezérlő",
+      "Nyissa meg a lebegő zenei és videóvezérlőket időpozícióval, hangerővel és némítással. Új címnél opcionális automatikus megjelenítés; más alkalmazásokat nem vezérel."
+    ],
+    [
+      "Vizuális kezelés",
+      "Válassza ki a vizuális kezelést a témától, elrendezéstől és ablakanyagtól függetlenül."
+    ],
+    [
+      "Parancsikonok",
+      "Csukja össze vagy bontsa ki a parancsikonsávot elrendezésenként."
+    ]
+  ],
+  "ro": [
+    [
+      "Dependențe și FFmpeg",
+      "Verificați disponibilitatea și instalați doar după confirmare."
+    ],
+    [
+      "Copie de siguranță a setărilor",
+      "Exportați și restaurați setările și lista de redare."
+    ],
+    [
+      "Ghid introductiv și istoric",
+      "Redeschideți ghidul, Ajutorul sau familia Opsis."
+    ],
+    [
+      "Actualizări aplicație",
+      "Verificați versiunile fără instalare automată."
+    ],
+    [
+      "Limba aplicației",
+      "Alegeți dintre limbile disponibile."
+    ],
+    [
+      "Teme de aspect",
+      "Alegeți tema, aspectul, stilul butoanelor și culoarea de accent."
+    ],
+    [
+      "Fundaluri animate",
+      "Alegeți fundalul, nuanța sau dezactivați-l."
+    ],
+    [
+      "Pornire cu Windows",
+      "Alegeți dacă aplicația pornește odată cu Windows."
+    ],
+    [
+      "Notificări de pistă",
+      "Alegeți dacă se afișează notificări la schimbarea piesei."
+    ],
+    [
+      "Ajutor și istoricul versiunilor",
+      "Deschideți instrucțiunile, istoricul versiunilor și licențele."
+    ],
+    [
+      "Familia OPSIS",
+      "Vizualizați aplicațiile compatibile ale familiei."
+    ],
+    [
+      "Aspectul ferestrei",
+      "Alegeți aspectul implicit sau clasic."
+    ],
+    [
+      "Stilul butoanelor",
+      "Alegeți aspectul butoanelor de redare."
+    ],
+    [
+      "Culoare de accent",
+      "Personalizați accentul sau resetați tema."
+    ],
+    [
+      "Nuanța fundalului animat",
+      "Alegeți nuanța automată sau manuală."
+    ],
+    [
+      "Restaurează setările",
+      "Selectați o copie a setărilor. Aplicația se reîncarcă."
+    ],
+    [
+      "Comenzi media flotante locale",
+      "Deschideți comenzi flotante de muzică/video cu poziție temporală, volum și dezactivarea sunetului. Afișare automată opțională la un titlu nou; nu controlează alte aplicații."
+    ],
+    [
+      "Tratament vizual",
+      "Alegeți tratamentul vizual independent de temă, aspect și materialul ferestrei."
+    ],
+    [
+      "Comenzi rapide",
+      "Restrângeți sau extindeți bara de comenzi rapide pentru fiecare aspect."
+    ]
+  ],
+  "uk": [
+    [
+      "Залежності й FFmpeg",
+      "Перевірте доступність та встановлюйте лише після підтвердження."
+    ],
+    [
+      "Резервна копія налаштувань",
+      "Експортуйте й відновлюйте налаштування та список відтворення."
+    ],
+    [
+      "Вступний посібник та історія",
+      "Знову відкрийте посібник, Довідку або сімейство Opsis."
+    ],
+    [
+      "Оновлення програми",
+      "Перевіряйте випуски без автоматичного встановлення."
+    ],
+    [
+      "Мова програми",
+      "Виберіть з доступних мов."
+    ],
+    [
+      "Теми оформлення",
+      "Виберіть тему, компонування, стиль кнопок і акцентний колір."
+    ],
+    [
+      "Анімовані фони",
+      "Виберіть фон, відтінок або вимкніть його."
+    ],
+    [
+      "Запуск із Windows",
+      "Виберіть, чи запускати програму разом із Windows."
+    ],
+    [
+      "Сповіщення про композиції",
+      "Виберіть, чи показувати сповіщення при зміні композиції."
+    ],
+    [
+      "Довідка та історія версій",
+      "Відкрийте інструкції, історію версій і ліцензії."
+    ],
+    [
+      "Сімейство OPSIS",
+      "Перегляньте сумісні програми сімейства."
+    ],
+    [
+      "Компонування вікна",
+      "Виберіть типове або класичне компонування."
+    ],
+    [
+      "Стиль кнопок",
+      "Виберіть вигляд кнопок відтворення."
+    ],
+    [
+      "Акцентний колір",
+      "Налаштуйте акцент або скиньте тему."
+    ],
+    [
+      "Відтінок анімованого фону",
+      "Виберіть автоматичний або ручний відтінок."
+    ],
+    [
+      "Відновити налаштування",
+      "Виберіть резервну копію налаштувань. Програма перезавантажиться."
+    ],
+    [
+      "Локальна плаваюча панель медіа",
+      "Відкрийте плаваюче керування музикою та відео з перемотуванням, гучністю й вимкненням звуку. Необов’язковий автоматичний показ при новій назві; не керує іншими програмами."
+    ],
+    [
+      "Візуальна обробка",
+      "Виберіть візуальну обробку незалежно від теми, компонування й матеріалу вікна."
+    ],
+    [
+      "Ярлики",
+      "Згорніть або розгорніть панель ярликів для кожного компонування."
+    ]
+  ]
+};
+function localEntry(lang,target){const settingsGuide=settingsGuideLocales[lang]?.[settingsGuideIds.indexOf(target)];if(settingsGuide)return settingsGuide;const videoGuide=videoGuideLocales[lang]?.[videoGuideIds.indexOf(target)];if(videoGuide)return videoGuide;const subtitleGuide=subtitleGuideLocales[lang]?.[subtitleGuideIds.indexOf(target)];if(subtitleGuide)return subtitleGuide;const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
