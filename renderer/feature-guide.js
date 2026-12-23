@@ -2213,7 +2213,479 @@ const musicWorkspaceGuideLocales={
     ]
   ]
 };
-function localEntry(lang,target){const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
+// R5: complete Enhancer guide routes.
+const enhancerGuideIds=["enhancerViewMode","enhancerABTitle","enhancerSignalTitle","btnResetEq","btnResetBasicFx","btnResetAdvancedFx"];
+const enhancerGuideLocales={
+  "fr": [
+    [
+      "Vue de l’amplificateur",
+      "Choisissez la vue de base ou avancée sans modifier les réglages DSP."
+    ],
+    [
+      "Comparaison A/B",
+      "Deux instantanés temporaires des effets pour comparaison ; la navigation n’applique aucun des deux."
+    ],
+    [
+      "Signal après limiteur (mixage mono)",
+      "Crête des échantillons et RMS du mixage mono après limiteur, pas la crête vraie."
+    ],
+    [
+      "Réinitialiser l’égaliseur",
+      "Réinitialise uniquement les dix bandes, pas les effets ni le routage."
+    ],
+    [
+      "Réinitialiser les effets de base",
+      "Réinitialise uniquement les basses, le surround et l’amplification du volume."
+    ],
+    [
+      "Réinitialiser les effets avancés",
+      "Réinitialise présence, balance, compresseur, réverbération et exciteur. Conserve tempo, normalisation et hauteur tonale."
+    ]
+  ],
+  "de": [
+    [
+      "Enhancer-Ansicht",
+      "Wählen Sie die Basis- oder erweiterte Ansicht, ohne DSP-Einstellungen zu ändern."
+    ],
+    [
+      "A/B-Vergleich",
+      "Zwei vorübergehende Effektzustände zum Vergleich; die Navigation wendet keinen davon an."
+    ],
+    [
+      "Signal nach Limiter (Monomischung)",
+      "Sample-Spitzenwert und RMS der Monomischung nach dem Limiter, kein True Peak."
+    ],
+    [
+      "EQ zurücksetzen",
+      "Setzt nur die zehn EQ-Bänder zurück, nicht Effekte oder Routing."
+    ],
+    [
+      "Basiseffekte zurücksetzen",
+      "Setzt nur Bass, Surround und Lautstärkeverstärkung zurück."
+    ],
+    [
+      "Erweiterte Effekte zurücksetzen",
+      "Setzt Präsenz, Balance, Kompressor, Hall und Exciter zurück. Tempo, Normalisierung und Tonhöhe bleiben unverändert."
+    ]
+  ],
+  "es": [
+    [
+      "Vista del mejorador de audio",
+      "Elige Básica o Avanzada sin cambiar los ajustes DSP."
+    ],
+    [
+      "Comparación A/B",
+      "Dos estados temporales de efectos para comparar; navegar no aplica ninguno."
+    ],
+    [
+      "Señal posterior al limitador (mezcla mono)",
+      "Pico de muestras y RMS de la mezcla mono tras el limitador, no pico verdadero."
+    ],
+    [
+      "Restablecer EQ",
+      "Restablece solo las diez bandas del EQ, no los efectos ni el enrutamiento."
+    ],
+    [
+      "Restablecer efectos básicos",
+      "Restablece solo graves, sonido envolvente y refuerzo de volumen."
+    ],
+    [
+      "Restablecer efectos avanzados",
+      "Restablece presencia, balance, compresor, reverberación y excitador. Conserva tempo, normalización y tono."
+    ]
+  ],
+  "it": [
+    [
+      "Vista potenziatore audio",
+      "Scegli Base o Avanzata senza modificare le impostazioni DSP."
+    ],
+    [
+      "Confronto A/B",
+      "Due istantanee temporanee degli effetti per il confronto; la navigazione non applica nessuna delle due."
+    ],
+    [
+      "Segnale dopo il limiter (mix mono)",
+      "Picco dei campioni e RMS del mix mono dopo il limiter, non true peak."
+    ],
+    [
+      "Ripristina EQ",
+      "Ripristina solo le dieci bande EQ, non gli effetti o l’instradamento."
+    ],
+    [
+      "Ripristina effetti di base",
+      "Ripristina solo bassi, surround e aumento del volume."
+    ],
+    [
+      "Ripristina effetti avanzati",
+      "Ripristina presenza, bilanciamento, compressore, riverbero ed exciter. Mantiene tempo, normalizzazione e altezza tonale."
+    ]
+  ],
+  "pt": [
+    [
+      "Vista do melhorador de áudio",
+      "Escolha Básica ou Avançada sem alterar as definições DSP."
+    ],
+    [
+      "Comparação A/B",
+      "Dois estados temporários de efeitos para comparação; a navegação não aplica nenhum."
+    ],
+    [
+      "Sinal após limitador (mistura mono)",
+      "Pico das amostras e RMS da mistura mono após o limitador, não pico verdadeiro."
+    ],
+    [
+      "Repor equalizador",
+      "Repõe apenas as dez bandas EQ, não os efeitos ou encaminhamento."
+    ],
+    [
+      "Repor efeitos básicos",
+      "Repõe apenas graves, surround e reforço de volume."
+    ],
+    [
+      "Repor efeitos avançados",
+      "Repõe presença, balanço, compressor, reverberação e excitador. Mantém tempo, normalização e altura tonal."
+    ]
+  ],
+  "ru": [
+    [
+      "Вид улучшения звука",
+      "Выберите базовый или расширенный вид без изменения параметров DSP."
+    ],
+    [
+      "Сравнение A/B",
+      "Два временных состояния эффектов для сравнения; переход по разделам не применяет ни одно из них."
+    ],
+    [
+      "Сигнал после лимитера (моно)",
+      "Пик отсчётов и RMS моносмеси после лимитера, не истинный пик."
+    ],
+    [
+      "Сброс эквалайзера",
+      "Сбрасывает только десять полос EQ, не эффекты и не маршрутизацию."
+    ],
+    [
+      "Сброс базовых эффектов",
+      "Сбрасывает только бас, объёмный звук и усиление громкости."
+    ],
+    [
+      "Сброс расширенных эффектов",
+      "Сбрасывает присутствие, баланс, компрессор, реверберацию и эксайтер. Темп, нормализация и высота тона не меняются."
+    ]
+  ],
+  "tr": [
+    [
+      "Ses iyileştirici görünümü",
+      "DSP ayarlarını değiştirmeden Temel veya Gelişmiş görünümü seçin."
+    ],
+    [
+      "A/B karşılaştırması",
+      "Karşılaştırma için iki geçici efekt durumu; gezinme hiçbirini uygulamaz."
+    ],
+    [
+      "Sınırlayıcı sonrası sinyal (mono karışım)",
+      "Sınırlayıcı sonrası mono karışımın örnek tepe ve RMS değerleri; gerçek tepe değildir."
+    ],
+    [
+      "EQ'yu sıfırla",
+      "Yalnızca on EQ bandını sıfırlar, efektleri veya yönlendirmeyi değil."
+    ],
+    [
+      "Temel efektleri sıfırla",
+      "Yalnızca bas, çevresel ses ve ses yükseltmeyi sıfırlar."
+    ],
+    [
+      "Gelişmiş efektleri sıfırla",
+      "Presence, denge, kompresör, yankı ve exciter ayarlarını sıfırlar. Tempo, normalizasyon ve perde değişmez."
+    ]
+  ],
+  "pl": [
+    [
+      "Widok wzmacniacza dźwięku",
+      "Wybierz Podstawowy lub Zaawansowany bez zmiany ustawień DSP."
+    ],
+    [
+      "Porównanie A/B",
+      "Dwa tymczasowe stany efektów do porównania; nawigacja nie stosuje żadnego z nich."
+    ],
+    [
+      "Sygnał za limiterem (miks mono)",
+      "Szczyt próbek i RMS miksu mono za limiterem, nie true peak."
+    ],
+    [
+      "Reset korektora",
+      "Resetuje tylko dziesięć pasm EQ, nie efekty ani routing."
+    ],
+    [
+      "Reset efektów podstawowych",
+      "Resetuje tylko bas, dźwięk przestrzenny i wzmocnienie głośności."
+    ],
+    [
+      "Reset efektów zaawansowanych",
+      "Resetuje prezencję, balans, kompresor, pogłos i exciter. Tempo, normalizacja i wysokość tonu bez zmian."
+    ]
+  ],
+  "nl": [
+    [
+      "Weergave audioverbetering",
+      "Kies Basis of Geavanceerd zonder DSP-instellingen te wijzigen."
+    ],
+    [
+      "A/B-vergelijking",
+      "Twee tijdelijke effectinstellingen ter vergelijking; navigeren past geen van beide toe."
+    ],
+    [
+      "Signaal na limiter (monomix)",
+      "Samplepiek en RMS van de monomix na de limiter, geen true peak."
+    ],
+    [
+      "EQ herstellen",
+      "Herstelt alleen de tien EQ-banden, niet effecten of routering."
+    ],
+    [
+      "Basiseffecten herstellen",
+      "Herstelt alleen bas, surround en volumeversterking."
+    ],
+    [
+      "Geavanceerde effecten herstellen",
+      "Herstelt presence, balans, compressor, galm en exciter. Tempo, normalisatie en toonhoogte blijven gelijk."
+    ]
+  ],
+  "sv": [
+    [
+      "Ljudförbättrarens vy",
+      "Välj grundläggande eller avancerad vy utan att ändra DSP-inställningarna."
+    ],
+    [
+      "A/B-jämförelse",
+      "Två tillfälliga effektlägen för jämförelse; navigering tillämpar inget av dem."
+    ],
+    [
+      "Signal efter limiter (monomix)",
+      "Sampeltopp och RMS för monomixen efter limitern, inte true peak."
+    ],
+    [
+      "Återställ EQ",
+      "Återställer endast de tio EQ-banden, inte effekter eller routning."
+    ],
+    [
+      "Återställ grundeffekter",
+      "Återställer endast bas, surround och volymförstärkning."
+    ],
+    [
+      "Återställ avancerade effekter",
+      "Återställer presence, balans, kompressor, reverb och exciter. Tempo, normalisering och tonhöjd ändras inte."
+    ]
+  ],
+  "da": [
+    [
+      "Lydforbedrerens visning",
+      "Vælg grundlæggende eller avanceret visning uden at ændre DSP-indstillingerne."
+    ],
+    [
+      "A/B-sammenligning",
+      "To midlertidige effekttilstande til sammenligning; navigation anvender ingen af dem."
+    ],
+    [
+      "Signal efter limiter (monomiks)",
+      "Sampletop og RMS for monomikset efter limiteren, ikke true peak."
+    ],
+    [
+      "Nulstil EQ",
+      "Nulstiller kun de ti EQ-bånd, ikke effekter eller routing."
+    ],
+    [
+      "Nulstil grundeffekter",
+      "Nulstiller kun bas, surround og lydstyrkeforstærkning."
+    ],
+    [
+      "Nulstil avancerede effekter",
+      "Nulstiller presence, balance, kompressor, rumklang og exciter. Tempo, normalisering og tonehøjde ændres ikke."
+    ]
+  ],
+  "no": [
+    [
+      "Visning for lydforbedring",
+      "Velg grunnleggende eller avansert visning uten å endre DSP-innstillingene."
+    ],
+    [
+      "A/B-sammenligning",
+      "To midlertidige effekttilstander til sammenligning; navigering bruker ingen av dem."
+    ],
+    [
+      "Signal etter limiter (monomiks)",
+      "Sampletopp og RMS for monomiksen etter limiteren, ikke true peak."
+    ],
+    [
+      "Tilbakestill EQ",
+      "Tilbakestiller bare de ti EQ-båndene, ikke effekter eller ruting."
+    ],
+    [
+      "Tilbakestill grunneffekter",
+      "Tilbakestiller bare bass, surround og volumforsterkning."
+    ],
+    [
+      "Tilbakestill avanserte effekter",
+      "Tilbakestiller presence, balanse, kompressor, romklang og exciter. Tempo, normalisering og tonehøyde beholdes."
+    ]
+  ],
+  "fi": [
+    [
+      "Äänenparannuksen näkymä",
+      "Valitse perus- tai edistynyt näkymä muuttamatta DSP-asetuksia."
+    ],
+    [
+      "A/B-vertailu",
+      "Kaksi tilapäistä tehostetilaa vertailuun; siirtyminen ei ota kumpaakaan käyttöön."
+    ],
+    [
+      "Signaali rajoittimen jälkeen (monomiksaus)",
+      "Monomiksauksen näytehuippu ja RMS rajoittimen jälkeen, ei todellinen huippu."
+    ],
+    [
+      "Palauta taajuuskorjain",
+      "Palauttaa vain kymmenen EQ-kaistaa, ei tehosteita tai reititystä."
+    ],
+    [
+      "Palauta perustehosteet",
+      "Palauttaa vain basson, tilaäänen ja äänenvoimakkuuden vahvistuksen."
+    ],
+    [
+      "Palauta edistyneet tehosteet",
+      "Palauttaa presence-, balanssi-, kompressori-, kaiku- ja exciter-asetukset. Tempo, normalisointi ja sävelkorkeus säilyvät."
+    ]
+  ],
+  "cs": [
+    [
+      "Zobrazení vylepšení zvuku",
+      "Vyberte základní nebo pokročilé zobrazení bez změny nastavení DSP."
+    ],
+    [
+      "Porovnání A/B",
+      "Dva dočasné stavy efektů pro porovnání; navigace žádný z nich nepoužije."
+    ],
+    [
+      "Signál za limiterem (mono mix)",
+      "Špička vzorků a RMS mono mixu za limiterem, nikoli true peak."
+    ],
+    [
+      "Reset ekvalizéru",
+      "Resetuje pouze deset pásem EQ, nikoli efekty či směrování."
+    ],
+    [
+      "Reset základních efektů",
+      "Resetuje pouze basy, prostorový zvuk a zesílení hlasitosti."
+    ],
+    [
+      "Reset pokročilých efektů",
+      "Resetuje presence, vyvážení, kompresor, dozvuk a exciter. Tempo, normalizace a výška tónu zůstávají."
+    ]
+  ],
+  "sk": [
+    [
+      "Zobrazenie vylepšenia zvuku",
+      "Vyberte základné alebo pokročilé zobrazenie bez zmeny nastavení DSP."
+    ],
+    [
+      "Porovnanie A/B",
+      "Dva dočasné stavy efektov na porovnanie; navigácia nepoužije ani jeden."
+    ],
+    [
+      "Signál za limiterom (mono mix)",
+      "Špička vzoriek a RMS mono mixu za limiterom, nie true peak."
+    ],
+    [
+      "Obnoviť ekvalizér",
+      "Obnoví iba desať pásiem EQ, nie efekty ani smerovanie."
+    ],
+    [
+      "Obnoviť základné efekty",
+      "Obnoví iba basy, priestorový zvuk a zosilnenie hlasitosti."
+    ],
+    [
+      "Obnoviť pokročilé efekty",
+      "Obnoví presence, vyváženie, kompresor, dozvuk a exciter. Tempo, normalizácia a výška tónu zostanú."
+    ]
+  ],
+  "hu": [
+    [
+      "Hangjavító nézet",
+      "Válasszon alap vagy speciális nézetet a DSP-beállítások módosítása nélkül."
+    ],
+    [
+      "A/B összehasonlítás",
+      "Két ideiglenes effektállapot összehasonlításra; a navigáció egyiket sem alkalmazza."
+    ],
+    [
+      "Limiter utáni jel (mono keverék)",
+      "A mono keverék mintacsúcsa és RMS-értéke a limiter után, nem valódi csúcsérték."
+    ],
+    [
+      "EQ visszaállítása",
+      "Csak a tíz EQ-sávot állítja vissza, nem az effekteket vagy a jelirányítást."
+    ],
+    [
+      "Alap effektek visszaállítása",
+      "Csak a basszust, térhatást és hangerő-erősítést állítja vissza."
+    ],
+    [
+      "Speciális effektek visszaállítása",
+      "Visszaállítja a presence, balansz, kompresszor, zengetés és exciter beállításait. A tempó, normalizálás és hangmagasság változatlan."
+    ]
+  ],
+  "ro": [
+    [
+      "Vizualizarea îmbunătățirii audio",
+      "Alegeți modul de bază sau avansat fără a modifica setările DSP."
+    ],
+    [
+      "Comparație A/B",
+      "Două stări temporare ale efectelor pentru comparație; navigarea nu aplică niciuna."
+    ],
+    [
+      "Semnal după limitator (mix mono)",
+      "Vârful eșantioanelor și RMS al mixului mono după limitator, nu vârf real."
+    ],
+    [
+      "Resetare egalizator",
+      "Resetează doar cele zece benzi EQ, nu efectele sau rutarea."
+    ],
+    [
+      "Resetare efecte de bază",
+      "Resetează doar basul, sunetul surround și amplificarea volumului."
+    ],
+    [
+      "Resetare efecte avansate",
+      "Resetează prezența, balansul, compresorul, reverberația și excitatorul. Tempo-ul, normalizarea și înălțimea sunetului rămân neschimbate."
+    ]
+  ],
+  "uk": [
+    [
+      "Подання покращення звуку",
+      "Виберіть базове або розширене подання без зміни налаштувань DSP."
+    ],
+    [
+      "Порівняння A/B",
+      "Два тимчасові стани ефектів для порівняння; навігація не застосовує жодного."
+    ],
+    [
+      "Сигнал після лімітера (моносуміш)",
+      "Пік відліків і RMS моносуміші після лімітера, не справжній пік."
+    ],
+    [
+      "Скинути еквалайзер",
+      "Скидає лише десять смуг EQ, а не ефекти чи маршрутизацію."
+    ],
+    [
+      "Скинути базові ефекти",
+      "Скидає лише баси, об’ємний звук і підсилення гучності."
+    ],
+    [
+      "Скинути розширені ефекти",
+      "Скидає presence, баланс, компресор, реверберацію й ексайтер. Темп, нормалізація та висота тону не змінюються."
+    ]
+  ]
+};
+function localEntry(lang,target){const enhancerGuide=enhancerGuideLocales[lang]?.[enhancerGuideIds.indexOf(target)];if(enhancerGuide)return enhancerGuide;const musicWorkspace=musicWorkspaceGuideLocales[lang]?.[musicWorkspaceGuideIds.indexOf(target)];if(musicWorkspace)return musicWorkspace;const homeMusic=homeMusicGuideLocales[lang]?.[homeMusicGuideIds.indexOf(target)];if(homeMusic)return homeMusic;if(target==='phColorProfile'){const ui=photoProfileUi(lang);return [ui.title,ui.note];}if(target==='enhancerDeviceProfiles'){const ui=deviceProfileUi(lang);return [ui.title,ui.notice];}return metadataLocales[lang]?.[metadataIds.indexOf(target)]||enhancerLocales[lang]?.[enhancerIds.indexOf(target)]||null;}
 entries.push(['photo','phCollageHeading','Κολάζ φωτογραφιών','Photo collage','2–12 φωτογραφίες, διάταξη, λεζάντες, εξαγωγή και έργα.','2–12 photos, layouts, captions, export and projects.']);
 labelKeys.phCollageHeading='collage.name';
 function normalizeGuideText(value){return String(value??'').toLocaleLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ς/g,'σ');}
@@ -2230,7 +2702,7 @@ function list(lang,query='',dictionary={}){
   const descriptionLang=collage&&dictionary['collage.hint']?lang:local?lang:el?'el':'en';
   const titleLang=r5&&Object.hasOwn(homeStrings,lang)?lang:collage&&dictionary['collage.name']?lang:descriptionLang;
   return {tab,target,category,title,controlLabel,description,descriptionLang,titleLang,
-   search:normalizeGuideText([...tabs[tab],category,controlLabel,title,...(collage?[dictionary['collage.hint']||'']:[]),...(local||[]),gr,en,gdesc,edesc].join(' '))};
+   search:normalizeGuideText([...tabs[tab],category,controlLabel,title,...(collage?[dictionary['collage.hint']||'']:[]),...(local||[]),...(r5?[r5Titles[target]('en'),r5Titles[target]('el')]:[]),gr,en,gdesc,edesc].join(' '))};
  }).filter(r=>q.split(/\s+/).every(word=>r.search.includes(word))).sort((a,b)=>Object.keys(tabs).indexOf(a.tab)-Object.keys(tabs).indexOf(b.tab));
 }
 const guideTitleAliases=new Map(entries.map(([tab,target,gr,en])=>[target||'tab:'+tab,[gr,en]]));
