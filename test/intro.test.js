@@ -48,10 +48,11 @@ test('installer intro exposes a native volume range, localized label and motion-
  assert.match(css,/#volume:focus-visible/);assert.match(css,/#audio-controls\[hidden\]\{display:none\}/);
 });
 
-// R6 remains independently hash-pinned above. R7 is the selected recovered candidate.
-test('R7 recovered candidate is exact and selected by the isolated player',()=>{
- assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/intro-r7.mp4'))).digest('hex'),'cb0377c56cab8c0bf358e11e8b6994d701203d6ad0deefc3b80ebeaf2e0465a2');
- assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/poster-r7.png'))).digest('hex'),'4de731a43ab9df8779f7d43809ef2e41e3ce1462315ecfebfed62ce8eedcf7af');
+// R6 remains independently hash-pinned above. R7 is the recovered video with the authentic horizontal GS App Labs logo
+// (INTRO-BRAND-01) composited over the typeset company name; the recovered original stays in git history.
+test('R7 branded intro is exact and selected by the isolated player',()=>{
+ assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/intro-r7.mp4'))).digest('hex'),'ed9d2357c302abed23d6a2f09241fb7b8bf01fd392b5483161a88c8fe140641d');
+ assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(root,'renderer/intro/poster-r7.png'))).digest('hex'),'e0b38c0666b7cd24bbcf7e5a6c30aa2bea436e769cfc446c9fe5640008c842d2');
  assert.ok(read('renderer/intro/index.html').includes('src="intro-r7.mp4" poster="poster-r7.png"'));
  assert.ok(read('intro-main.js').includes("path.join(folder,'intro-r7.mp4')"));
  assert.ok(read('intro-main.js').includes("path.join(folder,'poster-r7.png')"));
