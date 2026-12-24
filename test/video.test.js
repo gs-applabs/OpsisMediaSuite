@@ -284,3 +284,44 @@ test('timeline uses the existing A-B contract and actual media duration',()=>{
  assert.equal(VP.timelineModel(Infinity,1,ab),null);assert.equal(VP.timelineModel(10,20,{stage:'off'},[]).percent,100);
  assert.equal(VP.timelineModel(10,0,{stage:'a',a:2},[]).a,20);
 });
+
+test('editing timeline: segments are validated, ordered as listed and never longer than the source', () => {
+  assert.deepEqual(V.normalizeSegments([{ start: 5, end: 8, title: ' B\n' }, { start: 0, end: 2 }], 6), [{ start: 5, end: 6, title: 'B' }, { start: 0, end: 2, title: '' }]);
+  for (const bad of [[], null, [{ start: 2, end: 2 }], [{ start: -1, end: 2 }], [{ start: '1', end: 2 }], [{ start: 7, end: 9 }], Array(V.MAX_SEGMENTS + 1).fill({ start: 0, end: 1 })]) assert.equal(V.normalizeSegments(bad, 6), null, JSON.stringify(bad).slice(0, 80));
+  assert.equal(V.validateOptions({ operation: 'timeline' }).ok, false);
+  const o = opts({ operation: 'timeline', segments: [{ start: 1, end: 3 }], audioCodec: 'copy', subtitle: 'burn', trimStart: 9, passes: 2, rateMode: 'bitrate' });
+  assert.deepEqual([o.audioCodec, o.subtitle, o.trimStart, o.passes], ['aac', 'none', 0, 1]);
+  assert.equal(V.needsVideoEncoder(o), true);
+  assert.equal(V.requiredAudioEncoder(o), 'aac');
+  assert.equal('segments' in opts({ operation: 'encode', segments: [{ start: 0, end: 1 }] }), false);
+});
+
+test('editing timeline: chapter list, retimed subtitles and reusable list file', () => {
+  const segments = [{ start: 10, end: 14, title: 'A=1;#' }, { start: 2, end: 5, title: '' }];
+  const meta = V.chapterMetadata(segments);
+  assert.match(meta, /START=0\nEND=4000\ntitle=A\\=1\\;\\#\n/);
+  assert.match(meta, /START=4000\nEND=7000\ntitle=2\n/);
+  const cues = [{ start: 1, end: 3, text: 'first' }, { start: 13, end: 20, text: 'late' }, { start: 6, end: 9, text: 'dropped' }];
+  assert.equal(V.retimeCues(cues, segments), '1\n00:00:03,000 --> 00:00:04,000\nlate\n\n2\n00:00:04,000 --> 00:00:05,000\nfirst\n');
+  const text = V.createEdl({ name: 'clip.mp4', duration: 20 }, segments);
+  assert.deepEqual(V.parseEdl(text), { source: { name: 'clip.mp4', duration: 20 }, segments });
+  for (const bad of ['', '{}', 'x', JSON.stringify({ format: 'opsis-edl', version: 2, segments }), 'a'.repeat(70000)]) assert.equal(V.parseEdl(bad), null);
+});
+
+test('editing timeline: one accurate input per segment, concat, chapters; audio only when the source has it', () => {
+  const options = opts({ operation: 'timeline', segments: [{ start: 1, end: 3 }, { start: 0, end: 1 }] });
+  const make = (audio) => V.timelineArgs({ input: 'C:\\v\\in.mp4', output: 'C:\\v\\out', options, encoder: 'libx264', chapterFile: 'C:\\t\\c.txt', info: { video: { width: 640, height: 360 }, audio } });
+  const a = make([{ index: 0 }]);
+  assert.equal(a.filter((x) => x === '-i').length, 3);
+  assert.match(a[a.indexOf('-filter_complex') + 1], /concat=n=2:v=1:a=1\[vc\]\[ac\]/);
+  assert.equal(a[a.indexOf('-map_chapters') + 1], '2');
+  const silent = make([]);
+  assert.match(silent[silent.indexOf('-filter_complex') + 1], /concat=n=2:v=1:a=0/);
+  assert.ok(silent.includes('-an'));
+});
+
+test('source chapters are read from the probe, and absent when the file has none', () => {
+  const probe = V.parseProbe('  Duration: 00:00:10.00, start: 0\n  Chapter #0:0: start 0.000000, end 4.000000\n      Metadata:\n        title           : Intro\n  Chapter #0:1: start 4.000000, end 10.000000\n  Stream #0:0: Video: h264, yuv420p, 640x360\n    Metadata:\n      title           : not a chapter\n');
+  assert.deepEqual(probe.chapters, [{ start: 0, end: 4, title: 'Intro' }, { start: 4, end: 10, title: '' }]);
+  assert.equal('chapters' in V.parseProbe('  Duration: 00:00:01.00\n'), false);
+});

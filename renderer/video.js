@@ -29,7 +29,7 @@
       refreshPreviews();
     }}finally{previewBusy=false;}
   }
-  function syncPreviewVisibility(){if(!previewVisible()){clearTimeout(previewRender);previewRender=0;return;}if(previewDirty)refreshPreviews();void drainPreviews();}
+  function syncPreviewVisibility(){if(!previewVisible()){clearTimeout(previewRender);previewRender=0;return;}if($('vidTimelineBox'))syncTimeline();if(previewDirty)refreshPreviews();void drainPreviews();}
   window.addEventListener('waveframe:tab-selected',syncPreviewVisibility);
   document.addEventListener('visibilitychange',syncPreviewVisibility);
   function forgetPreview(it){previewQueue.delete(it);previewCache.delete(it);}
@@ -128,7 +128,7 @@
     const heights = [[0, t('vid.keep')], [2160, '2160p (4K)'], [1440, '1440p'], [1080, '1080p'], [720, '720p'], [480, '480p'], [360, '360p']];
     const fpsOpts = [[0, t('vid.keep')], [24, '24'], [25, '25'], [30, '30'], [50, '50'], [60, '60']];
     const audioCodecs = V.PRESETS && ['copy', 'aac', 'opus', 'mp3', 'flac'].map((k) => [k, t(`vid.audio.${k}`)]);
-    encode.append(h('div',{class:'conv-field'},[h('label',{class:'field-label',htmlFor:'vidOperation',text:t('vid.task')}),(()=>{const e=h('select',{id:'vidOperation'});for(const [value,text] of [['encode',t('vid.op.encode')],['remux',t('vid.op.remux')],['poster',t('vid.op.poster')],['contact',t('vid.op.contact')],['sequence',t('vid.op.sequence')],['inspect',t('vid.op.inspect')]])e.append(h('option',{value,text}));e.value=V.OPERATIONS.includes(s.operation)?s.operation:'encode';return e;})()]));
+    encode.append(h('div',{class:'conv-field'},[h('label',{class:'field-label',htmlFor:'vidOperation',text:t('vid.task')}),(()=>{const e=h('select',{id:'vidOperation'});for(const [value,text] of [['encode',t('vid.op.encode')],['remux',t('vid.op.remux')],['poster',t('vid.op.poster')],['contact',t('vid.op.contact')],['sequence',t('vid.op.sequence')],['inspect',t('vid.op.inspect')],['timeline',t('vid.op.timeline')]])e.append(h('option',{value,text}));e.value=V.OPERATIONS.includes(s.operation)?s.operation:'encode';return e;})()]));
     encode.append(h('div', { class: 'conv-grid', id: 'vidGrid' }, [
       h('div',{class:'conv-field',id:'vidFrameIntervalField'},[h('label',{class:'field-label',htmlFor:'vidFrameInterval',text:t('vid.frameInterval')}),h('input',{id:'vidFrameInterval',type:'number',min:1,max:60,step:1,value:s.frameInterval})]),
       h('div',{class:'conv-field',id:'vidFrameCountField'},[h('label',{class:'field-label',htmlFor:'vidFrameCount',text:t('vid.frameCount')}),h('input',{id:'vidFrameCount',type:'number',min:1,max:60,step:1,value:s.frameCount})]),
@@ -157,7 +157,7 @@
       select('vidOut', 'conv.out', [['default', t('vid.out.default')], ['source', t('conv.out.source')], ['custom', t('conv.out.custom')]], outMode),
     ]));
     const extras = box(t('box.extras'), []), output = box(t('box.output'), []);
-    local.append(extras, output);
+    local.append(OpsisTimeline.build(() => estimate()), extras, output);
     extras.append(
       h('label', { class: 'conv-check' }, [h('input', { id: 'vidRemoveAudio', type: 'checkbox', checked: !!s.removeAudio }), h('span', { text: t('vid.removeAudio') })]),
       h('label', { class: 'conv-check' }, [h('input', { id: 'vidDenoise', type: 'checkbox', checked: !!s.denoise }), h('span', { text: t('vid.denoise') })]),
@@ -205,6 +205,8 @@
       trimStart: ts, trimEnd: te, audioOnly: mode === 'audio', audioOnlyFormat: $('vidAudioOnlyFormat').value, gif: mode === 'gif', suffix: $('vidSuffix').value,
     };
     save({ ...raw, trimStartText: $('vidTrimStart').value, trimEndText: $('vidTrimEnd').value });
+    // The edit list belongs to one source and is never saved with the preferences.
+    if(raw.operation==='timeline')raw.segments=items.length===1?OpsisTimeline.segments(items[0].path):[];
     return raw;
   }
 
@@ -223,8 +225,8 @@
 
   // shows only what applies, keeps values inside the ranges of the chosen codec, and refreshes the size estimate
   function sync() {
-    const operation=$('vidOperation').value,normal=operation==='encode';
-    const vid = normal&&mode === 'video', gif = normal&&mode === 'gif', aud = normal&&mode === 'audio';
+    const operation=$('vidOperation').value,normal=operation==='encode',timeline=operation==='timeline';
+    const vid = timeline||(normal&&mode === 'video'), gif = normal&&mode === 'gif', aud = normal&&mode === 'audio';
     const codec = V.CODECS[$('vidCodec').value] || V.CODECS.h264;
     const cont = $('vidContainer');
     for (const o of cont.options) o.hidden = !codec.containers.includes(o.value);
@@ -236,16 +238,17 @@
     const candidates=encInfo?V.encoderOrder($('vidCodec').value,new Set(encInfo.encoders||[]),{policy:$('vidEncoderPolicy').value}):[];
     const best=candidates[0];
     const show = (id, on) => $(`${id}Field`).classList.toggle('dep-hidden', !on);
-    for (const id of ['vidCodec','vidEncoderPolicy','vidGamma','vidSharpen','vidDeinterlace', 'vidContainer', 'vidRateMode', 'vidSpeed', 'vidSubtitle']) show(id, vid);
+    for (const id of ['vidCodec','vidEncoderPolicy','vidGamma','vidSharpen','vidDeinterlace', 'vidContainer', 'vidRateMode', 'vidSpeed']) show(id, vid);
+    show('vidSubtitle',vid&&!timeline);show('vidTrimStart',!timeline);
     show('vidFrameInterval',operation==='sequence');show('vidFrameCount',operation==='sequence');
-    show('vidTrimEnd',operation!=='poster');show('vidHeight', vid || gif); show('vidFps', vid || gif);
+    show('vidTrimEnd',operation!=='poster'&&!timeline);show('vidHeight', vid || gif); show('vidFps', vid || gif);
     show('vidCrf', vid && !rateBitrate); show('vidBitrate', vid && rateBitrate);
     const canPass=!encInfo||candidates.some(V.canTwoPass);if(!canPass)$('vidPasses').value='1';
-    show('vidPasses',vid&&rateBitrate&&canPass);
+    show('vidPasses',vid&&rateBitrate&&canPass&&!timeline);
     show('vidAudioCodec', vid && !$('vidRemoveAudio').checked);
     show('vidAudioBitrate', (vid && !$('vidRemoveAudio').checked && $('vidAudioCodec').value !== 'copy' && $('vidAudioCodec').value !== 'flac') || aud);
     show('vidAudioTrack', vid || aud); show('vidAudioOnlyFormat', aud);
-    show('vidSubtitleTrack', vid && $('vidSubtitle').value !== 'none' && !subFile);
+    show('vidSubtitleTrack', vid && !timeline && $('vidSubtitle').value !== 'none' && !subFile);
     $('vidRemoveAudio').closest('label').classList.toggle('dep-hidden', !vid);
     // Filtering needs re-encoding, so it is not offered for a copied stream.
     $('vidDenoise').closest('label').classList.toggle('dep-hidden', !(aud || (vid && !$('vidRemoveAudio').checked && $('vidAudioCodec').value !== 'copy')));
@@ -254,19 +257,25 @@
     const coverEnabled=V.supportsOutputCover({operation,audioOnly:aud,audioOnlyFormat:$('vidAudioOnlyFormat').value});
     $('vidCoverRow').classList.toggle('dep-hidden',!coverEnabled);$('vidList').classList.toggle('cover-enabled',coverEnabled);
     $('vidCoverPick').title=$('vidAudioOnlyFormat').value==='opus'?'Opus: έως 40 KiB / up to 40 KiB':'JPEG/PNG ≤ 2 MiB';
-    $('vidSubFileRow').classList.toggle('dep-hidden', !(vid && $('vidSubtitle').value === 'burn'));
+    $('vidSubFileRow').classList.toggle('dep-hidden', !(timeline || (vid && $('vidSubtitle').value === 'burn')));
+    $('vidSubFile').textContent=t(timeline?'vid.tl.subs':'vid.subFile');
+    syncTimeline();
     $('vidOutRow').classList.toggle('dep-hidden', $('vidOut').value !== 'custom');
     for (const b of document.querySelectorAll('#vidPresets button')) { /* aria-pressed is set by applyPreset */ }
     estimate();
   }
 
+  function syncTimeline(){
+    OpsisTimeline.update(items.length===1?items[0]:null,$('vidOperation').value==='timeline'&&previewVisible(),items.length);
+  }
   function estimate() {
     const el = $('vidEstimate');
     const o = V.validateOptions(collect());
     if (!o.ok) { el.textContent = ''; return; }
-    if(o.options.operation!=='encode'){el.textContent=({remux:t('vid.info.remux'),poster:t('vid.info.poster'),contact:t('vid.info.contact'),sequence:t('vid.info.sequence'),inspect:t('vid.info.inspect')})[o.options.operation];return;}
+    if(o.options.operation!=='encode'&&o.options.operation!=='timeline'){el.textContent=({remux:t('vid.info.remux'),poster:t('vid.info.poster'),contact:t('vid.info.contact'),sequence:t('vid.info.sequence'),inspect:t('vid.info.inspect')})[o.options.operation];return;}
     let total = 0;
     for (const it of items) if (it.info && it.info.duration) total += V.predictBytes({ duration: it.info.duration, width: it.info.video && it.info.video.width, height: it.info.video && it.info.video.height, fps: it.info.video && it.info.video.fps }, o.options);
+    if(o.options.operation==='timeline'){el.textContent=t('vid.info.timeline');return;}
     el.textContent = total > 0 ? fmt(t('vid.estimate'), { size: sizeText(total) }) : '';
   }
 
@@ -411,6 +420,7 @@
       C.updateItemProgress(bar,f.state,f.pct);
     }
     C.restoreQueueFocus(list,previousFocus,$('vidAdd'));queueChanged();
+    if($('vidTimelineBox'))syncTimeline();
   }
 
   /* ---------------- run ---------------- */
@@ -438,7 +448,9 @@
   async function startQueue(unfinishedOnly=false){
     const status = $('vidStatus'),selected=C.queueSelection(items,unfinishedOnly);
     if (!selected.length) { status.textContent = t('conv.needFiles'); return; }
+    if($('vidOperation').value==='timeline'&&selected.length!==1){status.textContent=t('vid.tl.oneFile');return;}
     const v = V.validateOptions(collect());
+    if (!v.ok&&v.errors.includes('segments')) { status.textContent = t('vid.tl.empty'); return; }
     if (!v.ok) { status.textContent = fmt(t('conv.invalid'), { what: v.errors.join(', ') }); return; }
     if ($('vidOut').value === 'custom' && !localStorage.getItem('waveframe.vidDestFolder')) { status.textContent = t('conv.out.needFolder'); return; }
     const outMode=$('vidOut').value,outDir=localStorage.getItem('waveframe.vidDestFolder')||'';
@@ -475,6 +487,7 @@
         if(r.inspection){const i=r.inspection;item.note=fmt(t('vid.note.inspect'),{black:i.black,frozen:i.frozen,silence:i.silence,errors:i.errors,peak:i.peak===null?'—':i.peak+' dB'});}else if(r.outputCount)item.note=r.outputCount+' PNG frames';else if(r.keyframeCut)item.note=t('vid.note.keyframe');
         else if (r.fellBackFrom && r.encoder) item.note = fmt(t('vid.hwFallback'), { from: r.fellBackFrom, to: r.encoder });
         else if (r.encoder && V.isHardware(r.encoder)) item.note = fmt(t('vid.hwUsed'), { enc: r.encoder });
+        if(r.subtitles)item.note=[item.note,r.subtitles.split(/[\\/]/).pop()].filter(Boolean).join(' · ');
         if(r.coverStatus)item.note=[item.note,r.coverStatus==='added'?t('vid.note.coverAdded'):t('vid.note.coverKept')].filter(Boolean).join(' · ');
         return r;
       } catch (e) {

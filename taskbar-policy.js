@@ -230,4 +230,10 @@ function createTrayLifecycle({window,createTray,menu,run=()=>{},platform=process
 
 function windowsMixerUri(platform){return platform==='win32'?'ms-settings:apps-volume':null;}
 
-module.exports = { windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListCategories, jumpListAction, JUMPLIST_ACTIONS, TRANSPORT_ACTIONS, MENU_LABELS, menuLabels, trayItems };
+// The normal window floor, limited to the work area: on a 1080p screen at 150 % or a 1440p screen at 200 % the work area
+// is lower than the floor and the bottom of the window (transport and status) would sit behind the taskbar.
+function windowFloor(width,height,workArea){
+  if(!validRect(workArea))return {width,height};
+  return {width:Math.min(width,Math.floor(workArea.width)),height:Math.min(height,Math.floor(workArea.height))};
+}
+module.exports = { windowFloor, windowsMixerUri, createTrayLifecycle, flyoutBounds, miniBounds, watchDisplayChanges, MEDIA_KEYS, registerMediaKeys, releaseMediaKeys, thumbbarButtons, MINI_SIZE, isMiniWidth, insideWorkArea, clampToWorkArea, taskbarEdge, jumpListTasks, jumpListCategories, jumpListAction, JUMPLIST_ACTIONS, TRANSPORT_ACTIONS, MENU_LABELS, menuLabels, trayItems };

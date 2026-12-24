@@ -136,7 +136,7 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
       if (closing||cancelledEarly.has(id)) job.cancel();
       const r = await job.promise;
       const output=localPath(r.output);if(output)boundedAdd(outputGrants,output);
-      return { ok: true, output: r.output, encoder: r.encoder, fellBackFrom: r.fellBackFrom,outputCount:r.outputCount,inspection:r.inspection,coverStatus:r.coverStatus,keyframeCut:r.keyframeCut===true };
+      return { ok: true, output: r.output, encoder: r.encoder, fellBackFrom: r.fellBackFrom,outputCount:r.outputCount,subtitles:r.subtitles||undefined,inspection:r.inspection,coverStatus:r.coverStatus,keyframeCut:r.keyframeCut===true };
     } catch (err) { return errorOf(err); } finally { jobs.delete(id); cancelledEarly.delete(id); pending.delete(id);progressGate.release(id); }
   }
 
@@ -264,6 +264,17 @@ function init({ getMainWin, resolveFfmpegPath, installFfmpeg, confirmFfmpegDownl
     thumbBusy=true;try{const ff=await resolveFfmpegPath(),f=inputFile(p);return !closing&&ff&&f?await EV.thumbnail(ff,f,Number(at)||1):null;}catch{return null;}finally{thumbBusy=false;}
   });
 
+  let timelineBusy=false;
+  ipcMain.handle('vid:timeline-info', async (e, p) => {
+    if (!trusted(e) || !okMedia(p)||timelineBusy) return null;
+    timelineBusy=true;
+    try{
+      const ff=await resolveFfmpegPath(),f=inputFile(p);if(closing||!ff||!f)return null;
+      const info=await EV.probeVideo(ff,f);if(closing||!(info.duration>0))return null;
+      const peaks=info.audio.length?await EV.waveform(ff,f,info.duration):null;
+      return closing?null:{duration:info.duration,hasVideo:!!info.video,peaks,chapters:(info.chapters||[]).slice(0,V.MAX_SEGMENTS)};
+    }catch{return null;}finally{timelineBusy=false;}
+  });
   ipcMain.handle('vid:encode', async (e, req) => {
     if (!trusted(e) || !req || !okId(req.id) || !okMedia(req.path)) return { ok: false, code: 'bad-request' };
     const v = V.validateOptions(req.options);

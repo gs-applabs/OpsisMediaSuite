@@ -19,7 +19,95 @@
   const MUXERS = { mp4: 'mp4', mkv: 'matroska', webm: 'webm' };
   const LIMITS = { maxHeight: 4320, maxFps: 240, minBitrate: 100, maxBitrate: 200000, maxFiles: 200, maxTrack: 31 };
 
-  const OPERATIONS=['encode','remux','poster','contact','sequence','inspect'];
+  const OPERATIONS=['encode','remux','poster','contact','sequence','inspect','timeline'];
+
+  /* ---------- editing timeline: a reusable list of source segments, never a change to the source ---------- */
+  const MAX_SEGMENTS = 50;
+  const chapterTitle = (s) => String(typeof s === 'string' ? s : '').replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, 120);
+  // Segments keep the order of the list (they may be reordered or repeat a part). duration 0 = not known yet.
+  function normalizeSegments(list, duration = 0) {
+    if (!Array.isArray(list) || !list.length || list.length > MAX_SEGMENTS) return null;
+    const out = [];
+    for (const row of list) {
+      const start = row && typeof row.start === 'number' ? row.start : NaN;
+      let end = row && typeof row.end === 'number' ? row.end : NaN;
+      if (!(start >= 0 && end > start && end <= 360000)) return null;
+      if (duration > 0) { if (start >= duration) return null; end = Math.min(end, duration); }
+      if (end - start < 0.04) return null;
+      out.push({ start: Math.round(start * 1000) / 1000, end: Math.round(end * 1000) / 1000, title: chapterTitle(row.title) });
+    }
+    return out;
+  }
+  const timelineDuration = (segments) => segments.reduce((sum, s) => sum + (s.end - s.start), 0);
+  // FFMETADATA1 chapter list of the joined file; = ; # backslash must be escaped.
+  function chapterMetadata(segments) {
+    let at = 0;
+    const out = [';FFMETADATA1'];
+    segments.forEach((s, i) => {
+      const end = at + (s.end - s.start);
+      out.push('[CHAPTER]', 'TIMEBASE=1/1000', 'START=' + Math.round(at * 1000), 'END=' + Math.round(end * 1000),
+        'title=' + (s.title || String(i + 1)).replace(/([=;#\\])/g, '\\$1'));
+      at = end;
+    });
+    return out.join('\n') + '\n';
+  }
+  // cues: [{start,end,text}] in seconds of the source. Returns SubRip text on the timeline of the joined file.
+  function retimeCues(cues, segments) {
+    const stamp = (sec) => {
+      const ms = Math.round(sec * 1000), two = (n) => String(n).padStart(2, '0');
+      return two(Math.floor(ms / 3600000)) + ':' + two(Math.floor(ms / 60000) % 60) + ':' + two(Math.floor(ms / 1000) % 60) + ',' + String(ms % 1000).padStart(3, '0');
+    };
+    const out = [];
+    let at = 0, n = 0;
+    for (const s of segments) {
+      const part = cues.filter((c) => c.end > s.start && c.start < s.end).sort((a, b) => a.start - b.start);
+      for (const c of part) {
+        const a = at + Math.max(c.start, s.start) - s.start, b = at + Math.min(c.end, s.end) - s.start;
+        if (b - a >= 0.001) out.push(++n + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + c.text + '\n');
+      }
+      at += s.end - s.start;
+    }
+    return out.join('\n');
+  }
+  // The reusable edit decision list: segments plus the name and length of the source they were cut from (no paths).
+  function createEdl(source, segments) {
+    return JSON.stringify({ format: 'opsis-edl', version: 1, source: { name: chapterTitle(source && source.name), duration: Number(source && source.duration) || 0 }, segments }, null, 2);
+  }
+  function parseEdl(text) {
+    if (typeof text !== 'string' || text.length > 65536) return null;
+    let data;
+    try { data = JSON.parse(text); } catch { return null; }
+    if (!data || data.format !== 'opsis-edl' || data.version !== 1) return null;
+    const segments = normalizeSegments(data.segments);
+    return segments ? { source: { name: chapterTitle(data.source && data.source.name), duration: Number(data.source && data.source.duration) || 0 }, segments } : null;
+  }
+  // One input per segment (accurate seek when re-encoding), then concat: order is free and memory does not grow with gaps.
+  function timelineArgs({ input, output, options: o, encoder, info, chapterFile }) {
+    const segments = o.segments, audio = !o.removeAudio && info && info.audio && info.audio.length > o.audioTrack;
+    const a = ['-hide_banner', '-nostdin', '-y'];
+    for (const s of segments) a.push('-ss', String(s.start), '-t', String(Math.round((s.end - s.start) * 1000) / 1000), '-i', input);
+    a.push('-f', 'ffmetadata', '-i', chapterFile);
+    const graph = [], pads = [];
+    segments.forEach((s, i) => {
+      graph.push('[' + i + ':v:0]setpts=PTS-STARTPTS[v' + i + ']');
+      if (audio) graph.push('[' + i + ':a:' + o.audioTrack + ']asetpts=PTS-STARTPTS[a' + i + ']');
+      pads.push('[v' + i + ']' + (audio ? '[a' + i + ']' : ''));
+    });
+    graph.push(pads.join('') + 'concat=n=' + segments.length + ':v=1:a=' + (audio ? 1 : 0) + '[vc]' + (audio ? '[ac]' : ''));
+    const vf = filterChain(o, input);
+    graph.push('[vc]' + (vf.length ? vf.join(',') : 'null') + '[vout]');
+    if (audio) graph.push('[ac]' + (o.denoise ? DENOISE : 'anull') + '[aout]');
+    a.push('-filter_complex', graph.join(';'), '-map', '[vout]');
+    a.push(...videoCodecArgs(encoder, o, 0, info && info.video));
+    if (audio) {
+      const codec = { aac: 'aac', opus: 'libopus', mp3: 'libmp3lame', flac: 'flac' }[o.audioCodec];
+      a.push('-map', '[aout]', '-c:a', codec, ...(o.audioCodec === 'flac' ? [] : ['-b:a', o.audioBitrate + 'k']));
+    } else a.push('-an');
+    a.push('-map_metadata', o.sourceMetadata === false ? '-1' : '0', '-map_chapters', String(segments.length));
+    if (o.container === 'mp4') a.push('-movflags', '+faststart');
+    a.push('-f', MUXERS[o.container], output);
+    return a;
+  }
   const DEFAULTS = {
     operation:'encode',frameInterval:5,frameCount:30,sourceMetadata:true,
     preset: 'youtube1080', codec: 'h264', container: 'mp4', height: 1080, fps: 0, rateMode: 'crf', crf: 21, bitrate: 8000, passes: 1, speed: 'medium',encoderPolicy:'auto',gamma:1,sharpen:0,deinterlace:false,
@@ -71,7 +159,13 @@
     const errors = [], warnings = [];
     if(typeof o.sourceMetadata!=='boolean')errors.push('sourceMetadata');
     if(!OPERATIONS.includes(o.operation))return {ok:false,options:o,errors:['operation'],warnings};
-    if(o.operation!=='encode'){
+    if(o.operation==='timeline'){
+      o.segments=normalizeSegments(o.segments);if(!o.segments)errors.push('segments');
+      // The list replaces trimming; subtitles become a retimed file beside the output, never burned or copied streams.
+      o.trimStart=0;o.trimEnd=0;o.subtitle='none';o.passes=1;o.gif=false;o.audioOnly=false;
+      if(o.audioCodec==='copy')o.audioCodec='aac';
+    }else delete o.segments;
+    if(o.operation!=='encode'&&o.operation!=='timeline'){
       o.trimStart=num(o.trimStart);o.trimEnd=num(o.trimEnd);
       o.frameInterval=num(o.frameInterval);o.frameCount=int(o.frameCount);
       if(!(o.trimStart>=0&&o.trimStart<=360000&&o.trimEnd>=0&&o.trimEnd<=360000&&(o.trimEnd===0||o.trimEnd>o.trimStart)))errors.push('trim');
@@ -125,7 +219,7 @@
     return set;
   }
   function requiredAudioEncoder(o){
-    if(!o||o.operation!=='encode'||o.gif)return null;
+    if(!o||(o.operation!=='encode'&&o.operation!=='timeline')||o.gif)return null;
     if(o.audioOnly)return AUDIO_ONLY[o.audioOnlyFormat]?.codec||null;
     if(o.removeAudio||o.audioCodec==='copy')return null;
     return ({aac:'aac',opus:'libopus',mp3:'libmp3lame',flac:'flac'})[o.audioCodec]||null;
@@ -218,7 +312,7 @@
 
   // Builds the argument ARRAY for one ffmpeg run. info = { duration } is optional.
   // pass: 0 = single pass, 1 = first pass of two (null output), 2 = second pass. passLog: base path for -passlogfile (a temp file, never user input).
-  function needsVideoEncoder(o){return (!o.operation||o.operation==='encode')&&!o.audioOnly&&!o.gif;}
+  function needsVideoEncoder(o){return (!o.operation||o.operation==='encode'||o.operation==='timeline')&&!o.audioOnly&&!o.gif;}
   // Keep the historical default; explicit stripping disables automatic global,
   // stream and chapter metadata mapping. Not an anonymizer: media content,
   // attachments, codec data and muxer-generated fields may still identify it.
@@ -346,7 +440,15 @@
     const t = String(text);
     const d = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(t);
     const out = { duration: d ? +d[1] * 3600 + +d[2] * 60 + parseFloat(d[3]) : 0, video: null, audio: [], subtitles: [] };
+    let chapter = null;
     for (const line of t.split(/\r?\n/)) {
+      const c = /Chapter #\d+:\d+: start (\d+(?:\.\d+)?), end (\d+(?:\.\d+)?)/.exec(line);
+      if (c) { chapter = { start: +c[1], end: +c[2], title: '' }; (out.chapters = out.chapters || []).push(chapter); continue; }
+      if (chapter) {
+        const title = /^\s+title\s*:\s*(.*)$/.exec(line);
+        if (title) { chapter.title = chapterTitle(title[1]); continue; }
+        if (/^\s*Stream #/.test(line)) chapter = null;
+      }
       const m = /Stream #\d+:(\d+)(?:\((\w+)\))?[^:]*:\s*(Video|Audio|Subtitle):\s*(.*)$/.exec(line);
       if (!m) continue;
       const [, , lang, kind, rest] = m;
@@ -437,5 +539,5 @@
     return '\ufeff' + [['type', 'from', 'to', 'value'], ...result.rows.map((r) => [r.type, clock(r.from), clock(r.to), r.value])].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
   }
 
-  return { createInspector, inspectionCsv, supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, CREATIVE_PRESETS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, requiredAudioEncoder, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
+  return { MAX_SEGMENTS, normalizeSegments, timelineDuration, chapterMetadata, retimeCues, createEdl, parseEdl, timelineArgs, createInspector, inspectionCsv, supportsOutputCover,outputCoverLimit,coverForItem,matchedAudioTags,playlistQueuePlan, onlineSource, CODECS, SPEEDS, CREATIVE_PRESETS, PRESETS, DEFAULTS, LIMITS, AUDIO_ONLY,OPERATIONS,needsVideoEncoder, validateOptions, validSubtitlePath, escapeFilterPath, parseEncoders, requiredAudioEncoder, parseHwaccels, encoderOrder, summarize, isHardware, buildArgs, outputExt, canTwoPass, predictBytes, estimateVideoKbps, parseProbe, sanitizeSuffix };
 });

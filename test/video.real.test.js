@@ -261,3 +261,22 @@ test('four creative encoding profiles produce actual decodable H264 outputs with
  assert.deepEqual(fs.readFileSync(SRC),before);assert.deepEqual(fs.readFileSync(interlaced),interlacedBefore);
  if(evidence)fs.writeFileSync(path.join(evidence,'manifest.json'),JSON.stringify({commit:process.env.GITHUB_SHA||null,source:'Original generated FFmpeg test signal, not real user footage',sourceSha256:digest(before),interlacedSha256:digest(interlacedBefore),records},null,2));
 });
+
+test('editing timeline: real export with chapters and retimed subtitles, source untouched, waveform read', { skip }, async () => {
+  const source = path.join(dir, 'tl.mp4');
+  ff(['-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=8', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8', '-c:v', sw264(), '-c:a', 'aac', '-shortest', source]);
+  const srt = path.join(dir, 'tl.srt');
+  fs.writeFileSync(srt, '1\n00:00:01,000 --> 00:00:02,000\nfirst\n\n2\n00:00:06,000 --> 00:00:07,000\nsecond\n');
+  const before = fs.readFileSync(source), subsBefore = fs.readFileSync(srt);
+  const r = await encode({ operation: 'timeline', segments: [{ start: 5, end: 8, title: 'End' }, { start: 0, end: 2.5, title: 'Start' }], subtitleFile: srt, suffix: '-cut' }, new Set([sw264()]), source);
+  const { dec, info } = await check(r.output);
+  assert.ok(Math.abs(dec.decodedSeconds - 5.5) < 0.3, 'joined length ' + dec.decodedSeconds);
+  assert.equal(info.audio.length, 1);
+  assert.deepEqual(info.chapters.map((c) => [c.title, Math.round(c.start * 10) / 10]), [['End', 0], ['Start', 3]]);
+  assert.equal(fs.readFileSync(r.subtitles, 'utf8').replace(/^\uFEFF/, ''), '1\n00:00:01,000 --> 00:00:02,000\nsecond\n\n2\n00:00:04,000 --> 00:00:05,000\nfirst\n');
+  assert.ok(before.equals(fs.readFileSync(source)) && subsBefore.equals(fs.readFileSync(srt)), 'sources unchanged');
+  const peaks = await EV.waveform(FFMPEG, source, 8, 100);
+  assert.equal(peaks.length, 100);
+  assert.ok(peaks.filter((v) => v > 0.05).length > 90, 'a continuous tone fills the picture');
+  await assert.rejects(encode({ operation: 'timeline', segments: [{ start: 20, end: 25 }] }, new Set([sw264()]), source), /bad-range/);
+});

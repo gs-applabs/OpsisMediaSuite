@@ -1326,7 +1326,7 @@ window.addEventListener('waveframe:video-intent',()=>engine.cancelLiveStart());
 window.addEventListener('waveframe:video-playing', () => { try { engine.pauseActive();engine.stopAlternateSources();syncPlayButton(); } catch (_) { /* nothing playing */ } });
 
 /* The converter (UI + helpers) is only fetched and run the first time its tab is opened. */
-function loadConverter() {return loadScripts('converter',['convlib.js','vidlib.js','converter.js','video.js']);}
+function loadConverter() {return loadScripts('converter',['convlib.js','vidlib.js','converter.js','timeline.js','video.js']);}
 
 function setPlaylistDrawer(open) {
   const drawer=els.playlistDrawer,button=els.btnTogglePlaylist;

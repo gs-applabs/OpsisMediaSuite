@@ -1,0 +1,162 @@
+'use strict';
+// Editing timeline of the video converter (R45-MED-03): a waveform of the source, segments with chapter titles in any order
+// and a reusable edit list file. It only describes the cut; the converter queue exports it and the source is never written.
+(function () {
+  const V = window.WaveframeVideo;
+  const api = window.waveframe;
+  const state = new Map(); // source path -> { segments, info, loading }
+  let box = null, current = null, changed = () => {};
+
+  const fmt = (s, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
+  const el = (tag, props = {}, kids = []) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else if (k.startsWith('data-') || k.startsWith('aria-') || k === 'role') e.setAttribute(k, v); else e[k] = v; }
+    for (const c of [].concat(kids)) if (c) e.append(c);
+    return e;
+  };
+  const stamp = (sec) => {
+    const ms = Math.max(0, Math.round(sec * 1000)), m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
+    return m + ':' + String(s).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
+  };
+  const parse = (text) => {
+    const s = String(text).trim().replace(',', '.');
+    if (!/^\d+(\.\d+)?(:\d{1,2}(\.\d+)?){0,2}$/.test(s)) return NaN;
+    return s.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0);
+  };
+  const entry = () => (current ? state.get(current.path) : null);
+  const $ = (id) => box.querySelector('#' + id);
+  const say = (key) => { $('vidTlStatus').textContent = key ? t(key) : ''; };
+
+  function draw() {
+    const canvas = $('vidTlWave'), data = entry(), info = data && data.info;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
+    canvas.width = width; canvas.height = height;
+    const g = canvas.getContext('2d'), style = getComputedStyle(canvas);
+    g.clearRect(0, 0, width, height);
+    if (!info) return;
+    // chosen segments first, behind the wave
+    g.fillStyle = style.getPropertyValue('--accent').trim() || style.color;
+    g.globalAlpha = 0.22;
+    for (const s of data.segments) g.fillRect(width * s.start / info.duration, 0, Math.max(1, width * (s.end - s.start) / info.duration), height);
+    g.globalAlpha = 1;
+    g.fillStyle = style.color;
+    const peaks = info.peaks || [];
+    for (let x = 0; x < width && peaks.length; x++) {
+      const from = Math.floor(x * peaks.length / width), to = Math.max(from + 1, Math.floor((x + 1) * peaks.length / width));
+      let top = 0; for (let i = from; i < to; i++) top = Math.max(top, peaks[i]);
+      const h = Math.max(1, top * (height - 4));
+      g.fillRect(x, (height - h) / 2, 1, h);
+    }
+    g.fillStyle = g.strokeStyle = style.getPropertyValue('--accent').trim() || style.color;
+    for (const id of ['vidTlStart', 'vidTlEnd']) {
+      const at = parse($(id).value);
+      if (Number.isFinite(at) && at <= info.duration) g.fillRect(Math.min(width - 2, width * at / info.duration), 0, 2, height);
+    }
+  }
+
+  function render() {
+    if (!box) return;
+    const data = entry(), list = $('vidTlList'), info = data && data.info;
+    list.textContent = '';
+    for (const id of ['vidTlStart', 'vidTlEnd', 'vidTlTitle', 'vidTlAdd', 'vidTlLoad']) $(id).disabled = !info;
+    $('vidTlChapters').disabled = !info || !info.chapters.length;
+    $('vidTlSave').disabled = !info || !data.segments.length;
+    const segments = data ? data.segments : [];
+    segments.forEach((s, i) => {
+      const name = s.title || fmt(t('vid.tl.segment'), { n: i + 1 });
+      const move = (delta) => { const next = [...segments]; [next[i], next[i + delta]] = [next[i + delta], next[i]]; data.segments = next; render(); changed(); };
+      const button = (text, label, action, disabled = false) => el('button', { type: 'button', class: 'small-btn', text, title: label, 'aria-label': label + ' — ' + name, disabled, onclick: action });
+      const labels = OpsisFeatureGuide.conversionCenterUi(document.documentElement.lang);
+      list.append(el('li', { class: 'vid-tl-row' }, [
+        el('span', { class: 'vid-tl-name', text: name }),
+        el('span', { class: 'vid-meta', text: stamp(s.start) + ' – ' + stamp(s.end) }),
+        button('↑', labels.up, () => move(-1), i === 0),
+        button('↓', labels.down, () => move(1), i === segments.length - 1),
+        button(t('conv.remove'), t('conv.remove'), () => { data.segments = segments.filter((_, n) => n !== i); render(); changed(); }),
+      ]));
+    });
+    $('vidTlTotal').textContent = segments.length ? fmt(t('vid.tl.total'), { n: segments.length, time: stamp(V.timelineDuration(segments)) }) : t('vid.tl.empty');
+    draw();
+  }
+
+  function add(rows) {
+    const data = entry();
+    if (!data || !data.info) return false;
+    const next = V.normalizeSegments([...data.segments, ...rows], data.info.duration);
+    if (!next) { say('vid.tl.badRange'); return false; }
+    data.segments = next; say(''); render(); changed();
+    return true;
+  }
+
+  async function load() {
+    const source = current, data = entry();
+    if (!source || !data || data.info || data.loading) return;
+    data.loading = true; say('conv.st.work');
+    let info = null;
+    try { info = await api.vidTimelineInfo(source.path); } catch {}
+    data.loading = false;
+    if (!current || current.path !== source.path) return;
+    if (!info) { say('vid.tl.badRange'); return; }
+    data.info = info;
+    $('vidTlStart').value = stamp(0); $('vidTlEnd').value = stamp(info.duration);
+    say(info.peaks ? '' : 'vid.tl.noAudio');
+    render();
+  }
+
+  function build(onChange) {
+    changed = onChange || (() => {});
+    const field = (id, key, props) => el('div', { class: 'conv-field' }, [el('label', { class: 'field-label', htmlFor: id, text: t(key) }), el('input', { id, type: 'text', ...props })]);
+    const button = (id, key) => el('button', { type: 'button', class: 'small-btn', id, text: t(key) });
+    box = el('div', { class: 'opt-box vid-tl dep-hidden', id: 'vidTimelineBox' }, [
+      el('h4', { class: 'opt-title', text: t('vid.op.timeline') }),
+      el('p', { class: 'hint', text: t('vid.tl.waveform') }),
+      el('canvas', { id: 'vidTlWave', class: 'vid-tl-wave', role: 'img', 'aria-label': t('vid.tl.waveform') }),
+      el('div', { class: 'conv-grid' }, [field('vidTlStart', 'vid.tl.start', { inputMode: 'decimal', maxLength: 16 }), field('vidTlEnd', 'vid.tl.end', { inputMode: 'decimal', maxLength: 16 }), field('vidTlTitle', 'vid.tl.title', { maxLength: 120 })]),
+      el('div', { class: 'settings-btn-row' }, [button('vidTlAdd', 'vid.tl.add'), button('vidTlChapters', 'vid.tl.chapters'), button('vidTlSave', 'vid.tl.save'), button('vidTlLoad', 'vid.tl.load'), el('input', { id: 'vidTlFile', type: 'file', accept: '.json', class: 'dep-hidden' })]),
+      el('ol', { class: 'vid-tl-list', id: 'vidTlList' }),
+      el('p', { class: 'hint', id: 'vidTlTotal' }),
+      el('p', { class: 'hint', id: 'vidTlStatus', role: 'status' }),
+    ]);
+    const on = (id, type, fn) => box.querySelector('#' + id).addEventListener(type, fn);
+    on('vidTlWave', 'click', (e) => {
+      const info = entry() && entry().info; if (!info) return;
+      const r = e.currentTarget.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * info.duration;
+      $(e.shiftKey ? 'vidTlEnd' : 'vidTlStart').value = stamp(at); draw();
+    });
+    for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'change', draw);
+    on('vidTlAdd', 'click', () => { if (add([{ start: parse($('vidTlStart').value), end: parse($('vidTlEnd').value), title: $('vidTlTitle').value }])) $('vidTlTitle').value = ''; });
+    on('vidTlChapters', 'click', () => { const data = entry(); if (data && data.info) { data.segments = []; add(data.info.chapters); } });
+    on('vidTlSave', 'click', () => {
+      const data = entry(); if (!data || !data.segments.length) return;
+      downloadText(current.name.replace(/\.[^.]+$/, '') + '.edl.json', V.createEdl({ name: current.name, duration: data.info.duration }, data.segments));
+    });
+    on('vidTlLoad', 'click', () => $('vidTlFile').click());
+    on('vidTlFile', 'change', async (e) => {
+      const file = e.target.files[0]; e.target.value = '';
+      const data = entry(); if (!file || !data || !data.info) return;
+      const edl = file.size <= 65536 ? V.parseEdl(await file.text()) : null;
+      if (entry() !== data) return;
+      const segments = edl && V.normalizeSegments(edl.segments, data.info.duration);
+      if (!segments) { say('vid.tl.badList'); return; }
+      data.segments = segments; say(''); render(); changed();
+    });
+    window.addEventListener('resize', () => { if (!box.classList.contains('dep-hidden')) draw(); });
+    return box;
+  }
+
+  // source = the only queued file, or null; visible = the timeline operation is selected.
+  function update(source, visible, count) {
+    if (!box) return;
+    box.classList.toggle('dep-hidden', !visible);
+    current = source;
+    if (source && !state.has(source.path)) { if (state.size >= 16) state.delete(state.keys().next().value); state.set(source.path, { segments: [], info: null, loading: false }); }
+    if (!visible) return;
+    render();
+    if (!source) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
+    void load();
+  }
+  const segments = (path) => { const data = state.get(path); return data ? data.segments.map((s) => ({ ...s })) : []; };
+
+  window.OpsisTimeline = { build, update, segments, add, redraw: () => box && draw() };
+})();

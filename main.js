@@ -234,16 +234,20 @@ let mediaApi = null;
 
 function createWindow() {
   const savedState = loadWindowState();
+  const floorDisplay = savedState && Number.isFinite(savedState.x) && Number.isFinite(savedState.y)
+    ? screen.getDisplayMatching({ x: savedState.x, y: savedState.y, width: savedState.width || WINDOW_WIDTH, height: savedState.height || WINDOW_HEIGHT })
+    : screen.getPrimaryDisplay();
+  const floor = taskbar.windowFloor(WINDOW_WIDTH, WINDOW_HEIGHT, floorDisplay.workArea);
   const win = new BrowserWindow({
-    width: savedState?.width || WINDOW_WIDTH,
-    height: savedState?.height || WINDOW_HEIGHT,
+    width: Math.min(savedState?.width || floor.width, floorDisplay.workArea.width),
+    height: Math.min(savedState?.height || floor.height, floorDisplay.workArea.height),
     x: savedState?.x,
     y: savedState?.y,
     resizable: true,
     maximizable: true,
     fullscreenable: true,
-    minWidth: WINDOW_WIDTH,
-    minHeight: WINDOW_HEIGHT,
+    minWidth: floor.width,
+    minHeight: floor.height,
     frame: false,
     icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#0b0b14',
@@ -809,9 +813,10 @@ function createWindow() {
     } else {
       win.setAlwaysOnTop(false);
       win.setResizable(true);
-      win.setMinimumSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+      const floor = taskbar.windowFloor(WINDOW_WIDTH, WINDOW_HEIGHT, screen.getDisplayMatching(normalBounds || win.getBounds()).workArea);
+      win.setMinimumSize(floor.width, floor.height);
       if (normalBounds) win.setBounds(normalBounds);
-      else win.setSize(WINDOW_WIDTH, WINDOW_HEIGHT);
+      else win.setSize(floor.width, floor.height);
       normalBounds = null;
       if (miniFromMaximized) win.maximize();
     }

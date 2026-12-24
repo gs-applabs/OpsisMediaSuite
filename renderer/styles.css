@@ -1968,3 +1968,10 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 #enhancerABFile[hidden]{display:none}
 #enhancerABFileLabel,#enhancerABFileName{min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
 #enhancerABFileName{flex:1 1 11rem;font-variant-numeric:tabular-nums;unicode-bidi:isolate}
+
+/* Editing timeline of the video converter */
+.vid-tl .settings-btn-row { margin-top:10px; }
+.vid-tl-wave { display:block; width:100%; height:72px; margin:6px 0 10px; border:1px solid var(--panel-border); border-radius:8px; color:var(--text-dim); cursor:crosshair; }
+.vid-tl-list { display:flex; flex-direction:column; gap:6px; margin:8px 0; padding:0; list-style:none; max-height:220px; overflow:auto; }
+.vid-tl-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.vid-tl-name { flex:1 1 160px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

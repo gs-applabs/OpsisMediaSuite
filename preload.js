@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('waveframe', {
   vidEncoders: () => ipcRenderer.invoke('vid:encoders'),
   vidProbe: (p) => ipcRenderer.invoke('vid:probe', p),
   vidThumb: (p, at) => ipcRenderer.invoke('vid:thumb', p, at),
+  vidTimelineInfo: (p) => ipcRenderer.invoke('vid:timeline-info', p),
   vidEncode: (req) => ipcRenderer.invoke('vid:encode', req),
   convPick: () => ipcRenderer.invoke('conv:pick'),
   convApproveDrop: (paths)=>ipcRenderer.invoke('conv:approve-drop',paths),

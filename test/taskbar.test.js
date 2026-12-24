@@ -248,3 +248,10 @@ test('the taskbar menu is grouped under music, video and photo headings', () => 
   assert.ok(groups.every((g) => g.items.every((i) => i.type === 'task')));
   assert.deepEqual(T.jumpListTasks({}, 'x').filter((t) => t.type === 'task').map((t) => T.jumpListAction(['x', t.args])), actions.flat());
 });
+
+test('window floor: the normal minimum on large screens, the work area on screens lower than the floor', () => {
+  assert.deepEqual(T.windowFloor(1180, 760, { x: 0, y: 0, width: 2560, height: 1358 }), { width: 1180, height: 760 });
+  assert.deepEqual(T.windowFloor(1180, 760, { x: 0, y: 0, width: 1280, height: 679 }), { width: 1180, height: 679 });
+  assert.deepEqual(T.windowFloor(1180, 760, { x: 0, y: 0, width: 1097, height: 577 }), { width: 1097, height: 577 });
+  assert.deepEqual(T.windowFloor(1180, 760, null), { width: 1180, height: 760 });
+});

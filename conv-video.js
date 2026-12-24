@@ -76,6 +76,50 @@ function thumbnail(ffmpegPath, file, atSec = 1) {
 
 
 
+// Source cues for the editing timeline (SubRip, WebVTT, ASS/SSA text), in seconds.
+function readCues(file) {
+  const stat = fs.statSync(file);
+  if (!stat.isFile() || stat.size > 4 * 1024 * 1024) throw Object.assign(new Error('subtitle-unreadable'), { code: 'subtitle-unreadable' });
+  const VP = require('./renderer/vplib.js');
+  let text = require('./decode-text.js').decodeText(fs.readFileSync(file));
+  if (/\.(ass|ssa)$/i.test(file)) text = VP.assToSrt(text);
+  const cues = VP.srtToVtt(text, 0).entries;
+  if (!cues.length) throw Object.assign(new Error('subtitle-unreadable'), { code: 'subtitle-unreadable' });
+  return cues;
+}
+// Retimed subtitles beside the finished video, under a free name; the source subtitle file is never written.
+function writeSidecar(video, srt, outDir) {
+  if (!srt) return null;
+  const tmp = path.join(path.dirname(video), `.waveframe-${process.pid}-${crypto.randomBytes(16).toString('hex')}.srt`);
+  fs.writeFileSync(tmp, '\uFEFF' + srt, { flag: 'wx' });
+  try { return publishOutput(tmp, { input: video, ext: 'srt', suffix: '', outDir }); }
+  finally { try { fs.unlinkSync(tmp); } catch {} }
+}
+
+// Audio peaks (0..1) for the timeline picture. PCM is reduced while it streams: nothing is kept or written.
+function waveform(ffmpegPath, file, duration, buckets = 800, track = 0) {
+  if (shuttingDown || !(duration > 0)) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const rate = 4000, per = Math.max(1, Math.ceil(duration * rate / buckets)), peaks = new Array(buckets).fill(0);
+    let child, index = 0, carry = null;
+    try { child = spawn(ffmpegPath, ['-hide_banner', '-nostdin', '-v', 'error', '-protocol_whitelist', 'file,pipe', '-i', file, '-map', '0:a:' + track, '-ac', '1', '-ar', String(rate), '-f', 's16le', 'pipe:1'], { windowsHide: true }); } catch (_) { return resolve(null); }
+    trackAux(child);
+    const timer = setTimeout(() => { try { child.kill(); } catch (_) {} }, 180000); timer.unref();
+    child.stdout.on('data', (chunk) => {
+      const data = carry ? Buffer.concat([carry, chunk]) : chunk;
+      const even = data.length - (data.length % 2);
+      for (let i = 0; i < even; i += 2) {
+        const value = Math.abs(data.readInt16LE(i)) / 32768, slot = Math.min(buckets - 1, Math.floor(index++ / per));
+        if (value > peaks[slot]) peaks[slot] = value;
+      }
+      carry = even < data.length ? data.subarray(even) : null;
+    });
+    child.stderr.on('data', () => {});
+    child.on('error', () => { clearTimeout(timer); resolve(null); });
+    child.on('close', (code) => { clearTimeout(timer); resolve(code === 0 && index ? peaks.map((v) => Math.round(v * 1000) / 1000) : null); });
+  });
+}
+
 const lastLines = (text) => String(text).split(/\r?\n/).filter(Boolean).slice(-3).join(' ');
 
 // Encodes one video (or extracts its audio / makes a GIF). Tries the available encoders of the chosen codec in order (hardware first, then
@@ -91,7 +135,16 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
   if (!order.length) throw Object.assign(new Error('no-encoder'), { code: 'no-encoder' });
   const ext = V.outputExt(options);
   const span = (options.trimEnd > 0 ? Math.min(options.trimEnd, info.duration || options.trimEnd) : info.duration) - options.trimStart;
-  const duration = span > 0 ? span : info.duration;
+  let duration = span > 0 ? span : info.duration;
+  // Editing timeline: check the list against the real source and read the subtitles before anything is encoded.
+  let segments = null, cues = null;
+  if (options.operation === 'timeline') {
+    segments = info.duration > 0 ? V.normalizeSegments(options.segments, info.duration) : null;
+    if (!segments) throw Object.assign(new Error('bad-range'), { code: 'bad-range' });
+    options = { ...options, segments };
+    duration = V.timelineDuration(segments);
+    if (options.subtitleFile) cues = readCues(options.subtitleFile);
+  }
   if (outDir) fs.mkdirSync(outDir, { recursive: true });
   // Resolve valid Windows short-name aliases before creating the owned scratch.
   // Keep the canonical destination fixed for the job; never follow symlinks.
@@ -100,11 +153,12 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
   outDir=destination;
   const finalPath = () => L.buildOutputPath({ inputPath: input, ext, suffix: options.suffix, pathApi: path, exists: fs.existsSync, dir: outDir });
   let current = null, cancelled = false, tmp = null, passLog = null, passScratch=null,sequenceDir=null;
-  const cleanup = () => { if(sequenceDir){try{if(require('./local-media-policy').localDirectory(sequenceDir)===sequenceDir){for(const n of fs.readdirSync(sequenceDir))if(/^frame-\d{4}\.png$/.test(n))fs.unlinkSync(path.join(sequenceDir,n));fs.rmdirSync(sequenceDir);}}catch{}sequenceDir=null;} if (tmp) { try { fs.unlinkSync(tmp); } catch (_) { /* none */ } } if(passScratch)passScratch.release();passScratch=null;tmp=null;passLog=null; };
+  let chapterScratch=null;
+  const cleanup = () => { if(chapterScratch){chapterScratch.release();chapterScratch=null;} if(sequenceDir){try{if(require('./local-media-policy').localDirectory(sequenceDir)===sequenceDir){for(const n of fs.readdirSync(sequenceDir))if(/^frame-\d{4}\.png$/.test(n))fs.unlinkSync(path.join(sequenceDir,n));fs.rmdirSync(sequenceDir);}}catch{}sequenceDir=null;} if (tmp) { try { fs.unlinkSync(tmp); } catch (_) { /* none */ } } if(passScratch)passScratch.release();passScratch=null;tmp=null;passLog=null; };
   const run = (args, scale, offset, onLine) => {
     ensureRunning();ensureActive();
     if(cancelled)throw Object.assign(Error('cancelled'),{code:'cancelled'});
-    args.splice(args.indexOf('-i'),0,'-protocol_whitelist','file,pipe');
+    for(let i=args.length-2;i>=0;i--)if(args[i]==='-i')args.splice(i,0,'-protocol_whitelist','file,pipe');
     current = runFfmpeg(ffmpegPath, args, { duration, onLine, onProgress: (p) => { if (onProgress) onProgress(offset + p * scale); } });
     return current.promise;
   };
@@ -134,6 +188,19 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
           const result=inspector.finish();fs.writeFileSync(tmp,V.inspectionCsv(result),{flag:'wx'});
           const out=publishOutput(tmp,{input,ext,suffix:options.suffix,outDir});try{fs.unlinkSync(tmp);}catch{}tmp=null;
           if(onProgress)onProgress(1);return {output:out,encoder:null,fellBackFrom:null,inspection:result.summary};
+        }
+        if(segments){
+          chapterScratch=require('./resource-diagnostics').createScratch('opsis-chapters-');
+          const chapterFile=path.join(chapterScratch.dir,'chapters.txt');
+          fs.writeFileSync(chapterFile,V.chapterMetadata(segments),{flag:'wx'});
+          const r=await run(V.timelineArgs({input,output:tmp,options,encoder:enc,info,chapterFile}),1,0);
+          if(r.code!==0||!fs.existsSync(tmp))throw new Error(lastLines(r.stderr)||'timeline export failed');
+          if(cancelled)throw Object.assign(Error('cancelled'),{code:'cancelled'});ensureRunning();ensureActive();
+          const out=publishOutput(tmp,{input,ext,suffix:options.suffix,outDir});tmp=null;
+          chapterScratch.release();chapterScratch=null;
+          const subtitles=cues?writeSidecar(out,V.retimeCues(cues,segments),outDir):null;
+          if(onProgress)onProgress(1);
+          return {output:out,encoder:enc,fellBackFrom:firstTried,subtitles};
         }
         passScratch=twoPass?require('./resource-diagnostics').createScratch('opsis-pass-'):null;
         passLog=passScratch?path.join(passScratch.dir,'ffmpeg-pass'):null;
@@ -176,4 +243,4 @@ async function encodeVideo({ ffmpegPath, input, options, outputCover=null, avail
   return { promise, cancel() { cancelled = true; if (current) current.cancel(); } };
 }
 
-module.exports = { capture, detectEncoders, probeVideo, thumbnail, encodeVideo, cancelAuxiliary, beginShutdown, activeAuxCount };
+module.exports = { waveform, capture, detectEncoders, probeVideo, thumbnail, encodeVideo, cancelAuxiliary, beginShutdown, activeAuxCount };
