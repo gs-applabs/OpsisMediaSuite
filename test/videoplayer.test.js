@@ -410,6 +410,47 @@ test('ZIP subtitle import bounds decompression, skips traversal and never extrac
  assert.throws(()=>zipSubtitles(damaged,b=>b.toString('utf8')));
 });
 
+test('ZIP subtitle local and central metadata agree before decoding',()=>{
+ const AdmZip=require('adm-zip'),{zipSubtitles}=require('../subtitle-archive');
+ const zip=new AdmZip();zip.addFile('a.srt',Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nHello'));
+ const data=zip.toBuffer();
+ for(const offset of [14,18,22]){
+  const altered=Buffer.from(data);altered.writeUInt32LE((altered.readUInt32LE(offset)^1)>>>0,offset);
+  let decodes=0;
+  assert.throws(()=>zipSubtitles(altered,b=>{decodes++;return b.toString('utf8');}),/invalid-zip-metadata/);
+  assert.equal(decodes,0);
+ }
+});
+
+test('ZIP subtitle reader rejects duplicate central entries sharing a local record',()=>{
+ const AdmZip=require('adm-zip'),{zipSubtitles}=require('../subtitle-archive');
+ const zip=new AdmZip();zip.addFile('a.srt',Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nHello'));
+ const data=zip.toBuffer(),end=data.length-22,start=data.readUInt32LE(end+16);
+ const central=data.subarray(start,end),eocd=Buffer.from(data.subarray(end));
+ eocd.writeUInt16LE(2,8);eocd.writeUInt16LE(2,10);eocd.writeUInt32LE(central.length*2,12);
+ const duplicate=Buffer.concat([data.subarray(0,start),central,central,eocd]);
+ assert.throws(()=>zipSubtitles(duplicate,b=>b.toString('utf8')),/invalid-zip-overlap/);
+});
+
+test('ZIP subtitle data descriptors support both standard layouts and reject inconsistent sizes',()=>{
+ const {zipSubtitles,crc32}=require('../subtitle-archive');
+ const name=Buffer.from('a.srt'),payload=Buffer.from('1\n00:00:01,000 --> 00:00:02,000\nHello');
+ for(const signed of [false,true]){
+  const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50);local.writeUInt16LE(20,4);local.writeUInt16LE(8,6);local.writeUInt16LE(name.length,26);
+  const descriptor=Buffer.alloc(signed?16:12),p=signed?4:0;
+  if(signed)descriptor.writeUInt32LE(0x08074b50);
+  descriptor.writeUInt32LE(crc32(payload),p);descriptor.writeUInt32LE(payload.length,p+4);descriptor.writeUInt32LE(payload.length,p+8);
+  const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50);central.writeUInt16LE(20,4);central.writeUInt16LE(20,6);central.writeUInt16LE(8,8);
+  central.writeUInt32LE(crc32(payload),16);central.writeUInt32LE(payload.length,20);central.writeUInt32LE(payload.length,24);central.writeUInt16LE(name.length,28);
+  const eocd=Buffer.alloc(22);eocd.writeUInt32LE(0x06054b50);eocd.writeUInt16LE(1,8);eocd.writeUInt16LE(1,10);
+  eocd.writeUInt32LE(central.length+name.length,12);eocd.writeUInt32LE(local.length+name.length+payload.length+descriptor.length,16);
+  const build=()=>Buffer.concat([local,name,payload,descriptor,central,name,eocd]);
+  assert.equal(zipSubtitles(build(),b=>b.toString('utf8')).length,1);
+  descriptor.writeUInt32LE(payload.length+1,p+4);
+  assert.throws(()=>zipSubtitles(build(),b=>b.toString('utf8')),/invalid-zip-descriptor/);
+ }
+});
+
 test('OpenSubtitles sends explicit episode parameters and ranks matching releases',async()=>{
  const {createProvider}=require('../subtitle-provider');let params;
  const provider=createProvider({fetchImpl:async(url)=>{params=new URL(url).searchParams;return new Response(JSON.stringify({data:[

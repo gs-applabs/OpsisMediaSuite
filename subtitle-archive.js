@@ -13,7 +13,7 @@ function zipSubtitles(buf,decode){
  if(end<0||buf.readUInt16LE(end+4)||buf.readUInt16LE(end+6))throw Error('unsupported-zip');
  const count=buf.readUInt16LE(end+10),size=buf.readUInt32LE(end+12),start=buf.readUInt32LE(end+16);
  if(count!==buf.readUInt16LE(end+8)||count>128||start+size!==end)throw Error('unsupported-zip');
- const out=[];let cursor=start,total=0;
+ const out=[],ranges=[];let cursor=start,total=0;
  for(let i=0;i<count;i++){
   if(cursor+46>end||buf.readUInt32LE(cursor)!==0x02014b50)throw Error('invalid-zip');
   const flags=buf.readUInt16LE(cursor+8),method=buf.readUInt16LE(cursor+10),crc=buf.readUInt32LE(cursor+16);
@@ -32,6 +32,21 @@ function zipSubtitles(buf,decode){
   const localNameLength=buf.readUInt16LE(offset+26),localExtra=buf.readUInt16LE(offset+28);
   const data=offset+30+localNameLength+localExtra;
   if(data+compressed>start||buf.readUInt16LE(offset+6)!==flags||buf.readUInt16LE(offset+8)!==method||!buf.subarray(offset+30,offset+30+localNameLength).equals(rawName))throw Error('invalid-zip');
+  const localCrc=buf.readUInt32LE(offset+14),localCompressed=buf.readUInt32LE(offset+18),localLength=buf.readUInt32LE(offset+22);
+  let recordEnd=data+compressed;
+  // ZIP bit 3 permits a trailing data descriptor and zero local sizes.
+  // Otherwise the local and central records must agree exactly.
+  if(flags&8){
+   if((localCrc!==0&&localCrc!==crc)||(localCompressed!==0&&localCompressed!==compressed)||(localLength!==0&&localLength!==length))throw Error('invalid-zip-metadata');
+   const descriptorMatches=p=>p+12<=start&&buf.readUInt32LE(p)===crc&&buf.readUInt32LE(p+4)===compressed&&buf.readUInt32LE(p+8)===length;
+   if(recordEnd+16<=start&&buf.readUInt32LE(recordEnd)===0x08074b50&&descriptorMatches(recordEnd+4))recordEnd+=16;
+   else if(descriptorMatches(recordEnd))recordEnd+=12;
+   else throw Error('invalid-zip-descriptor');
+  }else if(localCrc!==crc||localCompressed!==compressed||localLength!==length)throw Error('invalid-zip-metadata');
+  // No accepted member may alias another member's header, compressed bytes
+  // or descriptor. A central directory can otherwise repeat the same record.
+  if(ranges.some(([a,b])=>offset<b&&recordEnd>a))throw Error('invalid-zip-overlap');
+  ranges.push([offset,recordEnd]);
   const payload=buf.subarray(data,data+compressed);
   const bytes=method===0?payload:inflateRawSync(payload,{maxOutputLength:Math.min(length,MAX_ENTRY)});
   if(bytes.length!==length||crc32(bytes)!==crc)throw Error('invalid-zip-crc');
