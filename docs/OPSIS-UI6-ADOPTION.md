@@ -17,3 +17,7 @@ For an Opsis-specific theme preview, set `document.documentElement.dataset.opsis
 The active producer candidate `71b99b5e4cdab0fd5bd8091f9e75e1795e966418` was re-read; its `design/opsis-ui6.css` is exactly the same Git blob `8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965` as the existing pinned vendor file. No vendor rewrite or downgrade to the producer's historical main branch was made.
 
 The Settings treatment selector is opt-in and separate from the 20 host palettes, three layouts, and Windows Mica/Acrylic. It uses the producer radius and host semantic color mapping. Reduced transparency, forced colors, missing backdrop support, and restricted native material produce an opaque fallback with an explicit effective status. The selected R7 intro and root/renderer product mark are unchanged. This is source-level integration, not real desktop visual acceptance.
+
+## Exact-byte checkout gate (2026-12-27)
+
+Serial run 52054238085 passed the canonical provider payload check but failed at `Media adapter differs`. Both the pinned Media source and the provider source contain Git blob `8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965`. Windows checkout line-ending conversion is the likely cause; the log did not record the checkout hash. `.gitattributes` now pins the vendor CSS to LF, and the existing Node appearance suite asserts its exact SHA-256 and stylesheet import. No CSS contents, skins, or renderer architecture were changed. Confirm on the next serial Windows run.

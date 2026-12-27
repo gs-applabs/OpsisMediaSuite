@@ -98,3 +98,11 @@ test('renderer recovery replays the material and closing detaches all listeners'
  assert.equal(f.contents.listenerCount('did-finish-load'),0);
  assert.equal(f.win.listenerCount('enter-full-screen'),0);
 });
+
+test('OPSIS.UI adapter retains the exact approved CSS bytes on every checkout',()=>{
+ const root=path.join(__dirname,'..');
+ const actual=fs.readFileSync(path.join(root,'renderer','opsis-ui6.css'));
+ const digest=require('node:crypto').createHash('sha256').update(actual).digest('hex');
+ assert.equal(digest,'1a7b018b755b97a540d8835b1a1e2d969e914968631ab5cdaa0b576a57126b30');
+ assert.match(fs.readFileSync(path.join(root,'renderer','styles.css'),'utf8'),/@import\s+url\(["']?\.\/opsis-ui6\.css["']?\)\s*;/);
+});

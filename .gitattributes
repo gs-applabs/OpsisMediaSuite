@@ -9,3 +9,6 @@
 
 # Preserve the pinned Spectrum producer body byte for byte.
 /renderer/shared-visualizers.js text eol=lf
+
+# Vendored OPSIS.UI CSS: preserve canonical LF bytes on Windows and Linux.
+/renderer/opsis-ui6.css text eol=lf
