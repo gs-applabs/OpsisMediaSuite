@@ -21,3 +21,7 @@ The Settings treatment selector is opt-in and separate from the 20 host palettes
 ## Exact-byte checkout gate (2026-12-27)
 
 Serial run 52054238085 passed the canonical provider payload check but failed at `Media adapter differs`. Both the pinned Media source and the provider source contain Git blob `8dc9f8b04cc0a6d5df0f1f3a48a45577141fa965`. Windows checkout line-ending conversion is the likely cause; the log did not record the checkout hash. `.gitattributes` now pins the vendor CSS to LF, and the existing Node appearance suite asserts its exact SHA-256 and stylesheet import. No CSS contents, skins, or renderer architecture were changed. Confirm on the next serial Windows run.
+
+## Official stable 0.7.0 adoption
+
+The existing stylesheet is byte-identical to the official v0.7.0 release. `renderer/opsis-ui6.manifest.json` records its stable source, Git blob and SHA-256. No CLR dependency, host theme change or CSS rewrite. Run 52057591603 verified the CSS and 16 Node tests; Electron runtime-version validation stopped before capture. Native renderer acceptance remains separate.

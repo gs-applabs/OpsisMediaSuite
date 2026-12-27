@@ -106,3 +106,13 @@ test('OPSIS.UI adapter retains the exact approved CSS bytes on every checkout',(
  assert.equal(digest,'1a7b018b755b97a540d8835b1a1e2d969e914968631ab5cdaa0b576a57126b30');
  assert.match(fs.readFileSync(path.join(root,'renderer','styles.css'),'utf8'),/@import\s+url\(["']?\.\/opsis-ui6\.css["']?\)\s*;/);
 });
+
+test('OPSIS.UI renderer manifest identifies the released stable design adapter',()=>{
+ const root=path.join(__dirname,'..','renderer');
+ const m=JSON.parse(fs.readFileSync(path.join(root,'opsis-ui6.manifest.json'),'utf8'));
+ assert.equal(m.version,'0.7.0');
+ assert.equal(m.status,'stable-core-library');
+ assert.equal(m.framework,'Electron/CSS');
+ assert.equal(m.source,'d96d01df75d681255cb981ecb022971816c794ea');
+ assert.equal(m.sha256,require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'opsis-ui6.css'))).digest('hex'));
+});
