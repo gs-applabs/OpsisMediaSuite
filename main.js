@@ -706,8 +706,9 @@ function createWindow() {
     if(!next||JSON.stringify(next)===JSON.stringify(flyoutState.progress))return;
     flyoutState.progress=next;flyout.send();
   });
-  let lastNotifiedTitle = null;
-  let trackNotificationsEnabled = true;
+  const trackNotifications = require('./track-notification-policy').createTrackNotificationPolicy();
+  // Wait for the renderer's saved preference before any native submission.
+  let trackNotificationsEnabled = false;
   ipcMain.on('settings:track-notifications', (event, enabled) => { if (fromMain(event) && typeof enabled === 'boolean') trackNotificationsEnabled = enabled; });
 
   let lastCrashText='',lastCrashAt=0,crashWindowStart=0,crashWindowCount=0;
@@ -762,11 +763,13 @@ function createWindow() {
     updateThumbbar();
     const artist=typeof payload.artist==='string'?payload.artist.slice(0,300):'';
     taskbarPlayer.update({title,artist,artwork:taskbarCover(payload.picture),playing});
-    if (playing && title && title !== lastNotifiedTitle && trackNotificationsEnabled && Notification.isSupported()) {
-      lastNotifiedTitle = title;
-      new Notification({ title: 'Opsis Media Suite', body: title, silent: true }).show();
-    }
-    if (!title) lastNotifiedTitle = null;
+    try {
+      trackNotifications.update({identity,playing,enabled:trackNotificationsEnabled},()=>{
+        if(!Notification.isSupported())return false;
+        new Notification({title:'Opsis Media Suite',body:title,silent:true}).show();
+        return true;
+      });
+    } catch { /* a failed OS presentation must not interrupt playback */ }
   });
 
   const applyMaterial = require('./window-material').bindMaterial(
