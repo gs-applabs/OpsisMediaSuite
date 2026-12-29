@@ -132,7 +132,7 @@
   const int = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : NaN);
   const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
 
-  function sanitizeSuffix(s) { return String(s == null ? '' : s).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/[. ]+$/, '').slice(0, 40); }
+  const sanitizeSuffix = identity?.sanitizeSuffix;
 
   // The sandboxed renderer and Windows keep drive-only paths. Node on POSIX
   // also needs native absolute paths. Reject characters that FFmpeg would

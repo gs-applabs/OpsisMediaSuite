@@ -307,3 +307,22 @@ async function verifyQueuePause(C,assert){
 }
 
 test('conversion queue pauses between files, resumes and cancels while waiting',async()=>{await verifyQueuePause(require('../renderer/convlib'),assert);});
+
+// The two converter APIs intentionally expose the same filename suffix policy.
+test('audio and video share one output suffix sanitizer in Node and renderer', () => {
+  const V = require('../renderer/vidlib.js');
+  const identity = require('../renderer/path-identity.js');
+  assert.strictEqual(C.sanitizeSuffix, identity.sanitizeSuffix);
+  assert.strictEqual(V.sanitizeSuffix, identity.sanitizeSuffix);
+  const cases = [[null, ''], ['a/b\\c:d*e?', 'abcde'], ['name.  ', 'name'], ['x'.repeat(100), 'x'.repeat(40)], ['..\\..\\evil', '....evil'], ['Ελληνικά', 'Ελληνικά']];
+  for (const [input, expected] of cases) assert.equal(C.sanitizeSuffix(input), expected);
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const host = {};
+  for (const file of ['path-identity.js', 'convlib.js', 'vidlib.js']) vm.runInNewContext(fs.readFileSync(require.resolve('../renderer/' + file), 'utf8'), host);
+  assert.strictEqual(host.WaveframeConv.sanitizeSuffix, host.OpsisPathIdentity.sanitizeSuffix);
+  assert.strictEqual(host.WaveframeVideo.sanitizeSuffix, host.OpsisPathIdentity.sanitizeSuffix);
+  for (const [input, expected] of cases) assert.equal(host.WaveframeVideo.sanitizeSuffix(input), expected);
+  assert.equal(C.validateOptions({ suffix: '///' }).options.suffix, '-converted');
+  assert.equal(V.validateOptions({ suffix: '///' }).options.suffix, '-video');
+});

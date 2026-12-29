@@ -3,9 +3,9 @@
 // ffmpeg argument building and the batch queue with progress/cancel. UMD: loaded lazily by the renderer when the
 // converter tab is first opened (window.WaveframeConv) and required by the main process and the unit tests.
 (function (root, factory) {
-  if (typeof module === 'object' && module.exports) module.exports = factory();
-  else root.WaveframeConv = factory();
-})(typeof self !== 'undefined' ? self : this, function () {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./path-identity'));
+  else root.WaveframeConv = factory(root.OpsisPathIdentity);
+})(typeof self !== 'undefined' ? self : this, function (identity) {
   const RATES = [0, 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000, 88200, 96000, 176400, 192000];
   const LOSSY_RATES = [64, 96, 128, 160, 192, 224, 256, 320];
 
@@ -24,9 +24,7 @@
 
   const DEFAULTS = { format: 'mp3', bitrate: 192, mode: 'cbr', vbrQuality: 2, depth: 16, sampleRate: 0, channels: 0, trimStart: 0, trimEnd: 0, normalize: false, preserveMetadata: true, targetLufs: -16, effects: false, suffix: '-converted' };
 
-  function sanitizeSuffix(s) {
-    return String(s == null ? '' : s).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/[. ]+$/, '').slice(0, 40);
-  }
+  const sanitizeSuffix = identity.sanitizeSuffix;
 
   // Returns { ok, options, errors: [code], warnings: [code] }. Never throws; options is only meaningful when ok.
   function validateOptions(raw) {

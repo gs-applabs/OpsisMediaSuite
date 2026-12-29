@@ -22,5 +22,9 @@
   }catch{}
   return '';
  }
- return Object.freeze({key,fileUrl});
+ // Shared output-filename suffix policy for the audio and video converters.
+ function sanitizeSuffix(s){
+  return String(s == null ? '' : s).replace(/[<>:"/\\|?*\x00-\x1F]/g, '').replace(/[. ]+$/, '').slice(0, 40);
+ }
+ return Object.freeze({key,fileUrl,sanitizeSuffix});
 });

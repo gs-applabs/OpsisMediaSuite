@@ -1,5 +1,9 @@
 # Changelog
 
+### Internal code consolidation — MED-DUP-001 (2026-12-29)
+- Retain the identical audio/video output suffix policy in the existing renderer/path-identity.js module; both original public exports now reference the same function. The original source bodies match exactly. Preserve converter-specific defaults and path/permission boundaries. Added a Node/browser VM regression in the existing converter test suite. No release or installer changes; full execution and acceptance pending.
+<!-- R5-CONTINUITY {"id":"MED-DUP-001","baseline":"06338f6444a043726fedcf68826bbdbd8df356de","requirements":["Existing converter correctness and duplicate retirement"],"paths":["renderer/convlib.js","renderer/vidlib.js","renderer/path-identity.js","test/convert.test.js"],"existing":"Identical sanitizeSuffix bodies in audio and video converters; path-identity already loaded by renderer/index.html","delta":"Retain one unchanged body in existing path module; public converter exports point to it; add parity regression","design":"Preserve both defaults, browser load order, existing security semantics and public API","tests":"Regression authored; source body equivalence checked; full test execution pending","limitations":"No runtime/installer certification or release","preserve":["All conversion features and current 0.7.0 stable pin","Separate audio/video option validation","No new dependency"]} -->
+
 ## 3.1.1
 - Fixed: updating from inside the app never worked. The download limit was smaller than the installer (reported as a checksum error), and the step that runs the installer after the app closes did not start.
 - The custom sleep timer button sits next to Music list and tags instead of alone below it.
