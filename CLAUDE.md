@@ -1,5 +1,9 @@
 # CLAUDE.md — Waveframe Architecture & Development Guidelines
 
+## 0. Mandatory first read
+
+Before any project document or work, read the current [APPLICATION-CAPABILITIES.md](https://github.com/gs-applabs/gs-applabs/blob/main/APPLICATION-CAPABILITIES.md) from central main. Follow the registry's source/branch preflight, deduplication and end-of-session update contract; then follow local AGENTS.md and master roadmap. This applies to every Claude session and branch.
+
 ## R13.1 — no forks; upstream behavior first
 Use the R13.1 reference matrix in the master roadmap. Adapt proven behavior or supported library APIs, not entire player codebases. Existing MIT compatibility and notices/SBOM required. Remove redundant owners/handlers as soon as a tested equivalent replacement exists; preserve user settings and data. Compact transport now shares routeMediaCommand with OS/flyout; no music-only copy, no new visualizer.
 
