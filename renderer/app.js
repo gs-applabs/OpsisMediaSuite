@@ -2320,10 +2320,10 @@ syncHomeLabels();
  }
  // A cache is display-only, and malformed or unsafe rows never become visible.
  function clearCache(){
-  if(!WaveframeBackup.remove(localStorage,key)){error=true;return false;}
-  snapshot=null;lastSaved=null;page=0;$('Folder').value='';$('Sort').value='path';return true;
+  snapshot=null;lastSaved=null;page=0;folderSignature=null;$('Folder').value='';$('Sort').value='path';$('Collection').value='all';
+  if(!WaveframeBackup.remove(localStorage,key)){error=true;return false;}return true;
  }
- try{const raw=WaveframeBackup.readPreference(localStorage,key);if(raw){const cached=JSON.parse(raw);if(OpsisFeatureGuide.validCatalogSnapshot(cached)){snapshot=cached;lastSaved=raw;}else clearCache();}}catch{clearCache();}
+ try{const raw=localStorage.getItem(key);if(raw!==null){const cached=JSON.parse(raw);if(OpsisFeatureGuide.validCatalogSnapshot(cached)){snapshot=cached;lastSaved=raw;}else clearCache();}}catch{clearCache();}
  function rowDetails(row){
   const lang=document.documentElement.lang||'en',units=[[1e12,'terabyte'],[1e9,'gigabyte'],[1e6,'megabyte'],[1e3,'kilobyte'],[1,'byte']];
   const [divisor,unit]=units.find(([n])=>row.size>=n)||units.at(-1);
@@ -2334,6 +2334,9 @@ syncHomeLabels();
  function render(){
   const l=OpsisFeatureGuide.catalogUi(document.documentElement.lang),browse=OpsisFeatureGuide.catalogBrowseUi(document.documentElement.lang);
   $('FolderLabel').textContent=browse.folder;$('SortLabel').textContent=browse.sort;
+  const collections=OpsisFeatureGuide.catalogCollectionUi(document.documentElement.lang);$('CollectionLabel').textContent=collections.title;
+  for(const [id,k] of [['CollectionAll','all'],['CollectionWeek','week'],['CollectionMonth','month'],['CollectionLarge','large']])$(id).textContent=collections[k];
+  $('Collection').disabled=!snapshot?.rows.length;
   for(const [id,k] of [['SortPath','pathOrder'],['SortRecent','recent'],['SortLargest','largest']])$(id).textContent=browse[k];
   const folders=OpsisFeatureGuide.catalogFolders(snapshot),signature=JSON.stringify([browse.allFolders,browse.rootFolder,folders]);
   if(signature!==folderSignature){const previous=$('Folder').value;$('Folder').replaceChildren(new Option(browse.allFolders,''),...folders.map(f=>new Option(f==='.'?browse.rootFolder:f,f)));$('Folder').value=folders.includes(previous)?previous:'';if($('Folder').value!==previous)page=0;folderSignature=signature;}
@@ -2348,7 +2351,7 @@ syncHomeLabels();
   const summary=locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+' · '+new Date(snapshot.checked).toLocaleString(document.documentElement.lang)+(snapshot.complete?'':' · '+l.partial)+(snapshot.delta?' · +'+snapshot.delta.added+' / ~'+snapshot.delta.changed+' / −'+(snapshot.delta.removed??'—'):'');
   $('Status').textContent=summary+(watchFailed?' · '+l.watch+': '+l.error:error?' · '+l.error:'');
   $('Status').classList.toggle('catalog-warning',error||watchFailed||snapshot?.complete===false);
-  const view=OpsisFeatureGuide.catalogPage(snapshot,$('Query').value,$('Kind').value,page,{folder:$('Folder').value,order:$('Sort').value});page=view.index;
+  const view=OpsisFeatureGuide.catalogPage(snapshot,$('Query').value,$('Kind').value,page,{folder:$('Folder').value,order:$('Sort').value,collection:$('Collection').value});page=view.index;
   $('Empty').hidden=!snapshot||view.total!==0;$('Empty').textContent=browse.empty;
   $('Page').textContent=(page+1)+' / '+view.pages+' · '+view.total;$('Prev').disabled=page===0;$('Next').disabled=page+1>=view.pages;
   const container=$('Rows'),prior=document.activeElement?.dataset?.catalogRow;
@@ -2364,7 +2367,7 @@ syncHomeLabels();
  function receive(state){
   if(!state?.ok||!Number.isSafeInteger(state.sequence)||state.sequence<=sequence||!Number.isSafeInteger(state.rootEpoch)||state.rootEpoch<rootEpoch||!Number.isSafeInteger(state.revision)||state.revision<revision)return;
   const changedRoot=state.rootEpoch>rootEpoch,reset=changedRoot&&!state.attached;
-  if(changedRoot){$('Folder').value='';page=0;}
+  if(changedRoot){$('Folder').value='';$('Collection').value='all';page=0;}
   sequence=state.sequence;rootEpoch=state.rootEpoch;revision=state.revision;
   const valid=OpsisFeatureGuide.validCatalogSnapshot(state.snapshot);
   attached=state.attached===true&&valid;watching=attached&&state.watching===true;busy=state.busy===true;watchFailed=state.watchFailed===true;
@@ -2386,7 +2389,7 @@ syncHomeLabels();
  $('Watch').addEventListener('change',()=>{const on=$('Watch').checked;if(!on)musicSync.setEnabled(false);void action(()=>window.waveframe.catalogWatch(on));});
  $('MusicSync').addEventListener('change',()=>{musicSync.setEnabled($('MusicSync').checked);renderMusicSync();});
  $('Clear').addEventListener('click',()=>void action(()=>window.waveframe.catalogClear(),true));
- for(const id of ['Query','Kind','Folder','Sort'])$(id).addEventListener(id==='Query'?'input':'change',()=>{page=0;render();});
+ for(const id of ['Query','Kind','Folder','Sort','Collection'])$(id).addEventListener(id==='Query'?'input':'change',()=>{page=0;render();});
  $('Prev').addEventListener('click',()=>{page--;render();});$('Next').addEventListener('click',()=>{page++;render();});
  window.waveframe.onCatalogState(receive);window.waveframe.catalogState().then(receive).catch(()=>{error=true;render();});
  document.addEventListener('waveframe:language-changed',render);render();

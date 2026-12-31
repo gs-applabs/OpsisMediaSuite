@@ -1080,3 +1080,18 @@ test('catalogue folder views and file-evidence ordering compose with search and 
  assert.equal(JSON.stringify(snapshot),before);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.catalogBrowseUi(lang)).every(x=>typeof x==='string'&&x.trim()));
 });
+
+test('cross-media smart collections filter actual file evidence and compose with existing views',()=>{
+ const now=100*86400000,day=86400000,large=100*1024*1024;
+ const row=(relative,kind,size,modified)=>({relative,name:relative.split('/').at(-1),kind,size,modified});
+ const rows=[row('a.wav','audio',1,now-7*day),row('A/b.mp4','video',large,now-8*day),row('A/c.png','photo',large-1,now-30*day),row('A/d.wav','audio',large+1,now+1),row('e.png','photo',1,now-31*day)];
+ const snapshot={root:'Media',checked:now,complete:true,rows},before=JSON.stringify(snapshot);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{collection:'week',now}).rows,[rows[0]]);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{collection:'month',now}).rows,rows.slice(0,3));
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{collection:'large',now}).rows,[rows[1],rows[3]]);
+ assert.deepEqual(guide.catalogPage(snapshot,'','video',0,{folder:'A',collection:'large',now}).rows,[rows[1]]);
+ assert.equal(guide.catalogPage(snapshot,'e.png','all',0,{collection:'month',now}).total,0);
+ assert.equal(guide.catalogPage(snapshot,'','all',0,{collection:'week',now:NaN}).total,0);
+ assert.equal(JSON.stringify(snapshot),before);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.catalogCollectionUi(lang)).every(x=>typeof x==='string'&&x.trim()));
+});

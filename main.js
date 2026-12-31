@@ -1087,6 +1087,11 @@ function createWindow() {
       check('catalogue native view sorts real files by size',await until("document.querySelector('#homeCatalogRows button')?.dataset.catalogRow==="+JSON.stringify(expectedOrder)));
       await js("(()=>{const f=document.getElementById('homeCatalogFolder');f.value='.';f.dispatchEvent(new Event('change'));const s=document.getElementById('homeCatalogSort');s.value='path';s.dispatchEvent(new Event('change'));return 1})()");
       check('catalogue native root folder filter preserves both real files',await until("document.querySelectorAll('#homeCatalogRows button').length===2&&document.getElementById('homeCatalogFolder').value==='.'"));
+      await js("(()=>{const c=document.getElementById('homeCatalogCollection');c.value='large';c.dispatchEvent(new Event('change'));return 1})()");
+      check('catalogue smart large collection has no small real fixture files',await until("document.getElementById('homeCatalogEmpty').hidden===false&&document.querySelectorAll('#homeCatalogRows button').length===0"));
+      await js("(()=>{const c=document.getElementById('homeCatalogCollection');c.value='week';c.dispatchEvent(new Event('change'));return 1})()");
+      check('catalogue smart recent collection includes new fixture files',await until("document.querySelectorAll('#homeCatalogRows button').length===2"));
+      await js("(()=>{const c=document.getElementById('homeCatalogCollection');c.value='all';c.dispatchEvent(new Event('change'));return 1})()");
       await js("(()=>{const f=document.getElementById('homeCatalogFolder');f.value='';f.dispatchEvent(new Event('change'));return 1})()");
       check('catalogue cache contains only relative display rows',await js("(()=>{const v=JSON.parse(localStorage.getItem('waveframe.mediaCatalog'));return OpsisFeatureGuide.validCatalogSnapshot(v)&&v.rows.length===2&&v.rows.every(r=>!Object.hasOwn(r,'path'))&&!Object.hasOwn(WaveframeBackup.collect(localStorage),'waveframe.mediaCatalog')})()"));
       check('music cache tests wait for existing metadata reader',await until("!metadataScanBusy&&metadataQueue.diagnostics().active===0&&metadataQueue.diagnostics().pending===0",12000));

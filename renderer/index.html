@@ -212,6 +212,10 @@
             <label for="homeCatalogFolder" id="homeCatalogFolderLabel">Φάκελος</label><select id="homeCatalogFolder"><option value="">Όλοι οι φάκελοι</option></select>
             <label for="homeCatalogSort" id="homeCatalogSortLabel">Ταξινόμηση</label><select id="homeCatalogSort"><option id="homeCatalogSortPath" value="path">Διαδρομή</option><option id="homeCatalogSortRecent" value="recent">Νεότερη τροποποίηση</option><option id="homeCatalogSortLargest" value="largest">Μεγαλύτερο μέγεθος</option></select>
           </div>
+          <div class="home-catalog-controls home-catalog-browse">
+            <label for="homeCatalogCollection" id="homeCatalogCollectionLabel">Έξυπνη συλλογή</label>
+            <select id="homeCatalogCollection"><option id="homeCatalogCollectionAll" value="all">Όλα τα αρχεία</option><option id="homeCatalogCollectionWeek" value="week">Τροποποιήθηκαν τις τελευταίες 7 ημέρες</option><option id="homeCatalogCollectionMonth" value="month">Τροποποιήθηκαν τις τελευταίες 30 ημέρες</option><option id="homeCatalogCollectionLarge" value="large">Αρχεία ≥ 100 MiB</option></select>
+          </div>
           <p id="homeCatalogEmpty" class="hint" role="status" hidden></p>
           <ul id="homeCatalogRows" class="home-catalog-rows"></ul>
           <div class="home-catalog-controls"><button type="button" id="homeCatalogPrev" class="small-btn" aria-label="Previous">‹</button><output id="homeCatalogPage" aria-live="polite"></output><button type="button" id="homeCatalogNext" class="small-btn" aria-label="Next">›</button></div>
