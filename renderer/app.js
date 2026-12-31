@@ -2305,7 +2305,7 @@ document.addEventListener('visibilitychange',syncHomeDashboard);
 syncHomeLabels();
 (function mountMediaCatalog(){
  const $=id=>document.getElementById('homeCatalog'+id),key='waveframe.mediaCatalog';
- let snapshot=null,attached=false,watching=false,busy=false,revision=0,page=0,error=false,localBusy=false,lastSaved=null;
+ let snapshot=null,attached=false,watching=false,busy=false,revision=0,page=0,error=false,localBusy=false,lastSaved=null,sequence=-1,rootEpoch=0,watchFailed=false;
  const musicSync=OpsisFeatureGuide.createCatalogMusicSync({
   open:(rev,relative)=>window.waveframe.catalogOpen(rev,relative),
   append:paths=>appendMusicFolderPaths(paths).added,
@@ -2318,7 +2318,19 @@ syncHomeLabels();
   $('MusicSync').disabled=!s.enabled&&(!attached||!watching||busy||localBusy||!snapshot?.complete||s.limited);
   $('MusicStatus').textContent=s.waiting?l.waiting:s.enabled||s.added||s.failed||s.limited?l.counts.replace('{n}',s.added).replace('{p}',s.pending)+(s.failed||s.limited?' · '+l.partial:''):'';
  }
- try{const raw=WaveframeBackup.readPreference(localStorage,key);if(raw)snapshot=JSON.parse(raw);}catch{}
+ // A cache is display-only, and malformed or unsafe rows never become visible.
+ function clearCache(){
+  if(!WaveframeBackup.remove(localStorage,key)){error=true;return false;}
+  snapshot=null;lastSaved=null;page=0;return true;
+ }
+ try{const raw=WaveframeBackup.readPreference(localStorage,key);if(raw){const cached=JSON.parse(raw);if(OpsisFeatureGuide.validCatalogSnapshot(cached)){snapshot=cached;lastSaved=raw;}else clearCache();}}catch{clearCache();}
+ function rowDetails(row){
+  const lang=document.documentElement.lang||'en',units=[[1e12,'terabyte'],[1e9,'gigabyte'],[1e6,'megabyte'],[1e3,'kilobyte'],[1,'byte']];
+  const [divisor,unit]=units.find(([n])=>row.size>=n)||units.at(-1);
+  const size=new Intl.NumberFormat(lang,{style:'unit',unit,unitDisplay:'short',maximumFractionDigits:1}).format(row.size/divisor);
+  const date=new Date(row.modified);
+  return size+(Number.isFinite(date.getTime())?' · '+new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(date):'');
+ }
  function render(){
   const l=OpsisFeatureGuide.catalogUi(document.documentElement.lang);
   for(const [id,k] of [['Title','title'],['Pick','pick'],['Refresh','refresh'],['WatchLabel','watch'],['Clear','clear'],['QueryLabel','query'],['All','all']])$(id).textContent=l[k];
@@ -2328,30 +2340,38 @@ syncHomeLabels();
   renderMusicSync();
   const rows=snapshot?.rows||[];
   for(const [id,k] of [['Audio','audio'],['Video','video'],['Photo','photo']])$(id).textContent=String(rows.filter(r=>r.kind===k).length);
-  $('Status').textContent=error?l.error:locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+' · '+new Date(snapshot.checked).toLocaleString(document.documentElement.lang)+(snapshot.complete?'':' · '+l.partial)+(snapshot.delta?' · +'+snapshot.delta.added+' / ~'+snapshot.delta.changed+' / −'+(snapshot.delta.removed??'—'):'');
+  const summary=locked?l.scanning:!snapshot?l.empty:!attached?l.cached:snapshot.root+' · '+new Date(snapshot.checked).toLocaleString(document.documentElement.lang)+(snapshot.complete?'':' · '+l.partial)+(snapshot.delta?' · +'+snapshot.delta.added+' / ~'+snapshot.delta.changed+' / −'+(snapshot.delta.removed??'—'):'');
+  $('Status').textContent=summary+(watchFailed?' · '+l.watch+': '+l.error:error?' · '+l.error:'');
+  $('Status').classList.toggle('catalog-warning',error||watchFailed||snapshot?.complete===false);
   const view=OpsisFeatureGuide.catalogPage(snapshot,$('Query').value,$('Kind').value,page);page=view.index;
   $('Page').textContent=(page+1)+' / '+view.pages+' · '+view.total;$('Prev').disabled=page===0;$('Next').disabled=page+1>=view.pages;
   const container=$('Rows'),prior=document.activeElement?.dataset?.catalogRow;
+  container.setAttribute('aria-busy',String(locked));
   container.replaceChildren();
   for(const row of view.rows){
-   const li=document.createElement('li'),b=document.createElement('button'),symbol=document.createElement('span'),label=document.createElement('span');
-   b.type='button';b.className='small-btn';b.dataset.catalogRow=row.relative;b.disabled=locked||!attached;symbol.textContent={audio:'♫',video:'▶',photo:'▧'}[row.kind];symbol.setAttribute('aria-hidden','true');label.textContent=row.relative;b.append(symbol,label);li.append(b);container.append(li);
+   const li=document.createElement('li'),b=document.createElement('button'),symbol=document.createElement('span'),text=document.createElement('span'),label=document.createElement('span'),meta=document.createElement('small');
+   b.type='button';b.className='small-btn';b.dataset.catalogRow=row.relative;b.disabled=locked||!attached;symbol.textContent={audio:'♫',video:'▶',photo:'▧'}[row.kind];symbol.setAttribute('aria-hidden','true');text.className='catalog-row-text';label.textContent=row.relative;meta.className='catalog-row-meta';meta.textContent=rowDetails(row);text.append(label,meta);b.append(symbol,text);li.append(b);container.append(li);
    b.addEventListener('click',async()=>{if(b.disabled)return;localBusy=true;error=false;render();try{const selected=await window.waveframe.catalogOpen(revision,row.relative);if(!selected||selected.kind!==row.kind){error=true;return;}if(selected.kind==='photo'){showTab('photo');await loadPhoto();await window.WaveframePhotoUi.open(selected.path);}else await openSelectedMedia([selected.path],{probe:true});}catch{error=true;}finally{localBusy=false;render();}});
   }
   if(prior){const next=[...container.querySelectorAll('button')].find(x=>x.dataset.catalogRow===prior);if(next&&!next.disabled)next.focus({preventScroll:true});}
  }
  function receive(state){
-  if(!state?.ok)return;
-  attached=state.attached===true;watching=state.watching===true;busy=state.busy===true;revision=state.revision;
-  if(state.snapshot&&OpsisFeatureGuide.validCatalogSnapshot(state.snapshot)){
+  if(!state?.ok||!Number.isSafeInteger(state.sequence)||state.sequence<=sequence||!Number.isSafeInteger(state.rootEpoch)||state.rootEpoch<rootEpoch||!Number.isSafeInteger(state.revision)||state.revision<revision)return;
+  const reset=state.rootEpoch>rootEpoch&&!state.attached;
+  sequence=state.sequence;rootEpoch=state.rootEpoch;revision=state.revision;
+  const valid=OpsisFeatureGuide.validCatalogSnapshot(state.snapshot);
+  attached=state.attached===true&&valid;watching=attached&&state.watching===true;busy=state.busy===true;watchFailed=state.watchFailed===true;
+  if(reset)clearCache();
+  else if(valid){
    snapshot=state.snapshot;const raw=JSON.stringify(snapshot);
-   if(lastSaved!==raw){lastSaved=raw;if(!WaveframeBackup.persist(localStorage,key,raw))error=true;}
-  }else if(attached)error=true;
-  musicSync.receive(state);render();
+   if(lastSaved!==raw){if(WaveframeBackup.persist(localStorage,key,raw))lastSaved=raw;else error=true;}
+  }else if(state.attached)error=true;
+  // Never authorize displayed cached rows or auto-add music from an invalid snapshot.
+  musicSync.receive(attached?state:{...state,attached:false,watching:false,snapshot:null});render();
  }
  async function action(fn,clear=false){
   if(localBusy||busy)return;localBusy=true;error=false;render();
-  try{const r=await fn();if(r===false||r?.ok===false)error=true;else if(clear&&r===true){snapshot=null;lastSaved=null;page=0;if(!WaveframeBackup.remove(localStorage,key))error=true;} }
+  try{const r=await fn();if(r===false||r?.ok===false)error=true;else if(clear&&r===true){clearCache();} }
   catch{error=true;}finally{localBusy=false;render();}
  }
  $('Pick').addEventListener('click',()=>void action(()=>window.waveframe.catalogPick()));

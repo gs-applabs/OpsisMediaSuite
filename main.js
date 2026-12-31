@@ -997,17 +997,17 @@ function createWindow() {
   // cache is display-only, never an authorization token after restart.
   const library=require('./music-library');
   const {localDirectory}=require('./local-media-policy');
-  let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogRootEpoch=0,catalogWatch=null,catalogTimer=null,catalogDirty=false;
+  let catalogRoot=null,catalogRows=[],catalogSnapshot=null,catalogRevision=0,catalogRootEpoch=0,catalogWatch=null,catalogTimer=null,catalogDirty=false,catalogSequence=0,catalogWatchFailed=false;
   function stopCatalogWatch(){if(catalogTimer!==null)clearTimeout(catalogTimer);catalogTimer=null;catalogWatch?.close();catalogWatch=null;catalogDirty=false;}
-  function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,busy:!!catalogJob,revision:catalogRevision,rootEpoch:catalogRootEpoch,snapshot:catalogSnapshot};}
-  function publishCatalog(){if(!win.isDestroyed()&&isMainPage(win.webContents.mainFrame?.url,app.isPackaged))win.webContents.send('catalog:state',catalogState());}
+  function catalogState(){return {ok:true,attached:!!catalogRoot,watching:!!catalogWatch,watchFailed:catalogWatchFailed,busy:!!catalogJob,revision:catalogRevision,rootEpoch:catalogRootEpoch,sequence:catalogSequence,snapshot:catalogSnapshot};}
+  function publishCatalog(){catalogSequence++;if(!win.isDestroyed()&&isMainPage(win.webContents.mainFrame?.url,app.isPackaged))win.webContents.send('catalog:state',catalogState());}
   async function refreshCatalog(root,job){
     const same=root===catalogRoot;
     const result=await library.scanMediaFolder(root,{cancelled:()=>job.cancelled||win.isDestroyed()});
     if(result.cancelled||job.cancelled||win.isDestroyed())return false;
     const complete=!result.truncated&&!result.failures;
     const delta=library.catalogDelta(same?catalogRows:[],result.rows,complete&&(!same||catalogSnapshot?.complete===true));
-    if(!same){stopCatalogWatch();catalogRootEpoch++;}
+    if(!same){stopCatalogWatch();catalogWatchFailed=false;catalogRootEpoch++;}
     catalogRoot=result.root;catalogRows=result.rows;
     catalogSnapshot={root:path.basename(result.root)||result.root,checked:Date.now(),complete,rows:result.rows.map(({path,...r})=>r),delta};
     catalogRevision++;return true;
@@ -1015,11 +1015,12 @@ function createWindow() {
   function queueCatalogRefresh(){
     catalogDirty=true;
     if(!catalogWatch||catalogTimer!==null)return;
+    const watch=catalogWatch;
     catalogTimer=setTimeout(async()=>{
-      catalogTimer=null;if(!catalogWatch||!catalogRoot||win.isDestroyed())return;
+      catalogTimer=null;if(catalogWatch!==watch||!catalogRoot||win.isDestroyed())return;
       if(catalogJob||musicFolderJob){queueCatalogRefresh();return;}
       if(!catalogDirty)return;catalogDirty=false;const job=catalogJob={cancelled:false};publishCatalog();
-      try{await refreshCatalog(catalogRoot,job);}catch{if(catalogSnapshot)catalogSnapshot={...catalogSnapshot,complete:false};}
+      try{await refreshCatalog(catalogRoot,job);}catch{if(catalogSnapshot){catalogSnapshot={...catalogSnapshot,complete:false};catalogRevision++;}}
       finally{if(catalogJob===job)catalogJob=null;publishCatalog();if(catalogDirty)queueCatalogRefresh();}
     },2000);
     catalogTimer.unref?.();
@@ -1037,22 +1038,22 @@ function createWindow() {
   ipcMain.handle('catalog:refresh',async e=>{
     if(!fromMain(e)||win.isDestroyed()||!catalogRoot||catalogJob||musicFolderJob)return {ok:false};
     const job=catalogJob={cancelled:false};publishCatalog();
-    try{return {ok:await refreshCatalog(catalogRoot,job)};}catch{if(catalogSnapshot)catalogSnapshot={...catalogSnapshot,complete:false};return {ok:false};}
+    try{return {ok:await refreshCatalog(catalogRoot,job)};}catch{if(catalogSnapshot){catalogSnapshot={...catalogSnapshot,complete:false};catalogRevision++;}return {ok:false};}
     finally{if(catalogJob===job)catalogJob=null;publishCatalog();}
   });
   ipcMain.handle('catalog:state',e=>fromMain(e)?catalogState():null);
   ipcMain.handle('catalog:watch',(e,on)=>{
     if(!fromMain(e)||win.isDestroyed()||typeof on!=='boolean'||catalogJob||!catalogRoot)return false;
-    stopCatalogWatch();
+    stopCatalogWatch();catalogWatchFailed=false;
     if(on)try{
-      if(localDirectory(catalogRoot)!==catalogRoot)return false;
-      const watcher=fs.watch(catalogRoot,{recursive:true,persistent:false},queueCatalogRefresh);catalogWatch=watcher;
-      watcher.on('error',()=>{if(catalogWatch===watcher){stopCatalogWatch();publishCatalog();}});
-    }catch{publishCatalog();return false;}
+      if(localDirectory(catalogRoot)!==catalogRoot)throw Error('catalogue root unavailable');
+      const watcher=fs.watch(catalogRoot,{recursive:true,persistent:false},()=>{if(catalogWatch===watcher)queueCatalogRefresh();});catalogWatch=watcher;
+      watcher.on('error',()=>{if(catalogWatch===watcher){stopCatalogWatch();catalogWatchFailed=true;publishCatalog();}});
+    }catch{catalogWatchFailed=true;publishCatalog();return false;}
     publishCatalog();return !!catalogWatch===on;
   });
   ipcMain.handle('catalog:clear',e=>{
-    if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;catalogRootEpoch++;publishCatalog();return true;
+    if(!fromMain(e)||catalogJob)return false;stopCatalogWatch();catalogWatchFailed=false;catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;catalogRootEpoch++;publishCatalog();return true;
   });
   ipcMain.handle('catalog:open',async(e,revision,relative)=>{
     if(!fromMain(e)||win.isDestroyed()||catalogJob||!Number.isSafeInteger(revision)||revision!==catalogRevision||typeof relative!=='string'||relative.length>1024||!catalogRoot)return null;
@@ -1079,6 +1080,8 @@ function createWindow() {
       try{check('catalogue indexes real authorized local PNG and PCM WAV',await refreshCatalog(root,job));}finally{catalogJob=null;publishCatalog();}
       await js("showTab('home');1");
       check('catalogue Home shows real audio and photo counts',await until("document.getElementById('homeCatalogAudio').textContent==='1'&&document.getElementById('homeCatalogPhoto').textContent==='1'&&document.querySelectorAll('#homeCatalogRows button').length===2"));
+      check('catalogue displays real size/date metadata for both files',await js("Array.from(document.querySelectorAll('#homeCatalogRows .catalog-row-meta')).length===2&&Array.from(document.querySelectorAll('#homeCatalogRows .catalog-row-meta')).every(x=>x.textContent.includes(' · '))"));
+      check('catalogue state exposes monotonic sequence',await js("waveframe.catalogState().then(s=>Number.isSafeInteger(s.sequence)&&s.sequence>=0&&s.watchFailed===false)"));
       check('catalogue cache contains only relative display rows',await js("(()=>{const v=JSON.parse(localStorage.getItem('waveframe.mediaCatalog'));return OpsisFeatureGuide.validCatalogSnapshot(v)&&v.rows.length===2&&v.rows.every(r=>!Object.hasOwn(r,'path'))&&!Object.hasOwn(WaveframeBackup.collect(localStorage),'waveframe.mediaCatalog')})()"));
       check('music cache tests wait for existing metadata reader',await until("!metadataScanBusy&&metadataQueue.diagnostics().active===0&&metadataQueue.diagnostics().pending===0",12000));
       const cachePath=path.join(root,'sample.wav'),cacheStart=metadataCache.diagnostics();
@@ -1134,6 +1137,10 @@ function createWindow() {
       check('catalogue preserves actual file bytes',fs.readFileSync(photo).equals(image));
       await js("document.getElementById('homeCatalogClear').click();1");
       check('clear catalogue removes cache but not original files',await until("localStorage.getItem('waveframe.mediaCatalog')===null&&document.getElementById('homeCatalogPhoto').textContent==='0'")&&fs.existsSync(photo));
+      const clearJob=catalogJob={cancelled:false};
+      try{check('catalogue can reattach the same authorized fixture',await refreshCatalog(root,clearJob));}finally{catalogJob=null;publishCatalog();}
+      check('reattached catalogue state is visible',await until("document.getElementById('homeCatalogPhoto').textContent!=='0'&&localStorage.getItem('waveframe.mediaCatalog')!==null"));
+      check('direct existing clear IPC also clears renderer cache',await js("waveframe.catalogClear()")&&await until("localStorage.getItem('waveframe.mediaCatalog')===null&&document.getElementById('homeCatalogRows').children.length===0")&&fs.existsSync(photo));
     }finally{
       stopCatalogWatch();catalogRoot=null;catalogRows=[];catalogSnapshot=null;catalogRevision++;catalogRootEpoch++;publishCatalog();
       fs.rmSync(dir,{recursive:true,force:true});
