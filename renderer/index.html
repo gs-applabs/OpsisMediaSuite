@@ -208,6 +208,11 @@
           <div class="home-catalog-controls"><label><input id="homeCatalogMusicSync" type="checkbox" disabled aria-describedby="homeCatalogMusicHint"> <span id="homeCatalogMusicLabel">Αυτόματη προσθήκη μουσικής</span></label></div><p class="hint" id="homeCatalogMusicHint"></p><output class="hint" id="homeCatalogMusicStatus" role="status"></output>
           <p class="hint" id="homeCatalogStatus" role="status"></p><dl class="home-queue-counts"><div><dt data-i18n="player.musicMode">Μουσική</dt><dd id="homeCatalogAudio">0</dd></div><div><dt data-i18n="tab.video">Βίντεο</dt><dd id="homeCatalogVideo">0</dd></div><div><dt data-i18n="tab.photo">Φωτογραφίες</dt><dd id="homeCatalogPhoto">0</dd></div></dl>
           <div class="home-catalog-controls"><label for="homeCatalogQuery" id="homeCatalogQueryLabel">Αναζήτηση</label><input type="search" id="homeCatalogQuery" maxlength="160"><select id="homeCatalogKind" aria-label="Media type"><option value="all" id="homeCatalogAll">Όλα</option><option value="audio" data-i18n="player.musicMode">Μουσική</option><option value="video" data-i18n="tab.video">Βίντεο</option><option value="photo" data-i18n="tab.photo">Φωτογραφίες</option></select></div>
+          <div class="home-catalog-controls home-catalog-browse">
+            <label for="homeCatalogFolder" id="homeCatalogFolderLabel">Φάκελος</label><select id="homeCatalogFolder"><option value="">Όλοι οι φάκελοι</option></select>
+            <label for="homeCatalogSort" id="homeCatalogSortLabel">Ταξινόμηση</label><select id="homeCatalogSort"><option id="homeCatalogSortPath" value="path">Διαδρομή</option><option id="homeCatalogSortRecent" value="recent">Νεότερη τροποποίηση</option><option id="homeCatalogSortLargest" value="largest">Μεγαλύτερο μέγεθος</option></select>
+          </div>
+          <p id="homeCatalogEmpty" class="hint" role="status" hidden></p>
           <ul id="homeCatalogRows" class="home-catalog-rows"></ul>
           <div class="home-catalog-controls"><button type="button" id="homeCatalogPrev" class="small-btn" aria-label="Previous">‹</button><output id="homeCatalogPage" aria-live="polite"></output><button type="button" id="homeCatalogNext" class="small-btn" aria-label="Next">›</button></div>
         </div>

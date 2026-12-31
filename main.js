@@ -1082,6 +1082,12 @@ function createWindow() {
       check('catalogue Home shows real audio and photo counts',await until("document.getElementById('homeCatalogAudio').textContent==='1'&&document.getElementById('homeCatalogPhoto').textContent==='1'&&document.querySelectorAll('#homeCatalogRows button').length===2"));
       check('catalogue displays real size/date metadata for both files',await js("Array.from(document.querySelectorAll('#homeCatalogRows .catalog-row-meta')).length===2&&Array.from(document.querySelectorAll('#homeCatalogRows .catalog-row-meta')).every(x=>x.textContent.includes(' · '))"));
       check('catalogue state exposes monotonic sequence',await js("waveframe.catalogState().then(s=>Number.isSafeInteger(s.sequence)&&s.sequence>=0&&s.watchFailed===false)"));
+      await js("(()=>{const s=document.getElementById('homeCatalogSort');s.value='largest';s.dispatchEvent(new Event('change'));return 1})()");
+      const expectedOrder=fs.statSync(path.join(root,'sample.wav')).size>=fs.statSync(photo).size?'sample.wav':'sample.png';
+      check('catalogue native view sorts real files by size',await until("document.querySelector('#homeCatalogRows button')?.dataset.catalogRow==="+JSON.stringify(expectedOrder)));
+      await js("(()=>{const f=document.getElementById('homeCatalogFolder');f.value='.';f.dispatchEvent(new Event('change'));const s=document.getElementById('homeCatalogSort');s.value='path';s.dispatchEvent(new Event('change'));return 1})()");
+      check('catalogue native root folder filter preserves both real files',await until("document.querySelectorAll('#homeCatalogRows button').length===2&&document.getElementById('homeCatalogFolder').value==='.'"));
+      await js("(()=>{const f=document.getElementById('homeCatalogFolder');f.value='';f.dispatchEvent(new Event('change'));return 1})()");
       check('catalogue cache contains only relative display rows',await js("(()=>{const v=JSON.parse(localStorage.getItem('waveframe.mediaCatalog'));return OpsisFeatureGuide.validCatalogSnapshot(v)&&v.rows.length===2&&v.rows.every(r=>!Object.hasOwn(r,'path'))&&!Object.hasOwn(WaveframeBackup.collect(localStorage),'waveframe.mediaCatalog')})()"));
       check('music cache tests wait for existing metadata reader',await until("!metadataScanBusy&&metadataQueue.diagnostics().active===0&&metadataQueue.diagnostics().pending===0",12000));
       const cachePath=path.join(root,'sample.wav'),cacheStart=metadataCache.diagnostics();

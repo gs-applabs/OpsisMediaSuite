@@ -1062,3 +1062,21 @@ test('A/B reference picker localizes visible choice and synthetic state in every
  assert.ok(app.includes("abReferenceFile?abReferenceFile.name:source.synthetic"));
  assert.ok(app.includes("if($('FileName').textContent!==fileName)$('FileName').textContent=fileName"));
 });
+
+test('catalogue folder views and file-evidence ordering compose with search and kind without mutating the snapshot',()=>{
+ const row=(relative,kind,size,modified)=>({relative,name:relative.split('/').at(-1),kind,size,modified});
+ const rows=[row('a.wav','audio',50,2),row('Album/b.wav','audio',500,3),row('Album/c.png','photo',80,8),row('Album/Sub/d.mp4','video',1000,7),row('Album/e.wav','audio',500,3)];
+ const snapshot={root:'Media',checked:10,complete:true,rows};
+ const before=JSON.stringify(snapshot);
+ assert.deepEqual(guide.catalogFolders(snapshot),['.','Album','Album/Sub']);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{folder:'.'}).rows,[rows[0]]);
+ assert.deepEqual(guide.catalogPage(snapshot,'','audio',0,{folder:'Album',order:'largest'}).rows,[rows[1],rows[4]]);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{order:'recent'}).rows,[rows[2],rows[3],rows[1],rows[4],rows[0]]);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{order:'largest'}).rows,[rows[3],rows[1],rows[4],rows[2],rows[0]]);
+ assert.equal(guide.catalogPage(snapshot,'c.png','all',0,{folder:'Album'}).total,1);
+ assert.equal(guide.catalogPage(snapshot,'','all',0,{folder:'missing'}).total,0);
+ assert.deepEqual(guide.catalogPage(snapshot,'','all',0,{order:'unexpected'}).rows,rows);
+ assert.deepEqual(guide.catalogFolders({...snapshot,rows:[{...rows[0],relative:'../a.wav'}]}),[]);
+ assert.equal(JSON.stringify(snapshot),before);
+ for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.catalogBrowseUi(lang)).every(x=>typeof x==='string'&&x.trim()));
+});
