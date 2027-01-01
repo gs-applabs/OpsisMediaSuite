@@ -398,6 +398,16 @@
       if(frame.effect&&frame.effect!=='none'||[frame.brightness,frame.contrast,frame.saturation].some(v=>v!==undefined&&v!==100))ctx.filter=photoFilter({...appearance(),...frame});ctx.drawImage(image,...args);
     }finally{ctx.restore();}
   }
+  // Overlay coordinates are scene pixels; gesture tolerances are CSS pixels.
+  // Keep the relationship explicit so small previews do not trigger tiny drags.
+  function previewMetrics(width,height,rect){
+    if(![width,height,rect?.width,rect?.height,rect?.left,rect?.top].every(Number.isFinite)||
+       width<=0||height<=0||rect.width<=0||rect.height<=0)return null;
+    const sx=width/rect.width,sy=height/rect.height;
+    return {sx,sy,point:(x,y)=>Number.isFinite(x)&&Number.isFinite(y)?
+      {x:(x-rect.left)*sx,y:(y-rect.top)*sy}:null,
+      distance:(dx,dy)=>Math.hypot(dx/sx,dy/sy)};
+  }
   function mount({P,api,rows,allRows=rows,addRows,locked,visible,previous,waitThumbs,setBusy,syncActions}){
   const $=id=>document.getElementById(id),canvas=$('phCollageCanvas'),status=$('phCollageStatus');
   const ids=['Layout','Ratio','Fit','Gap','Margin','Radius','Background','Title','Ink','FrameColor','FrameWidth','TextSize','Theme','Background2','Subtitle','BackgroundPath','BackgroundOpacity','BackgroundBlur'];
@@ -431,7 +441,8 @@
   function release(){clearGesture();readyKey=null;previewCells=[];canvas.width=0;canvas.height=0;canvas.hidden=true;clearPaperPreview();}
   // --- selection outline with resize and rotate handles, drawn over the preview (never exported) ---
   const photoMode=()=>['photo','pan','swap'].includes($('phCollageDragTarget').value);
-  const pixel=()=>canvas.width/Math.max(1,canvas.getBoundingClientRect().width);
+  const metrics=()=>previewMetrics(canvas.width,canvas.height,canvas.getBoundingClientRect());
+  const pixel=()=>metrics()?.sx??1;
   function handlePoints(i){
     const d=previewCells[i],cell=history.current()[i];if(!d||!cell)return null;
     const a=(cell.angle??0)*Math.PI/180,k=rotationScale(d,cell.angle??0),cx=d.x+d.w/2,cy=d.y+d.h/2,size=14*pixel(),inset=v=>Math.max(size/2,v);
@@ -446,6 +457,7 @@
   }
   function drawSelection(){
     if(gesture)return;
+    if(!metrics()){clearOverlay();return;}
     if(!readyKey||locked()||!modelCurrent()||readyKey!==key(config())||$('phCollageDragTarget').value!=='photo'){clearOverlay();return;}
     const h=handlePoints(active);if(!h){clearOverlay();return;}
     const overlay=$('phCollageDragPreview');overlay.hidden=false;overlay.width=canvas.width;overlay.height=canvas.height;const g=overlay.getContext('2d'),line=2*pixel();
@@ -689,15 +701,15 @@
   list.addEventListener('dragover',e=>{if(drag&&modelCurrent()&&drag.key===sourceKey&&cellButton(e)&&!locked()){e.preventDefault();e.dataTransfer.dropEffect='move';}});
   list.addEventListener('drop',e=>{const b=cellButton(e),d=drag;drag=null;if(!b||!d||d.key!==sourceKey||!modelCurrent()||locked())return;e.preventDefault();swap(d.index,Number(b.dataset.cell));});
   list.addEventListener('dragend',()=>{drag=null;});
-  function canvasPoint(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height};}
-  function hitCell(point){const model=history.current(),cfg=config(),ctx=canvas.getContext('2d'),order=previewCells.map((_,i)=>i).sort((a,b)=>(model[b].z??0)-(model[a].z??0)||b-a);return order.find(i=>hitShape(ctx,previewCells[i],model[i],cfg.radius,point));}
+  function canvasPoint(e){return metrics()?.point(e.clientX,e.clientY)??null;}
+  function hitCell(point){if(!point)return undefined;const model=history.current(),cfg=config(),ctx=canvas.getContext('2d'),order=previewCells.map((_,i)=>i).sort((a,b)=>(model[b].z??0)-(model[a].z??0)||b-a);return order.find(i=>hitShape(ctx,previewCells[i],model[i],cfg.radius,point));}
   function gestureLayer(target,cfg){
     if(target==='title'||target==='subtitle'){const style=cfg[target+'Style'];return cfg[target]?{target,a:style,cell:{x:cfg.w*style.x/100-style.size*2,y:cfg.h*style.y/100-style.size/2,w:style.size*4,h:style.size}}:null;}
     if(target==='text'){const v=texts[textIndex];if(!v)return null;const style=v.style;return {target,index:textIndex,a:style,cell:{x:cfg.w*style.x/100-style.size*2,y:cfg.h*style.y/100-style.size/2,w:style.size*4,h:style.size}};}
     if(target==='ornament'){const v=decorations[ornamentIndex];if(!v)return null;const s=Math.min(cfg.w,cfg.h)*v.size/100;return {target,index:ornamentIndex,a:v,cell:{x:cfg.w*v.x/100-s/2,y:cfg.h*v.y/100-s/2,w:s,h:s}};}
     return null;
   }
-  canvas.addEventListener('pointerdown',e=>{if(e.button!==0||locked()||!readyKey||readyKey!==key(config()))return;const point=canvasPoint(e),target=$('phCollageDragTarget').value;let layer;
+  canvas.addEventListener('pointerdown',e=>{if(e.button!==0||locked()||!readyKey||readyKey!==key(config()))return;const point=canvasPoint(e),target=$('phCollageDragTarget').value;if(!point)return;let layer;
     const handle=handleAt(point),divider=!handle&&!e.shiftKey&&!e.altKey?dividerAt(point):null;
     if(handle)layer={target:'photo',i:active,a:appearance(history.current()[active]),cell:previewCells[active],handle};
     else if(divider)layer={target:'divider',divider,cell:{x:0,y:0,w:canvas.width,h:canvas.height}};
@@ -710,12 +722,13 @@
   const handleTurn=(d,q)=>(((turn(q,d.handle.centre)-turn(d.point,d.handle.centre))%360)+540)%360-180;
   function hover(e){
     if(locked()||!readyKey||readyKey!==key(config())){canvas.style.cursor='';return;}
-    const point=canvasPoint(e),handle=handleAt(point),divider=handle?null:dividerAt(point);
+    const point=canvasPoint(e);if(!point){canvas.style.cursor='';return;}
+    const handle=handleAt(point),divider=handle?null:dividerAt(point);
     canvas.style.cursor=handle?(handle.kind==='rotate'?'grab':'nwse-resize'):divider?(divider.axis==='x'?'col-resize':'row-resize'):'';
   }
-  canvas.addEventListener('pointermove',e=>{if(!gesture){hover(e);return;}if(gesture.id!==e.pointerId)return;const q=canvasPoint(e),d=gesture.cell;const dx=q.x-gesture.point.x,dy=q.y-gesture.point.y;const overlay=$('phCollageDragPreview');overlay.hidden=false;if(overlay.width!==canvas.width||overlay.height!==canvas.height){overlay.width=canvas.width;overlay.height=canvas.height;}const g=overlay.getContext('2d');g.clearRect(0,0,overlay.width,overlay.height);g.strokeStyle='#ffbd45';g.lineWidth=4;g.setLineDash([12,8]);if(gesture.target==='divider'){const x=gesture.divider.axis==='x',at=gesture.divider.line+(x?dx:dy);g.beginPath();g.moveTo(x?at:0,x?0:at);g.lineTo(x?at:canvas.width,x?canvas.height:at);g.stroke();return;}
+  canvas.addEventListener('pointermove',e=>{if(!gesture){hover(e);return;}if(gesture.id!==e.pointerId)return;const q=canvasPoint(e),d=gesture.cell;if(!q)return;const dx=q.x-gesture.point.x,dy=q.y-gesture.point.y;const overlay=$('phCollageDragPreview');overlay.hidden=false;if(overlay.width!==canvas.width||overlay.height!==canvas.height){overlay.width=canvas.width;overlay.height=canvas.height;}const g=overlay.getContext('2d');g.clearRect(0,0,overlay.width,overlay.height);g.strokeStyle='#ffbd45';g.lineWidth=2*pixel();g.setLineDash([6*pixel(),4*pixel()]);if(gesture.target==='divider'){const x=gesture.divider.axis==='x',at=gesture.divider.line+(x?dx:dy);g.beginPath();g.moveTo(x?at:0,x?0:at);g.lineTo(x?at:canvas.width,x?canvas.height:at);g.stroke();return;}
     const k=gesture.resize?Math.max(.25,gesture.handle?handleFactor(gesture,q):1+dx/Math.max(1,d.w)):1,still=gesture.resize||gesture.rotate||gesture.target==='pan';g.save();try{g.translate(d.x+d.w/2+(still?0:dx),d.y+d.h/2+(still?0:dy));if(gesture.rotate)g.rotate((gesture.handle?(gesture.a.angle??0)+handleTurn(gesture,q):dx/3)*Math.PI/180);g.strokeRect(-d.w*k/2,-d.h*k/2,d.w*k,d.h*k);}finally{g.restore();}});
-  function finishGesture(e,commit){const d=gesture;if(!d||d.id!==e.pointerId)return;gesture=null;clearOverlay();if(!commit||locked()||readyKey!==d.key){drawSelection();return;}const q=canvasPoint(e),dx=q.x-d.point.x,dy=q.y-d.point.y;if(Math.hypot(dx,dy)<3){drawSelection();return;}
+  function finishGesture(e,commit){const d=gesture;if(!d||d.id!==e.pointerId)return;gesture=null;clearOverlay();if(!commit||locked()||readyKey!==d.key){drawSelection();return;}const q=canvasPoint(e),m=metrics();if(!q||!m){drawSelection();return;}const dx=q.x-d.point.x,dy=q.y-d.point.y;if(m.distance(dx,dy)<3){drawSelection();return;}
     if(d.target==='divider'){const cells=history.current(),next=moveDivider(cells,slotRects(cells,config()),d.divider,d.divider.axis==='x'?dx:dy);if(next&&history.push(next))void build();else drawSelection();return;}
     if(d.target==='swap'){const j=hitCell(q);if(j!==undefined&&j!==d.i)swap(d.i,j);return;}
     if(d.target==='pan'){const cell=history.current()[d.i],clamp=v=>Math.max(-1,Math.min(1,v));change({type:'frame',index:d.i,frame:{zoom:cell.zoom,x:clamp(cell.x-dx*2/d.cell.w),y:clamp(cell.y-dy*2/d.cell.h)}},d.i);return;}
@@ -750,7 +763,11 @@
       else change({type:'frame',index:i,frame:{zoom:Math.max(1,Math.min(4,cell.zoom+steps*.1)),x:cell.x,y:cell.y}},i);},160);
   },{passive:false});
   $('phCollageDragTarget').addEventListener('change',sync);
-  window.addEventListener('resize',()=>{if(visible())drawSelection();});
+  const refreshSelection=()=>{if(visible())drawSelection();};
+  // This surface is mounted once by Photo Studio. Observe the actual canvas
+  // so resizing a dock or opening a settings panel updates the existing overlay.
+  if(typeof window.ResizeObserver==='function')new window.ResizeObserver(refreshSelection).observe(canvas);
+  window.addEventListener('resize',refreshSelection);
   // Photos from disk: added to the gallery without rebuilding it, so the collage keeps its edits.
   async function pickPhotos(){
     setBusy(true);syncActions();
@@ -851,5 +868,5 @@
   document.addEventListener('waveframe:language-changed',()=>{syncPrintSummary(output());sync();});
   sync();return {sync,encodeCurrent,invalidateSources};
 }
-  return {CREATIVE_TEMPLATES,MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,contactCaption,contactSplit,drawContactCell,drawCell,mount};
+  return {previewMetrics,CREATIVE_TEMPLATES,MAX_IMAGES,MAX_EDGE,RATIOS,LAYOUTS,dimensions,tiles,grid,fit,applyEdges,findDivider,moveDivider,arrange,ARRANGE,colourFacts,stamp,EFFECTS,options,styleOptions,appearance,typography,ornaments,textItems,sceneHistory,photoFilter,TEMPLATES,positionCell,rotationScale,inversePoint,hitShape,printSettings,printSummary,drawPaperPreview,SHAPES,THEMES,exportSpec,validateProject,parseProject,PROJECT_LIMIT,MAX_OUTPUT_EDGE,validFrame,framedFit,newCell,editCells,cellHistory,contactCaption,contactSplit,drawContactCell,drawCell,mount};
 });

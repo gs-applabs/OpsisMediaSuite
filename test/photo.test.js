@@ -1075,3 +1075,16 @@ test('histogram plot preserves endpoints, channel totals and a common linear sca
  const one=P.histogramPlot(stats,'luma',1);assert.equal(one.maximum,3);assert.equal(one.channels[0][0],3);
  const empty=P.histogramPlot(P.colorHistogram(new Uint8ClampedArray([255,0,0,0])),'rgb',256);assert.equal(empty.maximum,1);assert.deepEqual(empty.channels.map(sum),[0,0,0]);
 });
+
+
+test('collage overlay pointer metrics preserve scene coordinates and CSS drag threshold',()=>{
+ const C=require('../renderer/collage');
+ const full=C.previewMetrics(1600,800,{left:10,top:20,width:800,height:400});
+ const small=C.previewMetrics(1600,800,{left:10,top:20,width:200,height:100});
+ assert.deepEqual(full.point(410,220),{x:800,y:400});
+ assert.deepEqual(small.point(110,70),{x:800,y:400});
+ assert.equal(full.distance(6,0),3);assert.equal(small.distance(24,0),3);
+ assert.equal(small.distance(0,8),1);assert.equal(small.point(NaN,0),null);
+ assert.equal(C.previewMetrics(1600,800,{left:0,top:0,width:0,height:100}),null);
+ assert.equal(C.previewMetrics(0,800,{left:0,top:0,width:200,height:100}),null);
+});
