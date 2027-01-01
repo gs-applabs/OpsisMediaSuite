@@ -25,6 +25,14 @@
   };
   const entry = () => (current ? state.get(current.path) : null);
   const $ = (id) => box.querySelector('#' + id);
+  const fieldIds = ['vidTlStart', 'vidTlEnd', 'vidTlTitle'];
+  function rememberFields(data) {
+    if (data && data.info) data.draft = fieldIds.map(id => $(id).value);
+  }
+  function showFields(data) {
+    const values = data && data.info ? (data.draft || [stamp(0), stamp(data.info.duration), '']) : ['', '', ''];
+    fieldIds.forEach((id, i) => { $(id).value = values[i]; });
+  }
   const say = (key) => { $('vidTlStatus').textContent = key ? t(key) : ''; };
 
   function draw() {
@@ -80,10 +88,10 @@
     draw();
   }
 
-  function add(rows) {
+  function add(rows, replace = false) {
     const data = entry();
     if (!data || !data.info) return false;
-    const next = V.normalizeSegments([...data.segments, ...rows], data.info.duration);
+    const next = V.normalizeSegments(replace ? rows : [...data.segments, ...rows], data.info.duration);
     if (!next) { say('vid.tl.badRange'); return false; }
     data.segments = next; say(''); render(); changed();
     return true;
@@ -96,10 +104,12 @@
     let info = null;
     try { info = await api.vidTimelineInfo(source.path); } catch {}
     data.loading = false;
-    if (!current || current.path !== source.path) return;
+    // Cache the result for its actual source, including when another file is selected.
+    if (state.get(source.path) !== data) return;
+    if (info) data.info = info;
+    if (entry() !== data || box.classList.contains('dep-hidden')) return;
     if (!info) { say('vid.tl.badRange'); return; }
-    data.info = info;
-    $('vidTlStart').value = stamp(0); $('vidTlEnd').value = stamp(info.duration);
+    showFields(data);
     say(info.peaks ? '' : 'vid.tl.noAudio');
     render();
   }
@@ -126,7 +136,7 @@
     });
     for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'change', draw);
     on('vidTlAdd', 'click', () => { if (add([{ start: parse($('vidTlStart').value), end: parse($('vidTlEnd').value), title: $('vidTlTitle').value }])) $('vidTlTitle').value = ''; });
-    on('vidTlChapters', 'click', () => { const data = entry(); if (data && data.info) { data.segments = []; add(data.info.chapters); } });
+    on('vidTlChapters', 'click', () => { const data = entry(); if (data && data.info) add(data.info.chapters, true); });
     on('vidTlSave', 'click', () => {
       const data = entry(); if (!data || !data.segments.length) return;
       downloadText(current.name.replace(/\.[^.]+$/, '') + '.edl.json', V.createEdl({ name: current.name, duration: data.info.duration }, data.segments));
@@ -135,7 +145,8 @@
     on('vidTlFile', 'change', async (e) => {
       const file = e.target.files[0]; e.target.value = '';
       const data = entry(); if (!file || !data || !data.info) return;
-      const edl = file.size <= 65536 ? V.parseEdl(await file.text()) : null;
+      let edl = null;
+      try { if (file.size <= 65536) edl = V.parseEdl(await file.text()); } catch { /* unreadable edit list */ }
       if (entry() !== data) return;
       const segments = edl && V.normalizeSegments(edl.segments, data.info.duration);
       if (!segments) { say('vid.tl.badList'); return; }
@@ -148,12 +159,18 @@
   // source = the only queued file, or null; visible = the timeline operation is selected.
   function update(source, visible, count) {
     if (!box) return;
+    const sourceChanged = current?.path !== source?.path;
+    const wasHidden = box.classList.contains('dep-hidden');
+    if (sourceChanged) rememberFields(entry());
     box.classList.toggle('dep-hidden', !visible);
     current = source;
     if (source && !state.has(source.path)) { if (state.size >= 16) state.delete(state.keys().next().value); state.set(source.path, { segments: [], info: null, loading: false }); }
+    if (sourceChanged || (wasHidden && !entry()?.draft)) showFields(entry());
     if (!visible) return;
     render();
     if (!source) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
+    const data = entry();
+    if (sourceChanged || wasHidden) say(data.loading ? 'conv.st.work' : data.info && !data.info.peaks ? 'vid.tl.noAudio' : '');
     void load();
   }
   const segments = (path) => { const data = state.get(path); return data ? data.segments.map((s) => ({ ...s })) : []; };
