@@ -6,6 +6,8 @@
   const api = window.waveframe;
   const state = new Map(); // source path -> { segments, info, loading }
   let box = null, current = null, changed = () => {}, resizeObserver = null, resizeFallback = null;
+  let importEpoch = 0;
+  const invalidateImport = () => { importEpoch++; };
 
   const fmt = (s, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
   const el = (tag, props = {}, kids = []) => {
@@ -98,9 +100,14 @@
     }
   }
 
-  function render() {
+  function render(focusIndex = null, restoreFocus = true) {
     if (!box) return;
-    const data = entry(), list = $('vidTlList'), info = data && data.info;
+    const owner = box, data = entry(), list = $('vidTlList'), info = data && data.info;
+    const active = document.activeElement;
+    const oldRows = Array.from(list.children);
+    const oldIndex = oldRows.findIndex(row => Array.from(row.children).includes(active));
+    const actionIndex = oldIndex < 0 ? -1 : Array.from(oldRows[oldIndex].children).indexOf(active);
+    const scrollTop = list.scrollTop;
     list.textContent = '';
     for (const id of ['vidTlStart', 'vidTlEnd', 'vidTlTitle', 'vidTlAdd', 'vidTlLoad']) $(id).disabled = !info;
     $('vidTlChapters').disabled = !info || !info.chapters.length;
@@ -108,18 +115,33 @@
     const segments = data ? data.segments : [];
     segments.forEach((s, i) => {
       const name = s.title || fmt(t('vid.tl.segment'), { n: i + 1 });
-      const move = (delta) => { const next = [...segments]; [next[i], next[i + delta]] = [next[i + delta], next[i]]; data.segments = next; render(); changed(); };
-      const button = (text, label, action, disabled = false) => el('button', { type: 'button', class: 'small-btn', text, title: label, 'aria-label': label + ' — ' + name, disabled, onclick: action });
+      const live = () => box === owner && !owner.classList.contains('dep-hidden') && entry() === data && data.segments === segments;
+      const move = (delta) => {
+        if (!live() || i + delta < 0 || i + delta >= segments.length) return;
+        const next = [...segments]; [next[i], next[i + delta]] = [next[i + delta], next[i]];
+        invalidateImport(); data.segments = next; render(i + delta); changed();
+      };
+      const button = (text, label, action, disabled = false) => el('button', { type: 'button', class: 'small-btn', text, title: label, 'aria-label': label + ' — ' + name, disabled, onclick: () => { if (!disabled && live()) action(); } });
       const labels = OpsisFeatureGuide.conversionCenterUi(document.documentElement.lang);
       list.append(el('li', { class: 'vid-tl-row' }, [
         el('span', { class: 'vid-tl-name', text: name, title: name }),
         el('span', { class: 'vid-meta', text: stamp(s.start) + ' – ' + stamp(s.end) }),
         button('↑', labels.up, () => move(-1), i === 0),
         button('↓', labels.down, () => move(1), i === segments.length - 1),
-        button(t('conv.remove'), t('conv.remove'), () => { data.segments = segments.filter((_, n) => n !== i); render(); changed(); }),
+        button(t('conv.remove'), t('conv.remove'), () => { invalidateImport(); data.segments = segments.filter((_, n) => n !== i); render(i); changed(); }),
       ]));
     });
     $('vidTlTotal').textContent = segments.length ? fmt(t('vid.tl.total'), { n: segments.length, time: stamp(V.timelineDuration(segments)) }) : t('vid.tl.empty');
+    // Restore only focus that belonged to the old list. Never steal focus
+    // from a search field, another panel or the file chooser.
+    list.scrollTop = scrollTop;
+    if (restoreFocus && oldIndex >= 0 && actionIndex >= 2) {
+      const row = list.children[Math.min(focusIndex ?? oldIndex, segments.length - 1)];
+      const target = row && (row.children[actionIndex].disabled
+        ? Array.from(row.children).slice(2).find(b => !b.disabled)
+        : row.children[actionIndex]);
+      (target || $('vidTlAdd')).focus?.();
+    }
     draw();
   }
 
@@ -128,7 +150,7 @@
     if (!data || !data.info) return false;
     const next = V.normalizeSegments(replace ? rows : [...data.segments, ...rows], data.info.duration);
     if (!next) { say('vid.tl.badRange'); return false; }
-    data.segments = next; say(''); render(); changed();
+    invalidateImport(); data.segments = next; say(''); render(); changed();
     return true;
   }
 
@@ -151,6 +173,8 @@
 
   function build(onChange) {
     // Rebuilding the conversion surface must not retain old observers/listeners.
+    if (box && !box.classList.contains('dep-hidden')) rememberFields(entry());
+    invalidateImport();
     resizeObserver?.disconnect(); resizeObserver = null;
     if (resizeFallback) { window.removeEventListener('resize', resizeFallback); resizeFallback = null; }
     changed = onChange || (() => {});
@@ -166,15 +190,18 @@
       el('p', { class: 'hint', id: 'vidTlTotal' }),
       el('p', { class: 'hint', id: 'vidTlStatus', role: 'status' }),
     ]);
-    const on = (id, type, fn) => box.querySelector('#' + id).addEventListener(type, fn);
+    const owner = box;
+    const on = (id, type, fn) => owner.querySelector('#' + id).addEventListener(type, e => {
+      if (box === owner && !owner.classList.contains('dep-hidden')) return fn(e);
+    });
     on('vidTlWave', 'click', (e) => {
       const info = entry() && entry().info; if (!info) return;
       const r = e.currentTarget.getBoundingClientRect();
       if (!(r.width > 0) || !Number.isFinite(info.duration) || info.duration <= 0) return;
       const at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * info.duration;
-      $(e.shiftKey ? 'vidTlEnd' : 'vidTlStart').value = stamp(at); draw();
+      invalidateImport(); $(e.shiftKey ? 'vidTlEnd' : 'vidTlStart').value = stamp(at); draw();
     });
-    for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'input', draw);
+    for (const id of fieldIds) on(id, 'input', () => { invalidateImport(); if (id !== 'vidTlTitle') draw(); });
     on('vidTlAdd', 'click', () => { if (add([{ start: parse($('vidTlStart').value), end: parse($('vidTlEnd').value), title: $('vidTlTitle').value }])) $('vidTlTitle').value = ''; });
     on('vidTlChapters', 'click', () => { const data = entry(); if (data && data.info) add(data.info.chapters, true); });
     on('vidTlSave', 'click', () => {
@@ -185,14 +212,14 @@
     on('vidTlFile', 'change', async (e) => {
       const file = e.target.files[0]; e.target.value = '';
       const data = entry(); if (!file || !data || !data.info) return;
+      const request = ++importEpoch;
       let edl = null;
       try { if (file.size <= 65536) edl = V.parseEdl(await file.text()); } catch { /* unreadable edit list */ }
-      if (entry() !== data) return;
+      if (request !== importEpoch || box !== owner || owner.classList.contains('dep-hidden') || entry() !== data) return;
       const segments = edl && V.normalizeSegments(edl.segments, data.info.duration);
       if (!segments) { say('vid.tl.badList'); return; }
-      data.segments = segments; say(''); render(); changed();
+      invalidateImport(); data.segments = segments; say(''); render(); changed();
     });
-    const owner = box;
     const resized = () => { if (box === owner && !owner.classList.contains('dep-hidden')) draw(); };
     // Parent panel resizing, sidebar changes and CSS reflow do not necessarily
     // emit window.resize. Observe the actual waveform content box.
@@ -212,12 +239,13 @@
     const sourceChanged = current?.path !== source?.path;
     const wasHidden = box.classList.contains('dep-hidden');
     if (!wasHidden && (sourceChanged || !visible)) rememberFields(entry());
+    if (sourceChanged || wasHidden === visible) invalidateImport();
     box.classList.toggle('dep-hidden', !visible);
     current = source;
     if (source && !state.has(source.path)) { if (state.size >= 16) state.delete(state.keys().next().value); state.set(source.path, { segments: [], info: null, loading: false }); }
     if (sourceChanged || wasHidden) showFields(entry());
     if (!visible) return;
-    render();
+    render(null, !sourceChanged);
     if (!source) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
     const data = entry();
     if (sourceChanged || wasHidden) say(data.loading ? 'conv.st.work' : data.info && !data.info.peaks ? 'vid.tl.noAudio' : '');

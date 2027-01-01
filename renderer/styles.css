@@ -1979,5 +1979,7 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .vid-tl-list { display:flex; flex-direction:column; gap:6px; margin:8px 0; padding:0; list-style:none; max-height:220px; overflow:auto; }
 .vid-tl-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .vid-tl-name { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; white-space:normal; }
-.vid-tl-row .vid-meta { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.vid-tl-row .vid-meta { font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; min-width:0; }
+.vid-tl-row .small-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+@media (forced-colors:active) { .vid-tl-row .small-btn:focus-visible { outline-color:Highlight; } }
 @media (forced-colors:active) { .vid-tl-wave { color:CanvasText; --accent:Highlight; } }

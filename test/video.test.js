@@ -377,3 +377,66 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
     calls.length=0;previous.fn();assert.equal(calls.length,0,'stale observer must not draw');
   });
 });
+
+
+test('timeline edits keep keyboard focus and reject stale edit-list reads', async () => {
+  const source = require('node:fs').readFileSync(require.resolve('../renderer/timeline.js'), 'utf8');
+  async function timelineInteractionFixture(source, V, assert) {
+    const document = { documentElement:{lang:'en'}, activeElement:null };
+    const ctx = {setTransform(){}, clearRect(){}, fillRect(){}};
+    class Element {
+      constructor(tag) {
+        this.tag=tag; this.children=[]; this.events={}; this.value=''; this.className=''; this.scrollTop=0;
+        this.clientWidth=100; this.clientHeight=40; this.disabled=false;
+        this.classList={contains:k=>this.className.split(' ').includes(k),toggle:(k,on)=>{const a=new Set(this.className.split(' '));if(on)a.add(k);else a.delete(k);this.className=[...a].join(' ');}};
+      }
+      append(...nodes){this.children.push(...nodes);}
+      setAttribute(k,v){this[k]=v;}
+      addEventListener(k,v){this.events[k]=v;}
+      getContext(){return ctx;}
+      focus(){document.activeElement=this;}
+      contains(n){return this===n||this.children.some(c=>c.contains(n));}
+      set textContent(v){this.text=v;if(this.children.some(c=>c.contains(document.activeElement)))document.activeElement=null;this.children=[];}
+      get textContent(){return this.text;}
+      querySelector(s){if('#'+this.id===s)return this;for(const c of this.children){const found=c.querySelector(s);if(found)return found;}return null;}
+    }
+    document.createElement=tag=>new Element(tag);
+    const window={WaveframeVideo:V,devicePixelRatio:1,waveframe:{vidTimelineInfo:async()=>({duration:20,peaks:[0.5],chapters:[]})},addEventListener(){},removeEventListener(){}};
+    new Function('window','document','getComputedStyle','t','OpsisFeatureGuide',source)(window,document,()=>({color:'#fff',getPropertyValue:()=> '#0af'}),k=>k,{conversionCenterUi:()=>({up:'Up',down:'Down'})});
+    const api=window.OpsisTimeline,A={path:'a.mp4',name:'a.mp4'},B={path:'b.mp4',name:'b.mp4'};
+    const settle=async()=>{await Promise.resolve();await Promise.resolve();};
+    let changes=0,box=api.build(()=>changes++);
+    let field=id=>box.querySelector('#'+id),rows=()=>field('vidTlList').children;
+    api.update(A,true,1);await settle();
+    assert.ok(api.add([{start:0,end:2,title:'A'},{start:3,end:5,title:'B'},{start:6,end:8,title:'C'}]));
+    const titles=()=>api.segments(A.path).map(s=>s.title);
+    rows()[0].children[3].focus();
+    const old=rows()[0].children[3];old.onclick();
+    assert.deepEqual(titles(),['B','A','C']);
+    assert.equal(document.activeElement,rows()[1].children[3]);
+    const count=changes;old.onclick();assert.equal(changes,count);
+    rows()[1].children[4].focus();rows()[1].children[4].onclick();
+    assert.deepEqual(titles(),['B','C']);assert.equal(document.activeElement,rows()[1].children[4]);
+    field('vidTlTitle').focus();api.update(A,true,1);assert.equal(document.activeElement,field('vidTlTitle'));
+    const edl=V.createEdl({name:A.name,duration:20},[{start:8,end:9,title:'Import'}]);
+    const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise};};
+    const upload=d=>field('vidTlFile').events.change({target:{files:[{size:edl.length,text:()=>d.promise}],value:'file'}});
+    let d=deferred(),pending=upload(d);api.add([{start:10,end:11,title:'New'}]);d.resolve(edl);await pending;
+    assert.deepEqual(titles(),['B','C','New']);
+    d=deferred();pending=upload(d);api.update(B,true,1);await settle();api.update(A,true,1);d.resolve(edl);await pending;
+    assert.deepEqual(titles(),['B','C','New']);
+    d=deferred();pending=upload(d);field('vidTlTitle').value='draft';field('vidTlTitle').events.input();d.resolve(edl);await pending;
+    assert.deepEqual(titles(),['B','C','New']);
+    d=deferred();pending=upload(d);api.update(A,false,1);api.update(A,true,1);d.resolve(edl);await pending;
+    assert.deepEqual(titles(),['B','C','New']);
+    d=deferred();pending=upload(d);const first=box;box=api.build(()=>changes++);api.update(A,true,1);d.resolve(edl);await pending;
+    assert.deepEqual(titles(),['B','C','New']);assert.equal(field('vidTlTitle').value,'draft');
+    const before=changes;first.querySelector('#vidTlAdd').events.click();assert.equal(changes,before);
+    let earlier=deferred(),later=deferred(),p1=upload(earlier),p2=upload(later);
+    const latest=V.createEdl({name:A.name,duration:20},[{start:12,end:13,title:'Latest'}]);
+    later.resolve(latest);await p2;earlier.resolve(edl);await p1;assert.deepEqual(titles(),['Latest']);
+    rows()[0].children[4].focus();rows()[0].children[4].onclick();assert.deepEqual(titles(),[]);
+    assert.equal(document.activeElement,field('vidTlAdd'));
+  }
+  await timelineInteractionFixture(source, V, assert);
+});
