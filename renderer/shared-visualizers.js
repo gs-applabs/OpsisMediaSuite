@@ -1353,7 +1353,7 @@ void main(){
  const allModes=Object.freeze([...modes,...creativeIds]);
  const defaultPalette=Object.freeze(['#6366f1','#c084fc','#a78bfa','#e9d5ff']);
  function create(options={}){
-  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true,options?.maxResolution==='uhd'?3:options?.maxResolution==='qhd'?2:0,options?.adaptive!==false,options?.feedback===true);let previousMode=null,backend='legacy-canvas';
+  const engine=createProducer(),creative=createCreative(),cinematic=createCinematic(options?.allowSoftware===true,options?.maxResolution==='uhd'?3:options?.maxResolution==='qhd'?2:0,options?.adaptive!==false,options?.feedback===true);let previousMode=null,previousAnimated=null,backend='legacy-canvas';
   const f=new Uint8Array(1024),t=new Uint8Array(1024);
   function samples(input,target,neutral){
    if(!(input instanceof Uint8Array)||!input.length){target.fill(neutral);return target;}
@@ -1361,12 +1361,18 @@ void main(){
    for(let i=0;i<target.length;i++)target[i]=input[Math.min(input.length-1,Math.floor(i*input.length/target.length))];
    return target;
   }
-  function drawRegion(mode,ctx,x,y,width,height,frequency,waveform,colors=defaultPalette,stereo=null){
+  function drawRegion(mode,ctx,x,y,width,height,frequency,waveform,colors=defaultPalette,stereo=null,animated=true){
    if(!allModes.includes(mode)||!ctx||![x,y,width,height].every(Number.isFinite)||width<8||height<8)return false;
    const palette=Array.isArray(colors)&&colors.length&&colors.length<=32&&colors.every(s=>typeof s==='string'&&/^#[0-9a-f]{6}$/i.test(s))?colors:defaultPalette;
-   if(previousMode!==mode){engine.reset();creative.reset();if(!cinematicModes.includes(mode))cinematic.release();else cinematic.resetPhase();previousMode=mode;}
+   if(previousMode!==mode||previousAnimated!==animated){
+    engine.reset();creative.reset();
+    if(!animated||!cinematicModes.includes(mode))cinematic.release();else cinematic.resetPhase();
+    previousMode=mode;previousAnimated=animated;
+   }
+   // Idle repaint uses the existing Canvas producer; a paused player must not
+   // create a fresh GPU context just to paint one neutral frame.
    backend='legacy-canvas';
-   if(cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette&&Object.hasOwn(cinematicPalettes,mode)?cinematicPalettes[mode]:palette,stereo)){backend=cinematic.status();return true;}
+   if(animated&&cinematic.draw(mode,ctx,x,y,width,height,samples(frequency,f,0),samples(waveform,t,128),palette===defaultPalette&&Object.hasOwn(cinematicPalettes,mode)?cinematicPalettes[mode]:palette,stereo)){backend=cinematic.status();return true;}
    if(creativeIds.includes(mode)){
     ctx.save();try{
      ctx.beginPath();ctx.rect(x,y,width,height);ctx.clip();ctx.translate(x,y);
@@ -1382,7 +1388,7 @@ void main(){
   }
   return Object.freeze({
    drawRegion,
-   draw(mode,ctx,w,h,frequency,waveform,colors=defaultPalette,dpr=1,stereo=null){
+   draw(mode,ctx,w,h,frequency,waveform,colors=defaultPalette,dpr=1,stereo=null,animated=true){
     if(!allModes.includes(mode)||!ctx||!Number.isFinite(w)||!Number.isFinite(h)||w<1||h<1)return false;
     const scale=Number.isFinite(dpr)?Math.max(1,Math.min(4,dpr)):1;
     const width=w/scale,height=h/scale;
@@ -1391,7 +1397,7 @@ void main(){
     ctx.save();
     try{
      ctx.scale(scale,scale);
-     return drawRegion(mode,ctx,0,0,width,height,samples(frequency,f,0),samples(waveform,t,128),colors,stereo);
+     return drawRegion(mode,ctx,0,0,width,height,samples(frequency,f,0),samples(waveform,t,128),colors,stereo,animated);
     }finally{ctx.restore();}
    },
    status(){return Object.freeze({mode:previousMode,backend});},
@@ -1399,7 +1405,7 @@ void main(){
    resolution(){return cinematic.resolution();},
    feedback(){return cinematic.feedback();},
    setFeedbackAllowed(value){cinematic.setFeedbackAllowed(value);},
-   reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;backend='legacy-canvas';}
+   reset(){engine.reset();creative.reset();cinematic.release();previousMode=null;previousAnimated=null;backend='legacy-canvas';}
   });
  }
  return Object.freeze({modes:allModes,baselineModes:modes,creativeAssets,cinematicModes,cinematicPalettes,defaultPalette,rasterStereo,renderDimensions,createRenderBudget,feedbackProfiles,feedbackEligible,create});

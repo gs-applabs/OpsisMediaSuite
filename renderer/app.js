@@ -5404,7 +5404,7 @@ function renderLoop(now=performance.now()){
     lastVisualFrame=now;visualDirty=false;
     if(active&&engine.analyser&&drawVis){engine.analyser.getByteFrequencyData(freqData);engine.analyser.getByteTimeDomainData(timeData);}
     else{freqData.fill(0);timeData.fill(128);}
-    if(drawVis){if(!active)sharedVisualizer.reset();let stereo=null;if(active&&visMode==='stereoConstellation'&&engine.stereoMeter){engine.stereoMeter.left.getByteTimeDomainData(visualStereo[0]);engine.stereoMeter.right.getByteTimeDomainData(visualStereo[1]);stereo=visualStereo;}sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio,stereo);}
+    if(drawVis){let stereo=null;if(active&&visMode==='stereoConstellation'&&engine.stereoMeter){engine.stereoMeter.left.getByteTimeDomainData(visualStereo[0]);engine.stereoMeter.right.getByteTimeDomainData(visualStereo[1]);stereo=visualStereo;}sharedVisualizer.draw(visMode,vctx,canvas.width,canvas.height,freqData,timeData,OpsisSharedVisualizers.defaultPalette,devicePixelRatio,stereo,active);}
     if(meter)updateMiniMeter(active,now);
   }
   if(active&&(meter||(vis&&!visualMotionQuery.matches)))scheduleVisual();

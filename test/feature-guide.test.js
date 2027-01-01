@@ -1095,3 +1095,17 @@ test('cross-media smart collections filter actual file evidence and compose with
  assert.equal(JSON.stringify(snapshot),before);
  for(const lang of ['el','en','fr','de','es','it','pt','ru','tr','pl','nl','sv','da','no','fi','cs','sk','hu','ro','uk'])assert.ok(Object.values(guide.catalogCollectionUi(lang)).every(x=>typeof x==='string'&&x.trim()));
 });
+
+
+test('paused visualizer frames never allocate WebGL and keep all 30 mode IDs',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/shared-visualizers.js'),'utf8');
+ const module={exports:{}};let allocations=0;
+ new Function('module','document',source)(module,{createElement(){allocations++;return {getContext(){return null;}};}});
+ const S=module.exports,r=S.create(),f=new Uint8Array(1024),t=new Uint8Array(1024).fill(128),grad={addColorStop(){}};
+ const ctx=new Proxy({createLinearGradient(){return grad;},createRadialGradient(){return grad;}},{get(o,k){return k in o?o[k]:()=>{};},set(o,k,v){o[k]=v;return true;}});
+ assert.equal(S.modes.length,30);
+ for(const id of ['bars','cymaticPlate'])for(let i=0;i<3;i++){assert.ok(r.draw(id,ctx,192,108,f,t,S.defaultPalette,1,null,false));assert.equal(r.status().backend,'legacy-canvas');}
+ assert.equal(allocations,0);assert.equal(r.feedback().bytes,0);assert.equal(r.resolution().width,0);
+ const id=S.cinematicModes[0];assert.ok(r.draw(id,ctx,192,108,f,t));assert.equal(allocations,1);
+ assert.ok(r.draw(id,ctx,192,108,f,t,S.defaultPalette,1,null,false));assert.equal(allocations,1);r.reset();
+});
