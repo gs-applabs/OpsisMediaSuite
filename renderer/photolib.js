@@ -733,6 +733,21 @@ SOFTWARE.
     }
     return {red,green,blue,luma,total,shadow,highlight};
   }
+  // Group adjacent intensity bins only when the rendered backing store is
+  // narrower than 256 pixels. Every count survives; endpoints share the
+  // same linear scale as interior values, and RGB shares one denominator.
+  function histogramPlot(stats,mode,width){
+    const columns=Math.max(1,Math.min(256,Math.floor(Number(width)||1)));
+    const source=mode==='rgb'?[stats.red,stats.green,stats.blue]:[stats.luma];
+    const channels=source.map(bins=>{
+      const values=new Float64Array(columns);
+      for(let i=0;i<256;i++)values[Math.floor(i*columns/256)]+=bins[i];
+      return values;
+    });
+    let maximum=1;
+    for(const values of channels)for(const count of values)maximum=Math.max(maximum,count);
+    return {columns,channels,maximum};
+  }
   // Width/height are percentages of the oriented source before edit rotation.
   // Anchors position the selected rectangle within the remaining margins.
   function freeCrop(width=100,height=100,anchorX=50,anchorY=50){
@@ -1208,5 +1223,5 @@ SOFTWARE.
     const mx=Math.max(0,(Math.max(0,finite(width))*scale-Math.max(0,finite(boxWidth)))/2),my=Math.max(0,(Math.max(0,finite(height))*scale-Math.max(0,finite(boxHeight)))/2);
     return {scale,x:mx?Math.max(-mx,Math.min(mx,finite(x))):0,y:my?Math.max(-my,Math.min(my,finite(y))):0};
   }
-  return { CREATIVE_LOOKS,ICC_LIMIT,inspectIccHeader,rgbMatrixProof,renderRgbProof,MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
+  return { CREATIVE_LOOKS,ICC_LIMIT,inspectIccHeader,rgbMatrixProof,renderRgbProof,MAX_CURVE_POINTS,validCurve,normalizeCurve,curveTable,curvePoints,addCurvePoint,moveCurvePoint,removeCurvePoint,tiffImportSize,pdfLayout,batchCopyName,batchCopyPlan,MAX_MASKS,validMasks,MAX_RETOUCH,validRetouch,normalizeWatermark,drawWatermark,MAX_RED_EYES,validRedEyes,HSL_BANDS,HSL_AXES,freeCrop,canHoldComparison,previewViewport,headerSize,thumbnailHeader,thumbnailPayloadAllowed,validImageSize,replacementBudget,colorHistogram,histogramPlot, markClipping, aspectCrop, applyLook, clarity, resizeOutput, exportReadPlan, exportBudget, editSignature, captureRecipe, applyRecipe, RECIPE_GROUPS, GALLERY_LIMIT, GALLERY_PAGE, galleryRows, galleryView, gallerySummary, parseRatingLibrary, updateRatingLibrary, batchRatingLibrary, RATING_LIMIT, setGalleryRating, galleryNeighbor, createThumbnailCache, galleryPage, galleryFocusIndex, batchInputAllowed, batchExportBudget, MAX_RECIPES, validRecipeLibrary, parseRecipeLibrary, MAX_VIRTUAL_COPIES, VIRTUAL_KEY, virtualSnapshot, validVirtualCopies, parseVirtualCopies, createHistory, applyAuto, LIMITS, RANGE, EXTS, OUT_FORMATS, defaults, clampParams, isNeutral, toneLut, applyColor, denoise, sharpen, geometry, process, histogram, autoParams, previewSize, outputSize };
 });

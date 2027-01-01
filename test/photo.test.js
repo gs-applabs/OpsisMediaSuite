@@ -1064,3 +1064,14 @@ test('four original collage templates use existing validated editable layouts at
  const C=require('../renderer/collage'),keys=Object.keys(C.CREATIVE_TEMPLATES);assert.equal(keys.length,4);
  for(const key of keys){const a=C.TEMPLATES[key],cfg=C.styleOptions(a);assert.ok(cfg,key);assert.ok(C.SHAPES.includes(a.shape));for(let n=2;n<=12;n++){const cells=C.tiles(n,cfg.w,cfg.h,cfg.layout,cfg.gap,cfg.margin);assert.equal(cells?.length,n,key+' '+n);assert.ok(cells.every(c=>c.x>=0&&c.y>=0&&c.x+c.w<=cfg.w&&c.y+c.h<=cfg.h));}}
 });
+
+
+test('histogram plot preserves endpoints, channel totals and a common linear scale at narrow widths',()=>{
+ const pixels=new Uint8ClampedArray([0,0,0,255,255,0,0,255,255,255,255,255,0,0,255,0]);
+ const stats=P.colorHistogram(pixels),sum=b=>Array.from(b).reduce((a,v)=>a+v,0);
+ const full=P.histogramPlot(stats,'rgb',512);assert.equal(full.columns,256);assert.equal(full.maximum,2);
+ assert.equal(full.channels[0][255],2);assert.equal(full.channels[1][0],2);assert.deepEqual(full.channels.map(sum),[3,3,3]);
+ const narrow=P.histogramPlot(stats,'rgb',17);assert.equal(narrow.columns,17);assert.deepEqual(narrow.channels.map(sum),[3,3,3]);assert.equal(narrow.channels[0][16],2);
+ const one=P.histogramPlot(stats,'luma',1);assert.equal(one.maximum,3);assert.equal(one.channels[0][0],3);
+ const empty=P.histogramPlot(P.colorHistogram(new Uint8ClampedArray([255,0,0,0])),'rgb',256);assert.equal(empty.maximum,1);assert.deepEqual(empty.channels.map(sum),[0,0,0]);
+});

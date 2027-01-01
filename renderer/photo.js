@@ -28,6 +28,7 @@
   let bmp = null, name = 'photo', params = P.defaults(), cropKey = 'none', preview = null, orig = null, raf = 0, comparing = false, sideBySide=false, built = false, busy = false;
 
   let savedSignature=P.editSignature(params,cropKey),sessionRecipe=null;
+  let histogramStats=null;
   let collage=null,photoPrinter=null,paperPreviewKey=null;
   let sourceColorProfile=null,proofProfile=null,proofName='',proofError=false,proofReading=null,proofEpoch=0;
   let virtualSource=null,virtualCopies=[],virtualAvailable=true,virtualBusy=false,virtualMessage='';
@@ -608,7 +609,8 @@
     $('phFlipV').addEventListener('click', () => { params.flipV = !params.flipV; checkpoint(); schedule(); });
     $('phCrop').addEventListener('change', () => { cropKey = $('phCrop').value;syncCrop();checkpoint();schedule(); });
     for(const [id,key] of [['phCropX','anchorX'],['phCropY','anchorY'],['phFreeW','freeW'],['phFreeH','freeH']]){ $(id).addEventListener('input',()=>{params[key]=Number($(id).value);schedule();});$(id).addEventListener('change',checkpoint);}
-    $('phHistMode').addEventListener('change',schedule);
+    $('phHistMode').addEventListener('change',paintHistogram);
+    if(typeof window.ResizeObserver==='function')new window.ResizeObserver(()=>{if(photoVisible())paintHistogram();}).observe($('phHist'));
     $('phClipOverlay').addEventListener('change',()=>{if($('phClipOverlay').checked){$('phProofMode').value='off';proofReading=null;syncProof();}schedule();});
     $('phProofMode').addEventListener('change',()=>{if($('phProofMode').value!=='off')$('phClipOverlay').checked=false;proofReading=null;syncProof();schedule();});
     $('phProofClear').addEventListener('click',()=>{resetProof();syncProof();schedule();});
@@ -698,7 +700,7 @@
     canvas.addEventListener('pointermove',e=>{if(pan?.id!==e.pointerId)return;view.x=pan.startX+e.clientX-pan.x;view.y=pan.startY+e.clientY-pan.y;updateViewport();});
     for(const ev of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(pan?.id===e.pointerId)pan=null;});
     canvas.addEventListener('keydown',e=>{if(!bmp||view.scale<=1||!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();view.x+=(e.key==='ArrowLeft'?30:e.key==='ArrowRight'?-30:0);view.y+=(e.key==='ArrowUp'?30:e.key==='ArrowDown'?-30:0);updateViewport();});
-    window.addEventListener('resize',()=>{if(bmp&&photoVisible())updateViewport();});
+    window.addEventListener('resize',()=>{if(bmp&&photoVisible()){updateViewport();paintHistogram();}});
     $('phSave').addEventListener('click',()=>save());
     $('phPdf').addEventListener('click',()=>save(true));
     $('phPhotoPrint').addEventListener('click',()=>save(true,true));
@@ -774,7 +776,7 @@
     resetProof();sourceColorProfile=null;captureToken=null;captureDate=null;$('phKeepDate').checked=false;syncCaptureDate();$('phSourceInfo').textContent='';
     name='photo';params=P.defaults();cropKey='none';history=P.createHistory({params,cropKey});
     $('phCanvas').width=0;$('phCanvas').height=0;
-    const hist=$('phHist');hist.getContext('2d').clearRect(0,0,hist.width,hist.height);
+    histogramStats=null;paintHistogram();
     $('phDrop').classList.remove('has-media');$('phCloseMedia').disabled=true;$('phClipOverlay').disabled=true;$('phClipOverlay').checked=false;
     $('phCrop').value='none';syncSliders();syncDocumentControls();
     $('phClipping').textContent='';$('phDimensions').textContent='';$('phSave').title='';info('');
@@ -938,14 +940,36 @@
     $('phSave').title = fmt(t('ph.outputSize'), { w: o.width, h: o.height });
   }
   function drawHist(data) {
-    const c=$('phHist'),g=c.getContext('2d'),stats=P.colorHistogram(data);
-    const mode=$('phHistMode').value,channels=mode==='rgb'?[[stats.red,'#ef5350'],[stats.green,'#4caf50'],[stats.blue,'#42a5f5']]:[[stats.luma,getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#7c6cf0']];
-    let max=1;for(const [bins] of channels)for(let i=1;i<255;i++)max=Math.max(max,bins[i]);
-    g.clearRect(0,0,c.width,c.height);g.globalAlpha=mode==='rgb'?.65:1;
-    for(const [bins,color] of channels){g.fillStyle=color;for(let i=0;i<256;i++){const height=Math.round(Math.min(1,bins[i]/max)*(c.height-2));g.fillRect(i,c.height-height,1,height);}}
+    histogramStats=P.colorHistogram(data);
+    paintHistogram();
+    const pct=n=>histogramStats.total?(100*n/histogramStats.total).toFixed(1)+'%':'—';
+    $('phClipping').textContent=t('ph.nearBlack')+': '+pct(histogramStats.shadow)+' · '+t('ph.nearSaturation')+': '+pct(histogramStats.highlight);
+  }
+
+  function paintHistogram(){
+    const c=$('phHist'),width=c.clientWidth,height=c.clientHeight;
+    if(!width||!height)return;
+    const dpr=Math.max(1,Math.min(3,Number(window.devicePixelRatio)||1));
+    const w=Math.max(1,Math.round(width*dpr)),h=Math.max(1,Math.round(height*dpr));
+    if(c.width!==w)c.width=w;if(c.height!==h)c.height=h;
+    const g=c.getContext('2d');if(!g)return;
+    g.clearRect(0,0,w,h);
+    if(!histogramStats||!histogramStats.total)return;
+    const mode=$('phHistMode').value,plot=P.histogramPlot(histogramStats,mode,w);
+    const colors=mode==='rgb'?['#ef5350','#4caf50','#42a5f5']:[getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#7c6cf0'];
+    g.globalAlpha=0.16;g.fillStyle=getComputedStyle(c).color;
+    for(let i=1;i<4;i++){const y=Math.floor(h*i/4);g.fillRect(0,y,w,1);}
+    g.globalAlpha=mode==='rgb'?.65:1;
+    for(let ch=0;ch<plot.channels.length;ch++){
+      g.fillStyle=colors[ch];
+      for(let i=0;i<plot.columns;i++){
+        const count=plot.channels[ch][i];if(!count)continue;
+        const left=Math.floor(i*w/plot.columns),right=Math.floor((i+1)*w/plot.columns);
+        const bar=Math.max(1,Math.round(count/plot.maximum*(h-2)));
+        g.fillRect(left,h-bar,Math.max(1,right-left),bar);
+      }
+    }
     g.globalAlpha=1;
-    const pct=n=>stats.total?(100*n/stats.total).toFixed(1)+'%':'—';
-    $('phClipping').textContent=t('ph.nearBlack')+': '+pct(stats.shadow)+' · '+t('ph.nearSaturation')+': '+pct(stats.highlight);
   }
 
   function processExport(img,snapshot,maxEdge,signal) {
