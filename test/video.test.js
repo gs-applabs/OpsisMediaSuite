@@ -325,3 +325,36 @@ test('source chapters are read from the probe, and absent when the file has none
   assert.deepEqual(probe.chapters, [{ start: 0, end: 4, title: 'Intro' }, { start: 4, end: 10, title: '' }]);
   assert.equal('chapters' in V.parseProbe('  Duration: 00:00:01.00\n'), false);
 });
+
+
+test('timeline canvas keeps CSS coordinates at high DPI and differentiates boundary strokes', () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const calls = [];
+  const ctx = { setTransform: (...a) => calls.push(['transform', ...a]), clearRect: (...a) => calls.push(['clear', ...a]), fillRect: (...a) => calls.push(['fill', ...a]) };
+  class Element {
+    constructor(tag) { this.tag = tag; this.children = []; this.events = {}; this.value = ''; this.className = ''; this.clientWidth = 100; this.clientHeight = 40; this.classList = { contains: k => this.className.split(' ').includes(k), toggle: (k, on) => { const s = new Set(this.className.split(' ')); if (on) s.add(k); else s.delete(k); this.className = [...s].join(' '); } }; }
+    append(...nodes) { this.children.push(...nodes); }
+    setAttribute(k,v) { this[k] = v; }
+    addEventListener(k,v) { this.events[k] = v; }
+    getContext() { return ctx; }
+    set textContent(v) { this.text = v; this.children = []; }
+    get textContent() { return this.text; }
+    querySelector(s) { if ('#' + this.id === s) return this; for (const child of this.children) { const e = child.querySelector?.(s); if (e) return e; } return null; }
+  }
+  const window = { devicePixelRatio: 2, WaveframeVideo: V, waveframe: { vidTimelineInfo: async () => ({duration:10, peaks:[0.5], chapters:[]}) }, addEventListener() {} };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../renderer/timeline.js'), 'utf8'), {window, document:{createElement: tag => new Element(tag), documentElement:{lang:'en'}}, getComputedStyle: () => ({color:'#fff', getPropertyValue: () => '#0af'}), t:k=>k, OpsisFeatureGuide:{conversionCenterUi:()=>({up:'Up',down:'Down'})}});
+  const box = window.OpsisTimeline.build();
+  const field = id => box.querySelector('#' + id);
+  window.OpsisTimeline.update({path:'test.mp4',name:'test.mp4'}, true, 1);
+  return new Promise(resolve => setImmediate(resolve)).then(() => {
+    const canvas=field('vidTlWave');
+    assert.equal(canvas.width,200); assert.equal(canvas.height,80);
+    field('vidTlStart').value='2'; field('vidTlEnd').value='8'; calls.length=0;
+    field('vidTlEnd').events.input();
+    assert.ok(calls.some(a=>a.join(',')==='transform,2,0,0,2,0,0'));
+    assert.ok(calls.some(a=>a.join(',')==='fill,20,0,2,40'));
+    assert.ok(calls.some(a=>a.join(',')==='fill,80,8,2,4'));
+    assert.ok(!calls.some(a=>a.join(',')==='fill,80,0,2,40'));
+  });
+});

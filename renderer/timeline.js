@@ -39,15 +39,27 @@
     const canvas = $('vidTlWave'), data = entry(), info = data && data.info;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    canvas.width = width; canvas.height = height;
+    const scale = Math.min(3, Math.max(1, Number(window.devicePixelRatio) || 1));
+    const pixelsWide = Math.round(width * scale), pixelsHigh = Math.round(height * scale);
+    if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+    if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
     const g = canvas.getContext('2d'), style = getComputedStyle(canvas);
+    if (!g) return;
+    g.setTransform(pixelsWide / width, 0, 0, pixelsHigh / height, 0, 0);
     g.clearRect(0, 0, width, height);
-    if (!info) return;
+    if (!info || !Number.isFinite(info.duration) || info.duration <= 0) return;
     // chosen segments first, behind the wave
     g.fillStyle = style.getPropertyValue('--accent').trim() || style.color;
     g.globalAlpha = 0.22;
     for (const s of data.segments) g.fillRect(width * s.start / info.duration, 0, Math.max(1, width * (s.end - s.start) / info.duration), height);
     g.globalAlpha = 1;
+    // Distinct edge bars convey the selected intervals without relying on tint alone.
+    for (const s of data.segments) {
+      const left = Math.max(0, Math.min(width - 1, width * s.start / info.duration));
+      const right = Math.max(left, Math.min(width - 1, width * s.end / info.duration));
+      g.fillRect(left, 0, Math.max(1, right - left), 3);
+      g.fillRect(left, height - 3, Math.max(1, right - left), 3);
+    }
     g.fillStyle = style.color;
     const peaks = info.peaks || [];
     for (let x = 0; x < width && peaks.length; x++) {
@@ -57,9 +69,13 @@
       g.fillRect(x, (height - h) / 2, 1, h);
     }
     g.fillStyle = g.strokeStyle = style.getPropertyValue('--accent').trim() || style.color;
-    for (const id of ['vidTlStart', 'vidTlEnd']) {
+    for (const [i, id] of ['vidTlStart', 'vidTlEnd'].entries()) {
       const at = parse($(id).value);
-      if (Number.isFinite(at) && at <= info.duration) g.fillRect(Math.min(width - 2, width * at / info.duration), 0, 2, height);
+      if (!Number.isFinite(at) || at < 0 || at > info.duration) continue;
+      const x = Math.max(0, Math.min(width - 2, width * at / info.duration));
+      // Solid start, dashed end: still distinguishable in monochrome/high contrast.
+      if (i === 0) g.fillRect(x, 0, 2, height);
+      else for (let y = 0; y < height; y += 8) g.fillRect(x, y, 2, Math.min(4, height - y));
     }
   }
 
@@ -77,7 +93,7 @@
       const button = (text, label, action, disabled = false) => el('button', { type: 'button', class: 'small-btn', text, title: label, 'aria-label': label + ' — ' + name, disabled, onclick: action });
       const labels = OpsisFeatureGuide.conversionCenterUi(document.documentElement.lang);
       list.append(el('li', { class: 'vid-tl-row' }, [
-        el('span', { class: 'vid-tl-name', text: name }),
+        el('span', { class: 'vid-tl-name', text: name, title: name }),
         el('span', { class: 'vid-meta', text: stamp(s.start) + ' – ' + stamp(s.end) }),
         button('↑', labels.up, () => move(-1), i === 0),
         button('↓', labels.down, () => move(1), i === segments.length - 1),
@@ -134,7 +150,7 @@
       const r = e.currentTarget.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * info.duration;
       $(e.shiftKey ? 'vidTlEnd' : 'vidTlStart').value = stamp(at); draw();
     });
-    for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'change', draw);
+    for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'input', draw);
     on('vidTlAdd', 'click', () => { if (add([{ start: parse($('vidTlStart').value), end: parse($('vidTlEnd').value), title: $('vidTlTitle').value }])) $('vidTlTitle').value = ''; });
     on('vidTlChapters', 'click', () => { const data = entry(); if (data && data.info) add(data.info.chapters, true); });
     on('vidTlSave', 'click', () => {
