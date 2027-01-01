@@ -282,6 +282,28 @@
     if(seconds<.5||seconds>30)return null;
     return {channels:format.channels,sampleRate:format.rate,frames,seconds};
   }
+  // Match measured time windows, not only their count. A stale or mismatched
+  // measurement must never be shown as a synchronized comparison.
+  function abWindowModel(a,b,metric){
+    if(!['rms','peak'].includes(metric)||!a||!b||!Number.isFinite(a.duration)||a.duration<=0||a.duration!==b.duration||
+       !Array.isArray(a.windows)||!Array.isArray(b.windows)||!a.windows.length||a.windows.length>120||a.windows.length!==b.windows.length)return null;
+    const validValue=v=>v===null||Number.isFinite(v);
+    let previous=0;
+    for(let i=0;i<a.windows.length;i++){
+      const x=a.windows[i],y=b.windows[i];
+      if(!x||!y||!Number.isFinite(x.start)||!Number.isFinite(x.end)||Math.abs(x.start-previous)>1e-8||
+         x.end<=x.start||x.end>a.duration+1e-8||x.start!==y.start||x.end!==y.end||!validValue(x[metric])||!validValue(y[metric]))return null;
+      previous=x.end;
+    }
+    if(Math.abs(previous-a.duration)>1e-8)return null;
+    const indexAt=time=>{
+      if(!Number.isFinite(time))return null;
+      const t=Math.max(0,Math.min(a.duration,time));
+      const i=a.windows.findIndex(w=>t<w.end);
+      return i<0?a.windows.length-1:i;
+    };
+    return {duration:a.duration,count:a.windows.length,indexAt};
+  }
   // Bounded temporal envelope of the existing rendered A/B buffer.
   // Non-overlapping windows; sample peak and unweighted pooled RMS (not LUFS).
   // Silence is null so the summary can be serialized without fake finite values.
@@ -301,5 +323,5 @@
     }
     return {duration:n/rate,windows};
   }
-  return { eqPlot,abTemporalEnvelope,abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  return { eqPlot,abWindowModel,abTemporalEnvelope,abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });

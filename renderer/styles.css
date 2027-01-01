@@ -1957,7 +1957,9 @@ html[data-visual-treatment-effective="solid"] :is(.panel:not(.vp-source-panel),.
 .ab-line-a,.ab-line-b{stroke-width:1.6;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 .ab-line-a{stroke:var(--accent)}
 .ab-line-b{stroke:currentColor;stroke-dasharray:4 3}
-.ab-cursor{stroke:currentColor;stroke-width:1;opacity:.65}
+.ab-window-selection{fill:currentColor;opacity:.12;pointer-events:none}
+.ab-cursor{stroke:currentColor;stroke-width:1;opacity:.65;pointer-events:none}
+#enhancerABTemporalPlot{cursor:crosshair}
 .ab-temporal-legend span{font-size:.78rem}
 .ab-legend-a,.ab-legend-b{display:inline-flex;align-items:center;gap:6px}
 .ab-legend-a::before,.ab-legend-b::before{content:'';display:inline-block;width:22px;border-top:2px solid currentColor}

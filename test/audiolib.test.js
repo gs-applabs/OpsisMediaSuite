@@ -375,3 +375,14 @@ test('EQ plot keeps handles visible, uses logarithmic frequency spacing and matc
  assert.equal(p.gain(NaN),null);assert.equal(p.nearest(Infinity),null);
  assert.equal(lib.eqPlot(0,150),null);assert.equal(lib.eqPlot(600,12),null);
 });
+
+
+test('A/B window selection uses synchronized actual measurement boundaries',()=>{
+ const a={duration:1,windows:[{start:0,end:.3,rms:-20,peak:-10},{start:.3,end:1,rms:null,peak:null}]};
+ const b={duration:1,windows:[{start:0,end:.3,rms:-19,peak:-9},{start:.3,end:1,rms:-40,peak:-30}]};
+ const m=lib.abWindowModel(a,b,'rms');assert.ok(m);assert.equal(m.indexAt(0),0);assert.equal(m.indexAt(.299),0);assert.equal(m.indexAt(.3),1);assert.equal(m.indexAt(1),1);assert.equal(m.indexAt(NaN),null);
+ assert.equal(lib.abWindowModel(a,{...b,windows:[{...b.windows[0],end:.4},b.windows[1]]},'rms'),null);
+ assert.equal(lib.abWindowModel(a,{...b,windows:[{...b.windows[0],rms:Infinity},b.windows[1]]},'rms'),null);
+ assert.equal(lib.abWindowModel(a,b,'lufs'),null);
+ assert.equal(lib.abWindowModel(a,{...b,duration:2},'peak'),null);
+});

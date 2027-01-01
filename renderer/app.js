@@ -3641,6 +3641,7 @@ for(const slot of ['A','B']){
   applyUserPreset(snapshot);lastABAction={slot,kind:'applied'};syncEnhancerAB();
  });
 }
+let abTemporalSelection=null;
 function renderABTemporal(){
  const $=id=>document.getElementById('enhancerABTemporal'+id),ui=OpsisFeatureGuide.abTemporalUi(WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'));
  const box=$(''),level=$('Level'),metric=$('Metric'),slider=$('Window');
@@ -3650,8 +3651,9 @@ function renderABTemporal(){
  level.setAttribute('aria-label',ui.matched+' / '+ui.original);metric.setAttribute('aria-label',ui.rms+' / '+ui.peak);
  const kind=level.value==='original'?'original':'matched',measure=metric.value==='peak'?'peak':'rms';
  const a=abMeasured?.A?.envelope?.[kind],b=abMeasured?.B?.envelope?.[kind];
- box.hidden=!a||!b||a.duration!==b.duration||a.windows.length!==b.windows.length;
- if(box.hidden){$('A').removeAttribute('d');$('B').removeAttribute('d');$('Values').textContent='';$('Grid').replaceChildren();slider.value='0';return;}
+ const model=WaveframeAudio.abWindowModel(a,b,measure);
+ box.hidden=!model;abTemporalSelection=null;
+ if(box.hidden){$('A').removeAttribute('d');$('B').removeAttribute('d');$('Values').textContent='';$('Grid').replaceChildren();$('Selection').setAttribute('width','0');slider.value='0';slider.removeAttribute('aria-valuetext');return;}
  const width=312,height=136,x0=40,y0=8,floor=-72;
  const highest=Math.max(0,...[a,b].flatMap(e=>e.windows.map(w=>w[measure]??floor)));
  const ceiling=Math.max(0,Math.ceil(highest/6)*6),x=t=>x0+t/a.duration*width,y=v=>y0+(ceiling-Math.max(floor,v??floor))/(ceiling-floor)*height;
@@ -3667,11 +3669,25 @@ function renderABTemporal(){
  $('A').setAttribute('d',path(a));$('B').setAttribute('d',path(b));
  slider.max=String(a.windows.length-1);const index=Math.max(0,Math.min(a.windows.length-1,Number(slider.value)||0));slider.value=String(index);
  const wa=a.windows[index],wb=b.windows[index],xx=x((wa.start+wa.end)/2);
+ abTemporalSelection={model,x0,width};
+ $('Selection').setAttribute('x',String(x(wa.start)));$('Selection').setAttribute('width',String(x(wa.end)-x(wa.start)));
  $('Cursor').setAttribute('x1',String(xx));$('Cursor').setAttribute('x2',String(xx));
  const fmt=v=>v===null?'−∞':v.toFixed(1),value=wa.start.toFixed(3)+'–'+wa.end.toFixed(3)+' s · A '+fmt(wa[measure])+' / B '+fmt(wb[measure])+' dBFS';
  $('Values').textContent=value;slider.setAttribute('aria-valuetext',value);
 }
 for(const id of ['Level','Metric','Window'])document.getElementById('enhancerABTemporal'+id).addEventListener(id==='Window'?'input':'change',renderABTemporal);
+document.getElementById('enhancerABTemporalPlot').addEventListener('click',e=>{
+ const selection=abTemporalSelection,svg=e.currentTarget;
+ if(!selection||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return;
+ const matrix=svg.getScreenCTM();if(!matrix)return;
+ let point;
+ try{point=new DOMPoint(e.clientX,e.clientY).matrixTransform(matrix.inverse());}catch{return;}
+ if(!Number.isFinite(point.x)||!Number.isFinite(point.y)||point.x<selection.x0||point.x>selection.x0+selection.width||point.y<8||point.y>144)return;
+ const index=selection.model.indexAt((point.x-selection.x0)/selection.width*selection.model.duration);
+ if(index===null)return;
+ const slider=document.getElementById('enhancerABTemporalWindow');
+ slider.value=String(index);renderABTemporal();slider.focus({preventScroll:true});
+});
 function syncABReference(){
  const $=id=>document.getElementById('enhancerAB'+id),lang=WaveframeBackup.readPreference(localStorage,'waveframe.lang','el'),ui=OpsisFeatureGuide.abReferenceUi(lang),common=OpsisFeatureGuide.catalogUi(lang);
  const source=OpsisFeatureGuide.abSourceUi(lang);
