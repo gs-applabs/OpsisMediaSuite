@@ -161,11 +161,11 @@
     if (!box) return;
     const sourceChanged = current?.path !== source?.path;
     const wasHidden = box.classList.contains('dep-hidden');
-    if (sourceChanged) rememberFields(entry());
+    if (!wasHidden && (sourceChanged || !visible)) rememberFields(entry());
     box.classList.toggle('dep-hidden', !visible);
     current = source;
     if (source && !state.has(source.path)) { if (state.size >= 16) state.delete(state.keys().next().value); state.set(source.path, { segments: [], info: null, loading: false }); }
-    if (sourceChanged || (wasHidden && !entry()?.draft)) showFields(entry());
+    if (sourceChanged || wasHidden) showFields(entry());
     if (!visible) return;
     render();
     if (!source) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
