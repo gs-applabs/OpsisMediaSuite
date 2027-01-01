@@ -1429,93 +1429,98 @@ EQ_FREQS.forEach((freq, i) => {
   wrap._input = input; wrap._val = val;
 });
 
-/* ---- EQ curve (parametric-style draggable view) ---- */
+/* ---- EQ band-gain curve (same ten controls, not measured response) ---- */
 const eqCurveCanvas = document.getElementById('eqCurveCanvas');
 const eqCtx = eqCurveCanvas.getContext('2d');
 const eqViewSeg = document.getElementById('eqViewSeg');
-
+let eqPlot=null, selectedEqBand=0, draggingEqPointer=null;
 function resizeEqCurve() {
-  const rect = eqCurveCanvas.getBoundingClientRect();
-  if (rect.width === 0) return;
-  eqCurveCanvas.width = rect.width * devicePixelRatio;
-  eqCurveCanvas.height = rect.height * devicePixelRatio;
+  const width=eqCurveCanvas.clientWidth,height=eqCurveCanvas.clientHeight;
+  eqPlot=WaveframeAudio.eqPlot(width,height);
+  if(!eqPlot)return;
+  const dpr=Math.max(1,Math.min(3,Number(window.devicePixelRatio)||1));
+  const w=Math.round(width*dpr),h=Math.round(height*dpr);
+  if(eqCurveCanvas.width!==w)eqCurveCanvas.width=w;
+  if(eqCurveCanvas.height!==h)eqCurveCanvas.height=h;
   drawEqCurve();
 }
-setTimeout(resizeEqCurve, 0);
-window.addEventListener('resize', resizeEqCurve);
-
-function eqBandX(i, w) { return (i / (EQ_FREQS.length - 1)) * w; }
-function eqDbToY(db, h) { return h / 2 - (db / 12) * (h / 2 - 12 * devicePixelRatio); }
-function eqYToDb(y, h) {
-  const db = ((h / 2 - y) / (h / 2 - 12 * devicePixelRatio)) * 12;
-  return Math.max(-12, Math.min(12, db));
-}
+setTimeout(resizeEqCurve,0);
+window.addEventListener('resize',resizeEqCurve);
+if(typeof window.ResizeObserver==='function')new window.ResizeObserver(resizeEqCurve).observe(eqCurveCanvas);
 function drawEqCurve() {
-  const w = eqCurveCanvas.width, h = eqCurveCanvas.height;
-  if (!w || !h) return;
-  eqCtx.clearRect(0, 0, w, h);
-  const styles = getComputedStyle(document.documentElement);
-  const accent = styles.getPropertyValue('--accent').trim() || '#7c6cf0';
-  eqCtx.strokeStyle = 'rgba(148,148,171,0.25)';
-  eqCtx.lineWidth = 1;
-  eqCtx.beginPath(); eqCtx.moveTo(0, h / 2); eqCtx.lineTo(w, h / 2); eqCtx.stroke();
-
-  const points = engine.state.eqBands.map((db, i) => ({ x: eqBandX(i, w), y: eqDbToY(db, h) }));
-  eqCtx.strokeStyle = accent;
-  eqCtx.lineWidth = 2.5 * devicePixelRatio;
-  eqCtx.beginPath();
-  eqCtx.moveTo(points[0].x, points[0].y);
-  for (let i = 1; i < points.length; i++) {
-    const p0 = points[i - 1], p1 = points[i];
-    eqCtx.quadraticCurveTo(p0.x, p0.y, (p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+  const w=eqCurveCanvas.clientWidth,h=eqCurveCanvas.clientHeight;
+  const plot=WaveframeAudio.eqPlot(w,h);
+  if(!plot||!eqCtx)return;
+  eqPlot=plot;
+  eqCtx.setTransform(eqCurveCanvas.width/w,0,0,eqCurveCanvas.height/h,0,0);
+  eqCtx.clearRect(0,0,w,h);
+  const styles=getComputedStyle(document.documentElement);
+  const accent=styles.getPropertyValue('--accent').trim()||'#7c6cf0';
+  const fg=styles.getPropertyValue('--text').trim()||'#dddddd';
+  eqCtx.font='10px sans-serif';eqCtx.textBaseline='middle';
+  for(const db of [12,6,0,-6,-12]){
+    const y=plot.y(db);
+    eqCtx.strokeStyle=fg;eqCtx.globalAlpha=db===0?.55:.18;eqCtx.lineWidth=1;
+    eqCtx.beginPath();eqCtx.moveTo(plot.left,y);eqCtx.lineTo(plot.right,y);eqCtx.stroke();
+    if(w>=220){eqCtx.globalAlpha=.8;eqCtx.fillStyle=fg;eqCtx.textAlign='right';eqCtx.fillText(String(db),plot.left-5,y);}
   }
-  eqCtx.lineTo(points[points.length - 1].x, points[points.length - 1].y);
+  eqCtx.globalAlpha=1;
+  const points=engine.state.eqBands.map((db,i)=>({x:plot.x(i),y:plot.y(db)}));
+  eqCtx.strokeStyle=accent;eqCtx.lineWidth=2;
+  eqCtx.beginPath();
+  points.forEach((p,i)=>i?eqCtx.lineTo(p.x,p.y):eqCtx.moveTo(p.x,p.y));
   eqCtx.stroke();
-
-  eqCtx.fillStyle = accent;
-  points.forEach((p) => {
-    eqCtx.beginPath();
-    eqCtx.arc(p.x, p.y, 4 * devicePixelRatio, 0, Math.PI * 2);
-    eqCtx.fill();
+  points.forEach((p,i)=>{
+    const selected=i===selectedEqBand;
+    eqCtx.fillStyle=accent;eqCtx.beginPath();eqCtx.arc(p.x,p.y,selected?5:3.5,0,Math.PI*2);eqCtx.fill();
+    if(selected){eqCtx.strokeStyle=fg;eqCtx.lineWidth=1.5;eqCtx.beginPath();eqCtx.arc(p.x,p.y,7,0,Math.PI*2);eqCtx.stroke();}
+    if(w>=320||i===0||i===points.length-1||(w>=180&&i%3===0)){
+      const freq=EQ_FREQS[i],label=freq>=1000?(freq/1000)+'k':String(freq);
+      eqCtx.fillStyle=fg;eqCtx.textAlign=i===0?'left':i===points.length-1?'right':'center';
+      eqCtx.fillText(label,p.x,h-9);
+    }
   });
+  const db=engine.state.eqBands[selectedEqBand];
+  eqCurveCanvas.setAttribute('aria-valuenow',String(db));
+  eqCurveCanvas.setAttribute('aria-valuetext',EQ_FREQS[selectedEqBand]+' Hz · '+db.toFixed(1)+' dB');
+  eqCurveCanvas.title=EQ_FREQS[selectedEqBand]+' Hz · '+db.toFixed(1)+' dB';
 }
-
-let draggingEqBand = null;
-function eqPointFromEvent(e) {
-  const rect = eqCurveCanvas.getBoundingClientRect();
-  return {
-    x: (e.clientX - rect.left) * devicePixelRatio,
-    y: (e.clientY - rect.top) * devicePixelRatio,
-  };
+function eqPointFromEvent(e){
+  const r=eqCurveCanvas.getBoundingClientRect();
+  if(!eqPlot||r.width<=0||r.height<=0||!Number.isFinite(e.clientX)||!Number.isFinite(e.clientY))return null;
+  return {x:(e.clientX-r.left)*eqCurveCanvas.clientWidth/r.width,y:(e.clientY-r.top)*eqCurveCanvas.clientHeight/r.height};
 }
-function nearestEqBand(x, w) {
-  let best = 0, bestDist = Infinity;
-  EQ_FREQS.forEach((_, i) => {
-    const d = Math.abs(eqBandX(i, w) - x);
-    if (d < bestDist) { bestDist = d; best = i; }
-  });
-  return best;
+function updateEqBandFromCurve(index,db){
+  if(!Number.isFinite(db)||!Number.isInteger(index)||index<0||index>=EQ_FREQS.length)return;
+  selectedEqBand=index;
+  const input=els.eqRack.children[index]._input;
+  const value=Math.max(-12,Math.min(12,Math.round(db*2)/2));
+  // One owner for DSP changes: the existing range-input handler.
+  if(engine.state.eqBands[index]!==value){input.value=String(value);input.dispatchEvent(new Event('input',{bubbles:true}));}
+  else drawEqCurve();
 }
-function updateEqBandFromCurve(index, y) {
-  const db = eqYToDb(y, eqCurveCanvas.height);
-  engine.setEqBand(index, db);
-  const band = els.eqRack.children[index];
-  band._input.value = db;
-  band._val.textContent = db.toFixed(1);
-  activePresetKey = null;
-  highlightActivePreset();
-  drawEqCurve();
-}
-eqCurveCanvas.addEventListener('mousedown', (e) => {
-  const { x, y } = eqPointFromEvent(e);
-  draggingEqBand = nearestEqBand(x, eqCurveCanvas.width);
-  updateEqBandFromCurve(draggingEqBand, y);
+eqCurveCanvas.addEventListener('pointerdown',e=>{
+  if(e.button!==0||draggingEqPointer!==null)return;
+  const p=eqPointFromEvent(e);if(!p)return;
+  const index=eqPlot.nearest(p.x);if(index===null)return;
+  draggingEqPointer=e.pointerId;eqCurveCanvas.setPointerCapture(e.pointerId);
+  eqCurveCanvas.focus({preventScroll:true});updateEqBandFromCurve(index,eqPlot.gain(p.y));
 });
-window.addEventListener('mousemove', (e) => {
-  if (draggingEqBand === null) return;
-  updateEqBandFromCurve(draggingEqBand, eqPointFromEvent(e).y);
+eqCurveCanvas.addEventListener('pointermove',e=>{
+  if(draggingEqPointer!==e.pointerId)return;
+  const p=eqPointFromEvent(e);if(p)updateEqBandFromCurve(selectedEqBand,eqPlot.gain(p.y));
 });
-window.addEventListener('mouseup', () => { draggingEqBand = null; });
+for(const event of ['pointerup','pointercancel','lostpointercapture'])eqCurveCanvas.addEventListener(event,e=>{
+  if(draggingEqPointer===e.pointerId)draggingEqPointer=null;
+});
+eqCurveCanvas.addEventListener('keydown',e=>{
+  const db=engine.state.eqBands[selectedEqBand];
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();selectedEqBand=Math.max(0,Math.min(EQ_FREQS.length-1,selectedEqBand+(e.key==='ArrowLeft'?-1:1)));drawEqCurve();
+  }else if(['ArrowUp','ArrowDown','Home','End','Delete'].includes(e.key)){
+    e.preventDefault();updateEqBandFromCurve(selectedEqBand,e.key==='Home'?-12:e.key==='End'?12:e.key==='Delete'?0:db+(e.key==='ArrowUp'?.5:-.5));
+  }
+});
 
 eqViewSeg.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-eq-view]');
@@ -1524,7 +1529,8 @@ eqViewSeg.addEventListener('click', (e) => {
   [...eqViewSeg.children].forEach((b) => b.classList.toggle('active', b === btn));
   els.eqRack.classList.toggle('dep-hidden', view === 'curve');
   eqCurveCanvas.classList.toggle('dep-hidden', view !== 'curve');
-  if (view === 'curve') { resizeEqCurve(); drawEqCurve(); }
+  if (view === 'curve') resizeEqCurve();
+  else draggingEqPointer=null;
 });
 
 function setEqUi(bands) {

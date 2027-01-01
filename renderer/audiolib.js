@@ -16,6 +16,24 @@
 
   const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
+  // Geometry of the ten user-controlled band gains, not a measured filter response.
+  // Padded endpoints keep the first/last handles inside the visible surface.
+  function eqPlot(width,height){
+    if(!Number.isFinite(width)||!Number.isFinite(height)||width<64||height<48)return null;
+    const left=width>=220?30:10,right=width-12,top=12,bottom=height-22;
+    const logMin=Math.log2(EQ_FREQS[0]),span=Math.log2(EQ_FREQS[EQ_FREQS.length-1])-logMin;
+    const x=i=>left+(right-left)*(Math.log2(EQ_FREQS[i])-logMin)/span;
+    const y=db=>top+(12-Math.max(-12,Math.min(12,Number.isFinite(db)?db:0)))*(bottom-top)/24;
+    const gain=py=>Number.isFinite(py)?Math.max(-12,Math.min(12,Math.round((12-24*(py-top)/(bottom-top))*2)/2)):null;
+    const nearest=px=>{
+      if(!Number.isFinite(px))return null;
+      let best=0;
+      for(let i=1;i<EQ_FREQS.length;i++)if(Math.abs(x(i)-px)<Math.abs(x(best)-px))best=i;
+      return best;
+    };
+    return {left,right,top,bottom,x,y,gain,nearest};
+  }
+
   /** K-weighting biquad coefficients for any sample rate (BS.1770-4 filter re-derived from its analogue prototype). */
   function kWeighting(fs) {
     // Stage 1: high shelf (+4 dB above ~1.7 kHz) — models the head's acoustic effect.
@@ -283,5 +301,5 @@
     }
     return {duration:n/rate,windows};
   }
-  return { abTemporalEnvelope,abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
+  return { eqPlot,abTemporalEnvelope,abWavReferenceInfo,normalizationPlan,autoFadeDue,remainingFade,truePeakDb, videoFxConfig,nativeDspConfig,nativeDspConfigV2,impulseSamples,effectMix,compressorParams,presenceParams,balanceValue,routeBypass, EQ_FREQS, kWeighting, integratedLufs, lufsToGainDb, dbToLinear, toEqualizerApo, parseEqualizerApo, sleepFadeGain };
 });

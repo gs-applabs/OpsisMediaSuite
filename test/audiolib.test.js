@@ -364,3 +364,14 @@ test('A/B temporal envelope rejects mismatched, nonfinite or unbounded inputs an
  }
  data[5]=NaN;assert.equal(lib.abTemporalEnvelope([data],8000),null);
 });
+
+
+test('EQ plot keeps handles visible, uses logarithmic frequency spacing and matches half-dB sliders',()=>{
+ const p=lib.eqPlot(600,150);
+ assert.equal(p.x(0),p.left);assert.equal(p.x(9),p.right);
+ assert.ok(p.x(1)>p.x(0));assert.equal(p.nearest(p.x(7)),7);
+ assert.equal(p.gain(p.y(6.5)),6.5);assert.equal(p.gain(p.y(-5.5)),-5.5);
+ assert.equal(p.gain(-100),12);assert.equal(p.gain(1000),-12);
+ assert.equal(p.gain(NaN),null);assert.equal(p.nearest(Infinity),null);
+ assert.equal(lib.eqPlot(0,150),null);assert.equal(lib.eqPlot(600,12),null);
+});
