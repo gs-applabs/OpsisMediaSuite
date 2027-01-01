@@ -1514,6 +1514,8 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])eqCurveCan
   if(draggingEqPointer===e.pointerId)draggingEqPointer=null;
 });
 eqCurveCanvas.addEventListener('keydown',e=>{
+  // Keep the drag bound to its original band until the pointer gesture ends.
+  if(draggingEqPointer!==null)return;
   const db=engine.state.eqBands[selectedEqBand];
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
     e.preventDefault();selectedEqBand=Math.max(0,Math.min(EQ_FREQS.length-1,selectedEqBand+(e.key==='ArrowLeft'?-1:1)));drawEqCurve();
@@ -1524,13 +1526,22 @@ eqCurveCanvas.addEventListener('keydown',e=>{
 
 eqViewSeg.addEventListener('click', (e) => {
   const btn = e.target.closest('[data-eq-view]');
-  if (!btn) return;
+  if (!btn || !eqViewSeg.contains(btn)) return;
   const view = btn.dataset.eqView;
-  [...eqViewSeg.children].forEach((b) => b.classList.toggle('active', b === btn));
+  if(view!=='sliders'&&view!=='curve')return;
+  for(const b of eqViewSeg.children){
+    const active=b===btn;
+    b.classList.toggle('active',active);
+    b.setAttribute('aria-pressed',String(active));
+  }
   els.eqRack.classList.toggle('dep-hidden', view === 'curve');
   eqCurveCanvas.classList.toggle('dep-hidden', view !== 'curve');
   if (view === 'curve') resizeEqCurve();
-  else draggingEqPointer=null;
+  else {
+    const pointer=draggingEqPointer;
+    draggingEqPointer=null;
+    if(pointer!==null&&eqCurveCanvas.hasPointerCapture(pointer))eqCurveCanvas.releasePointerCapture(pointer);
+  }
 });
 
 function setEqUi(bands) {

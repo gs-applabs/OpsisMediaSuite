@@ -386,3 +386,30 @@ test('A/B window selection uses synchronized actual measurement boundaries',()=>
  assert.equal(lib.abWindowModel(a,b,'lufs'),null);
  assert.equal(lib.abWindowModel(a,{...b,duration:2},'peak'),null);
 });
+
+
+test('EQ view switching exposes pressed state and releases an interrupted drag',()=>{
+ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+ const html=fs.readFileSync(path.join(__dirname,'../renderer/index.html'),'utf8');
+ const source=fs.readFileSync(path.join(__dirname,'../renderer/app.js'),'utf8');
+ assert.match(html,/data-eq-view="sliders" aria-controls="eqRack" aria-pressed="true"/);
+ assert.match(html,/data-eq-view="curve" aria-controls="eqCurveCanvas" aria-pressed="false"/);
+ const start=source.indexOf("eqViewSeg.addEventListener('click'");
+ const end=source.indexOf('\nfunction setEqUi',start);
+ assert.ok(start>=0&&end>start);
+ let click,resized=0,released=null;
+ const make=(view)=>({dataset:{eqView:view},attrs:{},classList:{toggle(k,v){this[k]=v;}},setAttribute(k,v){this.attrs[k]=v;}});
+ const sliders=make('sliders'),curve=make('curve'),rack=make('rack'),canvas=make('canvas');
+ canvas.hasPointerCapture=id=>id===7;canvas.releasePointerCapture=id=>{released=id;};
+ const seg={children:[sliders,curve],contains:b=>b===sliders||b===curve,addEventListener:(type,fn)=>{click=fn;}};
+ const context={eqViewSeg:seg,els:{eqRack:rack},eqCurveCanvas:canvas,resizeEqCurve:()=>resized++,draggingEqPointer:7};
+ vm.runInNewContext(source.slice(start,end),context);
+ click({target:{closest:()=>curve}});
+ assert.equal(curve.attrs['aria-pressed'],'true');assert.equal(sliders.attrs['aria-pressed'],'false');
+ assert.equal(rack.classList['dep-hidden'],true);assert.equal(canvas.classList['dep-hidden'],false);assert.equal(resized,1);
+ click({target:{closest:()=>sliders}});
+ assert.equal(sliders.attrs['aria-pressed'],'true');assert.equal(curve.attrs['aria-pressed'],'false');
+ assert.equal(rack.classList['dep-hidden'],false);assert.equal(canvas.classList['dep-hidden'],true);
+ assert.equal(released,7);assert.equal(context.draggingEqPointer,null);
+ click({target:{closest:()=>make('curve')}});assert.equal(resized,1);
+});

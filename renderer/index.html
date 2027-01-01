@@ -457,9 +457,9 @@
               <div class="panel-header-row">
                 <h2 data-i18n="enhance.eq">10-Ζωνών Ισοσταθμιστής</h2>
                 <button type="button" class="small-btn" id="btnResetEq">Επαναφορά EQ</button>
-                <div class="segmented" id="eqViewSeg">
-                  <button class="seg-btn active" data-eq-view="sliders" data-i18n="enhance.eqSliders">Sliders</button>
-                  <button class="seg-btn" data-eq-view="curve" data-i18n="enhance.eqCurve">Καμπύλη</button>
+                <div class="segmented" id="eqViewSeg" role="group" data-i18n-aria="enhance.eq" aria-label="10-Ζωνών Ισοσταθμιστής">
+                  <button type="button" class="seg-btn active" data-eq-view="sliders" aria-controls="eqRack" aria-pressed="true" data-i18n="enhance.eqSliders">Sliders</button>
+                  <button type="button" class="seg-btn" data-eq-view="curve" aria-controls="eqCurveCanvas" aria-pressed="false" data-i18n="enhance.eqCurve">Καμπύλη</button>
                 </div>
               </div>
               <div class="eq-rack" id="eqRack"></div>
