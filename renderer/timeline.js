@@ -5,7 +5,7 @@
   const V = window.WaveframeVideo;
   const api = window.waveframe;
   const state = new Map(); // source path -> { segments, info, loading }
-  let box = null, current = null, changed = () => {};
+  let box = null, current = null, changed = () => {}, resizeObserver = null, resizeFallback = null;
 
   const fmt = (s, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
   const el = (tag, props = {}, kids = []) => {
@@ -53,6 +53,13 @@
     g.globalAlpha = 0.22;
     for (const s of data.segments) g.fillRect(width * s.start / info.duration, 0, Math.max(1, width * (s.end - s.start) / info.duration), height);
     g.globalAlpha = 1;
+    // Preview the draft interval independently of committed segments. A reversed
+    // or out-of-range draft never paints a misleading selection.
+    const start = parse($('vidTlStart').value), end = parse($('vidTlEnd').value);
+    if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end <= info.duration && end > start) {
+      const left = width * start / info.duration, span = width * (end - start) / info.duration;
+      g.globalAlpha = 0.12; g.fillRect(left, 0, span, height); g.globalAlpha = 1;
+    }
     // Distinct edge bars convey the selected intervals without relying on tint alone.
     for (const s of data.segments) {
       const left = Math.max(0, Math.min(width - 1, width * s.start / info.duration));
@@ -68,6 +75,18 @@
       const h = Math.max(1, top * (height - 4));
       g.fillRect(x, (height - h) / 2, 1, h);
     }
+    // Chapter positions use short ticks, not the full-height draft boundaries.
+    // Collapse neighboring markers into one pixel at narrow viewport widths.
+    g.fillStyle = style.color;
+    g.globalAlpha = 0.65;
+    const chapterPixels = new Set();
+    for (const chapter of (info.chapters || [])) {
+      if (!Number.isFinite(chapter.start) || chapter.start < 0 || chapter.start > info.duration) continue;
+      const x = Math.max(0, Math.min(width - 1, Math.round(width * chapter.start / info.duration)));
+      if (chapterPixels.has(x)) continue;
+      chapterPixels.add(x); g.fillRect(x, 0, 1, Math.min(7, height));
+    }
+    g.globalAlpha = 1;
     g.fillStyle = g.strokeStyle = style.getPropertyValue('--accent').trim() || style.color;
     for (const [i, id] of ['vidTlStart', 'vidTlEnd'].entries()) {
       const at = parse($(id).value);
@@ -131,6 +150,9 @@
   }
 
   function build(onChange) {
+    // Rebuilding the conversion surface must not retain old observers/listeners.
+    resizeObserver?.disconnect(); resizeObserver = null;
+    if (resizeFallback) { window.removeEventListener('resize', resizeFallback); resizeFallback = null; }
     changed = onChange || (() => {});
     const field = (id, key, props) => el('div', { class: 'conv-field' }, [el('label', { class: 'field-label', htmlFor: id, text: t(key) }), el('input', { id, type: 'text', ...props })]);
     const button = (id, key) => el('button', { type: 'button', class: 'small-btn', id, text: t(key) });
@@ -147,7 +169,9 @@
     const on = (id, type, fn) => box.querySelector('#' + id).addEventListener(type, fn);
     on('vidTlWave', 'click', (e) => {
       const info = entry() && entry().info; if (!info) return;
-      const r = e.currentTarget.getBoundingClientRect(), at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * info.duration;
+      const r = e.currentTarget.getBoundingClientRect();
+      if (!(r.width > 0) || !Number.isFinite(info.duration) || info.duration <= 0) return;
+      const at = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * info.duration;
       $(e.shiftKey ? 'vidTlEnd' : 'vidTlStart').value = stamp(at); draw();
     });
     for (const id of ['vidTlStart', 'vidTlEnd']) on(id, 'input', draw);
@@ -168,7 +192,17 @@
       if (!segments) { say('vid.tl.badList'); return; }
       data.segments = segments; say(''); render(); changed();
     });
-    window.addEventListener('resize', () => { if (!box.classList.contains('dep-hidden')) draw(); });
+    const owner = box;
+    const resized = () => { if (box === owner && !owner.classList.contains('dep-hidden')) draw(); };
+    // Parent panel resizing, sidebar changes and CSS reflow do not necessarily
+    // emit window.resize. Observe the actual waveform content box.
+    if (typeof window.ResizeObserver === 'function') {
+      resizeObserver = new window.ResizeObserver(resized);
+      resizeObserver.observe($('vidTlWave'));
+    } else {
+      resizeFallback = resized;
+      window.addEventListener('resize', resizeFallback);
+    }
     return box;
   }
 

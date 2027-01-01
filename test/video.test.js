@@ -342,7 +342,15 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
     get textContent() { return this.text; }
     querySelector(s) { if ('#' + this.id === s) return this; for (const child of this.children) { const e = child.querySelector?.(s); if (e) return e; } return null; }
   }
-  const window = { devicePixelRatio: 2, WaveframeVideo: V, waveframe: { vidTimelineInfo: async () => ({duration:10, peaks:[0.5], chapters:[]}) }, addEventListener() {} };
+  let observer;
+  const window = { devicePixelRatio: 2, WaveframeVideo: V,
+    waveframe: { vidTimelineInfo: async () => ({duration:10, peaks:[0.5], chapters:[{start:3},{start:3.01},{start:Infinity},{start:11}]}) },
+    ResizeObserver: class {
+      constructor(fn) { this.fn = fn; observer = this; }
+      observe(el) { this.el = el; }
+      disconnect() { this.disconnected = true; }
+    },
+    addEventListener() {} };
   vm.runInNewContext(fs.readFileSync(require.resolve('../renderer/timeline.js'), 'utf8'), {window, document:{createElement: tag => new Element(tag), documentElement:{lang:'en'}}, getComputedStyle: () => ({color:'#fff', getPropertyValue: () => '#0af'}), t:k=>k, OpsisFeatureGuide:{conversionCenterUi:()=>({up:'Up',down:'Down'})}});
   const box = window.OpsisTimeline.build();
   const field = id => box.querySelector('#' + id);
@@ -356,5 +364,16 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
     assert.ok(calls.some(a=>a.join(',')==='fill,20,0,2,40'));
     assert.ok(calls.some(a=>a.join(',')==='fill,80,8,2,4'));
     assert.ok(!calls.some(a=>a.join(',')==='fill,80,0,2,40'));
+    assert.ok(calls.some(a=>a.join(',')==='fill,20,0,60,40'), 'draft shading');
+    assert.equal(calls.filter(a=>a.join(',')==='fill,30,0,1,7').length,1,'nearby chapter marks are deduplicated');
+    field('vidTlStart').value='9'; calls.length=0; field('vidTlStart').events.input();
+    assert.ok(!calls.some(a=>a.join(',')==='fill,20,0,60,40'));
+    assert.ok(!calls.some(a=>a[0]==='fill' && a[3]<0),'no reversed selection');
+    assert.equal(observer.el,canvas);
+    canvas.clientWidth=180; observer.fn(); assert.equal(canvas.width,360);
+    const previous=observer;
+    window.OpsisTimeline.build();
+    assert.equal(previous.disconnected,true);
+    calls.length=0;previous.fn();assert.equal(calls.length,0,'stale observer must not draw');
   });
 });
