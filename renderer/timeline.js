@@ -4,7 +4,7 @@
 (function () {
   const V = window.WaveframeVideo;
   const api = window.waveframe;
-  const state = new Map(); // source path -> { segments, info, loading }
+  const state = new Map(); // queue item ID -> { path, segments, info, loading }
   let box = null, current = null, changed = () => {}, resizeObserver = null, resizeFallback = null;
   let importEpoch = 0;
   const invalidateImport = () => { importEpoch++; };
@@ -25,7 +25,15 @@
     if (!/^\d+(\.\d+)?(:\d{1,2}(\.\d+)?){0,2}$/.test(s)) return NaN;
     return s.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0);
   };
-  const entry = () => (current ? state.get(current.path) : null);
+  // A path may be reused by a different file after removal/re-addition.
+  // Keep the existing per-item draft only while its queue identity matches.
+  const sourceKey = source => source && typeof source.id === 'string' && source.id ? source.id : null;
+  const sameSource = (a, b) => sourceKey(a) === sourceKey(b) && a?.path === b?.path;
+  const dataFor = source => {
+    const key = sourceKey(source), data = key && state.get(key);
+    return data && data.path === source.path ? data : null;
+  };
+  const entry = () => dataFor(current);
   const $ = (id) => box.querySelector('#' + id);
   const fieldIds = ['vidTlStart', 'vidTlEnd', 'vidTlTitle'];
   function rememberFields(data) {
@@ -162,7 +170,7 @@
     try { info = await api.vidTimelineInfo(source.path); } catch {}
     data.loading = false;
     // Cache the result for its actual source, including when another file is selected.
-    if (state.get(source.path) !== data) return;
+    if (dataFor(source) !== data) return;
     if (info) data.info = info;
     if (entry() !== data || box.classList.contains('dep-hidden')) return;
     if (!info) { say('vid.tl.badRange'); return; }
@@ -236,22 +244,26 @@
   // source = the only queued file, or null; visible = the timeline operation is selected.
   function update(source, visible, count) {
     if (!box) return;
-    const sourceChanged = current?.path !== source?.path;
+    const sourceChanged = !sameSource(current, source);
     const wasHidden = box.classList.contains('dep-hidden');
     if (!wasHidden && (sourceChanged || !visible)) rememberFields(entry());
     if (sourceChanged || wasHidden === visible) invalidateImport();
     box.classList.toggle('dep-hidden', !visible);
     current = source;
-    if (source && !state.has(source.path)) { if (state.size >= 16) state.delete(state.keys().next().value); state.set(source.path, { segments: [], info: null, loading: false }); }
+    const key = sourceKey(source);
+    if (key && !dataFor(source)) {
+      if (!state.has(key) && state.size >= 16) state.delete(state.keys().next().value);
+      state.set(key, { path: source.path, segments: [], info: null, loading: false });
+    }
     if (sourceChanged || wasHidden) showFields(entry());
     if (!visible) return;
     render(null, !sourceChanged);
-    if (!source) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
     const data = entry();
+    if (!data) { say(count > 1 ? 'vid.tl.oneFile' : ''); return; }
     if (sourceChanged || wasHidden) say(data.loading ? 'conv.st.work' : data.info && !data.info.peaks ? 'vid.tl.noAudio' : '');
     void load();
   }
-  const segments = (path) => { const data = state.get(path); return data ? data.segments.map((s) => ({ ...s })) : []; };
+  const segments = (source) => { const data = dataFor(source); return data ? data.segments.map((s) => ({ ...s })) : []; };
 
   window.OpsisTimeline = { build, update, segments, add, redraw: () => box && draw() };
 })();

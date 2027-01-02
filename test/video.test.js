@@ -354,7 +354,7 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
   vm.runInNewContext(fs.readFileSync(require.resolve('../renderer/timeline.js'), 'utf8'), {window, document:{createElement: tag => new Element(tag), documentElement:{lang:'en'}}, getComputedStyle: () => ({color:'#fff', getPropertyValue: () => '#0af'}), t:k=>k, OpsisFeatureGuide:{conversionCenterUi:()=>({up:'Up',down:'Down'})}});
   const box = window.OpsisTimeline.build();
   const field = id => box.querySelector('#' + id);
-  window.OpsisTimeline.update({path:'test.mp4',name:'test.mp4'}, true, 1);
+  window.OpsisTimeline.update({id:'test',path:'test.mp4',name:'test.mp4'}, true, 1);
   return new Promise(resolve => setImmediate(resolve)).then(() => {
     const canvas=field('vidTlWave');
     assert.equal(canvas.width,200); assert.equal(canvas.height,80);
@@ -401,15 +401,16 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
       querySelector(s){if('#'+this.id===s)return this;for(const c of this.children){const found=c.querySelector(s);if(found)return found;}return null;}
     }
     document.createElement=tag=>new Element(tag);
-    const window={WaveframeVideo:V,devicePixelRatio:1,waveframe:{vidTimelineInfo:async()=>({duration:20,peaks:[0.5],chapters:[]})},addEventListener(){},removeEventListener(){}};
+    let duration=20, probes=0;
+    const window={WaveframeVideo:V,devicePixelRatio:1,waveframe:{vidTimelineInfo:async()=>{probes++;return {duration,peaks:[0.5],chapters:[]};}},addEventListener(){},removeEventListener(){}};
     new Function('window','document','getComputedStyle','t','OpsisFeatureGuide',source)(window,document,()=>({color:'#fff',getPropertyValue:()=> '#0af'}),k=>k,{conversionCenterUi:()=>({up:'Up',down:'Down'})});
-    const api=window.OpsisTimeline,A={path:'a.mp4',name:'a.mp4'},B={path:'b.mp4',name:'b.mp4'};
+    const api=window.OpsisTimeline,A={id:'a',path:'a.mp4',name:'a.mp4'},B={id:'b',path:'b.mp4',name:'b.mp4'};
     const settle=async()=>{await Promise.resolve();await Promise.resolve();};
     let changes=0,box=api.build(()=>changes++);
     let field=id=>box.querySelector('#'+id),rows=()=>field('vidTlList').children;
     api.update(A,true,1);await settle();
     assert.ok(api.add([{start:0,end:2,title:'A'},{start:3,end:5,title:'B'},{start:6,end:8,title:'C'}]));
-    const titles=()=>api.segments(A.path).map(s=>s.title);
+    const titles=()=>api.segments(A).map(s=>s.title);
     rows()[0].children[3].focus();
     const old=rows()[0].children[3];old.onclick();
     assert.deepEqual(titles(),['B','A','C']);
@@ -437,6 +438,36 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
     later.resolve(latest);await p2;earlier.resolve(edl);await p1;assert.deepEqual(titles(),['Latest']);
     rows()[0].children[4].focus();rows()[0].children[4].onclick();assert.deepEqual(titles(),[]);
     assert.equal(document.activeElement,field('vidTlAdd'));
+    // Re-adding a path must not inherit the previous queue item's edit list.
+    assert.ok(api.add([{start:1,end:3,title:'Old file'}]));
+    const replacement={id:'a-readded',path:A.path,name:A.name};
+    d=deferred();pending=upload(d);
+    assert.deepEqual(api.segments(replacement),[]);
+    duration=15;
+    api.update(replacement,true,1);await settle();
+    d.resolve(edl);await pending;
+    assert.deepEqual(api.segments(replacement),[]);
+    assert.deepEqual(titles(),['Old file']);
+    assert.equal(probes,3);
+    assert.equal(field('vidTlEnd').value,'0:15.000');
+    assert.equal(field('vidTlTitle').value,'');
+    assert.ok(api.add([{start:2,end:4,title:'New file'}]));
+    assert.deepEqual(api.segments(replacement).map(s=>s.title),['New file']);
+    assert.deepEqual(titles(),['Old file']);
+    assert.deepEqual(api.segments({id:replacement.id,path:'different.mp4'}),[]);
   }
   await timelineInteractionFixture(source, V, assert);
+});
+
+
+test('video converter hides the timeline before returning from hidden preview handling', () => {
+  const source=require('node:fs').readFileSync(require.resolve('../renderer/video.js'),'utf8');
+  const handler=source.match(/function syncPreviewVisibility\(\)\{[^\n]+\}/)[0];
+  const calls=[];
+  let visible=false;
+  const run=new Function('$','syncTimeline','previewVisible','clearTimeout','refreshPreviews','drainPreviews',
+    'let previewRender=1,previewDirty=true;'+handler+';syncPreviewVisibility();');
+  const invoke=()=>run(()=>({}),()=>calls.push('timeline'),()=>visible,()=>calls.push('clear'),()=>calls.push('refresh'),()=>calls.push('drain'));
+  invoke();assert.deepEqual(calls,['timeline','clear']);
+  calls.length=0;visible=true;invoke();assert.deepEqual(calls,['timeline','refresh','drain']);
 });

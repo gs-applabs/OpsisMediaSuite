@@ -29,7 +29,7 @@
       refreshPreviews();
     }}finally{previewBusy=false;}
   }
-  function syncPreviewVisibility(){if(!previewVisible()){clearTimeout(previewRender);previewRender=0;return;}if($('vidTimelineBox'))syncTimeline();if(previewDirty)refreshPreviews();void drainPreviews();}
+  function syncPreviewVisibility(){if($('vidTimelineBox'))syncTimeline();if(!previewVisible()){clearTimeout(previewRender);previewRender=0;return;}if(previewDirty)refreshPreviews();void drainPreviews();}
   window.addEventListener('waveframe:tab-selected',syncPreviewVisibility);
   document.addEventListener('visibilitychange',syncPreviewVisibility);
   function forgetPreview(it){previewQueue.delete(it);previewCache.delete(it);}
@@ -206,7 +206,7 @@
     };
     save({ ...raw, trimStartText: $('vidTrimStart').value, trimEndText: $('vidTrimEnd').value });
     // The edit list belongs to one source and is never saved with the preferences.
-    if(raw.operation==='timeline')raw.segments=items.length===1?OpsisTimeline.segments(items[0].path):[];
+    if(raw.operation==='timeline')raw.segments=items.length===1?OpsisTimeline.segments(items[0]):[];
     return raw;
   }
 
