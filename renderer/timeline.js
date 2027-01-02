@@ -6,7 +6,7 @@
   const api = window.waveframe;
   const state = new Map(); // queue item ID -> { path, segments, info, loading }
   let box = null, current = null, changed = () => {}, resizeObserver = null, resizeFallback = null;
-  let importEpoch = 0;
+  let importEpoch = 0, renderEpoch = 0;
   const invalidateImport = () => { importEpoch++; };
 
   const fmt = (s, vars) => Object.entries(vars).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), s);
@@ -20,11 +20,8 @@
     const ms = Math.max(0, Math.round(sec * 1000)), m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60;
     return m + ':' + String(s).padStart(2, '0') + '.' + String(ms % 1000).padStart(3, '0');
   };
-  const parse = (text) => {
-    const s = String(text).trim().replace(',', '.');
-    if (!/^\d+(\.\d+)?(:\d{1,2}(\.\d+)?){0,2}$/.test(s)) return NaN;
-    return s.split(':').reduce((sum, part) => sum * 60 + parseFloat(part), 0);
-  };
+  // Use the player time parser; retain the converter's short clock fields.
+  const parse = text => window.WaveframeVp.parseSeekTime(text, true) ?? NaN;
   // A path may be reused by a different file after removal/re-addition.
   // Keep the existing per-item draft only while its queue identity matches.
   const sourceKey = source => source && typeof source.id === 'string' && source.id ? source.id : null;
@@ -110,6 +107,7 @@
 
   function render(focusIndex = null, restoreFocus = true) {
     if (!box) return;
+    const generation = ++renderEpoch;
     const owner = box, data = entry(), list = $('vidTlList'), info = data && data.info;
     const active = document.activeElement;
     const oldRows = Array.from(list.children);
@@ -123,7 +121,7 @@
     const segments = data ? data.segments : [];
     segments.forEach((s, i) => {
       const name = s.title || fmt(t('vid.tl.segment'), { n: i + 1 });
-      const live = () => box === owner && !owner.classList.contains('dep-hidden') && entry() === data && data.segments === segments;
+      const live = () => generation === renderEpoch && box === owner && !owner.classList.contains('dep-hidden') && entry() === data && data.segments === segments;
       const move = (delta) => {
         if (!live() || i + delta < 0 || i + delta >= segments.length) return;
         const next = [...segments]; [next[i], next[i + delta]] = [next[i + delta], next[i]];
@@ -216,11 +214,20 @@
       const data = entry(); if (!data || !data.segments.length) return;
       downloadText(current.name.replace(/\.[^.]+$/, '') + '.edl.json', V.createEdl({ name: current.name, duration: data.info.duration }, data.segments));
     });
-    on('vidTlLoad', 'click', () => $('vidTlFile').click());
+    // Bind the native chooser to the item and edit epoch at OPEN time, not
+    // just when its asynchronous change event eventually arrives.
+    let picker = null;
+    on('vidTlLoad', 'click', () => {
+      const data = entry(); if (!data || !data.info) return;
+      picker = { data, request: ++importEpoch };
+      const input = $('vidTlFile'); input.value = ''; input.click();
+    });
+    on('vidTlFile', 'cancel', () => { picker = null; });
     on('vidTlFile', 'change', async (e) => {
       const file = e.target.files[0]; e.target.value = '';
-      const data = entry(); if (!file || !data || !data.info) return;
-      const request = ++importEpoch;
+      const admission = picker; picker = null;
+      if (!file || !admission || admission.request !== importEpoch || entry() !== admission.data) return;
+      const { data, request } = admission;
       let edl = null;
       try { if (file.size <= 65536) edl = V.parseEdl(await file.text()); } catch { /* unreadable edit list */ }
       if (request !== importEpoch || box !== owner || owner.classList.contains('dep-hidden') || entry() !== data) return;

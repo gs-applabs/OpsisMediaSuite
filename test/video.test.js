@@ -343,7 +343,7 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
     querySelector(s) { if ('#' + this.id === s) return this; for (const child of this.children) { const e = child.querySelector?.(s); if (e) return e; } return null; }
   }
   let observer;
-  const window = { devicePixelRatio: 2, WaveframeVideo: V,
+  const window = { devicePixelRatio: 2, WaveframeVideo: V, WaveframeVp: require('../renderer/vplib.js'),
     waveframe: { vidTimelineInfo: async () => ({duration:10, peaks:[0.5], chapters:[{start:3},{start:3.01},{start:Infinity},{start:11}]}) },
     ResizeObserver: class {
       constructor(fn) { this.fn = fn; observer = this; }
@@ -381,7 +381,7 @@ test('timeline canvas keeps CSS coordinates at high DPI and differentiates bound
 
 test('timeline edits keep keyboard focus and reject stale edit-list reads', async () => {
   const source = require('node:fs').readFileSync(require.resolve('../renderer/timeline.js'), 'utf8');
-  async function timelineInteractionFixture(source, V, assert) {
+  async function timelineInteractionFixture(source, V, VP, assert) {
     const document = { documentElement:{lang:'en'}, activeElement:null };
     const ctx = {setTransform(){}, clearRect(){}, fillRect(){}};
     class Element {
@@ -395,6 +395,7 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
       addEventListener(k,v){this.events[k]=v;}
       getContext(){return ctx;}
       focus(){document.activeElement=this;}
+      click(){}
       contains(n){return this===n||this.children.some(c=>c.contains(n));}
       set textContent(v){this.text=v;if(this.children.some(c=>c.contains(document.activeElement)))document.activeElement=null;this.children=[];}
       get textContent(){return this.text;}
@@ -402,7 +403,7 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
     }
     document.createElement=tag=>new Element(tag);
     let duration=20, probes=0;
-    const window={WaveframeVideo:V,devicePixelRatio:1,waveframe:{vidTimelineInfo:async()=>{probes++;return {duration,peaks:[0.5],chapters:[]};}},addEventListener(){},removeEventListener(){}};
+    const window={WaveframeVideo:V,WaveframeVp:VP,devicePixelRatio:1,waveframe:{vidTimelineInfo:async()=>{probes++;return {duration,peaks:[0.5],chapters:[]};}},addEventListener(){},removeEventListener(){}};
     new Function('window','document','getComputedStyle','t','OpsisFeatureGuide',source)(window,document,()=>({color:'#fff',getPropertyValue:()=> '#0af'}),k=>k,{conversionCenterUi:()=>({up:'Up',down:'Down'})});
     const api=window.OpsisTimeline,A={id:'a',path:'a.mp4',name:'a.mp4'},B={id:'b',path:'b.mp4',name:'b.mp4'};
     const settle=async()=>{await Promise.resolve();await Promise.resolve();};
@@ -421,7 +422,9 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
     field('vidTlTitle').focus();api.update(A,true,1);assert.equal(document.activeElement,field('vidTlTitle'));
     const edl=V.createEdl({name:A.name,duration:20},[{start:8,end:9,title:'Import'}]);
     const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {resolve,promise};};
-    const upload=d=>field('vidTlFile').events.change({target:{files:[{size:edl.length,text:()=>d.promise}],value:'file'}});
+    const choose=()=>field('vidTlLoad').events.click();
+    const deliver=d=>field('vidTlFile').events.change({target:{files:[{size:edl.length,text:()=>d.promise}],value:'file'}});
+    const upload=d=>{choose();return deliver(d);};
     let d=deferred(),pending=upload(d);api.add([{start:10,end:11,title:'New'}]);d.resolve(edl);await pending;
     assert.deepEqual(titles(),['B','C','New']);
     d=deferred();pending=upload(d);api.update(B,true,1);await settle();api.update(A,true,1);d.resolve(edl);await pending;
@@ -455,8 +458,35 @@ test('timeline edits keep keyboard focus and reject stale edit-list reads', asyn
     assert.deepEqual(api.segments(replacement).map(s=>s.title),['New file']);
     assert.deepEqual(titles(),['Old file']);
     assert.deepEqual(api.segments({id:replacement.id,path:'different.mp4'}),[]);
+    // A row rebuilt without changing the array is still retired.
+    const detached=rows()[0].children[4], unchanged=changes;
+    api.update(replacement,true,1);detached.onclick();
+    assert.equal(changes,unchanged);
+    assert.deepEqual(api.segments(replacement).map(s=>s.title),['New file']);
+    // A native chooser opened for A cannot import after switching to B,
+    // nor after a new local edit or an explicit cancel.
+    let reads=0;
+    const late=()=>field('vidTlFile').events.change({target:{files:[{size:edl.length,text:async()=>{reads++;return edl;}}],value:'file'}});
+    choose();api.update(B,true,1);await late();
+    assert.equal(reads,0);assert.deepEqual(api.segments(B),[]);
+    api.update(replacement,true,1);choose();
+    field('vidTlTitle').value='changed';field('vidTlTitle').events.input();
+    await late();assert.equal(reads,0);
+    choose();field('vidTlFile').events.cancel();await late();assert.equal(reads,0);
+    choose();api.update(replacement,false,1);api.update(replacement,true,1);await late();assert.equal(reads,0);
+    // Invalid clock syntax must not silently describe a different cut.
+    const n=api.segments(replacement).length;
+    field('vidTlEnd').value='0:04';
+    for(const bad of ['1.5:02','0:60','0:01.1234','1:2.5:3']){
+      field('vidTlStart').value=bad;field('vidTlAdd').events.click();
+      assert.equal(api.segments(replacement).length,n);
+      assert.equal(field('vidTlStatus').textContent,'vid.tl.badRange');
+    }
+    field('vidTlStart').value='0:2,500';field('vidTlEnd').value='0:4';field('vidTlTitle').value='Precise';
+    field('vidTlAdd').events.click();
+    assert.deepEqual(api.segments(replacement).at(-1),{start:2.5,end:4,title:'Precise'});
   }
-  await timelineInteractionFixture(source, V, assert);
+  await timelineInteractionFixture(source, V, require('../renderer/vplib.js'), assert);
 });
 
 

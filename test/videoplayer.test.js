@@ -1422,3 +1422,12 @@ test('standalone subtitle draft revisions add, edit, delete without mutating sou
  assert.equal(V.subtitleDraftChange(Array(V.LIMITS.cues).fill(original[0]),'add',0,{start:0,end:1,text:'x'}),null);
  assert.equal(V.subtitleToVtt(V.exportSubtitles(edited.entries,'vtt'),'vtt',0).cues,2);
 });
+
+
+test('timeline clock parser keeps short converter fields without loosening player syntax',()=>{
+  assert.equal(V.parseSeekTime('1:2',true),62);
+  assert.equal(V.parseSeekTime('1:2:3,125',true),3723.125);
+  assert.equal(V.parseSeekTime('100:00.001',true),6000.001);
+  assert.equal(V.parseSeekTime('1:2'),null);
+  for(const x of ['','1.5:30','1:60','1:2.5:3','0:01.1234','100:60','360001','1e2'])assert.equal(V.parseSeekTime(x,true),null);
+});

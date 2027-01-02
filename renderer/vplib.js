@@ -65,8 +65,11 @@
     else return null;
     return {name:'seek',value:Math.round(Math.max(0,Math.min(duration,target)))};
   }
-  function parseSeekTime(value){
-    const s=typeof value==='string'?value.trim():'';
+  function parseSeekTime(value, allowShortFields=false){
+    let s=typeof value==='string'?value.trim():'';
+    // Converter clock fields historically accept e.g. 1:2. The player
+    // retains its strict format by default; both use the same bounds.
+    if(allowShortFields) s=s.replace(/:(\d)(?=[:.,]|$)/g,':0$1');
     if(!/^\d{1,6}(?::[0-5]\d){0,2}(?:[.,]\d{1,3})?$/.test(s))return null;
     const n=s.replace(',','.').split(':').reduce((a,b)=>a*60+Number(b),0);
     return Number.isFinite(n)&&n>=0&&n<=360000?n:null;
